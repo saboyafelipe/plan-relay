@@ -11,9 +11,16 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "build:check": "node esbuild.mjs --check"
+  },
   "dependencies": {
     "@plan-relay/i18n": "0.0.0",
     "@plan-relay/panel": "0.0.0",
     "@plan-relay/reader": "0.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

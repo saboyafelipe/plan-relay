@@ -54,26 +54,28 @@ async function registerCommand($: Dollar, strings: Strings): Promise<void> {
   }
 }
 
-export function createRegister(strings: Strings): (on: On) => void {
-  return (on) => {
-    // A hook that returns without next(e) is skipped, so every path returns it.
-    on('session.start', async ($, e, next) => {
-      void openIfDue($, 'session.start', e.surface);
-      await registerCommand($, strings);
-      return next(e);
-    });
+/**
+ * Hooks the session start, a surface attaching, the reopen command and the render of the pane. A plain function taking
+ * `on`, not a factory: `claude plugin validate` only lets `on` go to a function declared at the top level.
+ */
+export function registerPane(on: On, strings: Strings): void {
+  // A hook that returns without next(e) is skipped, so every path returns it.
+  on('session.start', async ($, e, next) => {
+    void openIfDue($, 'session.start', e.surface);
+    await registerCommand($, strings);
+    return next(e);
+  });
 
-    // The Desktop app's session starts with no surface; the pane opens when the app attaches.
-    on('session.attach', ($, e, next) => {
-      void openIfDue($, 'session.attach', e.surface);
-      return next(e);
-    });
+  // The Desktop app's session starts with no surface; the pane opens when the app attaches.
+  on('session.attach', ($, e, next) => {
+    void openIfDue($, 'session.attach', e.surface);
+    return next(e);
+  });
 
-    on('command.run', { command: COMMAND }, async ($) => {
-      await openPane($, 'command');
-      return {};
-    });
+  on('command.run', { command: COMMAND }, async ($) => {
+    await openPane($, 'command');
+    return {};
+  });
 
-    on('ui.render', { component: 'Pane' }, ($, e, next) => (e.requestId === PANE_ID ? emptyPane($.ui.resolve(e), strings) : next(e)));
-  };
+  on('ui.render', { component: 'Pane' }, ($, e, next) => (e.requestId === PANE_ID ? emptyPane($.ui.resolve(e), strings) : next(e)));
 }

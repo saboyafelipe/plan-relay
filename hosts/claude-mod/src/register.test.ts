@@ -1,6 +1,6 @@
 import { stringsFor } from '@plan-relay/i18n';
 import type { Dollar, PaneOpenArgs, RenderElement, UiOpenResult } from './mod-api';
-import { COMMAND, createRegister, PANE_ID } from './register';
+import { COMMAND, PANE_ID, registerPane } from './register';
 
 // The fakes: `on` keeps each hook by event, and `$` implements only what the hooks call, recording the calls.
 
@@ -86,7 +86,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setUp(options?: FakeOptions) {
   const { on, hooks, hookOf } = fakeOn();
-  createRegister(stringsFor('en'))(on);
+  registerPane(on, stringsFor('en'));
   return { hooks, hookOf, ...fakeDollar(options) };
 }
 

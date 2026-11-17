@@ -21,10 +21,11 @@ root=$(dirname "$(dirname "$here")")
 suite_start tools/tests/build.sh 600
 
 r="$tmp/repo"
-mkdir -p "$r/agents/claude-code" "$r/tools" || exit 1
+mkdir -p "$r/agents/claude-code" "$r/tools" "$r/hosts/claude-mod" || exit 1
 cp -R "$root/core" "$r/core" || exit 1
 cp -R "$root/agents/claude-code/.claude-plugin" "$root/agents/claude-code/agents" "$root/agents/claude-code/hooks" "$root/agents/claude-code/skills" "$root/agents/claude-code/agent-scripts" "$root/agents/claude-code/agent.conf" "$root/agents/claude-code/COMMANDS.md" "$root/agents/claude-code/en" "$r/agents/claude-code/" || exit 1
 cp "$root/tools/build.sh" "$root/tools/script-strings.sh" "$r/tools/" || exit 1
+cp -R "$root/hosts/claude-mod/dist" "$root/hosts/claude-mod/package.json" "$r/hosts/claude-mod/" || exit 1
 build="$r/tools/build.sh"
 pkg="$r/dist/claude-code"
 
@@ -50,7 +51,7 @@ intact() {
 printf '%s\n' "tools/build.sh"
 check "build on a copy exits 0" "$(exit_of sh "$build")" "0"
 check "good build: no temporary folder left in dist/" "$(leftovers)" "0"
-expected=".claude-plugin/icon.png .claude-plugin/plugin.json COMMANDS.md agents/worker.md hooks/hooks.json scripts/boundary.sh scripts/check-agent.sh scripts/check.sh scripts/context-hook.sh scripts/idea.sh scripts/plugin-path.sh scripts/summary.sh scripts/window.sh skills/check/SKILL.md skills/handoff/SKILL.md skills/idea/SKILL.md skills/map/SKILL.md skills/plan/SKILL.md skills/refine/SKILL.md skills/run/JOURNAL.md skills/run/LOOP.md skills/run/OPTIONAL.md skills/run/SKILL.md skills/run/WORKER.md template/PHASE.md template/README.md template/_template.md template/copy.sh template/en/PHASE.md template/en/README.md template/en/_template.md template/en/idea.md template/en/map.sh template/en/status.sh template/en/task.sh template/idea.md template/map.sh template/profile.sh template/selftest.sh template/status.sh template/task.sh "
+expected=".claude-plugin/icon.png .claude-plugin/plugin.json COMMANDS.md agents/worker.md hooks/hooks.json hooks/plan-relay-mod.js hooks/plan-relay-mod.min-version scripts/boundary.sh scripts/check-agent.sh scripts/check.sh scripts/context-hook.sh scripts/idea.sh scripts/plugin-path.sh scripts/summary.sh scripts/window.sh skills/check/SKILL.md skills/handoff/SKILL.md skills/idea/SKILL.md skills/map/SKILL.md skills/plan/SKILL.md skills/refine/SKILL.md skills/run/JOURNAL.md skills/run/LOOP.md skills/run/OPTIONAL.md skills/run/SKILL.md skills/run/WORKER.md template/PHASE.md template/README.md template/_template.md template/copy.sh template/en/PHASE.md template/en/README.md template/en/_template.md template/en/idea.md template/en/map.sh template/en/status.sh template/en/task.sh template/idea.md template/map.sh template/profile.sh template/selftest.sh template/status.sh template/task.sh "
 check "generated tree: the adapter + core/template + core/scripts + agent-scripts" "$(tree)" "$expected"
 check "no tests/ or testes/ folder nor validation scenario (scenario-*, cenario-*) in the package" "$(cd "$pkg" && find . -name tests -o -name testes -o -iname 'scenario*' -o -iname 'scenario*' | wc -l | tr -d ' ')" "0"
 # The map skill scenario lives with the suites; none goes back into the skills.
@@ -122,7 +123,7 @@ printf '{{CAMINHO}}\n' >> "$en/template/README.md"
 check "pt-BR placeholders planted in the Markdown: no-pt-in-en.sh exits 1" "$(exit_of sh "$here/no-pt-in-en.sh" "$en")" "1"
 check "the findings name the skill and the template" "$(sh "$here/no-pt-in-en.sh" "$en" | grep -c -e '^skills/handoff/SKILL.md:[0-9]*: .*<modelo>' -e '^template/README.md:[0-9]*: {{CAMINHO}}')" "2"
 sh "$build" >/dev/null 2>&1
-check "en: hooks/ and .claude-plugin/ equal to pt-BR's, except plugin.json" "$(exit_of diff -r "$pkg/hooks" "$en/hooks")$(exit_of diff -r -x plugin.json "$pkg/.claude-plugin" "$en/.claude-plugin")" "00"
+check "en: hooks/ and .claude-plugin/ equal to pt-BR's, except plugin.json and the bundle" "$(exit_of diff -r -x plan-relay-mod.js "$pkg/hooks" "$en/hooks")$(exit_of diff -r -x plugin.json "$pkg/.claude-plugin" "$en/.claude-plugin")" "00"
 for f in COMMANDS.md agents/worker.md skills/run/WORKER.md; do
   if [ -f "$r/agents/claude-code/en/$f" ] && ! grep -q '{{AGENT_' "$r/agents/claude-code/en/$f"; then
     check "en: package $f equal to agents/claude-code/en/'s" "$(exit_of cmp "$r/agents/claude-code/en/$f" "$en/$f")" "0"
@@ -145,6 +146,40 @@ check "a swap that fails after the first one: build exits 1" "$(exit_of env BUIL
 check "the first swap is undone: both packages as before (diff -r)" "$(exit_of diff -r "$tmp/before-both" "$r/dist")" "0"
 check "the failed swap leaves no temporary folder in dist/" "$(leftovers)" "0"
 cp "$root/core/template/PHASE.md" "$r/core/template/PHASE.md"
+
+printf '%s\n' "the Claude Code mod bundle"
+mod="$r/hosts/claude-mod"
+check "pt-BR package carries the pt-BR bundle, byte for byte" "$(exit_of cmp "$mod/dist/plan-relay-mod.pt-BR.js" "$pkg/hooks/plan-relay-mod.js")" "0"
+check "English package carries the English bundle, byte for byte" "$(exit_of cmp "$mod/dist/plan-relay-mod.en.js" "$en/hooks/plan-relay-mod.js")" "0"
+check "the two bundles differ (one table each)" "$(exit_of cmp "$pkg/hooks/plan-relay-mod.js" "$en/hooks/plan-relay-mod.js")" "1"
+minimum=$(sed -n 's/^ *"claude-code": *">=\([0-9][0-9.]*\)".*/\1/p' "$mod/package.json")
+check "package.json of the mod has a minimum Claude Code version" "$([ -n "$minimum" ] && echo yes)" "yes"
+check "the minimum version file is one line with the number, in both packages" "$(cat "$pkg/hooks/plan-relay-mod.min-version" "$en/hooks/plan-relay-mod.min-version")" "$(printf '%s\n%s' "$minimum" "$minimum")"
+check "hooks.json lists the bundle under modules, next to the command hooks" "$(grep -c -e '"modules": \["./plan-relay-mod.js"\]' -e '"type": "command"' "$pkg/hooks/hooks.json" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+check "the bundle has no import left (a mod cannot resolve packages)" "$(grep -c -E '^import |require\(' "$pkg/hooks/plan-relay-mod.js")" "0"
+check "no kit/ folder in either package" "$(find "$pkg" "$en" -name kit | wc -l | tr -d ' ')" "0"
+check "--check right after the build still exits 0" "$(exit_of sh "$build" --check)" "0"
+printf '// old\n' >> "$mod/dist/plan-relay-mod.en.js"
+check "--check with a bundle newer than the package exits 1" "$(exit_of sh "$build" --check)" "1"
+check "--check names the English bundle" "$(sh "$build" --check 2>&1 | grep -c 'dist/claude-code-en/hooks/plan-relay-mod.js')" "1"
+sh "$build" >/dev/null 2>&1
+check "build after the bundle changed: --check is back to 0" "$(exit_of sh "$build" --check)" "0"
+printf '// tampered\n' >> "$en/hooks/plan-relay-mod.js"
+check "--check with an old bundle in the package exits 1" "$(exit_of sh "$build" --check)" "1"
+sh "$build" >/dev/null 2>&1
+sed 's|">=[0-9][0-9.]*"|">=9.9.9"|' "$mod/package.json" > "$tmp/mod-package.json" && cp "$tmp/mod-package.json" "$mod/package.json"
+check "--check after the minimum version changed exits 1" "$(exit_of sh "$build" --check)" "1"
+sh "$build" >/dev/null 2>&1
+check "the new minimum goes into the version file" "$(cat "$pkg/hooks/plan-relay-mod.min-version")" "9.9.9"
+cp "$root/hosts/claude-mod/package.json" "$mod/package.json"
+cp "$root/hosts/claude-mod/dist/plan-relay-mod.en.js" "$mod/dist/plan-relay-mod.en.js"
+sh "$build" >/dev/null 2>&1
+snapshot
+mv "$mod/dist/plan-relay-mod.en.js" "$tmp/en-bundle.js"
+check "a missing bundle: build exits 1" "$(exit_of sh "$build")" "1"
+check "the refusal names the bundle" "$(sh "$build" 2>&1 | grep -c 'plan-relay-mod.en.js')" "1"
+intact "missing bundle"
+mv "$tmp/en-bundle.js" "$mod/dist/plan-relay-mod.en.js"
 
 printf '%s\n' "neutral core/ and {{AGENT_…}} placeholders"
 # Regular files only: a run's temporary links (outside git) do not count.
