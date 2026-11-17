@@ -3,7 +3,8 @@ import { STORE_KEY } from './pane/state';
 import { DEBOUNCE_MS, POLL_MS } from './refresh';
 import { COMMAND, PANE_ID, registerPane } from './register';
 import { settle as flush } from './testing/clock';
-import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, type FakeOptions } from './testing/dollar';
+import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, smallPlan, type FakeOptions } from './testing/dollar';
+import { memoryFs } from './testing/fs';
 import { byKey, nodeOf, press, textOf } from './testing/ui';
 
 /** Lets the opens that the hooks start without waiting settle. */
@@ -202,6 +203,60 @@ describe('ui.render', () => {
     press(nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next)), 'refresh');
     await flush();
     expect(reads()).toBeGreaterThan(afterPoll);
+  });
+
+  it('a read that fails goes to the debug log and ends the read in progress, and the pane still draws', async () => {
+    const s = setUp();
+    s.$.clock.now = async () => {
+      throw new Error('clock gone');
+    };
+    await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next);
+    await flush();
+    expect(s.logs).toContainEqual({ text: 'read (open): clock gone', to: 'debug' });
+    expect(s.redraws.count).toBe(1);
+  });
+
+  it('a store that cannot be read goes to the debug log, and the pane starts from the defaults', async () => {
+    const s = setUp();
+    s.$.store.get = async () => {
+      throw new Error('store gone');
+    };
+    const node = nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
+    await flush();
+    expect(s.logs).toContainEqual({ text: 'pane state: not restored, store gone', to: 'debug' });
+    expect(byKey(node, 'tab-plans')?.type).toBe('Button');
+  });
+
+  it('a read that rejects without saying why asks the host whether the file is there', async () => {
+    const failures = { [`${PLAN}/plan.json`]: new Error('EIO') };
+    const s = setUp({ fs: memoryFs(smallPlan(), { failures }) });
+    await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next);
+    await flush();
+    expect(s.existsAsked).toContain(`${PLAN}/plan.json`);
+  });
+
+  it('a store that cannot be written goes to the debug log, and the tab still changes', async () => {
+    const s = setUp();
+    s.$.store.set = async () => {
+      throw new Error('store full');
+    };
+    const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
+    await draw();
+    await flush();
+    press(await draw(), 'tab-now');
+    await flush();
+    expect(s.logs).toContainEqual({ text: 'pane state: not saved, store full', to: 'debug' });
+    expect(byKey(await draw(), 'tab-now')?.props.label).toMatch(/^▸ Now/);
+  });
+
+  it('a session root that cannot be asked falls back to the working directory', async () => {
+    const s = setUp();
+    s.$.session.root = async () => {
+      throw new Error('no root');
+    };
+    await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next);
+    await flush();
+    expect(s.redraws.count).toBe(1);
   });
 
   it('a tab chosen is saved in the store and comes back on the next session', async () => {

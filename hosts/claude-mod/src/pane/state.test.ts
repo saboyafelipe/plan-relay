@@ -59,6 +59,13 @@ describe('PaneStates', () => {
     expect(s.panes.of('a').tab).toBe('plans');
   });
 
+  it('what the store held with no pane open waits for the first pane, and draws nothing', () => {
+    const s = setUp();
+    s.panes.restore({ version: 3, tab: 'now' });
+    expect(s.redraws()).toBe(0);
+    expect(s.panes.of('a').tab).toBe('now');
+  });
+
   it('a pane forgotten starts again from the saved choices', () => {
     const s = setUp();
     s.panes.selectTab('a', 'now');

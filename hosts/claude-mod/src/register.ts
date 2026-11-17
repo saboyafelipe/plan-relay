@@ -118,8 +118,7 @@ function paneHost(strings: Strings) {
     // One redraw per change; the surface folds sooner calls.
     invalidate: () => api?.invalidate(),
     persist: (saved) => {
-      const host = api;
-      if (host) host.save(saved).catch((error: unknown) => host.log(`pane state: not saved, ${message(error)}`));
+      api?.save(saved).catch((error: unknown) => api?.log(`pane state: not saved, ${message(error)}`));
     },
   });
 

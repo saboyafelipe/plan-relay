@@ -29,7 +29,7 @@ export default defineConfig({
         'core/panel/src/**/*.ts',
         'core/i18n/src/**/*.ts',
       ],
-      exclude: ['**/*.test.ts', '**/integration/**', 'hosts/vscode/src/testing/**'],
+      exclude: ['**/*.test.ts', '**/integration/**', 'hosts/vscode/src/testing/**', 'hosts/claude-mod/src/testing/**'],
       reporter: ['text-summary', 'text'],
       // Floors per package, equal to what was measured (rounded down). Raise them when coverage grows; never lower one
       // to make a change pass.

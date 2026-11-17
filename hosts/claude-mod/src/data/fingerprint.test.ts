@@ -49,6 +49,19 @@ describe('fingerprint', () => {
     expect(fs.calls).toEqual({ list: 5, read: 0, exists: 0 });
   });
 
+  it('a plan or phase folder that cannot be listed gives a placeholder line, and the rest still counts', async () => {
+    const failures = { [PLAN]: new Error('EACCES') };
+    const fs = memoryFs({ [`${PLAN}/plan.json`]: '{}', [`${ROOT}/agent_plans/_ideas/dark.md`]: 'x' }, { failures });
+    const before = await fingerprint(fs, ROOT);
+    expect(before).toContain(`${PLAN} -`);
+    fs.write(`${ROOT}/agent_plans/_ideas/light.md`, 'x');
+    expect(await fingerprint(fs, ROOT)).not.toBe(before);
+
+    const phase = `${PLAN}/phase-0-base`;
+    const broken = memoryFs({ [`${phase}/F0-01-a.md`]: 'x' }, { failures: { [phase]: new Error('EACCES') } });
+    expect(await fingerprint(broken, ROOT)).toContain(`${phase} -`);
+  });
+
   it('no agent_plans/ is a fingerprint too, and the folder appearing changes it', async () => {
     const fs = memoryFs({ [`${ROOT}/README.md`]: '' });
     const before = await fingerprint(fs, ROOT);

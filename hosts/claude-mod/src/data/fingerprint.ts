@@ -19,7 +19,7 @@ function linesOf(folder: string, entries: readonly FsEntry[] | undefined): strin
   if (!entries) return [`${folder} ${MISSING}`];
   return entries
     .map((e) => `${folder}/${e.name} ${e.kind === 'file' ? `${e.mtimeMs}:${e.size}` : e.kind}`)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    .sort((a, b) => (a < b ? -1 : 1));
 }
 
 async function planLines(fs: Pick<ModFs, 'list'>, base: string, name: string): Promise<string[]> {

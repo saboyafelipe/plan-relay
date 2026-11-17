@@ -1263,7 +1263,7 @@ async function listed(fs, folder) {
 }
 function linesOf(folder, entries) {
   if (!entries) return [`${folder} ${MISSING}`];
-  return entries.map((e) => `${folder}/${e.name} ${e.kind === "file" ? `${e.mtimeMs}:${e.size}` : e.kind}`).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  return entries.map((e) => `${folder}/${e.name} ${e.kind === "file" ? `${e.mtimeMs}:${e.size}` : e.kind}`).sort((a, b) => a < b ? -1 : 1);
 }
 async function planLines(fs, base, name) {
   const folder = `${base}/${name}`;
@@ -2563,8 +2563,7 @@ function paneHost(strings2) {
     // One redraw per change; the surface folds sooner calls.
     invalidate: () => api?.invalidate(),
     persist: (saved) => {
-      const host = api;
-      if (host) host.save(saved).catch((error) => host.log(`pane state: not saved, ${message(error)}`));
+      api?.save(saved).catch((error) => api?.log(`pane state: not saved, ${message(error)}`));
     }
   });
   async function read(host, reason) {

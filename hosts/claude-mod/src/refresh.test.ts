@@ -138,6 +138,187 @@ describe('Refresh', () => {
     expect(s.fake.active().filter((t) => t.kind === 'every')).toHaveLength(1);
   });
 
+  it('a fingerprint that fails reads on the poll, and the failure does not stop the open read', async () => {
+    const fake = fakeClock();
+    const reads: string[] = [];
+    const refresh = new Refresh({
+      clock: fake.clock,
+      fingerprint: async () => {
+        throw new Error('list refused');
+      },
+      read: async (reason) => {
+        reads.push(reason);
+      },
+    });
+    refresh.start();
+    await settle();
+    await fake.advance(POLL_MS);
+    expect(reads).toEqual(['open', 'poll']);
+  });
+
+  describe('callbacks that fire late', () => {
+    /** A clock that hands the callbacks to the test, so one can fire after the schedule stopped or moved on. */
+    function manual(options: { fingerprint?: () => Promise<string> } = {}) {
+      let poll: (() => void) | undefined;
+      let after: (() => void) | undefined;
+      const reads: string[] = [];
+      let prints = 0;
+      const refresh = new Refresh({
+        clock: {
+          every: (_ms, fn) => {
+            poll = fn;
+            return { cancel: () => undefined };
+          },
+          after: (_ms, fn) => {
+            after = fn;
+            return { cancel: () => undefined };
+          },
+        },
+        fingerprint:
+          options.fingerprint ??
+          (async () => {
+            prints++;
+            return `p${prints}`;
+          }),
+        read: async (reason) => {
+          reads.push(reason);
+        },
+      });
+      return { refresh, reads, poll: () => poll?.(), after: () => after?.() };
+    }
+
+    it('a poll after stop reads nothing', async () => {
+      const m = manual();
+      m.refresh.start();
+      await settle();
+      m.refresh.stop();
+      m.poll();
+      await settle();
+      expect(m.reads).toEqual(['open']);
+    });
+
+    it('a debounce that fires after stop reads nothing', async () => {
+      const m = manual();
+      m.refresh.start();
+      await settle();
+      m.refresh.request('event');
+      m.refresh.stop();
+      m.after();
+      await settle();
+      expect(m.reads).toEqual(['open']);
+    });
+
+    it('a poll whose fingerprint arrives after stop is dropped', async () => {
+      let answer: ((print: string) => void) | undefined;
+      let calls = 0;
+      const m = manual({
+        fingerprint: () => {
+          calls++;
+          if (calls === 1) return Promise.resolve('a');
+          return new Promise<string>((resolve) => {
+            answer = resolve;
+          });
+        },
+      });
+      m.refresh.start();
+      await settle();
+      m.poll();
+      await settle();
+      m.refresh.stop();
+      answer?.('b');
+      await settle();
+      expect(m.reads).toEqual(['open']);
+    });
+
+    it('a poll whose fingerprint arrives during another read gives way to it', async () => {
+      let answer: ((print: string) => void) | undefined;
+      let calls = 0;
+      const m = manual({
+        fingerprint: () => {
+          calls++;
+          if (calls !== 2) return Promise.resolve('a');
+          return new Promise<string>((resolve) => {
+            answer = resolve;
+          });
+        },
+      });
+      m.refresh.start();
+      await settle();
+      m.poll();
+      await settle();
+      m.refresh.now('button');
+      answer?.('b');
+      await settle();
+      expect(m.reads).toEqual(['open', 'button']);
+    });
+
+    it('a poll while a read is in progress asks nothing', async () => {
+      let calls = 0;
+      let finish: (() => void) | undefined;
+      let poll: (() => void) | undefined;
+      const refresh = new Refresh({
+        clock: {
+          every: (_ms, fn) => {
+            poll = fn;
+            return { cancel: () => undefined };
+          },
+          after: () => ({ cancel: () => undefined }),
+        },
+        fingerprint: async () => {
+          calls++;
+          return 'a';
+        },
+        read: () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      });
+      refresh.start();
+      await settle();
+      const before = calls;
+      poll?.();
+      await settle();
+      expect(calls).toBe(before);
+      finish?.();
+      await settle();
+    });
+
+    it('a read that ends after stop leaves the next start clean', async () => {
+      let finish: (() => void) | undefined;
+      const reads: string[] = [];
+      const refresh = new Refresh({
+        clock: { every: () => ({ cancel: () => undefined }), after: () => ({ cancel: () => undefined }) },
+        fingerprint: async () => 'a',
+        read: (reason) => {
+          reads.push(reason);
+          return new Promise<void>((resolve) => {
+            finish = resolve;
+          });
+        },
+      });
+      refresh.start();
+      await settle();
+      refresh.now('button');
+      refresh.stop();
+      finish?.();
+      await settle();
+      refresh.start();
+      await settle();
+      expect(reads).toEqual(['open', 'open']);
+    });
+  });
+
+  it('stop while stopped does nothing', async () => {
+    const s = setUp();
+    s.refresh.stop();
+    s.refresh.start();
+    await settle();
+    s.refresh.stop();
+    s.refresh.stop();
+    expect(s.refresh.isStarted).toBe(false);
+    expect(s.fake.active()).toEqual([]);
+  });
+
   it('start while started does nothing more', async () => {
     const s = setUp();
     s.refresh.start();
