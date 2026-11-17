@@ -2008,6 +2008,29 @@ function activeNowFilters(f) {
   return termsOf(f.q).length > 0 || f.groups.length > 0 || f.plan !== "";
 }
 var EMPTY_IDEAS_FILTERS = { q: "", states: [] };
+function activeIdeasFilters(f) {
+  return termsOf(f.q).length > 0 || f.states.length > 0;
+}
+function ideaHaystack(i) {
+  const file = i.id.split(/[\\/]/).pop() ?? i.id;
+  return `${file}
+${i.title}`.toLowerCase();
+}
+function ideaMatchesSearch(i, terms) {
+  if (terms.length === 0) return true;
+  const text3 = ideaHaystack(i);
+  return terms.every((p) => text3.includes(p));
+}
+function filterIdeas(ideas, f) {
+  const terms = termsOf(f.q);
+  return ideas.filter((i) => (f.states.length === 0 || f.states.includes(i.status)) && ideaMatchesSearch(i, terms));
+}
+function countIdeasByState(ideas, f) {
+  const terms = termsOf(f.q);
+  const c = {};
+  for (const i of ideas) if (ideaMatchesSearch(i, terms)) c[i.status] = (c[i.status] ?? 0) + 1;
+  return c;
+}
 
 // core/panel/src/layout.ts
 var PER_PAGE = 8;
@@ -2056,7 +2079,22 @@ var NOW_SECTIONS = [
 function nowSectionsByDefault() {
   return NOW_SECTIONS.map((s) => s.group);
 }
+function normalPath(path) {
+  return path.replace(/\\/g, "/").replace(/\/+$/, "");
+}
+function ideaPlan(plans, plan) {
+  const target = normalPath(plan);
+  if (target === "") return void 0;
+  return plans.find((p) => {
+    const id = normalPath(p.id);
+    return id === target || id.endsWith(`/${target}`);
+  })?.id;
+}
+var IDEA_STATES2 = ["open", "refining", "ready", "mapped", "invalid"];
 var IDEAS_KEY = "\0ideas";
+function ideasSectionsByDefault() {
+  return IDEA_STATES2.filter((e) => e !== "mapped");
+}
 
 // core/panel/src/shape.ts
 var GROUPS = [
@@ -2072,7 +2110,7 @@ var GROUPS = [
 ];
 var TIERS = ["junior", "mid", "senior"];
 var BADGES = ["done", "run-open", "owner", "in-progress", "idle"];
-var IDEA_STATES2 = ["open", "refining", "ready", "mapped", "invalid"];
+var IDEA_STATES3 = ["open", "refining", "ready", "mapped", "invalid"];
 function isText(x) {
   return typeof x === "string";
 }
@@ -2102,7 +2140,7 @@ function isPlanView(x) {
 }
 function isIdea(x) {
   if (!isRecord(x)) return false;
-  return isText(x.id) && isText(x.title) && IDEA_STATES2.includes(x.status) && (x.questions === null || isNumber(x.questions)) && (x.plan === void 0 || isText(x.plan));
+  return isText(x.id) && isText(x.title) && IDEA_STATES3.includes(x.status) && (x.questions === null || isNumber(x.questions)) && (x.plan === void 0 || isText(x.plan));
 }
 function isIdeasView(x) {
   if (!isRecord(x)) return false;
@@ -2150,9 +2188,9 @@ var GROUPS2 = ["in-progress", "available", "owner", "blocked", "draft", "done", 
 function isGroup(x) {
   return typeof x === "string" && GROUPS2.includes(x);
 }
-var IDEA_STATES3 = ["open", "refining", "ready", "mapped", "invalid"];
+var IDEA_STATES4 = ["open", "refining", "ready", "mapped", "invalid"];
 function isIdeaState(x) {
-  return typeof x === "string" && IDEA_STATES3.includes(x);
+  return typeof x === "string" && IDEA_STATES4.includes(x);
 }
 function isTab(x) {
   return typeof x === "string" && TABS.includes(x);
@@ -2333,6 +2371,9 @@ function toggleGroup(s, plan, group) {
 function toggleNowSection(s, plan, group) {
   return toggleOpen(s, nowKey(plan), group, nowSectionsByDefault());
 }
+function toggleIdeasSection(s, status) {
+  return toggleOpen(s, IDEAS_KEY, status, ideasSectionsByDefault());
+}
 function toggleChip(s, chip) {
   const f = s.filters;
   if ("status" in chip)
@@ -2362,6 +2403,11 @@ function setField(s, name, value) {
   if (name === "q") return { ...s, filters: { ...f, [s.tab]: { ...f[s.tab], q: value } } };
   if (name === "plan") return { ...s, filters: { ...f, now: { ...f.now, plan: value } } };
   return { ...s, filters: { ...f, plans: { ...f.plans, [name]: value } } };
+}
+function goToIdeaPlan(s, plan) {
+  const id = ideaPlan(s.last?.plans ?? [], plan);
+  const expanded = id === void 0 || s.expanded.includes(id) ? s.expanded : [...s.expanded, id];
+  return { id, state: selectTab({ ...s, expanded }, "plans") };
 }
 
 // core/panel/src/tabs.ts
@@ -2438,10 +2484,181 @@ var TASK_GLYPHS = {
   abandoned: "\u2300",
   invalid: "!"
 };
+var IDEA_GLYPHS = {
+  open: "\u25CB",
+  refining: "\u25D0",
+  ready: "\u25C9",
+  mapped: "\u25CF",
+  invalid: "!"
+};
 var ACTIVE_MARK = "\u25B8";
 var OPEN_MARK = "\u25BE";
 var CLOSED_MARK = "\u25B8";
 var ERROR_GLYPH = "\u26A0";
+
+// hosts/claude-mod/src/pane/idea-detail.ts
+function ideaSlug(id) {
+  return id.replace(/^.*[\\/]/, "").replace(/\.md$/i, "");
+}
+function questionsText(n, x) {
+  if (n === null) return x.t("ideas.questionsUnknown");
+  return n === 1 ? x.t("ideas.oneQuestion") : x.t("ideas.questions", n);
+}
+function isWorked(i) {
+  return i.status === "open" || i.status === "refining" || i.status === "ready";
+}
+function planLink(c, i) {
+  if (i.status !== "mapped" || i.plan === void 0) return void 0;
+  const path = normalPath(i.plan);
+  const text3 = c.x.t("ideas.plan", path.slice(path.lastIndexOf("/") + 1));
+  const plan = i.plan;
+  if (ideaPlan(c.plans, plan) === void 0) return c.el.Text({ key: `plan-name:${i.id}`, dimColor: true, children: text3 });
+  return c.el.Button({
+    key: `idea-plan:${i.id}`,
+    label: text3,
+    onPress: () => c.act((st) => goToIdeaPlan({ ...st, detail: void 0 }, plan).state)
+  });
+}
+var focusBack;
+function takeFocusBack() {
+  const id = focusBack;
+  focusBack = void 0;
+  return id;
+}
+function ideaDetailBody(el, plans, i, x, act) {
+  const { Box, Button, Text } = el;
+  const ctx = { el, x, act, plans };
+  const state = x.t(`ideas.state-${i.status}`);
+  const said = isWorked(i) ? Text({ key: "idea-said", wrap: "wrap", children: questionsText(i.questions, x) }) : planLink(ctx, i);
+  return Box({
+    key: "idea-detail",
+    flexDirection: "column",
+    children: [
+      Button({
+        key: "back",
+        label: x.t("giveup.back"),
+        autoFocus: true,
+        onPress: () => {
+          focusBack = i.id;
+          act((st) => ({ ...st, detail: void 0 }));
+        }
+      }),
+      Text({ key: "idea-head", bold: true, children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} \xB7 ${state}` }),
+      Text({ key: "idea-title", wrap: "wrap", children: i.title }),
+      ...said ? [said] : [],
+      Text({ key: "idea-file", dimColor: true, wrap: "wrap", children: `${x.t("detail.file")}: ${i.id}` })
+    ]
+  });
+}
+
+// hosts/claude-mod/src/pane/ideas.ts
+function ideaRow(c, i, focus) {
+  const { Box, Button, Text } = c.el;
+  const link = planLink(c, i);
+  const line = isWorked(i) ? [Text({ key: `sub:${i.id}`, dimColor: true, wrap: "wrap", children: questionsText(i.questions, c.x) })] : link ? [link] : [];
+  return Box({
+    key: `row:idea:${i.id}`,
+    flexDirection: "column",
+    children: [
+      Button({
+        key: `idea:${i.id}`,
+        label: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} ${i.title}`,
+        ...focus ? { autoFocus: true } : {},
+        onPress: () => c.act((st) => ({ ...st, detail: { idea: i.id } }))
+      }),
+      ...line
+    ]
+  });
+}
+function bar(el, items, f, active, matching, x, act, layout) {
+  const { Box, Button, Input, Text } = el;
+  const counts = countIdeasByState(items, f);
+  const chips = IDEA_STATES2.filter((e) => (counts[e] ?? 0) > 0 || f.states.includes(e)).map((e) => {
+    const on = f.states.includes(e);
+    return Button({
+      key: `chip-${e}`,
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${x.t(`ideas.state-${e}`)} (${counts[e] ?? 0})`,
+      ...on ? { variant: "primary" } : {},
+      onPress: () => act((st) => toggleChip(st, { status: e }))
+    });
+  });
+  const clear = active ? [
+    Box({
+      key: "filter-state",
+      flexDirection: "row",
+      columnGap: 1,
+      children: [
+        Text({ key: "n-of-m", dimColor: true, children: x.t("filter.nOfM", matching, items.length) }),
+        Button({ key: "clear", label: x.t("filter.clearLabel"), onPress: () => act(clearFilters) })
+      ]
+    })
+  ] : [];
+  return Box({
+    key: "filters",
+    flexDirection: "column",
+    children: [
+      Box({
+        key: "search-row",
+        flexDirection: layout === "wide" ? "row" : "column",
+        columnGap: 2,
+        children: [
+          Input({
+            key: "search",
+            placeholder: x.t("filter.searchIdeas"),
+            value: f.q,
+            onInput: (value) => act((st) => setField(st, "q", value)),
+            onSubmit: () => void 0
+          })
+        ]
+      }),
+      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
+      ...clear
+    ]
+  });
+}
+function ideasBody(el, s, layout, x, act) {
+  const { Box, Text } = el;
+  if (s.last === void 0) return Box({ key: "ideas", flexDirection: "column", children: [] });
+  const view = s.last.ideas;
+  const c = { el, x, act, plans: s.last.plans };
+  if (view === void 0 || view.items.length === 0)
+    return Box({
+      key: "ideas",
+      flexDirection: "column",
+      children: [Text({ key: "empty", dimColor: true, children: x.t("ideas.empty", "agent_plans/_ideas/") })]
+    });
+  const open = s.detail !== void 0 && "idea" in s.detail ? s.detail.idea : void 0;
+  const shown = view.items.find((i) => i.id === open);
+  if (shown) return Box({ key: "ideas", flexDirection: "column", children: [ideaDetailBody(el, s.last.plans, shown, x, act)] });
+  const f = s.filters.ideas;
+  const active = activeIdeasFilters(f);
+  const items = active ? filterIdeas(view.items, f) : view.items;
+  const opened = new Set(s.openPhases[IDEAS_KEY] ?? ideasSectionsByDefault());
+  const back = takeFocusBack();
+  const sections = IDEA_STATES2.flatMap((e) => {
+    const ofState = items.filter((i) => i.status === e);
+    if (ofState.length === 0) return [];
+    const isOpen = active || opened.has(e);
+    const head = el.Button({
+      key: `ideas-section:${e}`,
+      label: `${isOpen ? OPEN_MARK : CLOSED_MARK} ${IDEA_GLYPHS[e]} ${x.t(`ideas.section-${e}`)} (${ofState.length})`,
+      onPress: () => act((st) => toggleIdeasSection(st, e))
+    });
+    return [
+      Box({
+        key: `sec:ideas-section:${e}`,
+        flexDirection: "column",
+        children: [head, ...isOpen ? ofState.map((i) => ideaRow(c, i, i.id === back)) : []]
+      })
+    ];
+  });
+  const none = items.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultIdeas") })] : [];
+  return Box({
+    key: "ideas",
+    flexDirection: "column",
+    children: [bar(el, view.items, f, active, items.length, x, act, layout), ...sections, ...none]
+  });
+}
 
 // hosts/claude-mod/src/pane/now.ts
 var NOW_GROUPS = ["in-progress", "available", "owner", "blocked"];
@@ -2575,7 +2792,7 @@ function nowBody(el, s, layout, x, act) {
       ]
     })
   ] : [];
-  const bar2 = Box({
+  const bar3 = Box({
     key: "filters",
     flexDirection: "column",
     children: [
@@ -2589,7 +2806,7 @@ function nowBody(el, s, layout, x, act) {
     return Box({
       key: "now",
       flexDirection: "column",
-      children: [bar2, Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultNow") })]
+      children: [bar3, Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultNow") })]
     });
   let notice = [];
   if (!active && view.empty !== null)
@@ -2597,7 +2814,7 @@ function nowBody(el, s, layout, x, act) {
   return Box({
     key: "now",
     flexDirection: "column",
-    children: [bar2, ...notice, ...view.plans.map((r) => card(el, r, s, x, act))]
+    children: [bar3, ...notice, ...view.plans.map((r) => card(el, r, s, x, act))]
   });
 }
 
@@ -2798,7 +3015,7 @@ function advancedPart(c, all, f) {
     children: [fieldSelect(c, "track", tracks, f.track), fieldSelect(c, "tier", tiers, f.tier), viewButton("phase"), viewButton("status")]
   });
 }
-function bar(c, plans, layout) {
+function bar2(c, plans, layout) {
   const { Box, Button, Input, Text } = c.el;
   const f = c.s.filters.plans;
   const all = plans.flatMap((p) => p.tasks);
@@ -2873,7 +3090,7 @@ function plansBody(el, s, layout, x, act) {
   return Box({
     key: "plans",
     flexDirection: "column",
-    children: [bar(c, plans, layout), ...visible.map((p) => card2(c, p)), ...noResult]
+    children: [bar2(c, plans, layout), ...visible.map((p) => card2(c, p)), ...noResult]
   });
 }
 
@@ -2888,6 +3105,7 @@ function body(el, s, label, layout, x, actions) {
   let rows = [];
   if (s.tab === "plans") rows = [plansBody(el, s, layout, x, actions.act)];
   if (s.tab === "now") rows = [nowBody(el, s, layout, x, actions.act)];
+  if (s.tab === "ideas") rows = [ideasBody(el, s, layout, x, actions.act)];
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...rows] });
 }
 function shell(el, s, layout, x, actions) {

@@ -8,7 +8,7 @@ import { DEBOUNCE_MS, POLL_MS } from './refresh';
 import { PANE_ID, registerPane } from './register';
 import { actionProblems, clockProblems, colorless, colorOnlyProblems, themeProblems } from './testing/a11y';
 import { settle } from './testing/clock';
-import { fakeDollar, fakeNext, fakeOn, PLAN, smallPlan } from './testing/dollar';
+import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, smallPlan } from './testing/dollar';
 import { memoryFs } from './testing/fs';
 import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from './testing/ui';
 
@@ -195,6 +195,70 @@ describe('the Plans tab', () => {
     expect(textOf(all.filtered as UiNode)).toContain('Clear filters');
     for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
   });
+
+  it('each state reads apart without color', async () => {
+    expect(colorOnlyProblems(await states('wide'))).toEqual([]);
+  });
+});
+
+/** One idea of each state, the mapped one pointing at the plan that exists. */
+function someIdeas(): Record<string, string> {
+  const dir = `${ROOT}/agent_plans/_ideas`;
+  return {
+    ...twoPlans(),
+    [`${dir}/a-open.md`]: 'Status: open\nOpen questions: 2\n\n# Open one\n',
+    [`${dir}/b-refining.md`]: 'Status: refining\nOpen questions: 1\n\n# Refining one\n',
+    [`${dir}/c-ready.md`]: 'Status: ready\nOpen questions: 0\n\n# Ready one\n',
+    [`${dir}/d-mapped.md`]: 'Status: mapped\nPlan: agent_plans/recipes\n\n# Mapped one\n',
+    [`${dir}/e-invalid.md`]: 'Status: nonsense\n\n# Invalid one\n',
+  };
+}
+
+describe('the Ideas tab', () => {
+  const ideasTab = async (width: 'narrow' | 'wide') => {
+    const pane = await mounted(someIdeas());
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await pane.hookOf('ui.render')(
+          pane.$,
+          { surface: 'terminal', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    press(await drawAt(), 'tab-ideas');
+    return { pane, drawAt };
+  };
+
+  /** The list, a chip on, a section closed, nothing found and the detail of an idea. */
+  const states = async (width: 'narrow' | 'wide') => {
+    const { drawAt } = await ideasTab(width);
+    const out: Record<string, UiNode> = { list: await drawAt() };
+    press(out.list as UiNode, 'chip-ready');
+    out['chip on'] = await drawAt();
+    press(out['chip on'], 'clear');
+    const plain = await drawAt();
+    press(plain, 'ideas-section:open');
+    out['section closed'] = await drawAt();
+    (byKey(out['section closed'], 'search')?.props.onInput as (v: string) => void)('zzz');
+    out['nothing found'] = await drawAt();
+    press(out['nothing found'], 'clear');
+    const again = await drawAt();
+    press(again, byType(again, 'Button').find((b) => String(b.props.key).startsWith('idea:'))?.props.key as string);
+    out.detail = await drawAt();
+    return out;
+  };
+
+  it.each(['narrow', 'wide'] as const)(
+    '%s, in every state and in the detail: actions are keyed Buttons, colors are theme keys',
+    async (width) => {
+      const all = await states(width);
+      expect(textOf(all.list as UiNode)).toContain('Open one');
+      expect(textOf(all['chip on'] as UiNode)).toContain('Clear filters');
+      expect(textOf(all.detail as UiNode)).toContain('Go back');
+      for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
+    },
+  );
 
   it('each state reads apart without color', async () => {
     expect(colorOnlyProblems(await states('wide'))).toEqual([]);

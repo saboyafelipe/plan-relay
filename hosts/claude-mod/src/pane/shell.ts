@@ -5,6 +5,7 @@ import type { Strings } from '@plan-relay/i18n';
 import { TABS, tabCounters, tabLabels, type PanelState, type Tab } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
 import { ACTIVE_MARK } from './glyphs';
+import { ideasBody } from './ideas';
 import { nowBody } from './now';
 import { plansBody } from './plans';
 import type { Layout } from './width';
@@ -31,6 +32,7 @@ function body(el: Elements, s: PanelState, label: string, layout: Layout, x: Str
   let rows: RenderElement[] = [];
   if (s.tab === 'plans') rows = [plansBody(el, s, layout, x, actions.act)];
   if (s.tab === 'now') rows = [nowBody(el, s, layout, x, actions.act)];
+  if (s.tab === 'ideas') rows = [ideasBody(el, s, layout, x, actions.act)];
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...rows] });
 }
 
