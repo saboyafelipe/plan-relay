@@ -4,6 +4,7 @@
 import type { Strings } from '@plan-relay/i18n';
 import type { Copy } from './actions/copy';
 import type { RunCommand } from './actions/prompt';
+import type { RunProcess } from './actions/write';
 import { fingerprint } from './data/fingerprint';
 import { modFiles, type ModFs } from './data/files';
 import { readPlans, statusMessage } from './data/load';
@@ -79,6 +80,7 @@ interface PaneHostApi {
   save: (value: unknown) => Promise<void>;
   log: (text: string) => void;
   run: RunCommand;
+  exec: RunProcess;
   copy: Copy;
 }
 
@@ -109,6 +111,7 @@ function hostApi($: Dollar): PaneHostApi {
       $.ui.log(text, { to: 'debug' });
     },
     run: (input) => $.command.run(input),
+    exec: (argv, init) => $.process.run(argv, init),
     copy: (args) => $.ui.copy(args),
   };
 }
@@ -215,8 +218,16 @@ export function registerPane(on: On, strings: Strings): void {
       selectTab: (tab) => host.panes.selectTab(id, tab),
       refresh: () => host.refreshNow(),
       act: (transition) => host.panes.change(id, transition),
-      // The press handlers take this render's closures of `$.command.run` and `$.ui.copy`, never `$`.
-      agent: { run: api.run, copy: api.copy, redraw: api.invalidate },
+      // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
+      agent: {
+        run: api.run,
+        copy: api.copy,
+        redraw: api.invalidate,
+        exec: api.exec,
+        root: api.root,
+        fs: api.fs,
+        reload: () => host.refreshNow(),
+      },
     });
   });
 

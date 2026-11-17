@@ -178,6 +178,19 @@ export interface UiCopyArgs {
 /** `$.ui.copy`'s answer: whether the text reached a clipboard, else why not. */
 export type UiCopyResult = { isCopied: true } | { isCopied: false; reason: string };
 
+/** `$.process.run`'s options: the working directory (the session's when left out) and the timeout (30 s when left out). */
+export interface ProcessRunInit {
+  cwd?: string;
+  timeoutMs?: number;
+}
+
+/** What `$.process.run` resolves with once the child exited, whatever its exit code. */
+export interface ProcessRunResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
 export interface CommandSpec {
   name: string;
   description: string;
@@ -200,6 +213,13 @@ export interface Dollar {
      * way in for a plugin's command, since `$.prompt.submit` refuses a text that starts with a slash.
      */
     run: (input: CommandRunArgs) => Promise<CommandRunResult>;
+  };
+  process: {
+    /**
+     * Runs a command by its argument vector, no shell, and resolves once it exits, any exit code; rejects only when it
+     * cannot start or outlives the timeout.
+     */
+    run: (argv: readonly string[], init?: ProcessRunInit) => Promise<ProcessRunResult>;
   };
   fs: {
     exists: (path: string) => Promise<boolean>;

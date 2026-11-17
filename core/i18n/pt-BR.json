@@ -612,5 +612,6 @@
   "log.windowGate": "janela de 5 h: {0} → {1}",
   "mod.command": "Abre o painel do Plan Relay",
   "mod.commandFailed": "O comando {0} não pôde ser executado: {1}",
-  "mod.notCopied": "O comando não foi copiado: {0}"
+  "mod.notCopied": "O comando não foi copiado: {0}",
+  "mod.scriptNotRun": "O script do plano não rodou ({0}), e nada mudou. Você pode pedir a ação ao agente."
 }

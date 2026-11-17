@@ -3,19 +3,29 @@
 // idea's detail (Refine, Create tasks) and the top of the Ideas tab (New idea). Never inside a row's or a header's Button,
 // and never only on hover. Run plan with an open run and Create tasks with open questions confirm inline first.
 import type { Strings } from '@plan-relay/i18n';
-import type { AgentAction, IdeaView, PlanView, TaskView } from '@plan-relay/panel/model';
+import { GIVE_UP_GROUPS, type AgentAction, type IdeaView, type PlanView, type TaskView } from '@plan-relay/panel/model';
 import { copyAction, type Copy } from '../actions/copy';
 import { runAction, type RunCommand } from '../actions/prompt';
+import type { RunProcess } from '../actions/write';
+import type { ModFs } from '../data/files';
 import type { Elements, RenderElement, Surface } from '../mod-api';
 import { askConfirmation, focusReturn } from './confirm';
 import { ideaSlug, isWorked } from './idea-detail';
 import { notifier } from './notice';
+import { askGiveUp, askReopen } from './write-confirm';
 
-/** What the action buttons call: the host's closures of `$.command.run` and `$.ui.copy`, and a redraw. */
+/**
+ * What the action buttons call: the host's closures of `$.command.run` and `$.ui.copy`, and a redraw; for Give up and
+ * Reopen, the closure of `$.process.run`, the session's root, the files to read the plan again, and a read at once.
+ */
 export interface Agent {
   run: RunCommand;
   copy: Copy;
   redraw: () => void;
+  exec: RunProcess;
+  root: () => Promise<string>;
+  fs: ModFs;
+  reload: () => void;
 }
 
 /** What every action button needs. */
@@ -51,15 +61,26 @@ function row(c: ActionCtx, key: string, buttons: RenderElement[]): RenderElement
   return [c.el.Box({ key, flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: buttons })];
 }
 
-/** The footer of a task's detail: Run or Resume and Copy command, for a task that can run. */
+/**
+ * The footer of a task's detail: Run or Resume and Copy command for a task that can run, Give up where the VS Code panel
+ * has it, and Reopen on the root of the owner's give-up. Give up and Reopen confirm inline first.
+ */
 export function taskActions(c: ActionCtx, p: PlanView, t: TaskView): RenderElement[] {
-  if (!EXECUTABLE.has(t.group)) return [];
-  const action: AgentAction = { plan: p.name, id: t.id };
-  const run = c.x.t(t.group === 'in-progress' ? 'panel.resume' : 'panel.run');
-  return row(c, 'task-actions', [
-    button(c, `run:${t.id}`, run, () => send(c, action), true),
-    button(c, `copy:${t.id}`, c.x.t('detail.copyCommand'), (surface) => copyTo(c, action, surface)),
-  ]);
+  const buttons: RenderElement[] = [];
+  if (EXECUTABLE.has(t.group)) {
+    const action: AgentAction = { plan: p.name, id: t.id };
+    const run = c.x.t(t.group === 'in-progress' ? 'panel.resume' : 'panel.run');
+    buttons.push(
+      button(c, `run:${t.id}`, run, () => send(c, action), true),
+      button(c, `copy:${t.id}`, c.x.t('detail.copyCommand'), (surface) => copyTo(c, action, surface)),
+    );
+  }
+  const giveUpKey = `giveup:${t.id}`;
+  if (GIVE_UP_GROUPS.has(t.group)) buttons.push(button(c, giveUpKey, c.x.t('panel.giveUp'), () => void askGiveUp(c, p, t, giveUpKey)));
+  const reopenKey = `reopen:${t.id}`;
+  if (t.group === 'abandoned' && t.ownerGiveUp)
+    buttons.push(button(c, reopenKey, c.x.t('panel.reopen'), () => void askReopen(c, p, t, reopenKey)));
+  return buttons.length === 0 ? [] : row(c, 'task-actions', buttons);
 }
 
 /** The row under an open card's header: Run plan (confirmed inline with a run open) and Copy run command. */

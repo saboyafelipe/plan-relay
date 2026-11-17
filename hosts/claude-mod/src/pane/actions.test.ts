@@ -4,6 +4,7 @@ import { stringsFor } from '@plan-relay/i18n';
 import { ideasView, planView, type PlanView, type StatusMessage, type TaskGroup } from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
 import type { CommandRunArgs, UiCopyArgs, UiCopyResult } from '../mod-api';
+import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
 import { byKey, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
@@ -46,6 +47,7 @@ function setUp({ runOpen = false, runFails }: { runOpen?: boolean; runFails?: Er
     refresh: () => undefined,
     act: (transition) => panes.change('p', transition),
     agent: {
+      ...fakeAgent(),
       run: async (input) => {
         prompts.push(input);
         if (runFails) throw runFails;
@@ -81,7 +83,7 @@ describe('the task detail', () => {
     pane.openTask(id);
     const tree = pane.draw();
     const footer = byKey(tree, 'task-actions') as UiNode;
-    expect(textOf(footer)).toBe('RunCopy command');
+    expect(textOf(footer)).toBe('RunCopy commandGive up');
     const detail = byKey(tree, 'task-detail') as UiNode;
     expect(detail.children.at(-1)).toBe(footer);
     press(tree, `run:${id}`);

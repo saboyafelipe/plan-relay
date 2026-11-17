@@ -425,6 +425,63 @@ describe('the action buttons and the inline confirmation', () => {
   });
 });
 
+describe('the confirmations of Give up and Reopen', () => {
+  const files = () => ({
+    ...smallPlan(),
+    [`${PLAN}/phase-0-base/F0-02-soup.md`]: 'Status: draft\nType: code\nBlocked by: F0-01\n\n# F0-02 - Soup\n',
+    [`${PLAN}/phase-1-end/F1-01-cake.md`]: 'Status: abandoned\nType: code\nBlocked by: F0-01\nGiven up by: owner\n\n# F1-01 - Cake\n',
+  });
+
+  /** The give-up block as it opens, with a refused reason, and with the script's refusal; the reopen block. */
+  const states = async () => {
+    const { on, hookOf } = fakeOn();
+    registerPane(on, stringsFor('en'));
+    const fake = fakeDollar({ fs: memoryFs(files()), processed: { exitCode: 1, stdout: '', stderr: 'Another session holds the lock.' } });
+    const draw = async () =>
+      nodeOf(
+        await hookOf('ui.render')(fake.$, { surface: 'terminal', component: 'Pane', requestId: PANE_ID, props: {} }, fakeNext({}).next),
+      );
+    await draw();
+    await settle();
+    const out: Record<string, UiNode> = {};
+    const giveUp = `giveup:${PLAN}:F0-01`;
+    press(await draw(), `card:${PLAN}`);
+    press(await draw(), `task:${PLAN}:F0-01`);
+    press(await draw(), 'giveup:F0-01');
+    await settle();
+    out['give up'] = await draw();
+    press(out['give up'], `confirm-ok:${giveUp}`);
+    out['give up, reason refused'] = await draw();
+    (byType(out['give up, reason refused'], 'Input')[0]?.props.onInput as (v: string) => void)('not needed');
+    press(await draw(), `confirm-ok:${giveUp}`);
+    await settle();
+    out['give up, script refused'] = await draw();
+    press(out['give up, script refused'], `confirm-back:${giveUp}`);
+    press(await draw(), 'unblock:F1-01');
+    press(await draw(), 'reopen:F1-01');
+    await settle();
+    out.reopen = await draw();
+    // Leave it, and draw once: the next pane must start with no confirmation and no focus to hand back.
+    press(out.reopen, `confirm-back:reopen:${PLAN}:F1-01`);
+    await draw();
+    return out;
+  };
+
+  it('are keyed Buttons with the reason an Input, colors are theme keys, «Go back» focused', async () => {
+    const all = await states();
+    expect(textOf(all['give up'] as UiNode)).toContain('Giving up F0-01 abandons 2 tasks');
+    expect(textOf(all['give up, reason refused'] as UiNode)).toContain('The reason is not valid.');
+    expect(textOf(all['give up, script refused'] as UiNode)).toContain('Another session holds the lock.');
+    expect(textOf(all.reopen as UiNode)).toContain('Reopen F1-01?');
+    expect(byKey(all['give up'] as UiNode, `confirm-back:giveup:${PLAN}:F0-01`)?.props.autoFocus).toBe(true);
+    for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
+  });
+
+  it('each reads apart without color', async () => {
+    expect(colorOnlyProblems(await states())).toEqual([]);
+  });
+});
+
 describe('the checks themselves', () => {
   const { Box, Text, Button } = fakeElements();
   const onPress = () => undefined;

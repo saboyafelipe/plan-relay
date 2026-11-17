@@ -5,7 +5,7 @@ import { COMMAND, PANE_ID, registerPane } from './register';
 import { settle as flush } from './testing/clock';
 import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, smallPlan, type FakeOptions } from './testing/dollar';
 import { memoryFs } from './testing/fs';
-import { byKey, nodeOf, press, textOf } from './testing/ui';
+import { byKey, byType, nodeOf, press, textOf } from './testing/ui';
 
 /** Lets the opens that the hooks start without waiting settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -203,6 +203,32 @@ describe('ui.render', () => {
     // The copy's notice draws the pane again through $.ui.invalidate.
     expect(s.redraws.count).toBe(before + 1);
     expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe('The command was copied.');
+  });
+
+  it("Give up reaches $.process.run through the render's closure, at the session's root, and reads again on exit 0", async () => {
+    const s = setUp();
+    const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
+    await draw();
+    await flush();
+    press(await draw(), `card:${PLAN}`);
+    press(await draw(), `task:${PLAN}:F0-01`);
+    press(await draw(), 'giveup:F0-01');
+    await flush();
+    const field = byType(await draw(), 'Input')[0];
+    (field?.props.onInput as (v: string) => void)('not needed');
+    const reads = s.fs.calls.read;
+    press(await draw(), `confirm-ok:giveup:${PLAN}:F0-01`);
+    await flush();
+    expect(s.processes).toEqual([
+      {
+        argv: ['sh', `${PLAN}/task.sh`, 'giveup', 'F0-01', '--reason', 'not needed', '--yes'],
+        init: { cwd: ROOT, timeoutMs: 20_000 },
+      },
+    ]);
+    await s.clock.advance(DEBOUNCE_MS);
+    await flush();
+    expect(s.fs.calls.read).toBeGreaterThan(reads + 1);
+    expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe('F0-01 abandoned');
   });
 
   it('a command the session refuses shows its notice in the pane', async () => {

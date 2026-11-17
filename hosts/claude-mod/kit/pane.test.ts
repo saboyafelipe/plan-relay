@@ -37,7 +37,8 @@ function missing(path: string): Error {
 }
 
 // A stub of the host API answers with `{ value }`; a bare value makes the engine skip the stub.
-function stubHost(on: Parameters<Parameters<typeof test>[1]>[1]): void {
+// `processes` keeps the argv of each `$.process.run`; the script it would run is not there, so every run exits 0.
+function stubHost(on: Parameters<Parameters<typeof test>[1]>[1], processes: unknown[] = []): void {
   mock.clock(on);
   mock.store(on);
   on('session.root', async () => ({ value: ROOT }));
@@ -51,7 +52,10 @@ function stubHost(on: Parameters<Parameters<typeof test>[1]>[1]): void {
     if (!(e.path in DIRS)) throw missing(e.path);
     return { value: entries(e.path) };
   });
-  on('process.run', async () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }));
+  on('process.run', async (_$, e: { argv?: unknown }) => {
+    processes.push(e.argv);
+    return { value: { exitCode: 0, stdout: '', stderr: '' } };
+  });
   on('ui.log', async () => ({ value: undefined }));
 }
 
@@ -106,4 +110,28 @@ test('the Now tab draws its search Input, plan Select and group chips on every s
     expect(await ui.find({ type: 'Button', text: /free/ })).toBeDefined();
     await ui.unmount();
   }
+});
+
+test('Give up in a task detail confirms inline with the reason, then runs the plan script on every surface', async ($, on) => {
+  const processes: unknown[] = [];
+  stubHost(on, processes);
+  const confirm = `confirm-ok:giveup:${PLAN}:F0-01`;
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.press({ key: `task:${PLAN}:F0-01` });
+    await ui.press({ key: 'giveup:F0-01' });
+    expect(await ui.find({ type: 'Button', text: /Abandon the task/ })).toBeDefined();
+    await ui.input({ key: 'giveup-reason:F0-01', text: 'not needed', kind: 'change' });
+    await ui.press({ key: confirm });
+    // The press does not wait for the script; let the plan's read and the run settle.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await ui.find({ type: 'Text', text: /F0-01 abandoned/ })).toBeDefined();
+    await ui.press({ key: 'back:F0-01' });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
+  // The argv's shape is checked in vitest; here, one run per surface.
+  expect(processes.length).toBe(SURFACES.length);
 });

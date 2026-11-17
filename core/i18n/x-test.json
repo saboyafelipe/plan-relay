@@ -612,5 +612,6 @@
   "log.windowGate": "x-test:log.windowGate {0} {1}",
   "mod.command": "x-test:mod.command",
   "mod.commandFailed": "x-test:mod.commandFailed {0} {1}",
-  "mod.notCopied": "x-test:mod.notCopied {0}"
+  "mod.notCopied": "x-test:mod.notCopied {0}",
+  "mod.scriptNotRun": "x-test:mod.scriptNotRun {0}"
 }

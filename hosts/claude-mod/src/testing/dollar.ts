@@ -6,6 +6,8 @@ import type {
   CommandRunResult,
   Dollar,
   PaneOpenArgs,
+  ProcessRunInit,
+  ProcessRunResult,
   Registration,
   UiCopyArgs,
   UiCopyResult,
@@ -74,6 +76,8 @@ export interface FakeOptions {
   runFails?: Error;
   /** What `$.ui.copy` answers. Copied, by default. */
   copied?: UiCopyResult;
+  /** What `$.process.run` answers, or throws. Exit 0, by default. */
+  processed?: ProcessRunResult | Error;
 }
 
 export function fakeDollar({
@@ -84,7 +88,9 @@ export function fakeDollar({
   store = {},
   runFails,
   copied = { isCopied: true },
+  processed = { exitCode: 0, stdout: '', stderr: '' },
 }: FakeOptions = {}) {
+  const processes: { argv: readonly string[]; init: ProcessRunInit | undefined }[] = [];
   const runs: CommandRunArgs[] = [];
   const copies: UiCopyArgs[] = [];
   const opened: PaneOpenArgs[] = [];
@@ -129,6 +135,13 @@ export function fakeDollar({
         return {};
       },
     },
+    process: {
+      run: async (argv, init) => {
+        processes.push({ argv, init });
+        if (processed instanceof Error) throw processed;
+        return processed;
+      },
+    },
     fs: {
       exists: async (path) => {
         existsAsked.push(path);
@@ -139,7 +152,7 @@ export function fakeDollar({
       list: (path) => fs.list(path),
     },
   };
-  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store, runs, copies };
+  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store, runs, copies, processes };
 }
 
 /** The `next` of the chain: echoes what core would, and counts the calls. */

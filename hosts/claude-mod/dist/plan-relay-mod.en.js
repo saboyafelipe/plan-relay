@@ -613,7 +613,8 @@ var pt_BR_default = {
   "log.windowGate": "janela de 5 h: {0} \u2192 {1}",
   "mod.command": "Abre o painel do Plan Relay",
   "mod.commandFailed": "O comando {0} n\xE3o p\xF4de ser executado: {1}",
-  "mod.notCopied": "O comando n\xE3o foi copiado: {0}"
+  "mod.notCopied": "O comando n\xE3o foi copiado: {0}",
+  "mod.scriptNotRun": "O script do plano n\xE3o rodou ({0}), e nada mudou. Voc\xEA pode pedir a a\xE7\xE3o ao agente."
 };
 
 // core/i18n/en.json
@@ -1231,7 +1232,8 @@ var en_default = {
   "log.windowGate": "5-hour window: {0} \u2192 {1}",
   "mod.command": "Opens the Plan Relay panel",
   "mod.commandFailed": "The command {0} could not be run: {1}",
-  "mod.notCopied": "The command was not copied: {0}"
+  "mod.notCopied": "The command was not copied: {0}",
+  "mod.scriptNotRun": "The plan script did not run ({0}), and nothing changed. You can ask the agent to do it."
 };
 
 // core/i18n/src/index.ts
@@ -1987,6 +1989,111 @@ async function readStatus(files, folder, filter2) {
   };
 }
 
+// core/reader/src/give-up.ts
+var OUT = /* @__PURE__ */ new Set(["cancelled", "abandoned"]);
+function isAlive(status) {
+  return !OUT.has(status);
+}
+function phaseOf(t) {
+  const slash = t.file.indexOf("/");
+  return slash < 0 ? "" : t.file.slice(0, slash);
+}
+function ambiguous(tasks, id) {
+  const files = tasks.filter((t) => t.id === id).map((t) => t.file);
+  return files.length > 1 ? { key: "task.ambiguousId", args: [id, files.join(", ")] } : void 0;
+}
+function dependents(tasks, id) {
+  return tasks.filter((t) => t.blocked_by.includes(id));
+}
+var WHITESPACE = /[ \t\n\r]+/g;
+function normalizeReason(text3) {
+  return text3.replace(WHITESPACE, " ").replace(/^ /, "").replace(/ $/, "");
+}
+function isValidReason(text3) {
+  const m = normalizeReason(text3);
+  return m !== "" && m.split(" ").some((word) => new Set(Array.from(word)).size > 1);
+}
+function abandonedPhases(tasks, status) {
+  const alive = /* @__PURE__ */ new Set();
+  const withAbandoned = /* @__PURE__ */ new Set();
+  for (const t of tasks) {
+    const s = status(t);
+    if (isAlive(s)) alive.add(phaseOf(t));
+    else if (s === "abandoned") withAbandoned.add(phaseOf(t));
+  }
+  return new Set([...withAbandoned].filter((f) => !alive.has(f)));
+}
+function giveUpClosure(tasks, id) {
+  const root = tasks.find((t) => t.id === id);
+  if (!root) return { refusal: { key: "task.notFound", args: [id] } };
+  const twin = ambiguous(tasks, id);
+  if (twin) return { refusal: twin };
+  if (root.status !== "ready" && root.status !== "draft")
+    return { refusal: { key: "task.giveupOnlyReadyOrDraft", args: [id, root.status] } };
+  const parent = /* @__PURE__ */ new Map([[root.id, null]]);
+  const children = /* @__PURE__ */ new Map();
+  const queue = [root];
+  for (const current2 of queue) {
+    const its = [];
+    for (const d of dependents(tasks, current2.id)) {
+      if (parent.has(d.id) || !isAlive(d.status)) continue;
+      parent.set(d.id, current2.id);
+      its.push(d);
+      queue.push(d);
+    }
+    children.set(current2.id, its);
+  }
+  const inOrder = [];
+  const visit = (t, depth) => {
+    inOrder.push({ t, depth });
+    for (const f of children.get(t.id) ?? []) visit(f, depth + 1);
+  };
+  visit(root, 0);
+  for (const { t } of inOrder.slice(1)) {
+    const fallingTwin = ambiguous(tasks, t.id);
+    if (fallingTwin) return { refusal: fallingTwin };
+  }
+  const blocking = inOrder.filter(({ t }) => t !== root && t.status !== "ready" && t.status !== "draft");
+  if (blocking.length > 0) {
+    return { refusal: { key: "task.giveupStuck", args: [id, blocking.map(({ t }) => `${t.id} (${t.status})`).join(", ")] } };
+  }
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const falls = inOrder.map(({ t, depth }) => ({
+    id: t.id,
+    title: t.title,
+    status: t.status,
+    phase: phaseOf(t),
+    parent: parent.get(t.id) ?? null,
+    depth,
+    also_depends_on: t === root ? [] : t.blocked_by.filter((b) => {
+      const other = byId.get(b);
+      return other !== void 0 && !parent.has(b) && other.status !== "done" && isAlive(other.status);
+    })
+  }));
+  const before = abandonedPhases(tasks, (t) => t.status);
+  const after = abandonedPhases(tasks, (t) => parent.has(t.id) ? "abandoned" : t.status);
+  const phases = [];
+  for (const t of tasks) {
+    const f = phaseOf(t);
+    if (after.has(f) && !before.has(f) && !phases.includes(f)) phases.push(f);
+  }
+  return { root: root.id, falls, abandoned_phases: phases };
+}
+function reopenClosure(tasks, id) {
+  const root = tasks.find((t) => t.id === id);
+  if (!root) return { refusal: { key: "task.notFound", args: [id] } };
+  const twin = ambiguous(tasks, id);
+  if (twin) return { refusal: twin };
+  if (root.status !== "abandoned") return { refusal: { key: "task.reopenOnlyAbandoned", args: [id, root.status] } };
+  if (root.given_up_with) return { refusal: { key: "task.reopenAtRoot", args: [id, root.given_up_with] } };
+  const fellWith = tasks.filter((t) => t !== root && t.status === "abandoned" && t.given_up_with === id);
+  for (const t of fellWith) {
+    const backTwin = ambiguous(tasks, t.id);
+    if (backTwin) return { refusal: backTwin };
+  }
+  return [root, ...fellWith];
+}
+
 // core/panel/src/util.ts
 function recordOf(x) {
   return isRecord(x) ? x : {};
@@ -2061,6 +2168,7 @@ function phaseDone(f) {
 function pageKey(plan, dir) {
   return `${plan}\0${dir}`;
 }
+var GIVE_UP_GROUPS = /* @__PURE__ */ new Set(["available", "owner", "blocked", "draft"]);
 function openPhasesByDefault(p) {
   const alive = p.phases.filter((f) => !f.abandoned);
   if (alive.length > 0 && alive.every(phaseDone)) return [DONE_BLOCK];
@@ -2446,6 +2554,12 @@ function tabLabels(x) {
   return { now: x.t("view.now"), plans: x.t("view.plans"), ideas: x.t("ideas.title") };
 }
 
+// core/panel/src/confirmation-model.ts
+function confirmationTitle(preview, x = stringsFor()) {
+  const n = preview.falls.length;
+  return n === 1 ? x.t("giveup.titleOnly", preview.root) : x.t("giveup.title", preview.root, n);
+}
+
 // core/panel/src/prompts.ts
 function pluginForLanguage(language) {
   return /^pt(-|$)/i.test(language) ? "plan-relay-pt-br" : "plan-relay";
@@ -2521,6 +2635,9 @@ function askConfirmation(c, redraw) {
 function dropConfirmation() {
   pending = void 0;
 }
+function isAsked(key) {
+  return pending?.key === key;
+}
 function focusReturn() {
   return returnTo;
 }
@@ -2532,16 +2649,21 @@ function end(c, redraw) {
   returnTo = c.origin;
   redraw();
 }
+function closeConfirmation(key, redraw) {
+  if (pending?.key === key) end(pending, redraw);
+}
 function confirmBody(el, x, redraw) {
   const c = pending;
   if (c === void 0) return void 0;
   const { Box, Button, Text } = el;
+  const ready = c.ready?.() ?? true;
   return Box({
     key: `confirm:${c.key}`,
     flexDirection: "column",
     children: [
       Text({ key: "confirm-text", bold: true, wrap: "wrap", children: c.text }),
       Text({ key: "confirm-detail", wrap: "wrap", children: c.detail }),
+      ...c.rows?.(el) ?? [],
       Box({
         key: "confirm-buttons",
         flexDirection: "row",
@@ -2553,8 +2675,9 @@ function confirmBody(el, x, redraw) {
             key: `confirm-ok:${c.key}`,
             label: c.confirm,
             variant: "primary",
+            ...ready ? {} : { dimColor: true },
             onPress: () => {
-              end(c, redraw);
+              if (!c.keepOpen) end(c, redraw);
               c.onConfirm();
             }
           })
@@ -2685,6 +2808,196 @@ function noticeRows(el) {
   return current === void 0 ? [] : [el.Text({ key: "notice", wrap: "wrap", children: current })];
 }
 
+// hosts/claude-mod/src/actions/write.ts
+var WRITE_TIMEOUT_MS = 2e4;
+function checkPlanName(name) {
+  if (name === "" || /[/\\]/.test(name) || name.startsWith(".") || name.startsWith("_")) {
+    throw new Error(`not a plan name: ${JSON.stringify(name)}`);
+  }
+}
+function argsOf(w) {
+  switch (w.verb) {
+    case "giveup":
+      return ["giveup", w.id, "--reason", w.reason, "--yes"];
+    case "reopen":
+      return ["reopen", w.id];
+  }
+}
+function writeArgv(root, plan, w) {
+  checkPlanName(plan);
+  return ["sh", `${root.replace(/\/+$/, "")}/agent_plans/${plan}/task.sh`, ...argsOf(w)];
+}
+async function runWrite(exec, root, plan, w) {
+  try {
+    const r = await exec(writeArgv(root, plan, w), { cwd: root, timeoutMs: WRITE_TIMEOUT_MS });
+    if (r.exitCode === 0) return { kind: "done", stdout: r.stdout };
+    return { kind: "refused", text: r.stderr.trim() || `exit ${r.exitCode}` };
+  } catch (error) {
+    return { kind: "not-run", error: errorText2(error) };
+  }
+}
+
+// hosts/claude-mod/src/pane/write-confirm.ts
+function refusalText(r, folder, x) {
+  return r.key === "task.notFound" ? x.t(r.key, ...r.args, folder) : x.t(r.key, ...r.args);
+}
+async function readPlan2(c, p) {
+  try {
+    const r = await readStatus(modFiles(c.agent.fs), p.id);
+    return "error" in r ? c.x.t("edit.failed", errorText(r.error, c.x)) : r;
+  } catch (error) {
+    return c.x.t("edit.failed", errorText2(error));
+  }
+}
+function confirmWrite(c, p, origin, verb) {
+  const { x, agent } = c;
+  const open = { key: verb.key, reason: "", error: void 0, running: false };
+  const notify = notifier(agent.redraw);
+  const valid = () => !verb.needsReason || isValidReason(open.reason);
+  const stop = (text3) => {
+    open.running = false;
+    if (isAsked(open.key)) {
+      open.error = text3;
+      agent.redraw();
+    } else notify(text3);
+  };
+  const run = async () => {
+    const fresh = await readPlan2(c, p);
+    if (typeof fresh === "string") return stop(fresh);
+    const changed = verb.changed(fresh);
+    if (changed !== void 0) return stop(x.t("giveup.changed", changed));
+    const end2 = await runWrite(agent.exec, await agent.root(), p.name, verb.write(open));
+    if (end2.kind === "refused") return stop(end2.text);
+    if (end2.kind === "not-run") return stop(x.t("mod.scriptNotRun", end2.error));
+    open.running = false;
+    closeConfirmation(open.key, agent.redraw);
+    notify(verb.done);
+    agent.reload();
+  };
+  askConfirmation(
+    {
+      key: verb.key,
+      text: verb.text,
+      detail: verb.detail,
+      confirm: verb.confirm,
+      origin,
+      keepOpen: true,
+      ready: () => valid() && !open.running,
+      rows: (el) => [
+        ...verb.rows(el, open),
+        ...open.error === void 0 ? [] : [el.Text({ key: "confirm-error", wrap: "wrap", children: open.error })]
+      ],
+      onConfirm: () => {
+        if (open.running) return;
+        if (!valid()) {
+          open.error = x.t("task.invalidReason");
+          agent.redraw();
+          return;
+        }
+        open.running = true;
+        open.error = void 0;
+        agent.redraw();
+        void run();
+      }
+    },
+    agent.redraw
+  );
+}
+function fallRow(el, q, phases, x) {
+  const glyph = TASK_GLYPHS[q.status === "draft" ? "draft" : "available"];
+  const draft = q.status === "draft" ? ` \xB7 ${x.t("detail.status-draft")}` : "";
+  const also = q.also_depends_on.length ? ` \xB7 ${x.t("task.giveupAlso", q.also_depends_on.join(", "))}` : "";
+  const text3 = `${glyph} ${q.id} \u2014 ${q.title} \xB7 ${phases(q.phase)}${draft}${also}`;
+  return el.Box({
+    key: `fall:${q.id}`,
+    paddingLeft: q.depth * 2,
+    children: el.Text({ key: `fall-text:${q.id}`, wrap: "wrap", children: text3 })
+  });
+}
+function phaseTitles(status) {
+  const titles = new Map(status.phases.map((f) => [f.dir, f.title]));
+  return (dir) => titles.get(dir) ?? dir;
+}
+async function askGiveUp(c, p, t, origin) {
+  const { x } = c;
+  const notify = notifier(c.agent.redraw);
+  notify(void 0);
+  const status = await readPlan2(c, p);
+  if (typeof status === "string") return notify(status);
+  const preview = giveUpClosure(status.tasks, t.id);
+  if ("refusal" in preview) return notify(refusalText(preview.refusal, p.id, x));
+  const phases = phaseTitles(status);
+  const shown = JSON.stringify(preview);
+  const n = preview.falls.length;
+  confirmWrite(c, p, origin, {
+    key: `giveup:${p.id}:${t.id}`,
+    text: confirmationTitle(preview, x),
+    detail: x.t("giveup.after", t.id),
+    confirm: n === 1 ? x.t("giveup.buttonOnly") : x.t("giveup.button", n),
+    needsReason: true,
+    rows: (el, open) => [
+      ...preview.abandoned_phases.map(
+        (f) => el.Text({ key: `abandoned-phase:${f}`, bold: true, wrap: "wrap", children: x.t("giveup.phase", phases(f)) })
+      ),
+      ...preview.falls.map((q) => fallRow(el, q, phases, x)),
+      el.Input({
+        key: `giveup-reason:${t.id}`,
+        label: x.t("giveup.reasonQuestion", t.id),
+        value: open.reason,
+        onInput: (value) => {
+          const was = isValidReason(open.reason);
+          open.reason = value;
+          if (isValidReason(value) === was && open.error === void 0) return;
+          if (isValidReason(value)) open.error = void 0;
+          c.agent.redraw();
+        },
+        // Enter in the reason does not apply, as in the VS Code panel: applying is only the button.
+        onSubmit: () => void 0
+      })
+    ],
+    changed: (fresh) => {
+      const now = giveUpClosure(fresh.tasks, t.id);
+      if ("refusal" in now) return refusalText(now.refusal, p.id, x);
+      return JSON.stringify(now) === shown ? void 0 : x.t("giveup.graphChanged");
+    },
+    write: (open) => ({ verb: "giveup", id: t.id, reason: open.reason }),
+    done: doneText(x, "giveup", t.id, n)
+  });
+}
+async function askReopen(c, p, t, origin) {
+  const { x } = c;
+  const notify = notifier(c.agent.redraw);
+  notify(void 0);
+  const status = await readPlan2(c, p);
+  if (typeof status === "string") return notify(status);
+  const returning = reopenClosure(status.tasks, t.id);
+  if ("refusal" in returning) return notify(refusalText(returning.refusal, p.id, x));
+  const ids = (list) => list.map((v) => v.id).join(",");
+  const shown = ids(returning);
+  const more = returning.length - 1;
+  confirmWrite(c, p, origin, {
+    key: `reopen:${p.id}:${t.id}`,
+    text: more === 0 ? x.t("reopen.titleOnly", t.id) : more === 1 ? x.t("reopen.titleOne", t.id) : x.t("reopen.title", t.id, more),
+    detail: x.t("reopen.detail"),
+    confirm: returning.length === 1 ? x.t("reopen.buttonOnly") : x.t("reopen.button", returning.length),
+    needsReason: false,
+    rows: (el) => returning.map((v) => el.Text({ key: `back-row:${v.id}`, wrap: "wrap", children: `${v.id} \u2014 ${v.title}` })),
+    changed: (fresh) => {
+      const now = reopenClosure(fresh.tasks, t.id);
+      if ("refusal" in now) return refusalText(now.refusal, p.id, x);
+      return ids(now) === shown ? void 0 : x.t("giveup.graphChanged");
+    },
+    write: () => ({ verb: "reopen", id: t.id }),
+    done: doneText(x, "reopen", t.id, returning.length)
+  });
+}
+function doneText(x, verb, id, total) {
+  const more = total - 1;
+  if (verb === "giveup")
+    return more === 0 ? x.t("giveup.doneOnly", id) : more === 1 ? x.t("giveup.doneWithOneMore", id) : x.t("giveup.doneWithMore", id, more);
+  return more === 0 ? x.t("reopen.doneOnly", id) : more === 1 ? x.t("reopen.doneOne", id) : x.t("reopen.done", id, more);
+}
+
 // hosts/claude-mod/src/pane/actions.ts
 var EXECUTABLE = /* @__PURE__ */ new Set(["available", "owner", "in-progress"]);
 function send(c, action) {
@@ -2706,13 +3019,21 @@ function row(c, key, buttons) {
   return [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons })];
 }
 function taskActions(c, p, t) {
-  if (!EXECUTABLE.has(t.group)) return [];
-  const action = { plan: p.name, id: t.id };
-  const run = c.x.t(t.group === "in-progress" ? "panel.resume" : "panel.run");
-  return row(c, "task-actions", [
-    button(c, `run:${t.id}`, run, () => send(c, action), true),
-    button(c, `copy:${t.id}`, c.x.t("detail.copyCommand"), (surface) => copyTo(c, action, surface))
-  ]);
+  const buttons = [];
+  if (EXECUTABLE.has(t.group)) {
+    const action = { plan: p.name, id: t.id };
+    const run = c.x.t(t.group === "in-progress" ? "panel.resume" : "panel.run");
+    buttons.push(
+      button(c, `run:${t.id}`, run, () => send(c, action), true),
+      button(c, `copy:${t.id}`, c.x.t("detail.copyCommand"), (surface) => copyTo(c, action, surface))
+    );
+  }
+  const giveUpKey = `giveup:${t.id}`;
+  if (GIVE_UP_GROUPS.has(t.group)) buttons.push(button(c, giveUpKey, c.x.t("panel.giveUp"), () => void askGiveUp(c, p, t, giveUpKey)));
+  const reopenKey = `reopen:${t.id}`;
+  if (t.group === "abandoned" && t.ownerGiveUp)
+    buttons.push(button(c, reopenKey, c.x.t("panel.reopen"), () => void askReopen(c, p, t, reopenKey)));
+  return buttons.length === 0 ? [] : row(c, "task-actions", buttons);
 }
 function planActions(c, p) {
   if (p.error !== void 0) return [];
@@ -3717,6 +4038,7 @@ function hostApi($) {
       $.ui.log(text3, { to: "debug" });
     },
     run: (input) => $.command.run(input),
+    exec: (argv, init) => $.process.run(argv, init),
     copy: (args) => $.ui.copy(args)
   };
 }
@@ -3800,8 +4122,16 @@ function registerPane(on, strings2) {
       selectTab: (tab) => host.panes.selectTab(id, tab),
       refresh: () => host.refreshNow(),
       act: (transition) => host.panes.change(id, transition),
-      // The press handlers take this render's closures of `$.command.run` and `$.ui.copy`, never `$`.
-      agent: { run: api.run, copy: api.copy, redraw: api.invalidate }
+      // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
+      agent: {
+        run: api.run,
+        copy: api.copy,
+        redraw: api.invalidate,
+        exec: api.exec,
+        root: api.root,
+        fs: api.fs,
+        reload: () => host.refreshNow()
+      }
     });
   });
   on("ui.close", (_$, e, next) => {
