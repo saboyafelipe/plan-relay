@@ -36,6 +36,12 @@ export function since(started: string | null, now: Date, strings: Strings = stri
   return minutesText(Math.max(0, Math.floor((now.getTime() - t) / 60_000)), strings);
 }
 
+/** `YYYY-MM-DDTHH:MMZ` (the `Started:` and `Finished:` of a task) as «YYYY-MM-DD HH:MM UTC»; empty or out of format, «—». */
+export function readableDate(text: string | null): string {
+  const m = text === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text);
+  return m ? `${m[1]} ${m[2]} UTC` : '—';
+}
+
 /** Minutes as a duration, without the «há»: «3 min», «2 h 5 min», «3 d 4 h». */
 export function shortDuration(minutes: number, strings: Strings = stringsFor()): string {
   if (minutes < 60) return strings.t('duration.shortMin', minutes);

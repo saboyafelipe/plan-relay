@@ -121,6 +121,7 @@ describe('panel model entry point', () => {
       'CARD_BADGES',
       'minutesBetween',
       'since',
+      'readableDate',
       'shortDuration',
       'minutesText',
       'errorText',

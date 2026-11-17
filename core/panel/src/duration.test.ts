@@ -1,7 +1,19 @@
 import { stringsFor } from '@plan-relay/i18n';
-import { since, minutesBetween } from './duration';
+import { since, minutesBetween, readableDate } from './duration';
 
 const PT = stringsFor('pt-BR');
+
+describe('readableDate', () => {
+  it('a UTC instant of the header reads as date, time and UTC', () => {
+    expect(readableDate('2026-11-17T10:31Z')).toBe('2026-11-17 10:31 UTC');
+  });
+
+  it('null, or any other shape, gives a dash', () => {
+    expect(readableDate(null)).toBe('—');
+    expect(readableDate('2026-11-17')).toBe('—');
+    expect(readableDate('2026-11-17T10:31:00Z')).toBe('—');
+  });
+});
 
 const now = new Date(Date.UTC(2026, 10, 13, 16, 0));
 

@@ -1345,6 +1345,10 @@ function minutesBetween(started, finished) {
   if (a === void 0 || b === void 0 || b < a) return null;
   return Math.floor((b - a) / 6e4);
 }
+function readableDate(text3) {
+  const m = text3 === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text3);
+  return m ? `${m[1]} ${m[2]} UTC` : "\u2014";
+}
 function shortDuration(minutes, strings2 = stringsFor()) {
   if (minutes < 60) return strings2.t("duration.shortMin", minutes);
   const hours = Math.floor(minutes / 60);
@@ -2508,10 +2512,6 @@ var CLOSED_MARK = "\u25B8";
 var ERROR_GLYPH = "\u26A0";
 
 // hosts/claude-mod/src/pane/detail.ts
-function readableDate(text3) {
-  const m = text3 === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text3);
-  return m ? `${m[1]} ${m[2]} UTC` : "\u2014";
-}
 var same = (a, b) => a.plan === b.plan && a.id === b.id;
 var trail = [];
 var focusBack;

@@ -3,16 +3,10 @@
 // «Back» has the focus when the detail opens; it walks back through the dependencies followed and then hands the focus to the
 // row the detail came from. No action button here: the actions hang on this view later.
 import type { Strings } from '@plan-relay/i18n';
-import { shortDuration, type PanelState, type PlanView, type TaskRef, type TaskView } from '@plan-relay/panel/model';
+import { readableDate, shortDuration, type PanelState, type PlanView, type TaskRef, type TaskView } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
 import { TASK_GLYPHS } from './glyphs';
 import type { Act } from './now';
-
-/** `YYYY-MM-DDTHH:MMZ` as «YYYY-MM-DD HH:MM UTC»; empty or out of format, «—». */
-function readableDate(text: string | null): string {
-  const m = text === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text);
-  return m ? `${m[1]} ${m[2]} UTC` : '—';
-}
 
 const same = (a: TaskRef, b: TaskRef): boolean => a.plan === b.plan && a.id === b.id;
 
