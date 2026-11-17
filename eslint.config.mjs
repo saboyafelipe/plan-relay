@@ -88,7 +88,8 @@ export default tseslint.config(
     // Exception: require-await is off in tests. Their fakes implement the async interfaces of the
     // code under test (a file system, a prompt) with in-memory answers, so `async` with no `await`
     // is how they match the signature; a plain function would have to wrap each result in a promise.
-    files: TESTS,
+    // The mod's test fakes (hosts/claude-mod/src/testing/) are the same kind of code, kept apart to be shared.
+    files: [...TESTS, 'hosts/claude-mod/src/testing/**/*.ts'],
     rules: { '@typescript-eslint/require-await': 'off' },
   },
   {

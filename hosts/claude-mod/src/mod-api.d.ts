@@ -29,23 +29,91 @@ export interface ElementChildren {
 
 export type ElementConstructor<P> = (props: P & ElementChildren) => RenderElement;
 
+/** A color of the person's theme: the only colors this mod draws with, so the contrast is the theme's. */
+export type ThemeKey =
+  | 'text'
+  | 'inverseText'
+  | 'inactive'
+  | 'subtle'
+  | 'suggestion'
+  | 'remember'
+  | 'success'
+  | 'error'
+  | 'warning'
+  | 'merged'
+  | 'claude'
+  | 'permission'
+  | 'planMode'
+  | 'autoAccept'
+  | 'promptBorder'
+  | 'bashBorder'
+  | 'ide'
+  | 'diffAdded'
+  | 'diffRemoved'
+  | 'diffAddedDimmed'
+  | 'diffRemovedDimmed'
+  | 'diffAddedWord'
+  | 'diffRemovedWord';
+
 export interface BoxProps {
   key?: string;
   flexDirection?: 'row' | 'column' | 'row-reverse' | 'column-reverse';
+  flexWrap?: 'nowrap' | 'wrap' | 'wrap-reverse';
   gap?: number;
+  columnGap?: number;
+  marginTop?: number;
+  paddingX?: number;
+  borderStyle?: string;
+  borderColor?: ThemeKey;
+  display?: 'flex' | 'none';
 }
 
 export interface TextProps {
   key?: string;
   bold?: boolean;
   dimColor?: boolean;
+  color?: ThemeKey;
+  wrap?: 'wrap' | 'end' | 'middle' | 'truncate' | 'truncate-start' | 'truncate-middle' | 'truncate-end';
+}
+
+/** What a Button's `onPress` receives: the surface the press came from. */
+export interface UiPressArgument {
+  surface: Surface;
+}
+
+export interface ButtonProps {
+  /** The element's address; give every Button its own, a surface finds it again by it after a redraw. */
+  key?: string;
+  /** The text drawn on the button, and its accessible name on the Desktop. */
+  label?: string;
+  dimColor?: boolean;
+  variant?: 'primary' | 'secondary';
+  autoFocus?: true;
+  onPress: (e: UiPressArgument) => void;
 }
 
 /** The elements every surface carries that this mod draws with. */
 export interface Elements {
   Box: ElementConstructor<BoxProps>;
   Text: ElementConstructor<TextProps>;
+  Button: ElementConstructor<ButtonProps>;
 }
+
+/** One entry of `$.fs.list`, the entry itself: a symbolic link is `other`, and `mtimeMs` is 0 for all but a file. */
+export interface FsEntry {
+  name: string;
+  kind: 'file' | 'dir' | 'other';
+  size: number;
+  mtimeMs: number;
+  isLink: boolean;
+}
+
+/** A pending timer of `$.clock.after` or `$.clock.every`. */
+export interface Timer {
+  cancel: () => void;
+}
+
+export type TimerCall = (ms: number, fn: () => void) => Timer;
 
 /** `$.ui.open`'s answer. */
 export type UiOpenResult = { isPlaced: true } | { isPlaced: false; reason: string };
@@ -72,12 +140,32 @@ export interface Dollar {
     open: (pane: PaneOpenArgs) => Promise<UiOpenResult>;
     resolve: (e: { surface: Surface }) => Elements;
     log: (text: string, options?: UiLogOptions) => void;
+    /** Draws the plugin's `ui.render` instances again; ten a second at most, sooner calls fold. */
+    invalidate: (event: 'ui.render') => void;
   };
   command: {
     register: (command: CommandSpec) => Promise<unknown>;
   };
   fs: {
     exists: (path: string) => Promise<boolean>;
+    /** The file's text; rejects when it is missing. */
+    read: (path: string) => Promise<string>;
+    /** A directory's entries, not recursive. */
+    list: (path?: string) => Promise<FsEntry[]>;
+  };
+  clock: {
+    now: () => Promise<number>;
+    after: TimerCall;
+    every: TimerCall;
+  };
+  session: {
+    /** The session's project root, absolute. */
+    root: () => Promise<string>;
+  };
+  /** The plugin's own key-value store, kept between sessions; values are JSON data. */
+  store: {
+    get: (key: string) => Promise<unknown>;
+    set: (key: string, value: unknown) => Promise<void>;
   };
 }
 
@@ -118,6 +206,22 @@ export interface PaneRenderInput {
   props: unknown;
 }
 
+/** A tool call: the tool's name and id, and its arguments spread beside them (`file_path`, `command`…). */
+export interface ToolCallInput {
+  tool: string;
+  tool_use_id: string;
+  [argument: string]: unknown;
+}
+
+/** The end of a turn; this mod reads none of its fields. */
+export type TurnCompleteInput = object;
+
+/** A pane closing: the id `$.ui.open` named it. */
+export interface PaneCloseInput {
+  id: string;
+  origin: { kind: 'plugin' | 'person' | 'unload' };
+}
+
 export type Next<I, O> = (e: I) => Promise<O>;
 export type Hook<I, O> = ($: Dollar, e: I, next: Next<I, O>) => O | Promise<O>;
 
@@ -139,4 +243,7 @@ export interface On {
     hook: Hook<CommandRunInput, CommandRunResult>,
   ): Registration<CommandRunInput, CommandRunResult>;
   (event: 'ui.render', matcher: { component: 'Pane' }, hook: Hook<PaneRenderInput, RenderElement>): unknown;
+  (event: 'ui.close', hook: Hook<PaneCloseInput, unknown>): unknown;
+  (event: 'tool.call', hook: Hook<ToolCallInput, unknown>): unknown;
+  (event: 'turn.complete', hook: Hook<TurnCompleteInput, unknown>): unknown;
 }
