@@ -52,7 +52,7 @@ export {
   type PanelBinding,
   type TasksView,
 } from './page';
-export { claudeCodePrompt, skillPrefix, PLUGIN_NAMES, type AgentAction, type PluginName } from './prompts';
+export { claudeCodePrompt, pluginForLanguage, skillPrefix, PLUGIN_NAMES, type AgentAction, type PluginName } from './prompts';
 export { confirmationDocument, panelDocument, type DocumentResources } from './document';
 export {
   isConfirmationReply,

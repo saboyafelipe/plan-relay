@@ -1,6 +1,17 @@
 // The fakes the mod's tests hook the module with: `on` keeps each hook by event, and `$` implements what the hooks call
 // over the in-memory file system, clock, store and elements, recording the calls.
-import type { CommandRunInput, CommandRunResult, Dollar, PaneOpenArgs, Registration, UiOpenResult } from '../mod-api';
+import type {
+  CommandRunInput,
+  CommandRunResult,
+  Dollar,
+  PaneOpenArgs,
+  PromptSubmitArgs,
+  PromptSubmitResult,
+  Registration,
+  UiCopyArgs,
+  UiCopyResult,
+  UiOpenResult,
+} from '../mod-api';
 import { fakeClock } from './clock';
 import { memoryFs, type MemoryFs } from './fs';
 import { fakeElements } from './ui';
@@ -60,6 +71,10 @@ export interface FakeOptions {
   register?: unknown;
   fs?: MemoryFs;
   store?: Record<string, unknown>;
+  /** What `$.prompt.submit` answers; an Error rejects. Entered, by default. */
+  submitted?: PromptSubmitResult | Error;
+  /** What `$.ui.copy` answers. Copied, by default. */
+  copied?: UiCopyResult;
 }
 
 export function fakeDollar({
@@ -68,7 +83,11 @@ export function fakeDollar({
   register,
   fs = memoryFs(smallPlan()),
   store = {},
+  submitted,
+  copied = { isCopied: true },
 }: FakeOptions = {}) {
+  const prompts: PromptSubmitArgs[] = [];
+  const copies: UiCopyArgs[] = [];
   const opened: PaneOpenArgs[] = [];
   const commands: string[] = [];
   const logs: { text: string; to: string | undefined }[] = [];
@@ -85,6 +104,17 @@ export function fakeDollar({
       resolve: () => fakeElements(),
       log: (text, options) => logs.push({ text, to: options?.to }),
       invalidate: () => redraws.count++,
+      copy: async (args) => {
+        copies.push(args);
+        return copied;
+      },
+    },
+    prompt: {
+      submit: async (input) => {
+        prompts.push(input);
+        if (submitted instanceof Error) throw submitted;
+        return submitted ?? { text: input.text };
+      },
     },
     clock: clock.clock,
     session: { root: async () => ROOT },
@@ -112,7 +142,7 @@ export function fakeDollar({
       list: (path) => fs.list(path),
     },
   };
-  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store };
+  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store, prompts, copies };
 }
 
 /** The `next` of the chain: echoes what core would, and counts the calls. */

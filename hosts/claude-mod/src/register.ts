@@ -2,6 +2,8 @@
 // and the close of the pane, and the session events that ask for a read (a turn ending, a tool touching agent_plans/).
 // No hook ever throws into the session: what fails goes to the debug log (`claude --debug-file`).
 import type { Strings } from '@plan-relay/i18n';
+import type { Copy } from './actions/copy';
+import type { Submit } from './actions/prompt';
 import { fingerprint } from './data/fingerprint';
 import { modFiles, type ModFs } from './data/files';
 import { readPlans, statusMessage } from './data/load';
@@ -62,7 +64,7 @@ async function registerCommand($: Dollar, strings: Strings): Promise<void> {
 }
 
 /**
- * The host calls the pane's schedule makes after the render returns. `claude plugin validate` lets `$` go only to a
+ * The host calls the pane's schedule and its action buttons make after the render returns. `claude plugin validate` lets `$` go only to a
  * function declared at the top level and never be kept, bound or passed on, so each call is spelled `$.noun.method`
  * here, inside a closure, and only the closures travel.
  */
@@ -76,6 +78,8 @@ interface PaneHostApi {
   load: () => Promise<unknown>;
   save: (value: unknown) => Promise<void>;
   log: (text: string) => void;
+  submit: Submit;
+  copy: Copy;
 }
 
 function hostApi($: Dollar): PaneHostApi {
@@ -104,6 +108,8 @@ function hostApi($: Dollar): PaneHostApi {
     log: (text) => {
       $.ui.log(text, { to: 'debug' });
     },
+    submit: (input) => $.prompt.submit(input),
+    copy: (args) => $.ui.copy(args),
   };
 }
 
@@ -202,12 +208,15 @@ export function registerPane(on: On, strings: Strings): void {
 
   on('ui.render', { component: 'Pane' }, ($, e, next) => {
     if (e.requestId !== PANE_ID) return next(e);
-    host.start(hostApi($));
+    const api = hostApi($);
+    host.start(api);
     const id = e.requestId;
     return shell($.ui.resolve(e), host.panes.of(id), layoutOf(e.viewport), strings, {
       selectTab: (tab) => host.panes.selectTab(id, tab),
       refresh: () => host.refreshNow(),
       act: (transition) => host.panes.change(id, transition),
+      // The press handlers take this render's closures of `$.prompt.submit` and `$.ui.copy`, never `$`.
+      agent: { submit: api.submit, copy: api.copy, redraw: api.invalidate },
     });
   });
 

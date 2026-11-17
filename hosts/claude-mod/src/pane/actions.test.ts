@@ -1,0 +1,262 @@
+// The action buttons as the person meets them in the pane: where each one is, the prompt it sends through the host's
+// `submit` closure, the copy through `copy`, the two inline confirmations, and the notice an action can end in.
+import { stringsFor } from '@plan-relay/i18n';
+import { ideasView, planView, type PlanView, type StatusMessage, type TaskGroup } from '@plan-relay/panel/model';
+import { largePlan } from '@plan-relay/panel/testing';
+import type { PromptSubmitArgs, PromptSubmitResult, UiCopyArgs, UiCopyResult } from '../mod-api';
+import { settle } from '../testing/clock';
+import { byKey, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { dropConfirmation } from './confirm';
+import { clearNotice } from './notice';
+import { shell, type ShellActions } from './shell';
+import { PaneStates } from './state';
+
+const x = stringsFor('en');
+const WHEN = new Date(2026, 10, 17, 9, 5);
+const ROOT = '/home/dev/project/agent_plans';
+
+function status(runOpen: boolean): StatusMessage {
+  const view = planView({ folder: `${ROOT}/big`, name: 'big', status: largePlan() }, WHEN, x);
+  const big: PlanView = runOpen ? { ...view, runOpen: true, log: 'runs/run-1.md' } : { ...view, runOpen: false };
+  const broken = planView({ folder: `${ROOT}/broken`, name: 'broken', error: { code: 'notJson', args: ['plan.json', 'x'] } }, WHEN, x);
+  const ideas = ideasView(
+    [
+      { file: 'agent_plans/_ideas/a.md', slug: 'a', title: 'A', status: 'open', openQuestions: 1, plan: null },
+      { file: 'agent_plans/_ideas/b.md', slug: 'b', title: 'B', status: 'ready', openQuestions: 0, plan: null },
+      { file: 'agent_plans/_ideas/c.md', slug: 'c', title: 'C', status: 'refining', openQuestions: null, plan: null },
+      { file: 'agent_plans/_ideas/d.md', slug: 'd', title: 'D', status: 'mapped', openQuestions: 0, plan: 'big' },
+    ],
+    [],
+  );
+  return { type: 'status', plans: [broken, big], updated: '09:05', ideas };
+}
+
+function setUp({ runOpen = false, submitted }: { runOpen?: boolean; submitted?: PromptSubmitResult } = {}) {
+  // What a pane confirms and its notice live in the modules: each test starts with neither.
+  dropConfirmation();
+  clearNotice();
+  const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
+  panes.status(status(runOpen));
+  const prompts: PromptSubmitArgs[] = [];
+  const copies: UiCopyArgs[] = [];
+  let copied: UiCopyResult = { isCopied: true };
+  const redraws = { count: 0 };
+  const actions: ShellActions = {
+    selectTab: (tab) => panes.selectTab('p', tab),
+    refresh: () => undefined,
+    act: (transition) => panes.change('p', transition),
+    agent: {
+      submit: async (input) => {
+        prompts.push(input);
+        return submitted ?? { text: input.text };
+      },
+      copy: async (args) => {
+        copies.push(args);
+        return copied;
+      },
+      redraw: () => redraws.count++,
+    },
+  };
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions));
+  const big = panes.of('p').last?.plans.find((p) => p.name === 'big') as PlanView;
+  const taskOf = (group: TaskGroup) => big.tasks.find((t) => t.group === group)?.id as string;
+  const openTask = (id: string) => panes.change('p', (st) => ({ ...st, tab: 'plans', detail: { plan: big.id, id } }));
+  const openIdea = (slug: string) =>
+    panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: { idea: `agent_plans/_ideas/${slug}.md` } }));
+  const notCopied = (reason: string) => {
+    copied = { isCopied: false, reason };
+  };
+  return { panes, draw, prompts, copies, redraws, big, taskOf, openTask, openIdea, notCopied };
+}
+
+const texts = (prompts: readonly PromptSubmitArgs[]) => prompts.map((p) => p.text);
+const isFocused = (tree: UiNode, key: string) => byKey(tree, key)?.props.autoFocus === true;
+
+describe('the task detail', () => {
+  it('a task that can run: Run and Copy command in the footer, after «Unblocks»; Run sends the plan skill as the person', () => {
+    const pane = setUp();
+    const id = pane.taskOf('available');
+    pane.openTask(id);
+    const tree = pane.draw();
+    const footer = byKey(tree, 'task-actions') as UiNode;
+    expect(textOf(footer)).toBe('RunCopy command');
+    const detail = byKey(tree, 'task-detail') as UiNode;
+    expect(detail.children.at(-1)).toBe(footer);
+    press(tree, `run:${id}`);
+    expect(pane.prompts).toEqual([{ text: `/plan-relay:plan big ${id}`, asUser: true }]);
+  });
+
+  it('a task in progress says Resume; a done one has no action', () => {
+    const pane = setUp();
+    pane.openTask(pane.taskOf('in-progress'));
+    expect(textOf(byKey(pane.draw(), 'task-actions') as UiNode)).toContain('Resume');
+    pane.openTask(pane.taskOf('done'));
+    expect(byKey(pane.draw(), 'task-actions')).toBeUndefined();
+  });
+
+  it('Copy command copies on the surface of the press and says so; not copied, the notice says why', async () => {
+    const pane = setUp();
+    const id = pane.taskOf('owner');
+    pane.openTask(id);
+    press(pane.draw(), `copy:${id}`, 'desktop');
+    expect(pane.copies).toEqual([{ text: `/plan-relay:plan big ${id}`, surface: 'desktop' }]);
+    await settle();
+    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe('The command was copied.');
+    pane.notCopied('no-clipboard');
+    press(pane.draw(), `copy:${id}`);
+    await settle();
+    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe('The command was not copied: no-clipboard');
+  });
+
+  it('a dropped prompt leaves a notice; the next action clears it, and so does a tab change', async () => {
+    const pane = setUp({ submitted: { drop: 'interrupted' } });
+    const id = pane.taskOf('available');
+    pane.openTask(id);
+    press(pane.draw(), `run:${id}`);
+    await settle();
+    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toContain('did not enter the session: interrupted');
+    expect(pane.redraws.count).toBeGreaterThan(0);
+    press(pane.draw(), 'tab-now');
+    expect(byKey(pane.draw(), 'notice')).toBeUndefined();
+  });
+});
+
+describe('the plan card', () => {
+  it('open: Run plan and Copy run command on a row under the header; closed or unreadable, none', () => {
+    const pane = setUp();
+    const { id } = pane.big;
+    expect(byKey(pane.draw(), `plan-actions:${id}`)).toBeUndefined();
+    press(pane.draw(), `card:${id}`);
+    const tree = pane.draw();
+    const card = byKey(tree, `plan:${id}`) as UiNode;
+    const row = byKey(tree, `plan-actions:${id}`) as UiNode;
+    expect(card.children.indexOf(row)).toBe(card.children.indexOf(byKey(tree, `head:${id}`) as UiNode) + 1);
+    expect(textOf(row)).toBe('Run planCopy run command');
+    press(tree, `card:${ROOT}/broken`);
+    expect(byKey(pane.draw(), `plan-actions:${ROOT}/broken`)).toBeUndefined();
+  });
+
+  it('Run plan with no run open sends the run skill at once; Copy run command copies it', () => {
+    const pane = setUp();
+    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `run-plan:${pane.big.id}`);
+    press(pane.draw(), `copy-plan:${pane.big.id}`);
+    expect(texts(pane.prompts)).toEqual(['/plan-relay:run agent_plans/big']);
+    expect(pane.copies.map((c) => c.text)).toEqual(['/plan-relay:run agent_plans/big']);
+  });
+
+  it('with a run open, Run plan confirms inline: «Go back» sends nothing and hands the focus back, the action sends once', () => {
+    const pane = setUp({ runOpen: true });
+    const key = `run-plan:${pane.big.id}`;
+    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), key);
+    let tree = pane.draw();
+    expect(pane.prompts).toEqual([]);
+    expect(byKey(tree, `plan:${pane.big.id}`)).toBeUndefined();
+    expect(textOf(byKey(tree, 'confirm-text') as UiNode)).toBe('There is an open run (runs/run-1.md); running the plan resumes it.');
+    expect(textOf(byKey(tree, 'confirm-detail') as UiNode)).toContain('compete for the same tasks');
+    expect(isFocused(tree, `confirm-back:${key}`)).toBe(true);
+    press(tree, `confirm-back:${key}`);
+    tree = pane.draw();
+    expect(pane.prompts).toEqual([]);
+    expect(isFocused(tree, key)).toBe(true);
+    expect(isFocused(pane.draw(), key)).toBe(false);
+    press(pane.draw(), key);
+    press(pane.draw(), `confirm-ok:${key}`);
+    expect(texts(pane.prompts)).toEqual(['/plan-relay:run agent_plans/big']);
+    expect(byKey(pane.draw(), `confirm:${key}`)).toBeUndefined();
+  });
+
+  it('a run open with no log named still confirms', () => {
+    const pane = setUp({ runOpen: true });
+    pane.panes.change('p', (st) => ({
+      ...st,
+      last: st.last && { ...st.last, plans: st.last.plans.map(({ log: _log, ...p }) => p) },
+    }));
+    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `run-plan:${pane.big.id}`);
+    expect(textOf(byKey(pane.draw(), 'confirm-text') as UiNode)).toBe('There is an open run (); running the plan resumes it.');
+  });
+
+  it('a tab change drops the confirmation without sending', () => {
+    const pane = setUp({ runOpen: true });
+    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `run-plan:${pane.big.id}`);
+    press(pane.draw(), 'tab-ideas');
+    press(pane.draw(), 'tab-plans');
+    expect(byKey(pane.draw(), `confirm:run-plan:${pane.big.id}`)).toBeUndefined();
+    expect(pane.prompts).toEqual([]);
+  });
+});
+
+describe('the Ideas tab', () => {
+  it('New idea at the top of the list sends the idea skill', () => {
+    const pane = setUp();
+    press(pane.draw(), 'tab-ideas');
+    const tree = pane.draw();
+    const ideas = byKey(tree, 'ideas') as UiNode;
+    expect(ideas.children[0]).toBe(byKey(tree, 'new-idea'));
+    press(tree, 'new-idea');
+    expect(texts(pane.prompts)).toEqual(['/plan-relay:idea']);
+  });
+
+  it('with no idea, New idea is there too', () => {
+    const pane = setUp();
+    pane.panes.change('p', (st) => ({ ...st, tab: 'ideas', last: st.last && { ...st.last, ideas: { items: [], actions: [] } } }));
+    expect(byKey(pane.draw(), 'new-idea')).toBeDefined();
+  });
+
+  it('an open idea: Refine first, after the file; Refine sends the refine skill with the idea file', () => {
+    const pane = setUp();
+    pane.openIdea('a');
+    const tree = pane.draw();
+    const footer = byKey(tree, 'idea-actions') as UiNode;
+    expect(textOf(footer)).toBe('RefineCreate tasks');
+    expect((byKey(tree, 'idea-detail') as UiNode).children.at(-1)).toBe(footer);
+    expect(byKey(tree, 'refine:agent_plans/_ideas/a.md')?.props.variant).toBe('primary');
+    press(tree, 'refine:agent_plans/_ideas/a.md');
+    expect(texts(pane.prompts)).toEqual(['/plan-relay:refine agent_plans/_ideas/a.md']);
+  });
+
+  it('Create tasks with open questions confirms; «Go back» hands the focus back to it, the action sends the map skill once', () => {
+    const pane = setUp();
+    const key = 'map:agent_plans/_ideas/a.md';
+    pane.openIdea('a');
+    press(pane.draw(), key);
+    let tree = pane.draw();
+    expect(textOf(byKey(tree, 'confirm-text') as UiNode)).toBe('The idea "A" has 1 open questions.');
+    expect(textOf(byKey(tree, 'confirm-detail') as UiNode)).toContain('refining the idea first');
+    press(tree, `confirm-back:${key}`);
+    tree = pane.draw();
+    expect(isFocused(tree, key)).toBe(true);
+    expect(isFocused(tree, 'back')).toBe(false);
+    expect(pane.prompts).toEqual([]);
+    press(tree, key);
+    press(pane.draw(), `confirm-ok:${key}`);
+    expect(texts(pane.prompts)).toEqual(['/plan-relay:map agent_plans/_ideas/a.md']);
+    expect(isFocused(pane.draw(), key)).toBe(true);
+    expect(isFocused(pane.draw(), 'back')).toBe(true);
+  });
+
+  it('an unknown count of questions confirms too, in its own words', () => {
+    const pane = setUp();
+    pane.openIdea('c');
+    press(pane.draw(), 'map:agent_plans/_ideas/c.md');
+    expect(textOf(byKey(pane.draw(), 'confirm-text') as UiNode)).toBe('It is not known how many open questions the idea "C" has.');
+  });
+
+  it('a ready idea: Create tasks first and main, with no confirmation', () => {
+    const pane = setUp();
+    pane.openIdea('b');
+    const tree = pane.draw();
+    expect(textOf(byKey(tree, 'idea-actions') as UiNode)).toBe('Create tasksRefine');
+    press(tree, 'map:agent_plans/_ideas/b.md');
+    expect(texts(pane.prompts)).toEqual(['/plan-relay:map agent_plans/_ideas/b.md']);
+  });
+
+  it('a mapped idea has no action', () => {
+    const pane = setUp();
+    pane.openIdea('d');
+    expect(byKey(pane.draw(), 'idea-actions')).toBeUndefined();
+  });
+});

@@ -11,6 +11,7 @@ import {
   type TaskView,
 } from '@plan-relay/panel/model';
 import { largePlan, PHASE_VIEW, TASK_VIEW } from '@plan-relay/panel/testing';
+import { fakeAgent } from '../testing/agent';
 import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
 import { ACTIVE_MARK, CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import { phaseGlyph, plansBody, progressText } from './plans';
@@ -83,7 +84,7 @@ function setUp(list: PlanView[] | null = [alpha(), beta(), broken()]) {
   panes.selectTab('p', 'plans');
   redraws = 0;
   const draw = (layout: 'narrow' | 'wide' = 'wide') =>
-    nodeOf(plansBody(fakeElements(), panes.of('p'), layout, x, (t) => panes.change('p', t)));
+    nodeOf(plansBody(fakeElements(), panes.of('p'), layout, x, (t) => panes.change('p', t), fakeAgent()));
   const type = (tree: UiNode, text: string) => (byKey(tree, 'search')?.props.onInput as (v: string) => void)(text);
   const pick = (tree: UiNode, key: string, value: string) => (byKey(tree, key)?.props.onSelect as (v: string) => void)(value);
   /** Draws with the card of alpha open. */

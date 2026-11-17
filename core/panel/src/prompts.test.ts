@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { claudeCodePrompt, PLUGIN_NAMES, skillPrefix } from './prompts';
+import { claudeCodePrompt, PLUGIN_NAMES, pluginForLanguage, skillPrefix } from './prompts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 
@@ -47,5 +47,12 @@ describe('plugin names', () => {
     expect(PLUGIN_NAMES).toEqual(['plan-relay', 'plan-relay-pt-br']);
     expect(skillPrefix('plan-relay')).toBe('/plan-relay:');
     expect(skillPrefix('plan-relay-pt-br')).toBe('/plan-relay-pt-br:');
+  });
+
+  it('a language picks the package: any Portuguese gets pt-BR, anything else English', () => {
+    expect(pluginForLanguage('pt-BR')).toBe('plan-relay-pt-br');
+    expect(pluginForLanguage('pt')).toBe('plan-relay-pt-br');
+    expect(pluginForLanguage('en')).toBe('plan-relay');
+    expect(pluginForLanguage('x-test')).toBe('plan-relay');
   });
 });

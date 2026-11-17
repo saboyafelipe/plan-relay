@@ -1,12 +1,15 @@
 // The pane's shell: the Now, Plans and Ideas tabs as Buttons with the counters the VS Code panel shows, «Refresh» (marked
-// while a read runs), the time of the last read, and the body of the active tab. The bodies are the views' own; until a
-// tab has one, it shows its title only.
+// while a read runs), the time of the last read, the notice of the last action, and the body of
+// the active tab: an inline confirmation, else a task's detail, else the tab's own body.
 import type { Strings } from '@plan-relay/i18n';
 import { TABS, tabCounters, tabLabels, type PanelState, type Tab } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
+import type { Agent } from './actions';
+import { confirmBody, drawn, dropConfirmation } from './confirm';
 import { openedTask, taskDetailBody } from './detail';
 import { ACTIVE_MARK } from './glyphs';
 import { ideasBody } from './ideas';
+import { clearNotice, noticeRows } from './notice';
 import { nowBody } from './now';
 import { plansBody } from './plans';
 import type { Layout } from './width';
@@ -20,6 +23,8 @@ export interface ShellActions {
   refresh: () => void;
   /** Applies a transition of the panel's state to this pane: a filter, a section, a page. */
   act: (transition: (s: PanelState) => PanelState) => void;
+  /** What the action buttons call: the host's closures and a redraw. */
+  agent: Agent;
 }
 
 /** A tab's text: its name and counter, with the tasks waiting on the owner said in words. */
@@ -30,14 +35,18 @@ export function tabText(label: string, count: number, ofOwner: number, active: b
 
 function body(el: Elements, s: PanelState, label: string, layout: Layout, x: Strings, actions: ShellActions): RenderElement {
   const title = el.Text({ key: 'tab-title', bold: true, children: label });
-  let rows: RenderElement[];
-  // A task's detail takes the place of the list of Plans or Now it was opened from; a task gone from the plan leaves the list.
+  const { act, agent } = actions;
+  // A confirmation takes the place of the body; a task's detail, that of the list of Plans or Now it was opened from; a
+  // task gone from the plan leaves the list.
+  const asked = confirmBody(el, x, agent.redraw);
   const opened = s.tab === 'ideas' ? undefined : openedTask(s);
-  if (opened) rows = [taskDetailBody(el, opened.plan, opened.task, x, actions.act)];
-  else if (s.tab === 'plans') rows = [plansBody(el, s, layout, x, actions.act)];
-  else if (s.tab === 'now') rows = [nowBody(el, s, layout, x, actions.act)];
-  else rows = [ideasBody(el, s, layout, x, actions.act)];
-  return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...rows] });
+  let row: RenderElement;
+  if (asked) row = asked;
+  else if (opened) row = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
+  else if (s.tab === 'plans') row = plansBody(el, s, layout, x, act, agent);
+  else if (s.tab === 'now') row = nowBody(el, s, layout, x, act);
+  else row = ideasBody(el, s, layout, x, act, agent);
+  return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...noticeRows(el), row] });
 }
 
 export function shell(el: Elements, s: PanelState, layout: Layout, x: Strings, actions: ShellActions): RenderElement {
@@ -49,7 +58,11 @@ export function shell(el: Elements, s: PanelState, layout: Layout, x: Strings, a
       key: `tab-${tab}`,
       label: tabText(labels[tab], counters[tab], tab === 'now' ? ofOwner : 0, tab === s.tab, x),
       ...(tab === s.tab ? { variant: 'primary' as const, autoFocus: true as const } : {}),
-      onPress: () => actions.selectTab(tab),
+      onPress: () => {
+        dropConfirmation();
+        clearNotice();
+        actions.selectTab(tab);
+      },
     }),
   );
   const refresh = Button({
@@ -70,5 +83,7 @@ export function shell(el: Elements, s: PanelState, layout: Layout, x: Strings, a
       Box({ key: 'actions', flexDirection: 'row', columnGap: 1, children: [refresh, ...updated] }),
     ],
   });
-  return Box({ key: 'pane', flexDirection: 'column', children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
+  const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
+  drawn();
+  return tree;
 }

@@ -1,5 +1,6 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { ideasView, type IdeaInput, type PlanView } from '@plan-relay/panel/model';
+import { fakeAgent } from '../testing/agent';
 import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
 import { ACTIVE_MARK, CLOSED_MARK, IDEA_GLYPHS, OPEN_MARK } from './glyphs';
 import { ideasBody } from './ideas';
@@ -35,7 +36,7 @@ function setUp(list: IdeaInput[] | null = IDEAS, plans: PlanView[] = [alpha]) {
   if (list) panes.status({ type: 'status', plans, updated: '09:05', ideas: ideasView(list, []) });
   panes.selectTab('p', 'ideas');
   const draw = (layout: 'narrow' | 'wide' = 'wide') =>
-    nodeOf(ideasBody(fakeElements(), panes.of('p'), layout, x, (t) => panes.change('p', t)));
+    nodeOf(ideasBody(fakeElements(), panes.of('p'), layout, x, (t) => panes.change('p', t), fakeAgent()));
   const type = (tree: UiNode, text: string) => (byKey(tree, 'search')?.props.onInput as (v: string) => void)(text);
   return { panes, draw, type, redraws: () => redraws };
 }
@@ -48,14 +49,14 @@ const keysOf = (tree: UiNode, prefix: string) =>
     .filter((k): k is string => typeof k === 'string' && k.startsWith(prefix));
 
 describe('before and without ideas', () => {
-  it('before the first read, nothing; with no idea, the line that says where they live', () => {
+  it('before the first read, nothing; with no idea, New idea and the line that says where they live', () => {
     expect(setUp(null).draw().children).toEqual([]);
     const tree = setUp([]).draw();
-    expect(textOf(tree)).toBe(x.t('ideas.empty', 'agent_plans/_ideas/'));
+    expect(textOf(tree)).toBe(`${x.t('ideas.new')}${x.t('ideas.empty', 'agent_plans/_ideas/')}`);
     expect(byType(tree, 'Input')).toEqual([]);
     const unsaid = setUp([]);
     unsaid.panes.status({ type: 'status', plans: [], updated: '09:06' });
-    expect(textOf(unsaid.draw())).toBe(x.t('ideas.empty', 'agent_plans/_ideas/'));
+    expect(textOf(unsaid.draw())).toBe(`${x.t('ideas.new')}${x.t('ideas.empty', 'agent_plans/_ideas/')}`);
   });
 });
 

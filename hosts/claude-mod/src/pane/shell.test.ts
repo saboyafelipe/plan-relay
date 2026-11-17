@@ -1,6 +1,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { ideasView, planView, tabCounters, type StatusMessage } from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
+import { fakeAgent } from '../testing/agent';
 import { byKey, byText, byType, fakeElements, nodeOf, press, textOf } from '../testing/ui';
 import { shell, type ShellActions } from './shell';
 import { PaneStates } from './state';
@@ -33,6 +34,7 @@ function setUp() {
     selectTab: (tab) => panes.selectTab('p', tab),
     refresh: () => refreshed.push(1),
     act: (transition) => panes.change('p', transition),
+    agent: fakeAgent(),
   };
   const draw = (layout: 'narrow' | 'wide' = 'wide') => nodeOf(shell(fakeElements(), panes.of('p'), layout, x, actions));
   return { panes, refreshed, draw };

@@ -366,6 +366,63 @@ describe('the idea detail', () => {
   });
 });
 
+describe('the action buttons and the inline confirmation', () => {
+  const drawn = async (width: 'narrow' | 'wide', files: Record<string, string>, copied = true) => {
+    const { on, hookOf } = fakeOn();
+    registerPane(on, stringsFor('en'));
+    const fake = fakeDollar({ fs: memoryFs(files), copied: copied ? { isCopied: true } : { isCopied: false, reason: 'no-clipboard' } });
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await hookOf('ui.render')(
+          fake.$,
+          { surface: 'terminal', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    await drawAt();
+    await settle();
+    return drawAt;
+  };
+
+  /** The open card's actions, a task's footer with the notice of a copy that failed, an idea's footer and its confirmation. */
+  const states = async (width: 'narrow' | 'wide') => {
+    const drawAt = await drawn(width, someIdeas(), false);
+    const out: Record<string, UiNode> = {};
+    press(await drawAt(), `card:${PLAN}`);
+    out['card actions'] = await drawAt();
+    press(out['card actions'], `task:${PLAN}:F0-01`);
+    const task = await drawAt();
+    press(task, 'copy:F0-01');
+    await settle();
+    out['task actions, not copied'] = await drawAt();
+    press(out['task actions, not copied'], 'tab-ideas');
+    out['new idea'] = await drawAt();
+    press(out['new idea'], `idea:${ROOT}/agent_plans/_ideas/a-open.md`);
+    out['idea actions'] = await drawAt();
+    press(out['idea actions'], `map:${ROOT}/agent_plans/_ideas/a-open.md`);
+    out.confirmation = await drawAt();
+    // Leave it, so the next pane starts without it: what is confirmed lives in the module.
+    press(out.confirmation, `confirm-back:map:${ROOT}/agent_plans/_ideas/a-open.md`);
+    return out;
+  };
+
+  it.each(['narrow', 'wide'] as const)('%s: the actions and the confirmation are keyed Buttons, colors are theme keys', async (width) => {
+    const all = await states(width);
+    expect(textOf(all['card actions'] as UiNode)).toContain('Run plan');
+    expect(textOf(all['task actions, not copied'] as UiNode)).toContain('The command was not copied: no-clipboard');
+    expect(textOf(all['new idea'] as UiNode)).toContain('New idea');
+    expect(textOf(all['idea actions'] as UiNode)).toContain('Create tasks');
+    expect(textOf(all.confirmation as UiNode)).toContain('Create anyway');
+    expect(byKey(all.confirmation as UiNode, `confirm-back:map:${ROOT}/agent_plans/_ideas/a-open.md`)?.props.autoFocus).toBe(true);
+    for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
+  });
+
+  it('each reads apart without color', async () => {
+    expect(colorOnlyProblems(await states('wide'))).toEqual([]);
+  });
+});
+
 describe('the checks themselves', () => {
   const { Box, Text, Button } = fakeElements();
   const onPress = () => undefined;

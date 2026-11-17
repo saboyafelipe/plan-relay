@@ -160,6 +160,27 @@ export interface UiLogOptions {
   to?: 'transcript' | 'debug';
 }
 
+/** `$.prompt.submit`'s input: the text, sent as the person's own words with `asUser`. */
+export interface PromptSubmitArgs {
+  text: string;
+  asUser?: true;
+}
+
+/**
+ * `$.prompt.submit`'s answer, once the prompt entered the session (or was queued behind the running turn), or `{ drop }`
+ * when it did not enter (Esc, Stop, a hook's refusal), with the reason.
+ */
+export type PromptSubmitResult = { text: string; drop?: undefined } | { drop: string; text?: undefined };
+
+/** `$.ui.copy`'s input: the text, and the surface to copy on (the press's). */
+export interface UiCopyArgs {
+  text: string;
+  surface?: Surface;
+}
+
+/** `$.ui.copy`'s answer: whether the text reached a clipboard, else why not. */
+export type UiCopyResult = { isCopied: true } | { isCopied: false; reason: string };
+
 export interface CommandSpec {
   name: string;
   description: string;
@@ -173,6 +194,11 @@ export interface Dollar {
     log: (text: string, options?: UiLogOptions) => void;
     /** Draws the plugin's `ui.render` instances again; ten a second at most, sooner calls fold. */
     invalidate: (event: 'ui.render') => void;
+    copy: (args: UiCopyArgs) => Promise<UiCopyResult>;
+  };
+  prompt: {
+    /** Sends a prompt into the current session; resolves once it entered, and a plugin's prompt enters once the session is idle. */
+    submit: (input: PromptSubmitArgs) => Promise<PromptSubmitResult>;
   };
   command: {
     register: (command: CommandSpec) => Promise<unknown>;

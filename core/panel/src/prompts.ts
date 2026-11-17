@@ -17,6 +17,11 @@ export const PLUGIN_NAMES = ['plan-relay', 'plan-relay-pt-br'] as const;
 
 export type PluginName = (typeof PLUGIN_NAMES)[number];
 
+/** The package for a language (the editor's, or the one a bundle was built in): any Portuguese gets pt-BR, anything else English. */
+export function pluginForLanguage(language: string): PluginName {
+  return /^pt(-|$)/i.test(language) ? 'plan-relay-pt-br' : 'plan-relay';
+}
+
 export function skillPrefix(name: PluginName): string {
   return `/${name}:`;
 }

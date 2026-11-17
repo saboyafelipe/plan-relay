@@ -154,6 +154,7 @@ describe('panel model entry point', () => {
       'replyOf',
       // prompts.ts
       'PLUGIN_NAMES',
+      'pluginForLanguage',
       'skillPrefix',
       'claudeCodePrompt',
     ];

@@ -1,10 +1,11 @@
 // A task's detail, read-only: ID, title and state (glyph and word), the next step, the replacement of a cancelled task or the
 // root of an abandoned one, the fields, and «Depends on» and «Unblocks» with a Button per dependency that opens its detail.
 // «Back» has the focus when the detail opens; it walks back through the dependencies followed and then hands the focus to the
-// row the detail came from. No action button here: the actions hang on this view later.
+// row the detail came from. The footer carries the actions the task allows (Run or Resume, Copy command).
 import type { Strings } from '@plan-relay/i18n';
 import { readableDate, shortDuration, type PanelState, type PlanView, type TaskRef, type TaskView } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
+import { taskActions, type Agent } from './actions';
 import { TASK_GLYPHS } from './glyphs';
 import type { Act } from './now';
 
@@ -66,8 +67,8 @@ function dependencies(c: Ctx, kind: string, ids: readonly string[], missing: rea
   return [Box({ key: `list:${kind}`, flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: items })];
 }
 
-/** The detail of the task `t` of the plan `p`, with «Back». */
-export function taskDetailBody(el: Elements, p: PlanView, t: TaskView, x: Strings, act: Act): RenderElement {
+/** The detail of the task `t` of the plan `p`, with «Back» and, in the footer, the actions the task allows. */
+export function taskDetailBody(el: Elements, p: PlanView, t: TaskView, x: Strings, act: Act, agent: Agent): RenderElement {
   const { Box, Button, Text } = el;
   const ref: TaskRef = { plan: p.id, id: t.id };
   const last = trail.at(-1);
@@ -127,6 +128,7 @@ export function taskDetailBody(el: Elements, p: PlanView, t: TaskView, x: String
       ...dependencies(c, 'dep', t.blockedBy, t.waitingOn),
       label('label-unblocks', x.t('detail.unblocks', t.unblocks.length)),
       ...dependencies(c, 'unblock', t.unblocks, []),
+      ...taskActions({ el, x, agent }, p, t),
     ],
   });
 }

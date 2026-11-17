@@ -1,9 +1,10 @@
-// An idea's detail, read-only: its slug and state, title, the open questions or the plan it became, and its file, with «Back»,
+// An idea's detail: its slug and state, title, the open questions or the plan it became, its file and the actions, with «Back»,
 // which has the focus when the detail opens and hands it to the idea's row when the list comes back. The helpers the list
 // shares with it (the slug, the questions text, the plan link) live here too.
 import type { Strings } from '@plan-relay/i18n';
 import { goToIdeaPlan, ideaPlan, normalPath, type IdeaView, type PlanView } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
+import { focusReturn } from './confirm';
 import { IDEA_GLYPHS } from './glyphs';
 import type { Act } from './now';
 
@@ -58,8 +59,18 @@ export function takeFocusBack(): string | undefined {
   return id;
 }
 
-/** The detail of the idea `i`, with «Back». */
-export function ideaDetailBody(el: Elements, plans: readonly PlanView[], i: IdeaView, x: Strings, act: Act): RenderElement {
+/**
+ * The detail of the idea `i`, with «Back» and the `footer` of actions after the file. «Back» takes the focus when the
+ * detail opens, but not on the draw that hands it back to the button a confirmation was asked from.
+ */
+export function ideaDetailBody(
+  el: Elements,
+  plans: readonly PlanView[],
+  i: IdeaView,
+  x: Strings,
+  act: Act,
+  footer: readonly RenderElement[],
+): RenderElement {
   const { Box, Button, Text } = el;
   const ctx: LinkCtx = { el, x, act, plans };
   const state = x.t(`ideas.state-${i.status}`);
@@ -71,7 +82,7 @@ export function ideaDetailBody(el: Elements, plans: readonly PlanView[], i: Idea
       Button({
         key: 'back',
         label: x.t('giveup.back'),
-        autoFocus: true,
+        ...(focusReturn() === undefined ? { autoFocus: true as const } : {}),
         onPress: () => {
           focusBack = i.id;
           act((st) => ({ ...st, detail: undefined }));
@@ -81,6 +92,7 @@ export function ideaDetailBody(el: Elements, plans: readonly PlanView[], i: Idea
       Text({ key: 'idea-title', wrap: 'wrap', children: i.title }),
       ...(said ? [said] : []),
       Text({ key: 'idea-file', dimColor: true, wrap: 'wrap', children: `${x.t('detail.file')}: ${i.id}` }),
+      ...footer,
     ],
   });
 }

@@ -611,7 +611,10 @@ var pt_BR_default = {
   "gate.savedOff": "port\xE3o da janela de 5 h desligado. Vale para as sess\xF5es do {0} abertas a partir de agora.",
   "gate.noFolder": "abra uma pasta para ligar ou desligar o port\xE3o da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} \u2192 {1}",
-  "mod.command": "Abre o painel do Plan Relay"
+  "mod.command": "Abre o painel do Plan Relay",
+  "mod.promptDropped": "O prompt {0} n\xE3o entrou na sess\xE3o: {1}",
+  "mod.promptFailed": "O prompt {0} n\xE3o p\xF4de ser enviado: {1}",
+  "mod.notCopied": "O comando n\xE3o foi copiado: {0}"
 };
 
 // core/i18n/en.json
@@ -1227,7 +1230,10 @@ var en_default = {
   "gate.savedOff": "5-hour window gate off. It applies to {0} sessions opened from now on.",
   "gate.noFolder": "open a folder to turn the 5-hour window gate on or off.",
   "log.windowGate": "5-hour window: {0} \u2192 {1}",
-  "mod.command": "Opens the Plan Relay panel"
+  "mod.command": "Opens the Plan Relay panel",
+  "mod.promptDropped": "The prompt {0} did not enter the session: {1}",
+  "mod.promptFailed": "The prompt {0} could not be sent: {1}",
+  "mod.notCopied": "The command was not copied: {0}"
 };
 
 // core/i18n/src/index.ts
@@ -2442,6 +2448,22 @@ function tabLabels(x) {
   return { now: x.t("view.now"), plans: x.t("view.plans"), ideas: x.t("ideas.title") };
 }
 
+// core/panel/src/prompts.ts
+function pluginForLanguage(language) {
+  return /^pt(-|$)/i.test(language) ? "plan-relay-pt-br" : "plan-relay";
+}
+function skillPrefix(name) {
+  return `/${name}:`;
+}
+function claudeCodePrompt(action, plugin = "plan-relay") {
+  const prefix = skillPrefix(plugin);
+  if ("refine" in action) return `${prefix}refine ${action.refine}`;
+  if ("map" in action) return `${prefix}map ${action.map}`;
+  if ("plan" in action) return `${prefix}plan ${action.plan} ${action.id}`;
+  if ("idea" in action) return `${prefix}idea`;
+  return `${prefix}run agent_plans/${action.run}`;
+}
+
 // hosts/claude-mod/src/data/load.ts
 var IDEA_ACTIONS2 = [];
 async function loadPlans(files, root) {
@@ -2487,6 +2509,86 @@ function outcomeOf(settled) {
   return settled.value.isPlaced ? { kind: "placed" } : { kind: "waiting", reason: settled.value.reason };
 }
 
+// hosts/claude-mod/src/pane/confirm.ts
+var pending;
+var returnTo;
+function askConfirmation(c, redraw) {
+  pending = c;
+  redraw();
+}
+function dropConfirmation() {
+  pending = void 0;
+}
+function focusReturn() {
+  return returnTo;
+}
+function drawn() {
+  returnTo = void 0;
+}
+function end(c, redraw) {
+  pending = void 0;
+  returnTo = c.origin;
+  redraw();
+}
+function confirmBody(el, x, redraw) {
+  const c = pending;
+  if (c === void 0) return void 0;
+  const { Box, Button, Text } = el;
+  return Box({
+    key: `confirm:${c.key}`,
+    flexDirection: "column",
+    children: [
+      Text({ key: "confirm-text", bold: true, wrap: "wrap", children: c.text }),
+      Text({ key: "confirm-detail", wrap: "wrap", children: c.detail }),
+      Box({
+        key: "confirm-buttons",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        columnGap: 1,
+        children: [
+          Button({ key: `confirm-back:${c.key}`, label: x.t("giveup.back"), autoFocus: true, onPress: () => end(c, redraw) }),
+          Button({
+            key: `confirm-ok:${c.key}`,
+            label: c.confirm,
+            variant: "primary",
+            onPress: () => {
+              end(c, redraw);
+              c.onConfirm();
+            }
+          })
+        ]
+      })
+    ]
+  });
+}
+
+// hosts/claude-mod/src/actions/prompt.ts
+function errorText2(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function promptText(action, strings2) {
+  return claudeCodePrompt(action, pluginForLanguage(strings2.language));
+}
+function submitAction(submit, action, strings2, notify) {
+  const text3 = promptText(action, strings2);
+  notify(void 0);
+  submit({ text: text3, asUser: true }).then(
+    (result) => {
+      if (result.drop !== void 0) notify(strings2.t("mod.promptDropped", text3, result.drop));
+    },
+    (error) => notify(strings2.t("mod.promptFailed", text3, errorText2(error)))
+  );
+}
+
+// hosts/claude-mod/src/actions/copy.ts
+function copyAction(copy, action, strings2, surface, notify) {
+  notify(void 0);
+  copy({ text: promptText(action, strings2), surface }).then(
+    (result) => notify(result.isCopied ? strings2.t("notice.commandCopied") : strings2.t("mod.notCopied", result.reason)),
+    (error) => notify(strings2.t("mod.notCopied", errorText2(error)))
+  );
+}
+
 // hosts/claude-mod/src/pane/glyphs.ts
 var TASK_GLYPHS = {
   "in-progress": "\u25D0",
@@ -2511,13 +2613,173 @@ var OPEN_MARK = "\u25BE";
 var CLOSED_MARK = "\u25B8";
 var ERROR_GLYPH = "\u26A0";
 
+// hosts/claude-mod/src/pane/idea-detail.ts
+function ideaSlug(id) {
+  return id.replace(/^.*[\\/]/, "").replace(/\.md$/i, "");
+}
+function questionsText(n, x) {
+  if (n === null) return x.t("ideas.questionsUnknown");
+  return n === 1 ? x.t("ideas.oneQuestion") : x.t("ideas.questions", n);
+}
+function isWorked(i) {
+  return i.status === "open" || i.status === "refining" || i.status === "ready";
+}
+function planLink(c, i) {
+  if (i.status !== "mapped" || i.plan === void 0) return void 0;
+  const path = normalPath(i.plan);
+  const text3 = c.x.t("ideas.plan", path.slice(path.lastIndexOf("/") + 1));
+  const plan = i.plan;
+  if (ideaPlan(c.plans, plan) === void 0) return c.el.Text({ key: `plan-name:${i.id}`, dimColor: true, children: text3 });
+  return c.el.Button({
+    key: `idea-plan:${i.id}`,
+    label: text3,
+    onPress: () => c.act((st) => goToIdeaPlan({ ...st, detail: void 0 }, plan).state)
+  });
+}
+var focusBack;
+function takeFocusBack() {
+  const id = focusBack;
+  focusBack = void 0;
+  return id;
+}
+function ideaDetailBody(el, plans, i, x, act, footer) {
+  const { Box, Button, Text } = el;
+  const ctx = { el, x, act, plans };
+  const state = x.t(`ideas.state-${i.status}`);
+  const said = isWorked(i) ? Text({ key: "idea-said", wrap: "wrap", children: questionsText(i.questions, x) }) : planLink(ctx, i);
+  return Box({
+    key: "idea-detail",
+    flexDirection: "column",
+    children: [
+      Button({
+        key: "back",
+        label: x.t("giveup.back"),
+        ...focusReturn() === void 0 ? { autoFocus: true } : {},
+        onPress: () => {
+          focusBack = i.id;
+          act((st) => ({ ...st, detail: void 0 }));
+        }
+      }),
+      Text({ key: "idea-head", bold: true, children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} \xB7 ${state}` }),
+      Text({ key: "idea-title", wrap: "wrap", children: i.title }),
+      ...said ? [said] : [],
+      Text({ key: "idea-file", dimColor: true, wrap: "wrap", children: `${x.t("detail.file")}: ${i.id}` }),
+      ...footer
+    ]
+  });
+}
+
+// hosts/claude-mod/src/pane/notice.ts
+var current;
+function notifier(redraw) {
+  return (text3) => {
+    if (text3 === current) return;
+    current = text3;
+    redraw();
+  };
+}
+function clearNotice() {
+  current = void 0;
+}
+function noticeRows(el) {
+  return current === void 0 ? [] : [el.Text({ key: "notice", wrap: "wrap", children: current })];
+}
+
+// hosts/claude-mod/src/pane/actions.ts
+var EXECUTABLE = /* @__PURE__ */ new Set(["available", "owner", "in-progress"]);
+function send(c, action) {
+  submitAction(c.agent.submit, action, c.x, notifier(c.agent.redraw));
+}
+function copyTo(c, action, surface) {
+  copyAction(c.agent.copy, action, c.x, surface, notifier(c.agent.redraw));
+}
+function button(c, key, label, onPress, primary = false) {
+  return c.el.Button({
+    key,
+    label,
+    ...primary ? { variant: "primary" } : {},
+    ...focusReturn() === key ? { autoFocus: true } : {},
+    onPress: (e) => onPress(e.surface)
+  });
+}
+function row(c, key, buttons) {
+  return buttons.length ? [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons })] : [];
+}
+function taskActions(c, p, t) {
+  if (!EXECUTABLE.has(t.group)) return [];
+  const action = { plan: p.name, id: t.id };
+  const run = c.x.t(t.group === "in-progress" ? "panel.resume" : "panel.run");
+  return row(c, "task-actions", [
+    button(c, `run:${t.id}`, run, () => send(c, action), true),
+    button(c, `copy:${t.id}`, c.x.t("detail.copyCommand"), (surface) => copyTo(c, action, surface))
+  ]);
+}
+function planActions(c, p) {
+  if (p.error !== void 0) return [];
+  const action = { run: p.name };
+  const key = `run-plan:${p.id}`;
+  const run = () => {
+    if (!p.runOpen) {
+      send(c, action);
+      return;
+    }
+    askConfirmation(
+      {
+        key,
+        text: c.x.t("notice.runOpenResume", p.log ?? ""),
+        detail: c.x.t("notice.runOpenDispute"),
+        confirm: c.x.t("option.run"),
+        origin: key,
+        onConfirm: () => send(c, action)
+      },
+      c.agent.redraw
+    );
+  };
+  return row(c, `plan-actions:${p.id}`, [
+    button(c, key, c.x.t("panel.runPlan"), run, true),
+    button(c, `copy-plan:${p.id}`, c.x.t("panel.menuCopy"), (surface) => copyTo(c, action, surface))
+  ]);
+}
+function questionsNotice(x, i) {
+  return i.questions === null ? x.t("notice.ideaQuestionsUnknown", i.title) : x.t("notice.ideaQuestions", i.title, i.questions);
+}
+function ideaActions(c, i) {
+  if (!isWorked(i)) return [];
+  const path = `agent_plans/_ideas/${ideaSlug(i.id)}.md`;
+  const ready = i.status === "ready";
+  const mapKey = `map:${i.id}`;
+  const map = () => {
+    if (i.questions === 0) {
+      send(c, { map: path });
+      return;
+    }
+    askConfirmation(
+      {
+        key: mapKey,
+        text: questionsNotice(c.x, i),
+        detail: c.x.t("notice.ideaRefine"),
+        confirm: c.x.t("option.map-anyway"),
+        origin: mapKey,
+        onConfirm: () => send(c, { map: path })
+      },
+      c.agent.redraw
+    );
+  };
+  const refineButton = button(c, `refine:${i.id}`, c.x.t("ideas.refine"), () => send(c, { refine: path }), !ready);
+  const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), map, ready);
+  return row(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
+}
+function newIdeaButton(c) {
+  return button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true }));
+}
+
 // hosts/claude-mod/src/pane/detail.ts
 var same = (a, b) => a.plan === b.plan && a.id === b.id;
 var trail = [];
-var focusBack;
+var focusBack2;
 function takeTaskFocusBack() {
-  const ref = focusBack;
-  focusBack = void 0;
+  const ref = focusBack2;
+  focusBack2 = void 0;
   return ref;
 }
 function openedTask(s) {
@@ -2547,7 +2809,7 @@ function dependencies(c, kind, ids, missing) {
   });
   return [Box({ key: `list:${kind}`, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: items })];
 }
-function taskDetailBody(el, p, t, x, act) {
+function taskDetailBody(el, p, t, x, act, agent) {
   const { Box, Button, Text } = el;
   const ref = { plan: p.id, id: t.id };
   const last = trail.at(-1);
@@ -2579,7 +2841,7 @@ function taskDetailBody(el, p, t, x, act) {
             act((st) => ({ ...st, detail: prev.from }));
             return;
           }
-          focusBack = ref;
+          focusBack2 = ref;
           act((st) => ({ ...st, detail: void 0 }));
         }
       }),
@@ -2599,62 +2861,8 @@ function taskDetailBody(el, p, t, x, act) {
       label("label-depends", `${x.t("detail.dependsOn", t.blockedBy.length)}${waiting}`),
       ...dependencies(c, "dep", t.blockedBy, t.waitingOn),
       label("label-unblocks", x.t("detail.unblocks", t.unblocks.length)),
-      ...dependencies(c, "unblock", t.unblocks, [])
-    ]
-  });
-}
-
-// hosts/claude-mod/src/pane/idea-detail.ts
-function ideaSlug(id) {
-  return id.replace(/^.*[\\/]/, "").replace(/\.md$/i, "");
-}
-function questionsText(n, x) {
-  if (n === null) return x.t("ideas.questionsUnknown");
-  return n === 1 ? x.t("ideas.oneQuestion") : x.t("ideas.questions", n);
-}
-function isWorked(i) {
-  return i.status === "open" || i.status === "refining" || i.status === "ready";
-}
-function planLink(c, i) {
-  if (i.status !== "mapped" || i.plan === void 0) return void 0;
-  const path = normalPath(i.plan);
-  const text3 = c.x.t("ideas.plan", path.slice(path.lastIndexOf("/") + 1));
-  const plan = i.plan;
-  if (ideaPlan(c.plans, plan) === void 0) return c.el.Text({ key: `plan-name:${i.id}`, dimColor: true, children: text3 });
-  return c.el.Button({
-    key: `idea-plan:${i.id}`,
-    label: text3,
-    onPress: () => c.act((st) => goToIdeaPlan({ ...st, detail: void 0 }, plan).state)
-  });
-}
-var focusBack2;
-function takeFocusBack() {
-  const id = focusBack2;
-  focusBack2 = void 0;
-  return id;
-}
-function ideaDetailBody(el, plans, i, x, act) {
-  const { Box, Button, Text } = el;
-  const ctx = { el, x, act, plans };
-  const state = x.t(`ideas.state-${i.status}`);
-  const said = isWorked(i) ? Text({ key: "idea-said", wrap: "wrap", children: questionsText(i.questions, x) }) : planLink(ctx, i);
-  return Box({
-    key: "idea-detail",
-    flexDirection: "column",
-    children: [
-      Button({
-        key: "back",
-        label: x.t("giveup.back"),
-        autoFocus: true,
-        onPress: () => {
-          focusBack2 = i.id;
-          act((st) => ({ ...st, detail: void 0 }));
-        }
-      }),
-      Text({ key: "idea-head", bold: true, children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} \xB7 ${state}` }),
-      Text({ key: "idea-title", wrap: "wrap", children: i.title }),
-      ...said ? [said] : [],
-      Text({ key: "idea-file", dimColor: true, wrap: "wrap", children: `${x.t("detail.file")}: ${i.id}` })
+      ...dependencies(c, "unblock", t.unblocks, []),
+      ...taskActions({ el, x, agent }, p, t)
     ]
   });
 }
@@ -2724,20 +2932,26 @@ function bar(el, items, f, active, matching, x, act, layout) {
     ]
   });
 }
-function ideasBody(el, s, layout, x, act) {
+function ideasBody(el, s, layout, x, act, agent) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "ideas", flexDirection: "column", children: [] });
   const view = s.last.ideas;
   const c = { el, x, act, plans: s.last.plans };
+  const actions = { el, x, agent };
   if (view === void 0 || view.items.length === 0)
     return Box({
       key: "ideas",
       flexDirection: "column",
-      children: [Text({ key: "empty", dimColor: true, children: x.t("ideas.empty", "agent_plans/_ideas/") })]
+      children: [newIdeaButton(actions), Text({ key: "empty", dimColor: true, children: x.t("ideas.empty", "agent_plans/_ideas/") })]
     });
   const open = s.detail !== void 0 && "idea" in s.detail ? s.detail.idea : void 0;
   const shown = view.items.find((i) => i.id === open);
-  if (shown) return Box({ key: "ideas", flexDirection: "column", children: [ideaDetailBody(el, s.last.plans, shown, x, act)] });
+  if (shown)
+    return Box({
+      key: "ideas",
+      flexDirection: "column",
+      children: [ideaDetailBody(el, s.last.plans, shown, x, act, ideaActions(actions, shown))]
+    });
   const f = s.filters.ideas;
   const active = activeIdeasFilters(f);
   const items = active ? filterIdeas(view.items, f) : view.items;
@@ -2764,7 +2978,7 @@ function ideasBody(el, s, layout, x, act) {
   return Box({
     key: "ideas",
     flexDirection: "column",
-    children: [bar(el, view.items, f, active, items.length, x, act, layout), ...sections, ...none]
+    children: [newIdeaButton(actions), bar(el, view.items, f, active, items.length, x, act, layout), ...sections, ...none]
   });
 }
 
@@ -2959,7 +3173,7 @@ function taskRow2(c, plan, t, flat) {
   const { Box, Button, Text } = c.el;
   const sub = taskSub(t, c.x);
   const label = flat ? `${t.id} ${t.title}` : `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`;
-  const button = Button({
+  const button2 = Button({
     key: `task:${plan}:${t.id}`,
     label,
     ...c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true } : {},
@@ -2971,7 +3185,7 @@ function taskRow2(c, plan, t, flat) {
     key: `row:${plan}:${t.id}`,
     flexDirection: "column",
     ...depth > 0 ? { paddingLeft: depth * INDENT } : {},
-    children: [button, ...line]
+    children: [button2, ...line]
   });
 }
 function taskList(c, plan, list, tasks, flat) {
@@ -3080,6 +3294,7 @@ function card2(c, p) {
   });
   const summary = p.error === void 0 ? Text({ key: `progress:${p.id}`, dimColor: true, wrap: "wrap", children: progressText(p, c.x) }) : Text({ key: `error-text:${p.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${p.error}` });
   const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
+  const actions = expanded ? planActions({ el: c.el, x: c.x, agent: c.agent }, p) : [];
   return Box({
     key: `plan:${p.id}`,
     flexDirection: "column",
@@ -3087,7 +3302,7 @@ function card2(c, p) {
     ...p.error === void 0 ? {} : { borderColor: "error" },
     paddingX: 1,
     marginTop: 1,
-    children: [head, summary, ...tree]
+    children: [head, ...actions, summary, ...tree]
   });
 }
 function fieldSelect(c, field, values, chosen) {
@@ -3185,7 +3400,7 @@ function bar2(c, plans, layout) {
     ]
   });
 }
-function plansBody(el, s, layout, x, act) {
+function plansBody(el, s, layout, x, act, agent) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "plans", flexDirection: "column", children: [] });
   const plans = s.last.plans;
@@ -3195,7 +3410,7 @@ function plansBody(el, s, layout, x, act) {
       flexDirection: "column",
       children: [Text({ key: "empty", dimColor: true, children: x.t("panel.empty", "agent_plans/") })]
     });
-  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack() };
+  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResult") })] : [];
   return Box({
@@ -3213,13 +3428,16 @@ function tabText(label, count, ofOwner, active, x) {
 }
 function body(el, s, label, layout, x, actions) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
-  let rows;
+  const { act, agent } = actions;
+  const asked = confirmBody(el, x, agent.redraw);
   const opened = s.tab === "ideas" ? void 0 : openedTask(s);
-  if (opened) rows = [taskDetailBody(el, opened.plan, opened.task, x, actions.act)];
-  else if (s.tab === "plans") rows = [plansBody(el, s, layout, x, actions.act)];
-  else if (s.tab === "now") rows = [nowBody(el, s, layout, x, actions.act)];
-  else rows = [ideasBody(el, s, layout, x, actions.act)];
-  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...rows] });
+  let row2;
+  if (asked) row2 = asked;
+  else if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
+  else if (s.tab === "plans") row2 = plansBody(el, s, layout, x, act, agent);
+  else if (s.tab === "now") row2 = nowBody(el, s, layout, x, act);
+  else row2 = ideasBody(el, s, layout, x, act, agent);
+  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row2] });
 }
 function shell(el, s, layout, x, actions) {
   const { Box, Text, Button } = el;
@@ -3230,7 +3448,11 @@ function shell(el, s, layout, x, actions) {
       key: `tab-${tab}`,
       label: tabText(labels[tab], counters[tab], tab === "now" ? ofOwner : 0, tab === s.tab, x),
       ...tab === s.tab ? { variant: "primary", autoFocus: true } : {},
-      onPress: () => actions.selectTab(tab)
+      onPress: () => {
+        dropConfirmation();
+        clearNotice();
+        actions.selectTab(tab);
+      }
     })
   );
   const refresh = Button({
@@ -3251,7 +3473,9 @@ function shell(el, s, layout, x, actions) {
       Box({ key: "actions", flexDirection: "row", columnGap: 1, children: [refresh, ...updated] })
     ]
   });
-  return Box({ key: "pane", flexDirection: "column", children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
+  const tree = Box({ key: "pane", flexDirection: "column", children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
+  drawn();
+  return tree;
 }
 
 // hosts/claude-mod/src/pane/state.ts
@@ -3422,9 +3646,9 @@ var Refresh = class {
       if (epoch !== this.epoch) return;
       this.baseline = print;
       this.loading = false;
-      const pending = this.pending;
+      const pending2 = this.pending;
       this.pending = void 0;
-      if (pending !== void 0) this.run(pending);
+      if (pending2 !== void 0) this.run(pending2);
     })();
   }
 };
@@ -3491,7 +3715,9 @@ function hostApi($) {
     save: (value) => $.store.set(STORE_KEY, value),
     log: (text3) => {
       $.ui.log(text3, { to: "debug" });
-    }
+    },
+    submit: (input) => $.prompt.submit(input),
+    copy: (args) => $.ui.copy(args)
   };
 }
 function paneHost(strings2) {
@@ -3567,12 +3793,15 @@ function registerPane(on, strings2) {
   });
   on("ui.render", { component: "Pane" }, ($, e, next) => {
     if (e.requestId !== PANE_ID) return next(e);
-    host.start(hostApi($));
+    const api = hostApi($);
+    host.start(api);
     const id = e.requestId;
     return shell($.ui.resolve(e), host.panes.of(id), layoutOf(e.viewport), strings2, {
       selectTab: (tab) => host.panes.selectTab(id, tab),
       refresh: () => host.refreshNow(),
-      act: (transition) => host.panes.change(id, transition)
+      act: (transition) => host.panes.change(id, transition),
+      // The press handlers take this render's closures of `$.prompt.submit` and `$.ui.copy`, never `$`.
+      agent: { submit: api.submit, copy: api.copy, redraw: api.invalidate }
     });
   });
   on("ui.close", (_$, e, next) => {

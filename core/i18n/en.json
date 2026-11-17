@@ -610,5 +610,8 @@
   "gate.savedOff": "5-hour window gate off. It applies to {0} sessions opened from now on.",
   "gate.noFolder": "open a folder to turn the 5-hour window gate on or off.",
   "log.windowGate": "5-hour window: {0} → {1}",
-  "mod.command": "Opens the Plan Relay panel"
+  "mod.command": "Opens the Plan Relay panel",
+  "mod.promptDropped": "The prompt {0} did not enter the session: {1}",
+  "mod.promptFailed": "The prompt {0} could not be sent: {1}",
+  "mod.notCopied": "The command was not copied: {0}"
 }

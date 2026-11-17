@@ -1,6 +1,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { ideasView, shortDuration, type PhaseView, type PlanView, type TaskGroup, type TaskView } from '@plan-relay/panel/model';
 import { PHASE_VIEW, TASK_VIEW } from '@plan-relay/panel/testing';
+import { fakeAgent } from '../testing/agent';
 import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { shell } from './shell';
 import { TASK_GLYPHS } from './glyphs';
@@ -68,6 +69,7 @@ function setUp(plans: PlanView[] = [planOf(ALPHA, ALPHA_TASKS), planOf(BETA, [ta
         selectTab: () => undefined,
         refresh: () => undefined,
         act: (t) => panes.change('p', t),
+        agent: fakeAgent(),
       }),
     );
   };
@@ -267,7 +269,12 @@ describe('navigation', () => {
     expect(byKey(s.draw('plans'), 'task-head')).toBeDefined();
     s.panes.selectTab('p', 'ideas');
     const ideas = nodeOf(
-      shell(fakeElements(), s.panes.of('p'), 'wide', x, { selectTab: () => undefined, refresh: () => undefined, act: () => undefined }),
+      shell(fakeElements(), s.panes.of('p'), 'wide', x, {
+        selectTab: () => undefined,
+        refresh: () => undefined,
+        act: () => undefined,
+        agent: fakeAgent(),
+      }),
     );
     expect(byKey(ideas, 'task-head')).toBeUndefined();
   });

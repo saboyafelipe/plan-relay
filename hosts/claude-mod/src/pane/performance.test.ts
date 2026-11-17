@@ -4,6 +4,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { DONE_BLOCK, ABANDONED_BLOCK, ideasView, pageKey, planView, type PanelState } from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
+import { fakeAgent } from '../testing/agent';
 import { fakeElements, nodeOf, walk } from '../testing/ui';
 import { plansBody } from './plans';
 import { PaneStates } from './state';
@@ -29,7 +30,7 @@ describe('performance with the large plan', () => {
     const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
     panes.status({ type: 'status', plans: [plan], updated: '09:05', ideas: ideasView([], []) });
     panes.change('p', (s) => ({ ...s, tab: 'plans', expanded: [PLAN] }));
-    const draw = () => plansBody(fakeElements(), panes.of('p'), 'wide', x, () => undefined);
+    const draw = () => plansBody(fakeElements(), panes.of('p'), 'wide', x, () => undefined, fakeAgent());
     const byDefault = timed(draw);
 
     const lists = plan.phases.map((f) => f.dir);

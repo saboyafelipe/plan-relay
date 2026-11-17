@@ -1,6 +1,6 @@
 // The Ideas tab's body: the filter bar (search, a chip per state, «clear») and a collapsible section per state with an idea,
 // each idea a Button with the glyph of its state, slug and title that opens the detail, over its subline (the open questions
-// or, if mapped, the plan it became). Read-only: the buttons that refine, map, open or create come with the actions. The
+// or, if mapped, the plan it became), under «New idea». Refine and Create tasks are in the idea's detail. The
 // rules are the panel model's (`filter`, `layout`, the transitions), the same the VS Code panel draws from; only the
 // drawing is this mod's.
 import type { Strings } from '@plan-relay/i18n';
@@ -21,6 +21,7 @@ import {
   type PanelState,
 } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
+import { ideaActions, newIdeaButton, type ActionCtx, type Agent } from './actions';
 import { ACTIVE_MARK, CLOSED_MARK, IDEA_GLYPHS, OPEN_MARK } from './glyphs';
 import { ideaDetailBody, ideaSlug, isWorked, planLink, questionsText, takeFocusBack, type LinkCtx } from './idea-detail';
 import type { Act } from './now';
@@ -112,20 +113,26 @@ function bar(
  * before the first read, nothing. With a filter in effect, the sections with a result all open and the others go; when
  * cleared, what the person had opened comes back. An open detail takes the place of the list.
  */
-export function ideasBody(el: Elements, s: PanelState, layout: Layout, x: Strings, act: Act): RenderElement {
+export function ideasBody(el: Elements, s: PanelState, layout: Layout, x: Strings, act: Act, agent: Agent): RenderElement {
   const { Box, Text } = el;
   if (s.last === undefined) return Box({ key: 'ideas', flexDirection: 'column', children: [] });
   const view: IdeasView | undefined = s.last.ideas;
   const c: LinkCtx = { el, x, act, plans: s.last.plans };
+  const actions: ActionCtx = { el, x, agent };
   if (view === undefined || view.items.length === 0)
     return Box({
       key: 'ideas',
       flexDirection: 'column',
-      children: [Text({ key: 'empty', dimColor: true, children: x.t('ideas.empty', 'agent_plans/_ideas/') })],
+      children: [newIdeaButton(actions), Text({ key: 'empty', dimColor: true, children: x.t('ideas.empty', 'agent_plans/_ideas/') })],
     });
   const open = s.detail !== undefined && 'idea' in s.detail ? s.detail.idea : undefined;
   const shown = view.items.find((i) => i.id === open);
-  if (shown) return Box({ key: 'ideas', flexDirection: 'column', children: [ideaDetailBody(el, s.last.plans, shown, x, act)] });
+  if (shown)
+    return Box({
+      key: 'ideas',
+      flexDirection: 'column',
+      children: [ideaDetailBody(el, s.last.plans, shown, x, act, ideaActions(actions, shown))],
+    });
   const f = s.filters.ideas;
   const active = activeIdeasFilters(f);
   const items = active ? filterIdeas(view.items, f) : view.items;
@@ -152,6 +159,6 @@ export function ideasBody(el: Elements, s: PanelState, layout: Layout, x: String
   return Box({
     key: 'ideas',
     flexDirection: 'column',
-    children: [bar(el, view.items, f, active, items.length, x, act, layout), ...sections, ...none],
+    children: [newIdeaButton(actions), bar(el, view.items, f, active, items.length, x, act, layout), ...sections, ...none],
   });
 }
