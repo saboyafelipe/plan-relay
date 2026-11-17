@@ -605,5 +605,7 @@
   "gate.savedOn": "x-test:gate.savedOn {0}",
   "gate.savedOff": "x-test:gate.savedOff {0}",
   "gate.noFolder": "x-test:gate.noFolder",
-  "log.windowGate": "x-test:log.windowGate {0} {1}"
+  "log.windowGate": "x-test:log.windowGate {0} {1}",
+  "mod.command": "x-test:mod.command",
+  "mod.tabs": "x-test:mod.tabs {0}"
 }

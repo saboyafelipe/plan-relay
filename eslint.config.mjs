@@ -11,6 +11,9 @@
 // - core/reader keeps every Node API in src/node.ts (the @plan-relay/reader/node entry), so the rest
 //   of the reader is the part the panel can import in the browser. The test fixture
 //   (src/testing/, @plan-relay/reader/testing) reads from disk too.
+// - hosts/claude-mod runs inside Claude Code's hooks module environment, with no DOM and no Node: no
+//   editor API, nothing of hosts/vscode, no Node module, and of the panel only the DOM-free
+//   @plan-relay/panel/model, never the barrel.
 // The rule only sees static imports; architecture.test.ts covers `import('vscode')` and `require`.
 import tseslint from 'typescript-eslint';
 import { builtinModules } from 'node:module';
@@ -42,11 +45,33 @@ const noReaderNode = {
   regex: '^@plan-relay/reader/node$',
   message: 'The panel runs in the browser: take the reader without its Node side (@plan-relay/reader).',
 };
+const MOD = ['hosts/claude-mod/src/**/*.ts'];
+const modVscode = {
+  name: 'vscode',
+  message: 'The Claude Code mod is another host: the editor API belongs to hosts/vscode.',
+};
+const modNoVscodeHost = {
+  // A subpath of the editor module (`vscode/…`) or a relative path into hosts/vscode; the bare `vscode` is modVscode.
+  regex: '(?:^|/)vscode/',
+  message: 'The Claude Code mod does not import from hosts/vscode: share code through core/.',
+};
+const modNoNode = {
+  regex: nodeModules,
+  message: "The Claude Code mod runs in the engine's hooks environment: no Node module.",
+};
+const modNoReaderNode = {
+  regex: '^@plan-relay/reader/node$',
+  message: 'The Claude Code mod has no Node: take the reader without its Node side (@plan-relay/reader).',
+};
+const modPanelBarrel = {
+  name: '@plan-relay/panel',
+  message: 'The panel barrel brings the HTML render and the DOM: take @plan-relay/panel/model.',
+};
 
 export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/dist/**', '**/out/**'] },
   {
-    files: ['hosts/vscode/src/**/*.ts', ...CORE],
+    files: ['hosts/vscode/src/**/*.ts', ...MOD, ...CORE],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       // Typed rules read each file's types through the TypeScript language service, which finds the
@@ -91,6 +116,20 @@ export default tseslint.config(
     files: ['core/panel/**/*.test.ts', 'core/i18n/**/*.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { paths: [noVscode], patterns: [noVscodePattern] }],
+    },
+  },
+  {
+    files: MOD,
+    ignores: TESTS,
+    rules: {
+      'no-restricted-imports': ['error', { paths: [modVscode, modPanelBarrel], patterns: [modNoVscodeHost, modNoNode, modNoReaderNode] }],
+    },
+  },
+  {
+    // The mod's tests run in Node under vitest: Node is allowed, the editor and the panel barrel are not.
+    files: ['hosts/claude-mod/src/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [modVscode, modPanelBarrel], patterns: [modNoVscodeHost] }],
     },
   },
 );
