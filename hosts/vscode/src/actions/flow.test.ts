@@ -4,7 +4,7 @@ import { deleteFromCard, mapIdea, type FlowDeps } from './flow';
 import type { PlanNotice, PlanWithOrigin } from './map';
 import type { ModalOption } from './modal';
 import { stringsFor } from '@plan-relay/i18n';
-import { claudeCodePrompt } from '../agents/claude-code/prompts';
+import { claudeCodePrompt } from '@plan-relay/panel';
 
 const PT = stringsFor('pt-BR');
 

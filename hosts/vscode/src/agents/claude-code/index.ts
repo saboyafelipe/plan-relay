@@ -13,7 +13,7 @@ import { pluginForLanguage, pluginId, type PluginName } from './plugin-name';
 import { findMarketplace, uninstall, DEFAULT_SOURCE, install } from './install';
 import { claudeCodeChecks } from './environment';
 import { configuredBinary, installDeps, environmentDeps, pluginStateDeps } from './wiring';
-import { claudeCodePrompt } from './prompts';
+import { claudeCodePrompt } from '@plan-relay/panel';
 
 type Channel = { info(text: string): void; warn(text: string): void };
 

@@ -12,7 +12,7 @@ import { askForOption, optionLabels, type ModalOption } from './actions/modal';
 import { refreshLines } from './refresh/log-lines';
 import { openClaude } from './agents/claude-code/open';
 import { decidePluginState } from './agents/claude-code/plugin-state';
-import { claudeCodePrompt } from './agents/claude-code/prompts';
+import { claudeCodePrompt } from '@plan-relay/panel';
 import { openWithPrompt, otherFolderNotice } from './agents/provider';
 import type { LoadedPlan } from './plans/load';
 import type { ReaderError } from './plans/contract';

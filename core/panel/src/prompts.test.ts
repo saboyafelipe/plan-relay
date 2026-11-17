@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { claudeCodePrompt } from './prompts';
+import { claudeCodePrompt, PLUGIN_NAMES, skillPrefix } from './prompts';
 
-const ROOT = resolve(import.meta.dirname, '..', '..', '..', '..', '..');
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 
 describe('claudeCodePrompt', () => {
   it('map: the map skill with the .md relative to the workspace folder', () => {
@@ -39,5 +39,13 @@ describe('claudeCodePrompt', () => {
     }
     const plan = readFileSync(resolve(ROOT, 'agents', 'claude-code', 'skills', 'plan', 'SKILL.md'), 'utf8');
     expect(plan).toContain('argument-hint: "<plano> [ID]"');
+  });
+});
+
+describe('plugin names', () => {
+  it('English is plan-relay, pt-BR is plan-relay-pt-br, and the skill prefix follows the name', () => {
+    expect(PLUGIN_NAMES).toEqual(['plan-relay', 'plan-relay-pt-br']);
+    expect(skillPrefix('plan-relay')).toBe('/plan-relay:');
+    expect(skillPrefix('plan-relay-pt-br')).toBe('/plan-relay-pt-br:');
   });
 });

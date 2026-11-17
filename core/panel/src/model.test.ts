@@ -152,6 +152,10 @@ describe('panel model entry point', () => {
       'isConfirmationReply',
       'confirmationTitle',
       'replyOf',
+      // prompts.ts
+      'PLUGIN_NAMES',
+      'skillPrefix',
+      'claudeCodePrompt',
     ];
     expect(runtime.filter((name) => model[name] === undefined)).toEqual([]);
     expect(

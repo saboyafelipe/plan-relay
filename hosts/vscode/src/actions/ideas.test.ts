@@ -1,7 +1,7 @@
 // The actions of the "Ideas" section: the target comes from the last read, "Refine" and "Create tasks" open the agent, and
 // "Create tasks" on an idea with open questions (or an unknown count) warns and lets the user proceed.
 import { describe, expect, it } from 'vitest';
-import { claudeCodePrompt } from '../agents/claude-code/prompts';
+import { claudeCodePrompt } from '@plan-relay/panel';
 import { ideaTarget, createTasksFromIdea, newIdea, ideasFolder, startRefine, type IdeaTarget } from './ideas';
 import type { ActionDeps } from './execute';
 import type { PlanNotice } from './map';

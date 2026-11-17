@@ -35,3 +35,4 @@ export * from './tabs';
 export type { StatusMessage } from './messages';
 export * from './layout';
 export * from './confirmation-model';
+export * from './prompts';

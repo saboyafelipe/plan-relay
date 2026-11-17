@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LoadedPlan } from '../plans/load';
 import type { PlanStatus, Group, TaskStatus } from '../plans/contract';
-import { claudeCodePrompt } from '../agents/claude-code/prompts';
+import { claudeCodePrompt } from '@plan-relay/panel';
 import { openWithPrompt } from '../agents/provider';
 import { actionTarget, run, copyCommand, execute, type ActionDeps } from './execute';
 import type { ModalOption } from './modal';
