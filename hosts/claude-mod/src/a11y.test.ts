@@ -324,6 +324,48 @@ describe('the Ideas tab', () => {
   });
 });
 
+describe('the idea detail', () => {
+  /** The detail of one idea of each state, each opened from its row and left by Back. */
+  const details = async (width: 'narrow' | 'wide') => {
+    const pane = await mounted(someIdeas());
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await pane.hookOf('ui.render')(
+          pane.$,
+          { surface: 'terminal', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    press(await drawAt(), 'tab-ideas');
+    press(await drawAt(), 'ideas-section:mapped');
+    const rows = byType(await drawAt(), 'Button')
+      .map((b) => String(b.props.key))
+      .filter((k) => k.startsWith('idea:'));
+    const out: Record<string, UiNode> = {};
+    for (const row of rows) {
+      press(await drawAt(), row);
+      const detail = await drawAt();
+      out[textOf(byKey(detail, 'idea-head') ?? '')] = detail;
+      press(detail, 'back');
+    }
+    return out;
+  };
+
+  it.each(['narrow', 'wide'] as const)('%s, an idea of each state: actions are keyed Buttons, colors are theme keys', async (width) => {
+    const all = await details(width);
+    expect(Object.keys(all)).toHaveLength(5);
+    for (const tree of Object.values(all)) {
+      expect(textOf(tree)).toContain('Go back');
+      expect(allChecks(tree)).toEqual([]);
+    }
+  });
+
+  it('the detail of each state reads apart without color', async () => {
+    expect(colorOnlyProblems(await details('wide'))).toEqual([]);
+  });
+});
+
 describe('the checks themselves', () => {
   const { Box, Text, Button } = fakeElements();
   const onPress = () => undefined;
