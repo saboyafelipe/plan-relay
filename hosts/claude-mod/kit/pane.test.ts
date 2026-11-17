@@ -37,7 +37,8 @@ function missing(path: string): Error {
 }
 
 // A stub of the host API answers with `{ value }`; a bare value makes the engine skip the stub.
-// `processes` keeps the argv of each `$.process.run`; the script it would run is not there, so every run exits 0.
+// `processes` keeps the argv of each `$.process.run`; the script it would run is not there, so every run exits 0, with
+// the line the trash verb prints (the other verbs' stdout is not read).
 function stubHost(on: Parameters<Parameters<typeof test>[1]>[1], processes: unknown[] = []): void {
   mock.clock(on);
   mock.store(on);
@@ -54,7 +55,7 @@ function stubHost(on: Parameters<Parameters<typeof test>[1]>[1], processes: unkn
   });
   on('process.run', async (_$, e: { argv?: unknown }) => {
     processes.push(e.argv);
-    return { value: { exitCode: 0, stdout: '', stderr: '' } };
+    return { value: { exitCode: 0, stdout: 'agent_plans/_trash/recipes-20261117T130200Z\n', stderr: '' } };
   });
   on('ui.log', async () => ({ value: undefined }));
 }
@@ -133,5 +134,26 @@ test('Give up in a task detail confirms inline with the reason, then runs the pl
     await ui.unmount();
   }
   // The argv's shape is checked in vitest; here, one run per surface.
+  expect(processes.length).toBe(SURFACES.length);
+});
+
+test('Delete plan on the open card confirms inline with the warning, then runs the plan script on every surface', async ($, on) => {
+  const processes: unknown[] = [];
+  stubHost(on, processes);
+  const confirm = `confirm-ok:delete:${PLAN}`;
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.press({ key: `delete-plan:${PLAN}` });
+    expect(await ui.find({ type: 'Text', text: /agent_plans\/_trash\// })).toBeDefined();
+    await ui.press({ key: confirm });
+    // The press does not wait for the script; let the plan's read and the run settle.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await ui.find({ type: 'Text', text: /was moved to agent_plans\/_trash\/recipes-/ })).toBeDefined();
+    // The stub moves nothing: the card is still there to close for the next surface.
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
   expect(processes.length).toBe(SURFACES.length);
 });

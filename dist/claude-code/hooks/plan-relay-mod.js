@@ -614,7 +614,11 @@ var pt_BR_default = {
   "mod.command": "Abre o painel do Plan Relay",
   "mod.commandFailed": "O comando {0} n\xE3o p\xF4de ser executado: {1}",
   "mod.notCopied": "O comando n\xE3o foi copiado: {0}",
-  "mod.scriptNotRun": "O script do plano n\xE3o rodou ({0}), e nada mudou. Voc\xEA pode pedir a a\xE7\xE3o ao agente."
+  "mod.scriptNotRun": "O script do plano n\xE3o rodou ({0}), e nada mudou. Voc\xEA pode pedir a a\xE7\xE3o ao agente.",
+  "mod.trash": "Apagar move a pasta do plano (agent_plans/{0}/) para agent_plans/_trash/, de onde d\xE1 para recuper\xE1-la.",
+  "mod.deleted": "O plano \xAB{0}\xBB foi movido para {1}.",
+  "mod.workChanged": "O trabalho no plano come\xE7ou ou parou: pe\xE7a de novo para ver o aviso novo.",
+  "mod.trashOldScripts": "Os scripts deste plano s\xE3o anteriores ao Apagar. Mova agent_plans/{0}/ para agent_plans/_trash/ \xE0 m\xE3o, ou pe\xE7a ao agente."
 };
 
 // core/i18n/en.json
@@ -1233,7 +1237,11 @@ var en_default = {
   "mod.command": "Opens the Plan Relay panel",
   "mod.commandFailed": "The command {0} could not be run: {1}",
   "mod.notCopied": "The command was not copied: {0}",
-  "mod.scriptNotRun": "The plan script did not run ({0}), and nothing changed. You can ask the agent to do it."
+  "mod.scriptNotRun": "The plan script did not run ({0}), and nothing changed. You can ask the agent to do it.",
+  "mod.trash": "Deleting moves the plan folder (agent_plans/{0}/) to agent_plans/_trash/, where it can be recovered.",
+  "mod.deleted": 'The plan "{0}" was moved to {1}.',
+  "mod.workChanged": "Work on the plan started or stopped: ask again to see the new warning.",
+  "mod.trashOldScripts": "This plan's scripts are older than Delete. Move agent_plans/{0}/ into agent_plans/_trash/ by hand, or ask the agent to."
 };
 
 // core/i18n/src/index.ts
@@ -1418,16 +1426,16 @@ function percentage(done, total) {
 function depthOf(id) {
   return id.split(".").length - 1;
 }
-function viewTasks(tasks, now) {
+function viewTasks(tasks2, now) {
   const unblocks = /* @__PURE__ */ new Map();
-  for (const t of tasks) {
+  for (const t of tasks2) {
     for (const b of t.blocked_by) {
       const list = unblocks.get(b);
       if (list) list.push(t.id);
       else unblocks.set(b, [t.id]);
     }
   }
-  return tasks.map((t) => ({
+  return tasks2.map((t) => ({
     id: t.id,
     title: t.title,
     file: t.file,
@@ -1451,9 +1459,9 @@ function viewTasks(tasks, now) {
     ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {}
   }));
 }
-function countOf(tasks) {
+function countOf(tasks2) {
   const c = {};
-  for (const t of tasks) c[t.group] = (c[t.group] ?? 0) + 1;
+  for (const t of tasks2) c[t.group] = (c[t.group] ?? 0) + 1;
   return c;
 }
 function planView(plan, now, strings2 = stringsFor()) {
@@ -1471,9 +1479,9 @@ function planView(plan, now, strings2 = stringsFor()) {
     };
   }
   const { status } = plan;
-  const tasks = viewTasks(status.tasks, now);
+  const tasks2 = viewTasks(status.tasks, now);
   const byPhase = /* @__PURE__ */ new Map();
-  for (const t of tasks) {
+  for (const t of tasks2) {
     const list = byPhase.get(t.phase);
     if (list) list.push(t);
     else byPhase.set(t.phase, [t]);
@@ -1499,7 +1507,7 @@ function planView(plan, now, strings2 = stringsFor()) {
         tasks: phaseTasks
       };
     }),
-    tasks,
+    tasks: tasks2,
     parallel: [...status.parallel],
     ...status.run ? { log: status.run.log, runOpen: status.run.open } : {}
   };
@@ -1910,7 +1918,7 @@ async function readStatus(files, folder, filter2) {
   const passes2 = (t) => !filter2 || t.id.startsWith(filter2) || t.track === filter2;
   const owner = (t) => t.type === "decision" || t.type === "human";
   const filtered = read.filter(passes2);
-  const tasks = filtered.map((t) => {
+  const tasks2 = filtered.map((t) => {
     let group;
     let waiting_on = [];
     const e = state(t);
@@ -1946,7 +1954,7 @@ async function readStatus(files, folder, filter2) {
     };
   });
   const counts = /* @__PURE__ */ new Map();
-  for (const t of tasks) {
+  for (const t of tasks2) {
     const phase = t.file.slice(0, t.file.indexOf("/"));
     let f = counts.get(phase);
     if (!f) counts.set(phase, f = { dir: phase, title: phase, done: 0, total: 0, in_progress: 0 });
@@ -1960,15 +1968,15 @@ async function readStatus(files, folder, filter2) {
     if (ofPhase.every((t) => excluded(state(t))) && ofPhase.some((t) => state(t) === "abandoned")) f.abandoned = true;
   }
   await Promise.all(phases.map(async (f) => f.title = await phaseTitle(files, folder, f.dir)));
-  const busy = new Set(tasks.filter((t) => t.group === "in-progress").flatMap((t) => t.repos));
+  const busy = new Set(tasks2.filter((t) => t.group === "in-progress").flatMap((t) => t.repos));
   const parallel = [];
-  for (const t of tasks.filter((x) => x.group === "available").sort((a, b) => b.unblocks - a.unblocks)) {
+  for (const t of tasks2.filter((x) => x.group === "available").sort((a, b) => b.unblocks - a.unblocks)) {
     if (t.repos.some((r) => busy.has(r))) continue;
     for (const r of t.repos) busy.add(r);
     parallel.push(t.id);
   }
-  const done = tasks.filter((t) => t.group === "done").length;
-  const total = tasks.filter((t) => !excluded(t.group)).length;
+  const done = tasks2.filter((t) => t.group === "done").length;
+  const total = tasks2.filter((t) => !excluded(t.group)).length;
   return {
     contract: 1,
     name: folderName(folder),
@@ -1979,11 +1987,11 @@ async function readStatus(files, folder, filter2) {
       done,
       total,
       pct: total > 0 ? Math.floor(100 * done / total + 0.5) : 0,
-      in_progress: tasks.filter((t) => t.group === "in-progress").length,
-      draft: tasks.filter((t) => t.group === "draft").length
+      in_progress: tasks2.filter((t) => t.group === "in-progress").length,
+      draft: tasks2.filter((t) => t.group === "draft").length
     },
     phases,
-    tasks,
+    tasks: tasks2,
     parallel,
     run
   };
@@ -1998,12 +2006,12 @@ function phaseOf(t) {
   const slash = t.file.indexOf("/");
   return slash < 0 ? "" : t.file.slice(0, slash);
 }
-function ambiguous(tasks, id) {
-  const files = tasks.filter((t) => t.id === id).map((t) => t.file);
+function ambiguous(tasks2, id) {
+  const files = tasks2.filter((t) => t.id === id).map((t) => t.file);
   return files.length > 1 ? { key: "task.ambiguousId", args: [id, files.join(", ")] } : void 0;
 }
-function dependents(tasks, id) {
-  return tasks.filter((t) => t.blocked_by.includes(id));
+function dependents(tasks2, id) {
+  return tasks2.filter((t) => t.blocked_by.includes(id));
 }
 var WHITESPACE = /[ \t\n\r]+/g;
 function normalizeReason(text3) {
@@ -2013,20 +2021,20 @@ function isValidReason(text3) {
   const m = normalizeReason(text3);
   return m !== "" && m.split(" ").some((word) => new Set(Array.from(word)).size > 1);
 }
-function abandonedPhases(tasks, status) {
+function abandonedPhases(tasks2, status) {
   const alive = /* @__PURE__ */ new Set();
   const withAbandoned = /* @__PURE__ */ new Set();
-  for (const t of tasks) {
+  for (const t of tasks2) {
     const s = status(t);
     if (isAlive(s)) alive.add(phaseOf(t));
     else if (s === "abandoned") withAbandoned.add(phaseOf(t));
   }
   return new Set([...withAbandoned].filter((f) => !alive.has(f)));
 }
-function giveUpClosure(tasks, id) {
-  const root = tasks.find((t) => t.id === id);
+function giveUpClosure(tasks2, id) {
+  const root = tasks2.find((t) => t.id === id);
   if (!root) return { refusal: { key: "task.notFound", args: [id] } };
-  const twin = ambiguous(tasks, id);
+  const twin = ambiguous(tasks2, id);
   if (twin) return { refusal: twin };
   if (root.status !== "ready" && root.status !== "draft")
     return { refusal: { key: "task.giveupOnlyReadyOrDraft", args: [id, root.status] } };
@@ -2035,7 +2043,7 @@ function giveUpClosure(tasks, id) {
   const queue = [root];
   for (const current2 of queue) {
     const its = [];
-    for (const d of dependents(tasks, current2.id)) {
+    for (const d of dependents(tasks2, current2.id)) {
       if (parent.has(d.id) || !isAlive(d.status)) continue;
       parent.set(d.id, current2.id);
       its.push(d);
@@ -2050,14 +2058,14 @@ function giveUpClosure(tasks, id) {
   };
   visit(root, 0);
   for (const { t } of inOrder.slice(1)) {
-    const fallingTwin = ambiguous(tasks, t.id);
+    const fallingTwin = ambiguous(tasks2, t.id);
     if (fallingTwin) return { refusal: fallingTwin };
   }
   const blocking = inOrder.filter(({ t }) => t !== root && t.status !== "ready" && t.status !== "draft");
   if (blocking.length > 0) {
     return { refusal: { key: "task.giveupStuck", args: [id, blocking.map(({ t }) => `${t.id} (${t.status})`).join(", ")] } };
   }
-  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const byId = new Map(tasks2.map((t) => [t.id, t]));
   const falls = inOrder.map(({ t, depth }) => ({
     id: t.id,
     title: t.title,
@@ -2070,25 +2078,25 @@ function giveUpClosure(tasks, id) {
       return other !== void 0 && !parent.has(b) && other.status !== "done" && isAlive(other.status);
     })
   }));
-  const before = abandonedPhases(tasks, (t) => t.status);
-  const after = abandonedPhases(tasks, (t) => parent.has(t.id) ? "abandoned" : t.status);
+  const before = abandonedPhases(tasks2, (t) => t.status);
+  const after = abandonedPhases(tasks2, (t) => parent.has(t.id) ? "abandoned" : t.status);
   const phases = [];
-  for (const t of tasks) {
+  for (const t of tasks2) {
     const f = phaseOf(t);
     if (after.has(f) && !before.has(f) && !phases.includes(f)) phases.push(f);
   }
   return { root: root.id, falls, abandoned_phases: phases };
 }
-function reopenClosure(tasks, id) {
-  const root = tasks.find((t) => t.id === id);
+function reopenClosure(tasks2, id) {
+  const root = tasks2.find((t) => t.id === id);
   if (!root) return { refusal: { key: "task.notFound", args: [id] } };
-  const twin = ambiguous(tasks, id);
+  const twin = ambiguous(tasks2, id);
   if (twin) return { refusal: twin };
   if (root.status !== "abandoned") return { refusal: { key: "task.reopenOnlyAbandoned", args: [id, root.status] } };
   if (root.given_up_with) return { refusal: { key: "task.reopenAtRoot", args: [id, root.given_up_with] } };
-  const fellWith = tasks.filter((t) => t !== root && t.status === "abandoned" && t.given_up_with === id);
+  const fellWith = tasks2.filter((t) => t !== root && t.status === "abandoned" && t.given_up_with === id);
   for (const t of fellWith) {
-    const backTwin = ambiguous(tasks, t.id);
+    const backTwin = ambiguous(tasks2, t.id);
     if (backTwin) return { refusal: backTwin };
   }
   return [root, ...fellWith];
@@ -2121,12 +2129,12 @@ function passesWithoutState(t, f) {
 function passes(t, f) {
   return (f.groups.length === 0 || f.groups.includes(t.group)) && passesWithoutState(t, f);
 }
-function filter(tasks, f) {
-  return tasks.filter((t) => passes(t, f));
+function filter(tasks2, f) {
+  return tasks2.filter((t) => passes(t, f));
 }
-function countByState(tasks, f) {
+function countByState(tasks2, f) {
   const c = {};
-  for (const t of tasks) if (passesWithoutState(t, f)) c[t.group] = (c[t.group] ?? 0) + 1;
+  for (const t of tasks2) if (passesWithoutState(t, f)) c[t.group] = (c[t.group] ?? 0) + 1;
   return c;
 }
 var EMPTY_NOW_FILTERS = { q: "", groups: [], plan: "" };
@@ -2580,6 +2588,22 @@ function skillPrompt(action, plugin = "plan-relay") {
   return args ? `/${command} ${args}` : `/${command}`;
 }
 
+// core/panel/src/plan-notice.ts
+function tasks(n, t) {
+  return n === 1 ? t("notice.oneTask") : t("notice.tasks", n);
+}
+function planNotice(name, action, status, strings2 = stringsFor(), trash = strings2.t("notice.trash", name)) {
+  const { t } = strings2;
+  const text3 = action === "map" ? t("notice.alreadyHasPlan", name) : t("notice.deletePlan", name);
+  if (status === void 0) return { strong: true, text: text3, detail: t("notice.statusUnreadable", trash) };
+  const running = [];
+  if (status.running > 0) running.push(tasks(status.running, t));
+  if (status.runOpen) running.push(t("notice.runOpen"));
+  if (running.length === 0) return { strong: false, text: text3, detail: trash };
+  const list = running.length === 1 ? running[0] ?? "" : t("notice.and", running[0] ?? "", running[1] ?? "");
+  return { strong: true, text: text3, detail: t("notice.workRunning", list, trash) };
+}
+
 // hosts/claude-mod/src/data/load.ts
 var IDEA_ACTIONS2 = [];
 async function loadPlans(files, root) {
@@ -2671,6 +2695,7 @@ function confirmBody(el, x, redraw) {
         columnGap: 1,
         children: [
           Button({ key: `confirm-back:${c.key}`, label: x.t("giveup.back"), autoFocus: true, onPress: () => end(c, redraw) }),
+          ...c.buttons?.(el) ?? [],
           Button({
             key: `confirm-ok:${c.key}`,
             label: c.confirm,
@@ -2712,6 +2737,53 @@ function copyAction(copy, action, strings2, surface, notify) {
   );
 }
 
+// hosts/claude-mod/src/pane/notice.ts
+var current;
+function notifier(redraw) {
+  return (text3) => {
+    if (text3 === current) return;
+    current = text3;
+    redraw();
+  };
+}
+function clearNotice() {
+  current = void 0;
+}
+function noticeRows(el) {
+  return current === void 0 ? [] : [el.Text({ key: "notice", wrap: "wrap", children: current })];
+}
+
+// hosts/claude-mod/src/actions/write.ts
+var WRITE_TIMEOUT_MS = 2e4;
+function checkPlanName(name) {
+  if (name === "" || /[/\\]/.test(name) || name.startsWith(".") || name.startsWith("_")) {
+    throw new Error(`not a plan name: ${JSON.stringify(name)}`);
+  }
+}
+function argsOf(w) {
+  switch (w.verb) {
+    case "giveup":
+      return ["giveup", w.id, "--reason", w.reason, "--yes"];
+    case "reopen":
+      return ["reopen", w.id];
+    case "trash":
+      return ["trash", "--yes"];
+  }
+}
+function writeArgv(root, plan, w) {
+  checkPlanName(plan);
+  return ["sh", `${root.replace(/\/+$/, "")}/agent_plans/${plan}/task.sh`, ...argsOf(w)];
+}
+async function runWrite(exec, root, plan, w) {
+  try {
+    const r = await exec(writeArgv(root, plan, w), { cwd: root, timeoutMs: WRITE_TIMEOUT_MS });
+    if (r.exitCode === 0) return { kind: "done", stdout: r.stdout };
+    return { kind: "refused", text: r.stderr.trim() || `exit ${r.exitCode}` };
+  } catch (error) {
+    return { kind: "not-run", error: errorText2(error) };
+  }
+}
+
 // hosts/claude-mod/src/pane/glyphs.ts
 var TASK_GLYPHS = {
   "in-progress": "\u25D0",
@@ -2735,6 +2807,227 @@ var ACTIVE_MARK = "\u25B8";
 var OPEN_MARK = "\u25BE";
 var CLOSED_MARK = "\u25B8";
 var ERROR_GLYPH = "\u26A0";
+
+// hosts/claude-mod/src/pane/write-confirm.ts
+function refusalText(r, folder, x) {
+  return r.key === "task.notFound" ? x.t(r.key, ...r.args, folder) : x.t(r.key, ...r.args);
+}
+function freshCheck(c, p, changed) {
+  return async () => {
+    const fresh = await readPlan2(c, p);
+    if (typeof fresh === "string") return fresh;
+    const now = changed(fresh);
+    return now === void 0 ? void 0 : c.x.t("giveup.changed", now);
+  };
+}
+async function readPlan2(c, p) {
+  try {
+    const r = await readStatus(modFiles(c.agent.fs), p.id);
+    return "error" in r ? c.x.t("edit.failed", errorText(r.error, c.x)) : r;
+  } catch (error) {
+    return c.x.t("edit.failed", errorText2(error));
+  }
+}
+function confirmWrite(c, origin, verb) {
+  const { x, agent } = c;
+  const open = { key: verb.key, reason: "", error: void 0, running: false };
+  const notify = notifier(agent.redraw);
+  const valid = () => !verb.needsReason || isValidReason(open.reason);
+  const stop = (text3) => {
+    open.running = false;
+    if (isAsked(open.key)) {
+      open.error = text3;
+      agent.redraw();
+    } else notify(text3);
+  };
+  const run = async () => {
+    const refused = await verb.check();
+    if (refused !== void 0) return stop(refused);
+    const end2 = await runWrite(agent.exec, await agent.root(), verb.plan, verb.write(open));
+    if (end2.kind === "refused") return stop(verb.explain ? await verb.explain(end2.text) : end2.text);
+    if (end2.kind === "not-run") return stop(x.t("mod.scriptNotRun", end2.error));
+    open.running = false;
+    closeConfirmation(open.key, agent.redraw);
+    notify(verb.done(end2.stdout));
+    agent.reload();
+    verb.after?.();
+  };
+  askConfirmation(
+    {
+      key: verb.key,
+      text: verb.text,
+      detail: verb.detail,
+      confirm: verb.confirm,
+      origin,
+      ...verb.buttons ? { buttons: verb.buttons } : {},
+      keepOpen: true,
+      ready: () => valid() && !open.running,
+      rows: (el) => [
+        ...verb.rows(el, open),
+        ...open.error === void 0 ? [] : [el.Text({ key: "confirm-error", wrap: "wrap", children: open.error })]
+      ],
+      onConfirm: () => {
+        if (open.running) return;
+        if (!valid()) {
+          open.error = x.t("task.invalidReason");
+          agent.redraw();
+          return;
+        }
+        open.running = true;
+        open.error = void 0;
+        agent.redraw();
+        void run();
+      }
+    },
+    agent.redraw
+  );
+}
+function fallRow(el, q, phases, x) {
+  const glyph = TASK_GLYPHS[q.status === "draft" ? "draft" : "available"];
+  const draft = q.status === "draft" ? ` \xB7 ${x.t("detail.status-draft")}` : "";
+  const also = q.also_depends_on.length ? ` \xB7 ${x.t("task.giveupAlso", q.also_depends_on.join(", "))}` : "";
+  const text3 = `${glyph} ${q.id} \u2014 ${q.title} \xB7 ${phases(q.phase)}${draft}${also}`;
+  return el.Box({
+    key: `fall:${q.id}`,
+    paddingLeft: q.depth * 2,
+    children: el.Text({ key: `fall-text:${q.id}`, wrap: "wrap", children: text3 })
+  });
+}
+function phaseTitles(status) {
+  const titles = new Map(status.phases.map((f) => [f.dir, f.title]));
+  return (dir) => titles.get(dir) ?? dir;
+}
+async function askGiveUp(c, p, t, origin) {
+  const { x } = c;
+  const notify = notifier(c.agent.redraw);
+  notify(void 0);
+  const status = await readPlan2(c, p);
+  if (typeof status === "string") return notify(status);
+  const preview = giveUpClosure(status.tasks, t.id);
+  if ("refusal" in preview) return notify(refusalText(preview.refusal, p.id, x));
+  const phases = phaseTitles(status);
+  const shown = JSON.stringify(preview);
+  const n = preview.falls.length;
+  confirmWrite(c, origin, {
+    key: `giveup:${p.id}:${t.id}`,
+    plan: p.name,
+    text: confirmationTitle(preview, x),
+    detail: x.t("giveup.after", t.id),
+    confirm: n === 1 ? x.t("giveup.buttonOnly") : x.t("giveup.button", n),
+    needsReason: true,
+    rows: (el, open) => [
+      ...preview.abandoned_phases.map(
+        (f) => el.Text({ key: `abandoned-phase:${f}`, bold: true, wrap: "wrap", children: x.t("giveup.phase", phases(f)) })
+      ),
+      ...preview.falls.map((q) => fallRow(el, q, phases, x)),
+      el.Input({
+        key: `giveup-reason:${t.id}`,
+        label: x.t("giveup.reasonQuestion", t.id),
+        value: open.reason,
+        onInput: (value) => {
+          const was = isValidReason(open.reason);
+          open.reason = value;
+          if (isValidReason(value) === was && open.error === void 0) return;
+          if (isValidReason(value)) open.error = void 0;
+          c.agent.redraw();
+        },
+        // Enter in the reason does not apply, as in the VS Code panel: applying is only the button.
+        onSubmit: () => void 0
+      })
+    ],
+    check: freshCheck(c, p, (fresh) => {
+      const now = giveUpClosure(fresh.tasks, t.id);
+      if ("refusal" in now) return refusalText(now.refusal, p.id, x);
+      return JSON.stringify(now) === shown ? void 0 : x.t("giveup.graphChanged");
+    }),
+    write: (open) => ({ verb: "giveup", id: t.id, reason: open.reason }),
+    done: () => doneText(x, "giveup", t.id, n)
+  });
+}
+async function askReopen(c, p, t, origin) {
+  const { x } = c;
+  const notify = notifier(c.agent.redraw);
+  notify(void 0);
+  const status = await readPlan2(c, p);
+  if (typeof status === "string") return notify(status);
+  const returning = reopenClosure(status.tasks, t.id);
+  if ("refusal" in returning) return notify(refusalText(returning.refusal, p.id, x));
+  const ids = (list) => list.map((v) => v.id).join(",");
+  const shown = ids(returning);
+  const more = returning.length - 1;
+  confirmWrite(c, origin, {
+    key: `reopen:${p.id}:${t.id}`,
+    plan: p.name,
+    text: more === 0 ? x.t("reopen.titleOnly", t.id) : more === 1 ? x.t("reopen.titleOne", t.id) : x.t("reopen.title", t.id, more),
+    detail: x.t("reopen.detail"),
+    confirm: returning.length === 1 ? x.t("reopen.buttonOnly") : x.t("reopen.button", returning.length),
+    needsReason: false,
+    rows: (el) => returning.map((v) => el.Text({ key: `back-row:${v.id}`, wrap: "wrap", children: `${v.id} \u2014 ${v.title}` })),
+    check: freshCheck(c, p, (fresh) => {
+      const now = reopenClosure(fresh.tasks, t.id);
+      if ("refusal" in now) return refusalText(now.refusal, p.id, x);
+      return ids(now) === shown ? void 0 : x.t("giveup.graphChanged");
+    }),
+    write: () => ({ verb: "reopen", id: t.id }),
+    done: () => doneText(x, "reopen", t.id, returning.length)
+  });
+}
+function doneText(x, verb, id, total) {
+  const more = total - 1;
+  if (verb === "giveup")
+    return more === 0 ? x.t("giveup.doneOnly", id) : more === 1 ? x.t("giveup.doneWithOneMore", id) : x.t("giveup.doneWithMore", id, more);
+  return more === 0 ? x.t("reopen.doneOnly", id) : more === 1 ? x.t("reopen.doneOne", id) : x.t("reopen.done", id, more);
+}
+
+// hosts/claude-mod/src/pane/delete-confirm.ts
+var TRASH_SCRIPTS_VERSION = 24;
+async function existingPlan(c, path) {
+  const plans = await discover(modFiles(c.agent.fs), [await c.agent.root()]);
+  const hit = plans.find((p) => "plan" in p && p.plan.source !== null && normalPath(p.plan.source).replace(/^\.\//, "") === path);
+  return hit && { name: hit.name, folder: hit.folder };
+}
+async function readWork(c, folder) {
+  try {
+    const r = await readStatus(modFiles(c.agent.fs), folder);
+    return "error" in r ? void 0 : { running: r.progress.in_progress, runOpen: r.run?.open ?? false };
+  } catch {
+    return void 0;
+  }
+}
+async function oldScripts(c, folder) {
+  try {
+    const stamp = readStamp(await modFiles(c.agent.fs).read(`${folder}/task.sh`));
+    return stamp === null || stamp < TRASH_SCRIPTS_VERSION;
+  } catch {
+    return false;
+  }
+}
+async function askTrash(c, target, origin, o) {
+  const { x } = c;
+  notifier(c.agent.redraw)(void 0);
+  const work = await readWork(c, target.folder);
+  const shown = JSON.stringify(work ?? null);
+  const notice = planNotice(target.name, o.action, work, x, x.t("mod.trash", target.name));
+  confirmWrite(c, origin, {
+    key: o.key,
+    text: notice.text,
+    detail: notice.detail,
+    confirm: o.confirm,
+    plan: target.name,
+    needsReason: false,
+    rows: (el) => o.rows?.(el) ?? [],
+    ...o.buttons ? { buttons: o.buttons } : {},
+    check: async () => JSON.stringify(await readWork(c, target.folder) ?? null) === shown ? void 0 : x.t("giveup.changed", x.t("mod.workChanged")),
+    write: () => ({ verb: "trash" }),
+    done: (stdout) => x.t("mod.deleted", target.name, stdout.trim()),
+    explain: async (refusal) => await oldScripts(c, target.folder) ? `${refusal}
+${x.t("mod.trashOldScripts", target.name)}` : refusal,
+    ...o.after ? { after: o.after } : {}
+  });
+}
+function askDelete(c, p, origin) {
+  return askTrash(c, { name: p.name, folder: p.id }, origin, { key: `delete:${p.id}`, action: "delete", confirm: c.x.t("option.delete") });
+}
 
 // hosts/claude-mod/src/pane/idea-detail.ts
 function ideaSlug(id) {
@@ -2792,212 +3085,6 @@ function ideaDetailBody(el, plans, i, x, act, footer) {
   });
 }
 
-// hosts/claude-mod/src/pane/notice.ts
-var current;
-function notifier(redraw) {
-  return (text3) => {
-    if (text3 === current) return;
-    current = text3;
-    redraw();
-  };
-}
-function clearNotice() {
-  current = void 0;
-}
-function noticeRows(el) {
-  return current === void 0 ? [] : [el.Text({ key: "notice", wrap: "wrap", children: current })];
-}
-
-// hosts/claude-mod/src/actions/write.ts
-var WRITE_TIMEOUT_MS = 2e4;
-function checkPlanName(name) {
-  if (name === "" || /[/\\]/.test(name) || name.startsWith(".") || name.startsWith("_")) {
-    throw new Error(`not a plan name: ${JSON.stringify(name)}`);
-  }
-}
-function argsOf(w) {
-  switch (w.verb) {
-    case "giveup":
-      return ["giveup", w.id, "--reason", w.reason, "--yes"];
-    case "reopen":
-      return ["reopen", w.id];
-  }
-}
-function writeArgv(root, plan, w) {
-  checkPlanName(plan);
-  return ["sh", `${root.replace(/\/+$/, "")}/agent_plans/${plan}/task.sh`, ...argsOf(w)];
-}
-async function runWrite(exec, root, plan, w) {
-  try {
-    const r = await exec(writeArgv(root, plan, w), { cwd: root, timeoutMs: WRITE_TIMEOUT_MS });
-    if (r.exitCode === 0) return { kind: "done", stdout: r.stdout };
-    return { kind: "refused", text: r.stderr.trim() || `exit ${r.exitCode}` };
-  } catch (error) {
-    return { kind: "not-run", error: errorText2(error) };
-  }
-}
-
-// hosts/claude-mod/src/pane/write-confirm.ts
-function refusalText(r, folder, x) {
-  return r.key === "task.notFound" ? x.t(r.key, ...r.args, folder) : x.t(r.key, ...r.args);
-}
-async function readPlan2(c, p) {
-  try {
-    const r = await readStatus(modFiles(c.agent.fs), p.id);
-    return "error" in r ? c.x.t("edit.failed", errorText(r.error, c.x)) : r;
-  } catch (error) {
-    return c.x.t("edit.failed", errorText2(error));
-  }
-}
-function confirmWrite(c, p, origin, verb) {
-  const { x, agent } = c;
-  const open = { key: verb.key, reason: "", error: void 0, running: false };
-  const notify = notifier(agent.redraw);
-  const valid = () => !verb.needsReason || isValidReason(open.reason);
-  const stop = (text3) => {
-    open.running = false;
-    if (isAsked(open.key)) {
-      open.error = text3;
-      agent.redraw();
-    } else notify(text3);
-  };
-  const run = async () => {
-    const fresh = await readPlan2(c, p);
-    if (typeof fresh === "string") return stop(fresh);
-    const changed = verb.changed(fresh);
-    if (changed !== void 0) return stop(x.t("giveup.changed", changed));
-    const end2 = await runWrite(agent.exec, await agent.root(), p.name, verb.write(open));
-    if (end2.kind === "refused") return stop(end2.text);
-    if (end2.kind === "not-run") return stop(x.t("mod.scriptNotRun", end2.error));
-    open.running = false;
-    closeConfirmation(open.key, agent.redraw);
-    notify(verb.done);
-    agent.reload();
-  };
-  askConfirmation(
-    {
-      key: verb.key,
-      text: verb.text,
-      detail: verb.detail,
-      confirm: verb.confirm,
-      origin,
-      keepOpen: true,
-      ready: () => valid() && !open.running,
-      rows: (el) => [
-        ...verb.rows(el, open),
-        ...open.error === void 0 ? [] : [el.Text({ key: "confirm-error", wrap: "wrap", children: open.error })]
-      ],
-      onConfirm: () => {
-        if (open.running) return;
-        if (!valid()) {
-          open.error = x.t("task.invalidReason");
-          agent.redraw();
-          return;
-        }
-        open.running = true;
-        open.error = void 0;
-        agent.redraw();
-        void run();
-      }
-    },
-    agent.redraw
-  );
-}
-function fallRow(el, q, phases, x) {
-  const glyph = TASK_GLYPHS[q.status === "draft" ? "draft" : "available"];
-  const draft = q.status === "draft" ? ` \xB7 ${x.t("detail.status-draft")}` : "";
-  const also = q.also_depends_on.length ? ` \xB7 ${x.t("task.giveupAlso", q.also_depends_on.join(", "))}` : "";
-  const text3 = `${glyph} ${q.id} \u2014 ${q.title} \xB7 ${phases(q.phase)}${draft}${also}`;
-  return el.Box({
-    key: `fall:${q.id}`,
-    paddingLeft: q.depth * 2,
-    children: el.Text({ key: `fall-text:${q.id}`, wrap: "wrap", children: text3 })
-  });
-}
-function phaseTitles(status) {
-  const titles = new Map(status.phases.map((f) => [f.dir, f.title]));
-  return (dir) => titles.get(dir) ?? dir;
-}
-async function askGiveUp(c, p, t, origin) {
-  const { x } = c;
-  const notify = notifier(c.agent.redraw);
-  notify(void 0);
-  const status = await readPlan2(c, p);
-  if (typeof status === "string") return notify(status);
-  const preview = giveUpClosure(status.tasks, t.id);
-  if ("refusal" in preview) return notify(refusalText(preview.refusal, p.id, x));
-  const phases = phaseTitles(status);
-  const shown = JSON.stringify(preview);
-  const n = preview.falls.length;
-  confirmWrite(c, p, origin, {
-    key: `giveup:${p.id}:${t.id}`,
-    text: confirmationTitle(preview, x),
-    detail: x.t("giveup.after", t.id),
-    confirm: n === 1 ? x.t("giveup.buttonOnly") : x.t("giveup.button", n),
-    needsReason: true,
-    rows: (el, open) => [
-      ...preview.abandoned_phases.map(
-        (f) => el.Text({ key: `abandoned-phase:${f}`, bold: true, wrap: "wrap", children: x.t("giveup.phase", phases(f)) })
-      ),
-      ...preview.falls.map((q) => fallRow(el, q, phases, x)),
-      el.Input({
-        key: `giveup-reason:${t.id}`,
-        label: x.t("giveup.reasonQuestion", t.id),
-        value: open.reason,
-        onInput: (value) => {
-          const was = isValidReason(open.reason);
-          open.reason = value;
-          if (isValidReason(value) === was && open.error === void 0) return;
-          if (isValidReason(value)) open.error = void 0;
-          c.agent.redraw();
-        },
-        // Enter in the reason does not apply, as in the VS Code panel: applying is only the button.
-        onSubmit: () => void 0
-      })
-    ],
-    changed: (fresh) => {
-      const now = giveUpClosure(fresh.tasks, t.id);
-      if ("refusal" in now) return refusalText(now.refusal, p.id, x);
-      return JSON.stringify(now) === shown ? void 0 : x.t("giveup.graphChanged");
-    },
-    write: (open) => ({ verb: "giveup", id: t.id, reason: open.reason }),
-    done: doneText(x, "giveup", t.id, n)
-  });
-}
-async function askReopen(c, p, t, origin) {
-  const { x } = c;
-  const notify = notifier(c.agent.redraw);
-  notify(void 0);
-  const status = await readPlan2(c, p);
-  if (typeof status === "string") return notify(status);
-  const returning = reopenClosure(status.tasks, t.id);
-  if ("refusal" in returning) return notify(refusalText(returning.refusal, p.id, x));
-  const ids = (list) => list.map((v) => v.id).join(",");
-  const shown = ids(returning);
-  const more = returning.length - 1;
-  confirmWrite(c, p, origin, {
-    key: `reopen:${p.id}:${t.id}`,
-    text: more === 0 ? x.t("reopen.titleOnly", t.id) : more === 1 ? x.t("reopen.titleOne", t.id) : x.t("reopen.title", t.id, more),
-    detail: x.t("reopen.detail"),
-    confirm: returning.length === 1 ? x.t("reopen.buttonOnly") : x.t("reopen.button", returning.length),
-    needsReason: false,
-    rows: (el) => returning.map((v) => el.Text({ key: `back-row:${v.id}`, wrap: "wrap", children: `${v.id} \u2014 ${v.title}` })),
-    changed: (fresh) => {
-      const now = reopenClosure(fresh.tasks, t.id);
-      if ("refusal" in now) return refusalText(now.refusal, p.id, x);
-      return ids(now) === shown ? void 0 : x.t("giveup.graphChanged");
-    },
-    write: () => ({ verb: "reopen", id: t.id }),
-    done: doneText(x, "reopen", t.id, returning.length)
-  });
-}
-function doneText(x, verb, id, total) {
-  const more = total - 1;
-  if (verb === "giveup")
-    return more === 0 ? x.t("giveup.doneOnly", id) : more === 1 ? x.t("giveup.doneWithOneMore", id) : x.t("giveup.doneWithMore", id, more);
-  return more === 0 ? x.t("reopen.doneOnly", id) : more === 1 ? x.t("reopen.doneOne", id) : x.t("reopen.done", id, more);
-}
-
 // hosts/claude-mod/src/pane/actions.ts
 var EXECUTABLE = /* @__PURE__ */ new Set(["available", "owner", "in-progress"]);
 function send(c, action) {
@@ -3036,7 +3123,9 @@ function taskActions(c, p, t) {
   return buttons.length === 0 ? [] : row(c, "task-actions", buttons);
 }
 function planActions(c, p) {
-  if (p.error !== void 0) return [];
+  const deleteKey = `delete-plan:${p.id}`;
+  const deleteButton = button(c, deleteKey, c.x.t("panel.menuDelete"), () => void askDelete(c, p, deleteKey));
+  if (p.error !== void 0) return row(c, `plan-actions:${p.id}`, [deleteButton]);
   const action = { run: p.name };
   const key = `run-plan:${p.id}`;
   const run = () => {
@@ -3058,18 +3147,42 @@ function planActions(c, p) {
   };
   return row(c, `plan-actions:${p.id}`, [
     button(c, key, c.x.t("panel.runPlan"), run, true),
-    button(c, `copy-plan:${p.id}`, c.x.t("panel.menuCopy"), (surface) => copyTo(c, action, surface))
+    button(c, `copy-plan:${p.id}`, c.x.t("panel.menuCopy"), (surface) => copyTo(c, action, surface)),
+    deleteButton
   ]);
 }
 function questionsNotice(x, i) {
   return i.questions === null ? x.t("notice.ideaQuestionsUnknown", i.title) : x.t("notice.ideaQuestions", i.title, i.questions);
 }
-function ideaActions(c, i) {
+function deleteAndMap(c, i, path, existing, origin, act) {
+  const openKey = `open-existing:${i.id}`;
+  return askTrash(c, existing, origin, {
+    key: `delete-and-map:${i.id}`,
+    action: "map",
+    confirm: c.x.t("option.delete-and-map"),
+    rows: (el) => i.questions === 0 ? [] : [el.Text({ key: "confirm-questions", wrap: "wrap", children: questionsNotice(c.x, i) })],
+    buttons: (el) => [
+      el.Button({
+        key: openKey,
+        label: c.x.t("option.open-existing"),
+        onPress: () => {
+          dropConfirmation();
+          act((st) => goToIdeaPlan({ ...st, detail: void 0 }, `agent_plans/${existing.name}`).state);
+        }
+      })
+    ],
+    after: () => send(c, { map: path })
+  });
+}
+function ideaActions(c, i, act) {
   if (!isWorked(i)) return [];
   const path = `agent_plans/_ideas/${ideaSlug(i.id)}.md`;
   const ready = i.status === "ready";
   const mapKey = `map:${i.id}`;
-  const map = () => {
+  const map = async () => {
+    notifier(c.agent.redraw)(void 0);
+    const existing = await existingPlan(c, path);
+    if (existing) return deleteAndMap(c, i, path, existing, mapKey, act);
     if (i.questions === 0) {
       send(c, { map: path });
       return;
@@ -3087,7 +3200,7 @@ function ideaActions(c, i) {
     );
   };
   const refineButton = button(c, `refine:${i.id}`, c.x.t("ideas.refine"), () => send(c, { refine: path }), !ready);
-  const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), map, ready);
+  const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), () => void map(), ready);
   return row(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
 }
 function newIdeaButton(c) {
@@ -3271,7 +3384,7 @@ function ideasBody(el, s, layout, x, act, agent) {
     return Box({
       key: "ideas",
       flexDirection: "column",
-      children: [ideaDetailBody(el, s.last.plans, shown, x, act, ideaActions(actions, shown))]
+      children: [ideaDetailBody(el, s.last.plans, shown, x, act, ideaActions(actions, shown, act))]
     });
   const f = s.filters.ideas;
   const active = activeIdeasFilters(f);
@@ -3509,10 +3622,10 @@ function taskRow2(c, plan, t, flat) {
     children: [button2, ...line]
   });
 }
-function taskList(c, plan, list, tasks, flat) {
+function taskList(c, plan, list, tasks2, flat) {
   const shown = Math.max(c.s.pages[pageKey(plan, list)] ?? PER_PAGE, PER_PAGE);
-  const rows = tasks.slice(0, shown).map((t) => taskRow2(c, plan, t, flat));
-  const rest = tasks.length - shown;
+  const rows = tasks2.slice(0, shown).map((t) => taskRow2(c, plan, t, flat));
+  const rest = tasks2.length - shown;
   if (rest > 0)
     rows.push(
       c.el.Button({
@@ -3528,8 +3641,8 @@ function section2(c, key, open, text3, toggle, body2) {
   return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [head, ...open ? body2() : []] });
 }
 function phaseSection(c, p, f, opened, inBlock) {
-  const tasks = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
-  if (c.active && tasks.length === 0) return void 0;
+  const tasks2 = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
+  if (c.active && tasks2.length === 0) return void 0;
   const counters = COUNTER_STATES.filter((g) => (f.counts[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]}${f.counts[g]}`).join(" ");
   const num = f.abandoned ? c.x.t("panel.abandonedPhase") : `${f.done}/${f.total}`;
   const text3 = [`${inBlock ? "" : `${phaseGlyph(f)} `}${f.title}`, ...counters ? [counters] : [], num].join(SEPARATOR2);
@@ -3539,7 +3652,7 @@ function phaseSection(c, p, f, opened, inBlock) {
     c.active || opened.has(f.dir),
     text3,
     (st) => togglePhase(st, p.id, f.dir),
-    () => taskList(c, p.id, f.dir, tasks, false)
+    () => taskList(c, p.id, f.dir, tasks2, false)
   );
 }
 function phaseBlock(c, p, block, phases, opened) {
@@ -3570,9 +3683,9 @@ function planPhases(c, p) {
 }
 function planGroups(c, p) {
   const opened = new Set(c.s.openPhases[groupsKey(p.id)] ?? openGroupsByDefault());
-  const tasks = c.active ? filter(p.tasks, c.s.filters.plans) : p.tasks;
+  const tasks2 = c.active ? filter(p.tasks, c.s.filters.plans) : p.tasks;
   return STATE_ORDER.flatMap((g) => {
-    const ofGroup = tasks.filter((t) => t.group === g);
+    const ofGroup = tasks2.filter((t) => t.group === g);
     if (ofGroup.length === 0) return [];
     return [
       section2(

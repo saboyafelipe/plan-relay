@@ -131,7 +131,7 @@ export function ideasBody(el: Elements, s: PanelState, layout: Layout, x: String
     return Box({
       key: 'ideas',
       flexDirection: 'column',
-      children: [ideaDetailBody(el, s.last.plans, shown, x, act, ideaActions(actions, shown))],
+      children: [ideaDetailBody(el, s.last.plans, shown, x, act, ideaActions(actions, shown, act))],
     });
   const f = s.filters.ideas;
   const active = activeIdeasFilters(f);

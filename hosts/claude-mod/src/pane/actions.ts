@@ -1,22 +1,26 @@
 // The action buttons of the pane, where the VS Code panel has them, for the keyboard: the footer of a task's detail (Run
-// or Resume, Copy command), the row under an open plan card's header (Run plan, Copy run command), the footer of an
-// idea's detail (Refine, Create tasks) and the top of the Ideas tab (New idea). Never inside a row's or a header's Button,
-// and never only on hover. Run plan with an open run and Create tasks with open questions confirm inline first.
+// or Resume, Copy command), the row under an open plan card's header (Run plan, Copy run command, Delete plan), the footer
+// of an idea's detail (Refine, Create tasks) and the top of the Ideas tab (New idea). Never inside a row's or a header's
+// Button, and never only on hover. Run plan with an open run, Create tasks with open questions or with a plan already made
+// from the idea, and Delete plan confirm inline first.
 import type { Strings } from '@plan-relay/i18n';
-import { GIVE_UP_GROUPS, type AgentAction, type IdeaView, type PlanView, type TaskView } from '@plan-relay/panel/model';
+import { GIVE_UP_GROUPS, goToIdeaPlan, type AgentAction, type IdeaView, type PlanView, type TaskView } from '@plan-relay/panel/model';
 import { copyAction, type Copy } from '../actions/copy';
 import { runAction, type RunCommand } from '../actions/prompt';
 import type { RunProcess } from '../actions/write';
 import type { ModFs } from '../data/files';
 import type { Elements, RenderElement, Surface } from '../mod-api';
-import { askConfirmation, focusReturn } from './confirm';
+import { askConfirmation, dropConfirmation, focusReturn } from './confirm';
+import { askDelete, askTrash, existingPlan, type TargetPlan } from './delete-confirm';
 import { ideaSlug, isWorked } from './idea-detail';
 import { notifier } from './notice';
+import type { Act } from './now';
 import { askGiveUp, askReopen } from './write-confirm';
 
 /**
- * What the action buttons call: the host's closures of `$.command.run` and `$.ui.copy`, and a redraw; for Give up and
- * Reopen, the closure of `$.process.run`, the session's root, the files to read the plan again, and a read at once.
+ * What the action buttons call: the host's closures of `$.command.run` and `$.ui.copy`, and a redraw; for Give up,
+ * Reopen and Delete, the closure of `$.process.run`, the session's root, the files to read the plan again, and a read at
+ * once.
  */
 export interface Agent {
   run: RunCommand;
@@ -83,9 +87,14 @@ export function taskActions(c: ActionCtx, p: PlanView, t: TaskView): RenderEleme
   return buttons.length === 0 ? [] : row(c, 'task-actions', buttons);
 }
 
-/** The row under an open card's header: Run plan (confirmed inline with a run open) and Copy run command. */
+/**
+ * The row under an open card's header: Run plan (confirmed inline with a run open), Copy run command and, last, Delete
+ * plan (always confirmed inline). A plan that could not be read only deletes, as in the VS Code card's menu.
+ */
 export function planActions(c: ActionCtx, p: PlanView): RenderElement[] {
-  if (p.error !== undefined) return [];
+  const deleteKey = `delete-plan:${p.id}`;
+  const deleteButton = button(c, deleteKey, c.x.t('panel.menuDelete'), () => void askDelete(c, p, deleteKey));
+  if (p.error !== undefined) return row(c, `plan-actions:${p.id}`, [deleteButton]);
   const action: AgentAction = { run: p.name };
   const key = `run-plan:${p.id}`;
   const run = () => {
@@ -108,6 +117,7 @@ export function planActions(c: ActionCtx, p: PlanView): RenderElement[] {
   return row(c, `plan-actions:${p.id}`, [
     button(c, key, c.x.t('panel.runPlan'), run, true),
     button(c, `copy-plan:${p.id}`, c.x.t('panel.menuCopy'), (surface) => copyTo(c, action, surface)),
+    deleteButton,
   ]);
 }
 
@@ -117,15 +127,45 @@ function questionsNotice(x: Strings, i: IdeaView): string {
 }
 
 /**
- * The footer of an idea's detail: Refine and Create tasks while it is worked on, the main one first (Create tasks for a
- * ready idea). Create tasks with open questions, or an unknown count, confirms inline first.
+ * Create tasks of an idea whose file already produced a plan: the VS Code choice between opening that plan (its card, on
+ * Plans) and deleting it to map again, with the delete warning and the open questions, if any. The map command goes only
+ * after the plan left, on the script's exit 0.
  */
-export function ideaActions(c: ActionCtx, i: IdeaView): RenderElement[] {
+function deleteAndMap(c: ActionCtx, i: IdeaView, path: string, existing: TargetPlan, origin: string, act: Act): Promise<void> {
+  const openKey = `open-existing:${i.id}`;
+  return askTrash(c, existing, origin, {
+    key: `delete-and-map:${i.id}`,
+    action: 'map',
+    confirm: c.x.t('option.delete-and-map'),
+    rows: (el) => (i.questions === 0 ? [] : [el.Text({ key: 'confirm-questions', wrap: 'wrap', children: questionsNotice(c.x, i) })]),
+    buttons: (el) => [
+      el.Button({
+        key: openKey,
+        label: c.x.t('option.open-existing'),
+        onPress: () => {
+          dropConfirmation();
+          act((st) => goToIdeaPlan({ ...st, detail: undefined }, `agent_plans/${existing.name}`).state);
+        },
+      }),
+    ],
+    after: () => send(c, { map: path }),
+  });
+}
+
+/**
+ * The footer of an idea's detail: Refine and Create tasks while it is worked on, the main one first (Create tasks for a
+ * ready idea). Create tasks first looks for a plan the idea already produced (then it offers to open or delete it); with
+ * none, open questions, or an unknown count, confirm inline first.
+ */
+export function ideaActions(c: ActionCtx, i: IdeaView, act: Act): RenderElement[] {
   if (!isWorked(i)) return [];
   const path = `agent_plans/_ideas/${ideaSlug(i.id)}.md`;
   const ready = i.status === 'ready';
   const mapKey = `map:${i.id}`;
-  const map = () => {
+  const map = async () => {
+    notifier(c.agent.redraw)(undefined);
+    const existing = await existingPlan(c, path);
+    if (existing) return deleteAndMap(c, i, path, existing, mapKey, act);
     if (i.questions === 0) {
       send(c, { map: path });
       return;
@@ -143,7 +183,7 @@ export function ideaActions(c: ActionCtx, i: IdeaView): RenderElement[] {
     );
   };
   const refineButton = button(c, `refine:${i.id}`, c.x.t('ideas.refine'), () => send(c, { refine: path }), !ready);
-  const mapButton = button(c, mapKey, c.x.t('ideas.createTasks'), map, ready);
+  const mapButton = button(c, mapKey, c.x.t('ideas.createTasks'), () => void map(), ready);
   return row(c, 'idea-actions', ready ? [mapButton, refineButton] : [refineButton, mapButton]);
 }
 

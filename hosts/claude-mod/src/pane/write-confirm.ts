@@ -4,7 +4,7 @@
 // is a notice and nothing opens. «Confirm» runs once: it checks the reason, reads the plan again and refuses, without
 // running anything, when what falls is no longer what was shown; then it runs the plan's task.sh through
 // `actions/write.ts`. Exit 0 closes the block and reads again; a refusal of the script stays in the block; a script that
-// could not run says so, and that the owner can ask the agent instead.
+// could not run says so, and that the owner can ask the agent instead. `delete-confirm.ts` opens the same block.
 import type { Strings } from '@plan-relay/i18n';
 import { confirmationTitle, errorText as readError, type PlanView, type TaskView } from '@plan-relay/panel/model';
 import {
@@ -32,25 +32,44 @@ export function refusalText(r: Refusal, folder: string, x: Strings): string {
 }
 
 /** What a confirmation that writes shows besides its rows: the reason typed, a refusal, and whether «Confirm» runs. */
-interface Open {
+export interface Open {
   key: string;
   reason: string;
   error: string | undefined;
   running: boolean;
 }
 
-/** What one verb needs: the rows it adds, how to check the plan read again, the write, and the notice of success. */
-interface Verb {
+/** What one verb needs: the rows it adds, the check just before the write, the write, and the notice of success. */
+export interface Verb {
   key: string;
   text: string;
   detail: string;
   confirm: string;
+  /** The folder name, under agent_plans/, of the plan whose task.sh runs. */
+  plan: string;
   rows: (el: Elements, open: Open) => RenderElement[];
-  /** The fresh plan against what was shown: a refusal text, or nothing when it is the same. */
-  changed: (status: PlanStatus) => string | undefined;
+  /** Just before the write: a refusal text when what was shown no longer holds, or nothing. */
+  check: () => Promise<string | undefined>;
   write: (open: Open) => WriteVerb;
-  done: string;
+  /** The notice of exit 0, from the script's stdout. */
+  done: (stdout: string) => string;
   needsReason: boolean;
+  /** More buttons between «Go back» and «Confirm». */
+  buttons?: (el: Elements) => RenderElement[];
+  /** The text of a refusal of the script, with what the verb knows besides. */
+  explain?: (refusal: string) => Promise<string>;
+  /** After exit 0, its notice and the read: what the press goes on to do. */
+  after?: () => void;
+}
+
+/** The check of a task verb: the plan read again against what was shown. */
+function freshCheck(c: ActionCtx, p: PlanView, changed: (status: PlanStatus) => string | undefined): () => Promise<string | undefined> {
+  return async () => {
+    const fresh = await readPlan(c, p);
+    if (typeof fresh === 'string') return fresh;
+    const now = changed(fresh);
+    return now === undefined ? undefined : c.x.t('giveup.changed', now);
+  };
 }
 
 /** Reads the plan of the card again; a text when it cannot be read. */
@@ -64,7 +83,7 @@ async function readPlan(c: ActionCtx, p: PlanView): Promise<PlanStatus | string>
 }
 
 /** Opens the confirmation of `verb` and runs it on «Confirm», once. */
-function confirmWrite(c: ActionCtx, p: PlanView, origin: string, verb: Verb): void {
+export function confirmWrite(c: ActionCtx, origin: string, verb: Verb): void {
   const { x, agent } = c;
   const open: Open = { key: verb.key, reason: '', error: undefined, running: false };
   const notify = notifier(agent.redraw);
@@ -77,17 +96,16 @@ function confirmWrite(c: ActionCtx, p: PlanView, origin: string, verb: Verb): vo
     } else notify(text);
   };
   const run = async () => {
-    const fresh = await readPlan(c, p);
-    if (typeof fresh === 'string') return stop(fresh);
-    const changed = verb.changed(fresh);
-    if (changed !== undefined) return stop(x.t('giveup.changed', changed));
-    const end = await runWrite(agent.exec, await agent.root(), p.name, verb.write(open));
-    if (end.kind === 'refused') return stop(end.text);
+    const refused = await verb.check();
+    if (refused !== undefined) return stop(refused);
+    const end = await runWrite(agent.exec, await agent.root(), verb.plan, verb.write(open));
+    if (end.kind === 'refused') return stop(verb.explain ? await verb.explain(end.text) : end.text);
     if (end.kind === 'not-run') return stop(x.t('mod.scriptNotRun', end.error));
     open.running = false;
     closeConfirmation(open.key, agent.redraw);
-    notify(verb.done);
+    notify(verb.done(end.stdout));
     agent.reload();
+    verb.after?.();
   };
   askConfirmation(
     {
@@ -96,6 +114,7 @@ function confirmWrite(c: ActionCtx, p: PlanView, origin: string, verb: Verb): vo
       detail: verb.detail,
       confirm: verb.confirm,
       origin,
+      ...(verb.buttons ? { buttons: verb.buttons } : {}),
       keepOpen: true,
       ready: () => valid() && !open.running,
       rows: (el) => [
@@ -152,8 +171,9 @@ export async function askGiveUp(c: ActionCtx, p: PlanView, t: TaskView, origin: 
   const phases = phaseTitles(status);
   const shown = JSON.stringify(preview);
   const n = preview.falls.length;
-  confirmWrite(c, p, origin, {
+  confirmWrite(c, origin, {
     key: `giveup:${p.id}:${t.id}`,
+    plan: p.name,
     text: confirmationTitle(preview, x),
     detail: x.t('giveup.after', t.id),
     confirm: n === 1 ? x.t('giveup.buttonOnly') : x.t('giveup.button', n),
@@ -179,13 +199,13 @@ export async function askGiveUp(c: ActionCtx, p: PlanView, t: TaskView, origin: 
         onSubmit: () => undefined,
       }),
     ],
-    changed: (fresh) => {
+    check: freshCheck(c, p, (fresh) => {
       const now = giveUpClosure(fresh.tasks, t.id);
       if ('refusal' in now) return refusalText(now.refusal, p.id, x);
       return JSON.stringify(now) === shown ? undefined : x.t('giveup.graphChanged');
-    },
+    }),
     write: (open) => ({ verb: 'giveup', id: t.id, reason: open.reason }),
-    done: doneText(x, 'giveup', t.id, n),
+    done: () => doneText(x, 'giveup', t.id, n),
   });
 }
 
@@ -201,20 +221,21 @@ export async function askReopen(c: ActionCtx, p: PlanView, t: TaskView, origin: 
   const ids = (list: readonly TaskStatus[]) => list.map((v) => v.id).join(',');
   const shown = ids(returning);
   const more = returning.length - 1;
-  confirmWrite(c, p, origin, {
+  confirmWrite(c, origin, {
     key: `reopen:${p.id}:${t.id}`,
+    plan: p.name,
     text: more === 0 ? x.t('reopen.titleOnly', t.id) : more === 1 ? x.t('reopen.titleOne', t.id) : x.t('reopen.title', t.id, more),
     detail: x.t('reopen.detail'),
     confirm: returning.length === 1 ? x.t('reopen.buttonOnly') : x.t('reopen.button', returning.length),
     needsReason: false,
     rows: (el) => returning.map((v) => el.Text({ key: `back-row:${v.id}`, wrap: 'wrap', children: `${v.id} — ${v.title}` })),
-    changed: (fresh) => {
+    check: freshCheck(c, p, (fresh) => {
       const now = reopenClosure(fresh.tasks, t.id);
       if ('refusal' in now) return refusalText(now.refusal, p.id, x);
       return ids(now) === shown ? undefined : x.t('giveup.graphChanged');
-    },
+    }),
     write: () => ({ verb: 'reopen', id: t.id }),
-    done: doneText(x, 'reopen', t.id, returning.length),
+    done: () => doneText(x, 'reopen', t.id, returning.length),
   });
 }
 

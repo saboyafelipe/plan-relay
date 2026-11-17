@@ -8,7 +8,7 @@ import { errorText } from './prompt';
 export type RunProcess = (argv: readonly string[], init?: ProcessRunInit) => Promise<ProcessRunResult>;
 
 /** What the script is asked to do; the union stays open to more verbs. */
-export type WriteVerb = { verb: 'giveup'; id: string; reason: string } | { verb: 'reopen'; id: string };
+export type WriteVerb = { verb: 'giveup'; id: string; reason: string } | { verb: 'reopen'; id: string } | { verb: 'trash' };
 
 /** Over the 10 s task.sh waits for a lock, so a busy lock ends in its refusal and not in a timeout. */
 export const WRITE_TIMEOUT_MS = 20_000;
@@ -29,6 +29,8 @@ function argsOf(w: WriteVerb): string[] {
       return ['giveup', w.id, '--reason', w.reason, '--yes'];
     case 'reopen':
       return ['reopen', w.id];
+    case 'trash':
+      return ['trash', '--yes'];
   }
 }
 

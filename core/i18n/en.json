@@ -613,5 +613,9 @@
   "mod.command": "Opens the Plan Relay panel",
   "mod.commandFailed": "The command {0} could not be run: {1}",
   "mod.notCopied": "The command was not copied: {0}",
-  "mod.scriptNotRun": "The plan script did not run ({0}), and nothing changed. You can ask the agent to do it."
+  "mod.scriptNotRun": "The plan script did not run ({0}), and nothing changed. You can ask the agent to do it.",
+  "mod.trash": "Deleting moves the plan folder (agent_plans/{0}/) to agent_plans/_trash/, where it can be recovered.",
+  "mod.deleted": "The plan \"{0}\" was moved to {1}.",
+  "mod.workChanged": "Work on the plan started or stopped: ask again to see the new warning.",
+  "mod.trashOldScripts": "This plan's scripts are older than Delete. Move agent_plans/{0}/ into agent_plans/_trash/ by hand, or ask the agent to."
 }

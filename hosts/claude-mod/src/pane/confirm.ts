@@ -21,6 +21,8 @@ export interface Confirmation {
   rows?: (el: Elements) => RenderElement[];
   /** Whether the action's button is drawn as ready (full strength) rather than dim; ready when left out. */
   ready?: () => boolean;
+  /** More buttons between «Go back» and the action's, each with a key of its own. */
+  buttons?: (el: Elements) => RenderElement[];
   /** The press leaves the block open: the action ends it with `closeConfirmation`, or keeps it to show a refusal. */
   keepOpen?: true;
 }
@@ -85,6 +87,7 @@ export function confirmBody(el: Elements, x: Strings, redraw: () => void): Rende
         columnGap: 1,
         children: [
           Button({ key: `confirm-back:${c.key}`, label: x.t('giveup.back'), autoFocus: true, onPress: () => end(c, redraw) }),
+          ...(c.buttons?.(el) ?? []),
           Button({
             key: `confirm-ok:${c.key}`,
             label: c.confirm,

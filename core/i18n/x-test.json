@@ -613,5 +613,9 @@
   "mod.command": "x-test:mod.command",
   "mod.commandFailed": "x-test:mod.commandFailed {0} {1}",
   "mod.notCopied": "x-test:mod.notCopied {0}",
-  "mod.scriptNotRun": "x-test:mod.scriptNotRun {0}"
+  "mod.scriptNotRun": "x-test:mod.scriptNotRun {0}",
+  "mod.trash": "x-test:mod.trash {0}",
+  "mod.deleted": "x-test:mod.deleted {0} {1}",
+  "mod.workChanged": "x-test:mod.workChanged",
+  "mod.trashOldScripts": "x-test:mod.trashOldScripts {0}"
 }

@@ -126,7 +126,7 @@ describe('the task detail', () => {
 });
 
 describe('the plan card', () => {
-  it('open: Run plan and Copy run command on a row under the header; closed or unreadable, none', () => {
+  it('open: Run plan, Copy run command and Delete plan on a row under the header; unreadable, Delete plan alone; closed, none', () => {
     const pane = setUp();
     const { id } = pane.big;
     expect(byKey(pane.draw(), `plan-actions:${id}`)).toBeUndefined();
@@ -135,9 +135,10 @@ describe('the plan card', () => {
     const card = byKey(tree, `plan:${id}`) as UiNode;
     const row = byKey(tree, `plan-actions:${id}`) as UiNode;
     expect(card.children.indexOf(row)).toBe(card.children.indexOf(byKey(tree, `head:${id}`) as UiNode) + 1);
-    expect(textOf(row)).toBe('Run planCopy run command');
+    expect(textOf(row)).toBe('Run planCopy run commandDelete plan…');
+    expect(byKey(tree, `plan-actions:${ROOT}/broken`)).toBeUndefined();
     press(tree, `card:${ROOT}/broken`);
-    expect(byKey(pane.draw(), `plan-actions:${ROOT}/broken`)).toBeUndefined();
+    expect(textOf(byKey(pane.draw(), `plan-actions:${ROOT}/broken`) as UiNode)).toBe('Delete plan…');
   });
 
   it('Run plan with no run open sends the run skill at once; Copy run command copies it', () => {
@@ -222,11 +223,12 @@ describe('the Ideas tab', () => {
     expect(texts(pane.prompts)).toEqual(['/plan-relay:refine agent_plans/_ideas/a.md']);
   });
 
-  it('Create tasks with open questions confirms; «Go back» hands the focus back to it, the action sends the map skill once', () => {
+  it('Create tasks with open questions confirms; «Go back» hands the focus back to it, the action sends the map skill once', async () => {
     const pane = setUp();
     const key = 'map:agent_plans/_ideas/a.md';
     pane.openIdea('a');
     press(pane.draw(), key);
+    await settle();
     let tree = pane.draw();
     expect(textOf(byKey(tree, 'confirm-text') as UiNode)).toBe('The idea "A" has 1 open questions.');
     expect(textOf(byKey(tree, 'confirm-detail') as UiNode)).toContain('refining the idea first');
@@ -236,25 +238,28 @@ describe('the Ideas tab', () => {
     expect(isFocused(tree, 'back')).toBe(false);
     expect(pane.prompts).toEqual([]);
     press(tree, key);
+    await settle();
     press(pane.draw(), `confirm-ok:${key}`);
     expect(texts(pane.prompts)).toEqual(['/plan-relay:map agent_plans/_ideas/a.md']);
     expect(isFocused(pane.draw(), key)).toBe(true);
     expect(isFocused(pane.draw(), 'back')).toBe(true);
   });
 
-  it('an unknown count of questions confirms too, in its own words', () => {
+  it('an unknown count of questions confirms too, in its own words', async () => {
     const pane = setUp();
     pane.openIdea('c');
     press(pane.draw(), 'map:agent_plans/_ideas/c.md');
+    await settle();
     expect(textOf(byKey(pane.draw(), 'confirm-text') as UiNode)).toBe('It is not known how many open questions the idea "C" has.');
   });
 
-  it('a ready idea: Create tasks first and main, with no confirmation', () => {
+  it('a ready idea: Create tasks first and main, with no confirmation', async () => {
     const pane = setUp();
     pane.openIdea('b');
     const tree = pane.draw();
     expect(textOf(byKey(tree, 'idea-actions') as UiNode)).toBe('Create tasksRefine');
     press(tree, 'map:agent_plans/_ideas/b.md');
+    await settle();
     expect(texts(pane.prompts)).toEqual(['/plan-relay:map agent_plans/_ideas/b.md']);
   });
 

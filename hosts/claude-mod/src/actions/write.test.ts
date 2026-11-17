@@ -35,6 +35,15 @@ describe('writeArgv', () => {
     ]);
   });
 
+  it('trashes the whole plan with --yes and no ID', () => {
+    expect(writeArgv(ROOT, 'recipes', { verb: 'trash' })).toEqual([
+      'sh',
+      '/home/dev/project/agent_plans/recipes/task.sh',
+      'trash',
+      '--yes',
+    ]);
+  });
+
   it('keeps a reason with spaces, quotes and a dollar as one argument', () => {
     const reason = `the "soup" isn't $HOME; rm -rf`;
     const argv = writeArgv(ROOT, 'recipes', { verb: 'giveup', id: 'F1-02', reason });
@@ -85,6 +94,15 @@ describe('runWrite', () => {
       kind: 'not-run',
       error: 'spawn sh ENOENT',
     });
+  });
+
+  it('a trash that exits 0 hands back where the plan went', async () => {
+    const { exec, calls } = fakeExec({ exitCode: 0, stdout: 'agent_plans/_trash/recipes-20261117T130200Z\n', stderr: '' });
+    await expect(runWrite(exec, ROOT, 'recipes', { verb: 'trash' })).resolves.toEqual({
+      kind: 'done',
+      stdout: 'agent_plans/_trash/recipes-20261117T130200Z\n',
+    });
+    expect(calls[0]?.init).toEqual({ cwd: ROOT, timeoutMs: WRITE_TIMEOUT_MS });
   });
 
   it('a bad plan name never reaches the process', async () => {

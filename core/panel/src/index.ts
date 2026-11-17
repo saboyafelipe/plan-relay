@@ -53,6 +53,7 @@ export {
   type TasksView,
 } from './page';
 export { skillCommand, skillPrompt, pluginForLanguage, skillPrefix, PLUGIN_NAMES, type AgentAction, type PluginName } from './prompts';
+export { planNotice, type PlanNotice, type RunningWork } from './plan-notice';
 export { confirmationDocument, panelDocument, type DocumentResources } from './document';
 export {
   isConfirmationReply,

@@ -401,6 +401,7 @@ describe('the action buttons and the inline confirmation', () => {
     press(out['new idea'], `idea:${ROOT}/agent_plans/_ideas/a-open.md`);
     out['idea actions'] = await drawAt();
     press(out['idea actions'], `map:${ROOT}/agent_plans/_ideas/a-open.md`);
+    await settle();
     out.confirmation = await drawAt();
     // Leave it, and draw once so the focus is handed back: what is confirmed, and where the focus returns, live in the
     // module, and the next pane (in this file or the next one the worker runs) must start without either.
@@ -474,6 +475,61 @@ describe('the confirmations of Give up and Reopen', () => {
     expect(textOf(all['give up, script refused'] as UiNode)).toContain('Another session holds the lock.');
     expect(textOf(all.reopen as UiNode)).toContain('Reopen F1-01?');
     expect(byKey(all['give up'] as UiNode, `confirm-back:giveup:${PLAN}:F0-01`)?.props.autoFocus).toBe(true);
+    for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
+  });
+
+  it('each reads apart without color', async () => {
+    expect(colorOnlyProblems(await states())).toEqual([]);
+  });
+});
+
+describe('the confirmations of Delete plan and Delete and map again', () => {
+  const IDEA = `${ROOT}/agent_plans/_ideas/c-ready.md`;
+  const files = () => ({
+    ...someIdeas(),
+    [`${PLAN}/plan.json`]: '{"contract":1,"name":"recipes","source":"agent_plans/_ideas/c-ready.md","created":"2026-11-13T15:00Z"}',
+    [`${PLAN}/task.sh`]: '#!/bin/sh\n# scripts_version: 23\n',
+  });
+
+  /** The delete block (strong: a task in progress), with the refusal of old scripts; the delete-and-map block. */
+  const states = async () => {
+    const { on, hookOf } = fakeOn();
+    registerPane(on, stringsFor('en'));
+    const fake = fakeDollar({ fs: memoryFs(files()), processed: { exitCode: 1, stdout: '', stderr: 'Unknown action: trash' } });
+    const draw = async () =>
+      nodeOf(
+        await hookOf('ui.render')(fake.$, { surface: 'terminal', component: 'Pane', requestId: PANE_ID, props: {} }, fakeNext({}).next),
+      );
+    await draw();
+    await settle();
+    const out: Record<string, UiNode> = {};
+    const remove = `delete:${PLAN}`;
+    press(await draw(), `card:${PLAN}`);
+    press(await draw(), `delete-plan:${PLAN}`);
+    await settle();
+    out.delete = await draw();
+    press(out.delete, `confirm-ok:${remove}`);
+    await settle();
+    out['delete, old scripts'] = await draw();
+    press(out['delete, old scripts'], `confirm-back:${remove}`);
+    press(await draw(), 'tab-ideas');
+    press(await draw(), `idea:${IDEA}`);
+    press(await draw(), `map:${IDEA}`);
+    await settle();
+    out['delete and map'] = await draw();
+    // Leave it, and draw once: the next pane must start with no confirmation and no focus to hand back.
+    press(out['delete and map'], `confirm-back:delete-and-map:${IDEA}`);
+    await draw();
+    return out;
+  };
+
+  it('are keyed Buttons, colors are theme keys, «Go back» focused', async () => {
+    const all = await states();
+    expect(textOf(all.delete as UiNode)).toContain('Warning: the plan has 1 task in progress.');
+    expect(textOf(all['delete, old scripts'] as UiNode)).toContain("This plan's scripts are older than Delete.");
+    expect(textOf(all['delete and map'] as UiNode)).toContain('Open the existing one');
+    expect(byKey(all.delete as UiNode, `confirm-back:delete:${PLAN}`)?.props.autoFocus).toBe(true);
+    expect(byKey(all['delete and map'] as UiNode, `confirm-back:delete-and-map:${IDEA}`)?.props.autoFocus).toBe(true);
     for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
   });
 
