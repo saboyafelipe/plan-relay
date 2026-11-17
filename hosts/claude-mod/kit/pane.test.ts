@@ -69,6 +69,32 @@ test('the pane reads a small plan, shows its card and opens its tree on every su
   }
 });
 
+test('Run in a task detail runs the plan skill by name on every surface', async ($, on) => {
+  stubHost(on);
+  const sent: { command: string; args: string; origin?: string }[] = [];
+  // `command.run` is an event: the hook sees the command apart from its arguments, and the plugin as its origin, and
+  // answers in place of the skill.
+  on('command.run', async (_$, e: { command: string; args: string; origin?: { kind?: string } }) => {
+    sent.push({ command: e.command, args: e.args, origin: e.origin?.kind });
+    return { text: '' };
+  });
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.press({ key: `task:${PLAN}:F0-01` });
+    expect(await ui.find({ type: 'Button', text: /^Run$/ })).toBeDefined();
+    await ui.press({ key: 'run:F0-01' });
+    // The click does not wait for the command; let it reach the hook.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent.at(-1)).toEqual({ command: 'plan-relay:plan', args: 'recipes F0-01', origin: 'plugin' });
+    await ui.press({ key: 'back:F0-01' });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
+  expect(sent.length).toBe(SURFACES.length);
+});
+
 test('the Now tab draws its search Input, plan Select and group chips on every surface', async ($, on) => {
   stubHost(on);
   for (const surface of SURFACES) {

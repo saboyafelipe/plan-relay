@@ -5,15 +5,15 @@
 import type { Strings } from '@plan-relay/i18n';
 import type { AgentAction, IdeaView, PlanView, TaskView } from '@plan-relay/panel/model';
 import { copyAction, type Copy } from '../actions/copy';
-import { submitAction, type Submit } from '../actions/prompt';
+import { runAction, type RunCommand } from '../actions/prompt';
 import type { Elements, RenderElement, Surface } from '../mod-api';
 import { askConfirmation, focusReturn } from './confirm';
 import { ideaSlug, isWorked } from './idea-detail';
 import { notifier } from './notice';
 
-/** What the action buttons call: the host's closures of `$.prompt.submit` and `$.ui.copy`, and a redraw. */
+/** What the action buttons call: the host's closures of `$.command.run` and `$.ui.copy`, and a redraw. */
 export interface Agent {
-  submit: Submit;
+  run: RunCommand;
   copy: Copy;
   redraw: () => void;
 }
@@ -29,7 +29,7 @@ export interface ActionCtx {
 const EXECUTABLE: ReadonlySet<string> = new Set(['available', 'owner', 'in-progress']);
 
 function send(c: ActionCtx, action: AgentAction): void {
-  submitAction(c.agent.submit, action, c.x, notifier(c.agent.redraw));
+  runAction(c.agent.run, action, c.x, notifier(c.agent.redraw));
 }
 
 function copyTo(c: ActionCtx, action: AgentAction, surface: Surface): void {
@@ -46,8 +46,9 @@ function button(c: ActionCtx, key: string, label: string, onPress: (surface: Sur
   });
 }
 
+/** A row of buttons; the callers return before it when there is no button to show. */
 function row(c: ActionCtx, key: string, buttons: RenderElement[]): RenderElement[] {
-  return buttons.length ? [c.el.Box({ key, flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: buttons })] : [];
+  return [c.el.Box({ key, flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: buttons })];
 }
 
 /** The footer of a task's detail: Run or Resume and Copy command, for a task that can run. */

@@ -612,8 +612,7 @@ var pt_BR_default = {
   "gate.noFolder": "abra uma pasta para ligar ou desligar o port\xE3o da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} \u2192 {1}",
   "mod.command": "Abre o painel do Plan Relay",
-  "mod.promptDropped": "O prompt {0} n\xE3o entrou na sess\xE3o: {1}",
-  "mod.promptFailed": "O prompt {0} n\xE3o p\xF4de ser enviado: {1}",
+  "mod.commandFailed": "O comando {0} n\xE3o p\xF4de ser executado: {1}",
   "mod.notCopied": "O comando n\xE3o foi copiado: {0}"
 };
 
@@ -1231,8 +1230,7 @@ var en_default = {
   "gate.noFolder": "open a folder to turn the 5-hour window gate on or off.",
   "log.windowGate": "5-hour window: {0} \u2192 {1}",
   "mod.command": "Opens the Plan Relay panel",
-  "mod.promptDropped": "The prompt {0} did not enter the session: {1}",
-  "mod.promptFailed": "The prompt {0} could not be sent: {1}",
+  "mod.commandFailed": "The command {0} could not be run: {1}",
   "mod.notCopied": "The command was not copied: {0}"
 };
 
@@ -2455,13 +2453,17 @@ function pluginForLanguage(language) {
 function skillPrefix(name) {
   return `/${name}:`;
 }
-function claudeCodePrompt(action, plugin = "plan-relay") {
-  const prefix = skillPrefix(plugin);
-  if ("refine" in action) return `${prefix}refine ${action.refine}`;
-  if ("map" in action) return `${prefix}map ${action.map}`;
-  if ("plan" in action) return `${prefix}plan ${action.plan} ${action.id}`;
-  if ("idea" in action) return `${prefix}idea`;
-  return `${prefix}run agent_plans/${action.run}`;
+function skillCommand(action, plugin = "plan-relay") {
+  const skill = (name, args = "") => ({ command: `${skillPrefix(plugin).slice(1)}${name}`, args });
+  if ("refine" in action) return skill("refine", action.refine);
+  if ("map" in action) return skill("map", action.map);
+  if ("plan" in action) return skill("plan", `${action.plan} ${action.id}`);
+  if ("idea" in action) return skill("idea");
+  return skill("run", `agent_plans/${action.run}`);
+}
+function skillPrompt(action, plugin = "plan-relay") {
+  const { command, args } = skillCommand(action, plugin);
+  return args ? `/${command} ${args}` : `/${command}`;
 }
 
 // hosts/claude-mod/src/data/load.ts
@@ -2567,16 +2569,14 @@ function errorText2(error) {
   return error instanceof Error ? error.message : String(error);
 }
 function promptText(action, strings2) {
-  return claudeCodePrompt(action, pluginForLanguage(strings2.language));
+  return skillPrompt(action, pluginForLanguage(strings2.language));
 }
-function submitAction(submit, action, strings2, notify) {
-  const text3 = promptText(action, strings2);
+function runAction(run, action, strings2, notify) {
+  const { command, args } = skillCommand(action, pluginForLanguage(strings2.language));
   notify(void 0);
-  submit({ text: text3, asUser: true }).then(
-    (result) => {
-      if (result.drop !== void 0) notify(strings2.t("mod.promptDropped", text3, result.drop));
-    },
-    (error) => notify(strings2.t("mod.promptFailed", text3, errorText2(error)))
+  run(args ? { command, args } : { command }).then(
+    () => void 0,
+    (error) => notify(strings2.t("mod.commandFailed", promptText(action, strings2), errorText2(error)))
   );
 }
 
@@ -2688,7 +2688,7 @@ function noticeRows(el) {
 // hosts/claude-mod/src/pane/actions.ts
 var EXECUTABLE = /* @__PURE__ */ new Set(["available", "owner", "in-progress"]);
 function send(c, action) {
-  submitAction(c.agent.submit, action, c.x, notifier(c.agent.redraw));
+  runAction(c.agent.run, action, c.x, notifier(c.agent.redraw));
 }
 function copyTo(c, action, surface) {
   copyAction(c.agent.copy, action, c.x, surface, notifier(c.agent.redraw));
@@ -2703,7 +2703,7 @@ function button(c, key, label, onPress, primary = false) {
   });
 }
 function row(c, key, buttons) {
-  return buttons.length ? [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons })] : [];
+  return [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons })];
 }
 function taskActions(c, p, t) {
   if (!EXECUTABLE.has(t.group)) return [];
@@ -3716,7 +3716,7 @@ function hostApi($) {
     log: (text3) => {
       $.ui.log(text3, { to: "debug" });
     },
-    submit: (input) => $.prompt.submit(input),
+    run: (input) => $.command.run(input),
     copy: (args) => $.ui.copy(args)
   };
 }
@@ -3800,8 +3800,8 @@ function registerPane(on, strings2) {
       selectTab: (tab) => host.panes.selectTab(id, tab),
       refresh: () => host.refreshNow(),
       act: (transition) => host.panes.change(id, transition),
-      // The press handlers take this render's closures of `$.prompt.submit` and `$.ui.copy`, never `$`.
-      agent: { submit: api.submit, copy: api.copy, redraw: api.invalidate }
+      // The press handlers take this render's closures of `$.command.run` and `$.ui.copy`, never `$`.
+      agent: { run: api.run, copy: api.copy, redraw: api.invalidate }
     });
   });
   on("ui.close", (_$, e, next) => {

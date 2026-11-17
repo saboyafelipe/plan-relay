@@ -86,11 +86,13 @@ name_of() { sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$1" | sed -n 1p; }
 check "en: plugin.json description is not the pt-BR one" "$([ -n "$(desc "$en/.claude-plugin/plugin.json")" ] && [ "$(desc "$en/.claude-plugin/plugin.json")" != "$(desc "$pkg/.claude-plugin/plugin.json")" ] && echo english)" "english"
 check "en: plugin.json equal to pt-BR's except the description and the name" "$([ "$(grep -v -e '"description"' -e '"name": "plan-relay' "$en/.claude-plugin/plugin.json")" = "$(grep -v -e '"description"' -e '"name": "plan-relay' "$pkg/.claude-plugin/plugin.json")" ] && echo same)" "same"
 # Each package has its own plugin name: the marketplace serves English as plan-relay and pt-BR
-# as plan-relay-pt-br, and the skill prefix follows the name.
+# as plan-relay-pt-br, and the skill prefix follows the name. The mod's bundle is left out of the
+# pt-BR name search: it carries the shared rule that picks the package by language, whose pt-BR
+# branch the English bundle never takes (its language is fixed when it is built).
 check "en: plugin name plan-relay" "$(name_of "$en/.claude-plugin/plugin.json")" "plan-relay"
 check "pt-BR: plugin name plan-relay-pt-br" "$(name_of "$pkg/.claude-plugin/plugin.json")" "plan-relay-pt-br"
 check "no {{PLUGIN_NAME}} left in the packages" "$(grep -rl '{{PLUGIN_NAME}}' "$pkg" "$en" | wc -l | tr -d ' ')" "0"
-check "en: skills cite /plan-relay:, never the pt-BR prefix" "$(grep -rl '/plan-relay:' "$en/skills" | wc -l | tr -d ' ' | sed 's/^[1-9][0-9]*$/yes/')$(grep -rl 'plan-relay-pt-br' "$en" | wc -l | tr -d ' ')" "yes0"
+check "en: skills cite /plan-relay:, never the pt-BR prefix" "$(grep -rl '/plan-relay:' "$en/skills" | wc -l | tr -d ' ' | sed 's/^[1-9][0-9]*$/yes/')$(grep -rl --exclude=plan-relay-mod.js 'plan-relay-pt-br' "$en" | wc -l | tr -d ' ')" "yes0"
 check "pt-BR: skills cite /plan-relay-pt-br:, never the English prefix" "$(grep -rl '/plan-relay-pt-br:' "$pkg/skills" | wc -l | tr -d ' ' | sed 's/^[1-9][0-9]*$/yes/')$(grep -rl '/plan-relay:' "$pkg" | wc -l | tr -d ' ')" "yes0"
 check "run launches the worker agent of its own package" "$(grep -c 'subagent_type: plan-relay-pt-br:worker' "$pkg/skills/run/SKILL.md")$(grep -c 'subagent_type: plan-relay:worker' "$en/skills/run/SKILL.md")" "11"
 check "context-hook.sh points at the handoff skill of its own package" "$(grep -c '/plan-relay-pt-br:handoff' "$pkg/scripts/context-hook.sh" | sed 's/^[1-9][0-9]*$/yes/')$(grep -c '/plan-relay:handoff' "$en/scripts/context-hook.sh" | sed 's/^[1-9][0-9]*$/yes/')" "yesyes"

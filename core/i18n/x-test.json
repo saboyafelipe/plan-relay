@@ -611,7 +611,6 @@
   "gate.noFolder": "x-test:gate.noFolder",
   "log.windowGate": "x-test:log.windowGate {0} {1}",
   "mod.command": "x-test:mod.command",
-  "mod.promptDropped": "x-test:mod.promptDropped {0} {1}",
-  "mod.promptFailed": "x-test:mod.promptFailed {0} {1}",
+  "mod.commandFailed": "x-test:mod.commandFailed {0} {1}",
   "mod.notCopied": "x-test:mod.notCopied {0}"
 }

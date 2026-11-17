@@ -1,9 +1,9 @@
-// The action buttons as the person meets them in the pane: where each one is, the prompt it sends through the host's
-// `submit` closure, the copy through `copy`, the two inline confirmations, and the notice an action can end in.
+// The action buttons as the person meets them in the pane: where each one is, the command it runs through the host's
+// `run` closure, the copy through `copy`, the two inline confirmations, and the notice an action can end in.
 import { stringsFor } from '@plan-relay/i18n';
 import { ideasView, planView, type PlanView, type StatusMessage, type TaskGroup } from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
-import type { PromptSubmitArgs, PromptSubmitResult, UiCopyArgs, UiCopyResult } from '../mod-api';
+import type { CommandRunArgs, UiCopyArgs, UiCopyResult } from '../mod-api';
 import { settle } from '../testing/clock';
 import { byKey, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
@@ -31,13 +31,13 @@ function status(runOpen: boolean): StatusMessage {
   return { type: 'status', plans: [broken, big], updated: '09:05', ideas };
 }
 
-function setUp({ runOpen = false, submitted }: { runOpen?: boolean; submitted?: PromptSubmitResult } = {}) {
+function setUp({ runOpen = false, runFails }: { runOpen?: boolean; runFails?: Error } = {}) {
   // What a pane confirms and its notice live in the modules: each test starts with neither.
   dropConfirmation();
   clearNotice();
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   panes.status(status(runOpen));
-  const prompts: PromptSubmitArgs[] = [];
+  const prompts: CommandRunArgs[] = [];
   const copies: UiCopyArgs[] = [];
   let copied: UiCopyResult = { isCopied: true };
   const redraws = { count: 0 };
@@ -46,9 +46,10 @@ function setUp({ runOpen = false, submitted }: { runOpen?: boolean; submitted?: 
     refresh: () => undefined,
     act: (transition) => panes.change('p', transition),
     agent: {
-      submit: async (input) => {
+      run: async (input) => {
         prompts.push(input);
-        return submitted ?? { text: input.text };
+        if (runFails) throw runFails;
+        return {};
       },
       copy: async (args) => {
         copies.push(args);
@@ -69,11 +70,12 @@ function setUp({ runOpen = false, submitted }: { runOpen?: boolean; submitted?: 
   return { panes, draw, prompts, copies, redraws, big, taskOf, openTask, openIdea, notCopied };
 }
 
-const texts = (prompts: readonly PromptSubmitArgs[]) => prompts.map((p) => p.text);
+/** Each command run, as the person would type it. */
+const texts = (prompts: readonly CommandRunArgs[]) => prompts.map((p) => (p.args ? `/${p.command} ${p.args}` : `/${p.command}`));
 const isFocused = (tree: UiNode, key: string) => byKey(tree, key)?.props.autoFocus === true;
 
 describe('the task detail', () => {
-  it('a task that can run: Run and Copy command in the footer, after «Unblocks»; Run sends the plan skill as the person', () => {
+  it('a task that can run: Run and Copy command in the footer, after «Unblocks»; Run runs the plan skill by name', () => {
     const pane = setUp();
     const id = pane.taskOf('available');
     pane.openTask(id);
@@ -83,7 +85,7 @@ describe('the task detail', () => {
     const detail = byKey(tree, 'task-detail') as UiNode;
     expect(detail.children.at(-1)).toBe(footer);
     press(tree, `run:${id}`);
-    expect(pane.prompts).toEqual([{ text: `/plan-relay:plan big ${id}`, asUser: true }]);
+    expect(pane.prompts).toEqual([{ command: 'plan-relay:plan', args: `big ${id}` }]);
   });
 
   it('a task in progress says Resume; a done one has no action', () => {
@@ -108,13 +110,13 @@ describe('the task detail', () => {
     expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe('The command was not copied: no-clipboard');
   });
 
-  it('a dropped prompt leaves a notice; the next action clears it, and so does a tab change', async () => {
-    const pane = setUp({ submitted: { drop: 'interrupted' } });
+  it('a command that fails leaves a notice; the next action clears it, and so does a tab change', async () => {
+    const pane = setUp({ runFails: new Error('no session') });
     const id = pane.taskOf('available');
     pane.openTask(id);
     press(pane.draw(), `run:${id}`);
     await settle();
-    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toContain('did not enter the session: interrupted');
+    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toContain('could not be run: no session');
     expect(pane.redraws.count).toBeGreaterThan(0);
     press(pane.draw(), 'tab-now');
     expect(byKey(pane.draw(), 'notice')).toBeUndefined();

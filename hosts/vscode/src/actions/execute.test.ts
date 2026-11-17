@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LoadedPlan } from '../plans/load';
 import type { PlanStatus, Group, TaskStatus } from '../plans/contract';
-import { claudeCodePrompt } from '@plan-relay/panel';
+import { skillPrompt } from '@plan-relay/panel';
 import { openWithPrompt } from '../agents/provider';
 import { actionTarget, run, copyCommand, execute, type ActionDeps } from './execute';
 import type { ModalOption } from './modal';
@@ -103,7 +103,7 @@ function fake(o: Options = {}): ActionDeps & { steps: string[]; notices: PlanNot
     notices,
     channelInfo,
     strings: PT,
-    prompt: claudeCodePrompt,
+    prompt: skillPrompt,
     plugin: async () => {
       steps.push('plugin');
       return o.plugin ?? true;

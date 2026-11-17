@@ -1,12 +1,11 @@
 // The fakes the mod's tests hook the module with: `on` keeps each hook by event, and `$` implements what the hooks call
 // over the in-memory file system, clock, store and elements, recording the calls.
 import type {
+  CommandRunArgs,
   CommandRunInput,
   CommandRunResult,
   Dollar,
   PaneOpenArgs,
-  PromptSubmitArgs,
-  PromptSubmitResult,
   Registration,
   UiCopyArgs,
   UiCopyResult,
@@ -71,8 +70,8 @@ export interface FakeOptions {
   register?: unknown;
   fs?: MemoryFs;
   store?: Record<string, unknown>;
-  /** What `$.prompt.submit` answers; an Error rejects. Entered, by default. */
-  submitted?: PromptSubmitResult | Error;
+  /** What `$.command.run` throws, when it fails. Ran, by default. */
+  runFails?: Error;
   /** What `$.ui.copy` answers. Copied, by default. */
   copied?: UiCopyResult;
 }
@@ -83,10 +82,10 @@ export function fakeDollar({
   register,
   fs = memoryFs(smallPlan()),
   store = {},
-  submitted,
+  runFails,
   copied = { isCopied: true },
 }: FakeOptions = {}) {
-  const prompts: PromptSubmitArgs[] = [];
+  const runs: CommandRunArgs[] = [];
   const copies: UiCopyArgs[] = [];
   const opened: PaneOpenArgs[] = [];
   const commands: string[] = [];
@@ -109,13 +108,6 @@ export function fakeDollar({
         return copied;
       },
     },
-    prompt: {
-      submit: async (input) => {
-        prompts.push(input);
-        if (submitted instanceof Error) throw submitted;
-        return submitted ?? { text: input.text };
-      },
-    },
     clock: clock.clock,
     session: { root: async () => ROOT },
     store: {
@@ -131,6 +123,11 @@ export function fakeDollar({
         commands.push(spec.name);
         return { command: spec.name };
       },
+      run: async (input) => {
+        runs.push(input);
+        if (runFails) throw runFails;
+        return {};
+      },
     },
     fs: {
       exists: async (path) => {
@@ -142,7 +139,7 @@ export function fakeDollar({
       list: (path) => fs.list(path),
     },
   };
-  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store, prompts, copies };
+  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store, runs, copies };
 }
 
 /** The `next` of the chain: echoes what core would, and counts the calls. */

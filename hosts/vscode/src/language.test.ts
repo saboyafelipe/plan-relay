@@ -12,7 +12,7 @@ import { askForOption, optionLabels, type ModalOption } from './actions/modal';
 import { refreshLines } from './refresh/log-lines';
 import { openClaude } from './agents/claude-code/open';
 import { decidePluginState } from './agents/claude-code/plugin-state';
-import { claudeCodePrompt } from '@plan-relay/panel';
+import { skillPrompt } from '@plan-relay/panel';
 import { openWithPrompt, otherFolderNotice } from './agents/provider';
 import type { LoadedPlan } from './plans/load';
 import type { ReaderError } from './plans/contract';
@@ -59,7 +59,7 @@ function flowDeps(
     pluginActive: async () => true,
     remove: (root, folder) => deletePlan(root, folder, fs, X),
     openExisting: async () => {},
-    prompt: claudeCodePrompt,
+    prompt: skillPrompt,
     openAgent: (prompt) =>
       openWithPrompt(undefined, prompt, { copy: async () => {}, alert: (t) => c.output.push(t), channel: c.channel, strings: X }),
     requestLoad: () => {},
@@ -131,7 +131,7 @@ async function executeFlow(): Promise<string[]> {
     if ('error' in r) c.output.push(r.error);
   }
   const deps: ActionDeps = {
-    prompt: claudeCodePrompt,
+    prompt: skillPrompt,
     plugin: async () => true,
     ask: c.ask('run'),
     openAgent: (prompt) =>

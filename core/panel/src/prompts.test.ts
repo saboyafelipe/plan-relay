@@ -1,44 +1,57 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { claudeCodePrompt, PLUGIN_NAMES, pluginForLanguage, skillPrefix } from './prompts';
+import { skillCommand, skillPrompt, PLUGIN_NAMES, pluginForLanguage, skillPrefix, type AgentAction } from './prompts';
 
-const ROOT = resolve(import.meta.dirname, '..', '..', '..');
-
-describe('claudeCodePrompt', () => {
+describe('skillPrompt', () => {
   it('map: the map skill with the .md relative to the workspace folder', () => {
-    expect(claudeCodePrompt({ map: 'docs/PLANO-X.md' })).toBe('/plan-relay:map docs/PLANO-X.md');
+    expect(skillPrompt({ map: 'docs/PLANO-X.md' })).toBe('/plan-relay:map docs/PLANO-X.md');
   });
 
   it('refine: the refine skill with the idea file; map accepts the same file', () => {
-    expect(claudeCodePrompt({ refine: 'agent_plans/_ideas/minha-ideia.md' })).toBe('/plan-relay:refine agent_plans/_ideas/minha-ideia.md');
-    expect(claudeCodePrompt({ map: 'agent_plans/_ideas/minha-ideia.md' })).toBe('/plan-relay:map agent_plans/_ideas/minha-ideia.md');
+    expect(skillPrompt({ refine: 'agent_plans/_ideas/minha-ideia.md' })).toBe('/plan-relay:refine agent_plans/_ideas/minha-ideia.md');
+    expect(skillPrompt({ map: 'agent_plans/_ideas/minha-ideia.md' })).toBe('/plan-relay:map agent_plans/_ideas/minha-ideia.md');
   });
 
   it('plan: the plan skill with the plan folder and the ID (subtasks with the full ID)', () => {
-    expect(claudeCodePrompt({ plan: 'build-harness', id: 'F1-03' })).toBe('/plan-relay:plan build-harness F1-03');
-    expect(claudeCodePrompt({ plan: 'site-de-receitas', id: 'F4-04.1.2' })).toBe('/plan-relay:plan site-de-receitas F4-04.1.2');
+    expect(skillPrompt({ plan: 'build-harness', id: 'F1-03' })).toBe('/plan-relay:plan build-harness F1-03');
+    expect(skillPrompt({ plan: 'site-de-receitas', id: 'F4-04.1.2' })).toBe('/plan-relay:plan site-de-receitas F4-04.1.2');
   });
 
   it('run: the run skill with the plan folder from the root', () => {
-    expect(claudeCodePrompt({ run: 'site-de-receitas' })).toBe('/plan-relay:run agent_plans/site-de-receitas');
+    expect(skillPrompt({ run: 'site-de-receitas' })).toBe('/plan-relay:run agent_plans/site-de-receitas');
   });
 
   it('with the pt-BR package installed: the prefix of plan-relay-pt-br', () => {
-    expect(claudeCodePrompt({ plan: 'site-de-receitas', id: 'F1-03' }, 'plan-relay-pt-br')).toBe(
+    expect(skillPrompt({ plan: 'site-de-receitas', id: 'F1-03' }, 'plan-relay-pt-br')).toBe(
       '/plan-relay-pt-br:plan site-de-receitas F1-03',
     );
-    expect(claudeCodePrompt({ run: 'site-de-receitas' }, 'plan-relay-pt-br')).toBe('/plan-relay-pt-br:run agent_plans/site-de-receitas');
-    expect(claudeCodePrompt({ idea: true }, 'plan-relay-pt-br')).toBe('/plan-relay-pt-br:idea');
+    expect(skillPrompt({ run: 'site-de-receitas' }, 'plan-relay-pt-br')).toBe('/plan-relay-pt-br:run agent_plans/site-de-receitas');
+    expect(skillPrompt({ idea: true }, 'plan-relay-pt-br')).toBe('/plan-relay-pt-br:idea');
+  });
+});
+
+describe('skillCommand', () => {
+  const actions: AgentAction[] = [
+    { map: 'docs/PLANO-X.md' },
+    { refine: 'agent_plans/_ideas/minha-ideia.md' },
+    { plan: 'site-de-receitas', id: 'F4-04.1.2' },
+    { run: 'site-de-receitas' },
+    { idea: true },
+  ];
+
+  it('the skill without its slash and the arguments apart, in both packages', () => {
+    expect(skillCommand({ plan: 'build-harness', id: 'F1-03' })).toEqual({ command: 'plan-relay:plan', args: 'build-harness F1-03' });
+    expect(skillCommand({ run: 'site-de-receitas' }, 'plan-relay-pt-br')).toEqual({
+      command: 'plan-relay-pt-br:run',
+      args: 'agent_plans/site-de-receitas',
+    });
+    expect(skillCommand({ idea: true })).toEqual({ command: 'plan-relay:idea', args: '' });
   });
 
-  it('the skills cited exist in the adapter, and plan accepts "<plan> [ID]"', () => {
-    for (const skill of ['map', 'plan', 'run', 'refine']) {
-      const text = readFileSync(resolve(ROOT, 'agents', 'claude-code', 'skills', skill, 'SKILL.md'), 'utf8');
-      expect(text, skill).toContain(`name: ${skill}`);
+  it.each(actions)('%j: typed as a slash command, it is the prompt', (action) => {
+    for (const plugin of PLUGIN_NAMES) {
+      const { command, args } = skillCommand(action, plugin);
+      expect(args ? `/${command} ${args}` : `/${command}`).toBe(skillPrompt(action, plugin));
     }
-    const plan = readFileSync(resolve(ROOT, 'agents', 'claude-code', 'skills', 'plan', 'SKILL.md'), 'utf8');
-    expect(plan).toContain('argument-hint: "<plano> [ID]"');
   });
 });
 

@@ -611,7 +611,6 @@
   "gate.noFolder": "abra uma pasta para ligar ou desligar o portão da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} → {1}",
   "mod.command": "Abre o painel do Plan Relay",
-  "mod.promptDropped": "O prompt {0} não entrou na sessão: {1}",
-  "mod.promptFailed": "O prompt {0} não pôde ser enviado: {1}",
+  "mod.commandFailed": "O comando {0} não pôde ser executado: {1}",
   "mod.notCopied": "O comando não foi copiado: {0}"
 }

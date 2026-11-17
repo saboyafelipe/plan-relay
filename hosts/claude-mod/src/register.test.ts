@@ -188,7 +188,7 @@ describe('ui.render', () => {
     expect(s.clock.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: POLL_MS, cancelled: false }]);
   });
 
-  it("the action buttons reach $.prompt.submit and $.ui.copy through the render's closures", async () => {
+  it("the action buttons reach $.command.run and $.ui.copy through the render's closures", async () => {
     const s = setUp();
     const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
     await draw();
@@ -196,7 +196,7 @@ describe('ui.render', () => {
     press(await draw(), `card:${PLAN}`);
     press(await draw(), `run-plan:${PLAN}`);
     press(await draw(), `copy-plan:${PLAN}`, 'desktop');
-    expect(s.prompts).toEqual([{ text: '/plan-relay:run agent_plans/recipes', asUser: true }]);
+    expect(s.runs).toEqual([{ command: 'plan-relay:run', args: 'agent_plans/recipes' }]);
     expect(s.copies).toEqual([{ text: '/plan-relay:run agent_plans/recipes', surface: 'desktop' }]);
     const before = s.redraws.count;
     await flush();
@@ -205,8 +205,8 @@ describe('ui.render', () => {
     expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe('The command was copied.');
   });
 
-  it('a prompt the session drops shows its notice in the pane', async () => {
-    const s = setUp({ submitted: { drop: 'interrupted' } });
+  it('a command the session refuses shows its notice in the pane', async () => {
+    const s = setUp({ runFails: new Error('no session') });
     const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
     await draw();
     await flush();
@@ -214,7 +214,7 @@ describe('ui.render', () => {
     press(await draw(), `run-plan:${PLAN}`);
     await flush();
     expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe(
-      'The prompt /plan-relay:run agent_plans/recipes did not enter the session: interrupted',
+      'The command /plan-relay:run agent_plans/recipes could not be run: no session',
     );
   });
 

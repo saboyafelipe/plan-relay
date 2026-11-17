@@ -156,7 +156,8 @@ describe('panel model entry point', () => {
       'PLUGIN_NAMES',
       'pluginForLanguage',
       'skillPrefix',
-      'claudeCodePrompt',
+      'skillPrompt',
+      'skillCommand',
     ];
     expect(runtime.filter((name) => model[name] === undefined)).toEqual([]);
     expect(

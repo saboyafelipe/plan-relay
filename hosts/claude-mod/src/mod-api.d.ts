@@ -160,17 +160,14 @@ export interface UiLogOptions {
   to?: 'transcript' | 'debug';
 }
 
-/** `$.prompt.submit`'s input: the text, sent as the person's own words with `asUser`. */
-export interface PromptSubmitArgs {
-  text: string;
-  asUser?: true;
-}
-
 /**
- * `$.prompt.submit`'s answer, once the prompt entered the session (or was queued behind the running turn), or `{ drop }`
- * when it did not enter (Esc, Stop, a hook's refusal), with the reason.
+ * `$.command.run`'s input: the command's name without its slash (`plan-relay:plan`), and everything after it as the
+ * person would type it (left out, none).
  */
-export type PromptSubmitResult = { text: string; drop?: undefined } | { drop: string; text?: undefined };
+export interface CommandRunArgs {
+  command: string;
+  args?: string;
+}
 
 /** `$.ui.copy`'s input: the text, and the surface to copy on (the press's). */
 export interface UiCopyArgs {
@@ -196,12 +193,13 @@ export interface Dollar {
     invalidate: (event: 'ui.render') => void;
     copy: (args: UiCopyArgs) => Promise<UiCopyResult>;
   };
-  prompt: {
-    /** Sends a prompt into the current session; resolves once it entered, and a plugin's prompt enters once the session is idle. */
-    submit: (input: PromptSubmitArgs) => Promise<PromptSubmitResult>;
-  };
   command: {
     register: (command: CommandSpec) => Promise<unknown>;
+    /**
+     * Runs a slash command in the current session as if the person typed `/command args`, once the session is idle; the
+     * way in for a plugin's command, since `$.prompt.submit` refuses a text that starts with a slash.
+     */
+    run: (input: CommandRunArgs) => Promise<CommandRunResult>;
   };
   fs: {
     exists: (path: string) => Promise<boolean>;

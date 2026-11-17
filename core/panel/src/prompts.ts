@@ -1,5 +1,5 @@
-// The Claude Code prompts for each panel action: the plugin's skills with the prefix of the package. Shared by every
-// host that asks the agent for work (the VS Code panel and the Claude Code pane), so the text has one source. Pure.
+// The agent prompts for each panel action: the plugin's skills with the prefix of the package. Shared by every
+// host that asks the agent for work (the editor panel and the agent's own pane), so the text has one source. Pure.
 
 /**
  * What the panel asks of the agent. `map`: the `.md` to map (a general plan or an idea), relative to the workspace
@@ -26,12 +26,27 @@ export function skillPrefix(name: PluginName): string {
   return `/${name}:`;
 }
 
-/** The prompt for the action; `plugin` is the package (English when it is not known). */
-export function claudeCodePrompt(action: AgentAction, plugin: PluginName = 'plan-relay'): string {
-  const prefix = skillPrefix(plugin);
-  if ('refine' in action) return `${prefix}refine ${action.refine}`;
-  if ('map' in action) return `${prefix}map ${action.map}`;
-  if ('plan' in action) return `${prefix}plan ${action.plan} ${action.id}`;
-  if ('idea' in action) return `${prefix}idea`;
-  return `${prefix}run agent_plans/${action.run}`;
+/** A slash command apart from its arguments: `command` is the name without its slash, `args` the rest (`''` for none). */
+export interface SlashCommand {
+  command: string;
+  args: string;
+}
+
+/**
+ * The action as a slash command to run, for a host that runs commands by name and refuses a prompt that starts with a
+ * slash; `plugin` is the package (English when it is not known).
+ */
+export function skillCommand(action: AgentAction, plugin: PluginName = 'plan-relay'): SlashCommand {
+  const skill = (name: string, args = '') => ({ command: `${skillPrefix(plugin).slice(1)}${name}`, args });
+  if ('refine' in action) return skill('refine', action.refine);
+  if ('map' in action) return skill('map', action.map);
+  if ('plan' in action) return skill('plan', `${action.plan} ${action.id}`);
+  if ('idea' in action) return skill('idea');
+  return skill('run', `agent_plans/${action.run}`);
+}
+
+/** The prompt for the action, the command as the person types it; `plugin` is the package (English when it is not known). */
+export function skillPrompt(action: AgentAction, plugin: PluginName = 'plan-relay'): string {
+  const { command, args } = skillCommand(action, plugin);
+  return args ? `/${command} ${args}` : `/${command}`;
 }

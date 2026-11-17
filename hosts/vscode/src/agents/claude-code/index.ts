@@ -13,7 +13,7 @@ import { pluginForLanguage, pluginId, type PluginName } from './plugin-name';
 import { findMarketplace, uninstall, DEFAULT_SOURCE, install } from './install';
 import { claudeCodeChecks } from './environment';
 import { configuredBinary, installDeps, environmentDeps, pluginStateDeps } from './wiring';
-import { claudeCodePrompt } from '@plan-relay/panel';
+import { skillPrompt } from '@plan-relay/panel';
 
 type Channel = { info(text: string): void; warn(text: string): void };
 
@@ -71,7 +71,7 @@ export function claudeCodeProvider(api: typeof vscode, channel: Channel, strings
     },
     uninstall: (folder, scope) => uninstall(folder, scope, installDeps(configuredBinary(api), channel, strings), current()),
     openWithPrompt: (prompt) => openClaude(prompt, vscodeDeps(api, channel, strings)),
-    prompt: (action) => claudeCodePrompt(action, current()),
+    prompt: (action) => skillPrompt(action, current()),
     checksList: (folder, plugin) =>
       claudeCodeChecks(folder, plugin, { ...environmentDeps(configuredBinary(api), strings), plugin: current() }),
   };

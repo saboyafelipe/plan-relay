@@ -402,8 +402,10 @@ describe('the action buttons and the inline confirmation', () => {
     out['idea actions'] = await drawAt();
     press(out['idea actions'], `map:${ROOT}/agent_plans/_ideas/a-open.md`);
     out.confirmation = await drawAt();
-    // Leave it, so the next pane starts without it: what is confirmed lives in the module.
+    // Leave it, and draw once so the focus is handed back: what is confirmed, and where the focus returns, live in the
+    // module, and the next pane (in this file or the next one the worker runs) must start without either.
     press(out.confirmation, `confirm-back:map:${ROOT}/agent_plans/_ideas/a-open.md`);
+    await drawAt();
     return out;
   };
 
