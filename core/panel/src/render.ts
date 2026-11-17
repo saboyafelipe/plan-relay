@@ -10,6 +10,7 @@ import type { EnvironmentInput, PluginView, Tab } from './types';
 import type { IdeasView, PlanView } from './view';
 import { type TabBar, footer, pluginStatus, statusText, pluginRow, refreshButton, tabRow } from './render-top';
 import type { Slice } from './render-shared';
+import { tabCounters, tabLabels } from './tabs';
 import { escapeHtml } from './util';
 import { taskDetail } from './render-detail';
 import { nowBody } from './render-now';
@@ -137,17 +138,8 @@ export function render(input: RenderInput): string {
   const actions = actionsInRow
     ? `${collapseAll}<span class="ib tabs-status" role="img" aria-label="${tooltip}" title="${tooltip}">${icon('info')}</span>${refreshButton(toLoad, x)}`
     : '';
-  // The counters say what asks for you: Now, what is in progress, the owner's or available (the Now body);
-  // Plans, the plans; Ideas, the open ones (neither `mapped` nor `invalid`).
-  const tasksIn = (group: string): number => plans.reduce((sum, p) => sum + p.tasks.filter((t) => t.group === group).length, 0);
-  const ofOwner = tasksIn('owner');
-  const counters: Record<Tab, number> = {
-    now: tasksIn('in-progress') + ofOwner + tasksIn('available'),
-    plans: plans.length,
-    ideas: ideas?.items.filter((i) => i.status !== 'mapped' && i.status !== 'invalid').length ?? 0,
-  };
-  const labels: Record<Tab, string> = { now: x.t('view.now'), plans: x.t('view.plans'), ideas: x.t('ideas.title') };
-  const row = tabRow(tab, labels, counters, ofOwner, actions, busy, x);
+  const { counters, ofOwner } = tabCounters(plans, ideas);
+  const row = tabRow(tab, tabLabels(x), counters, ofOwner, actions, busy, x);
   const panel = `<div class="tab-panel" id="tab-panel" role="tabpanel" aria-labelledby="tab-${tab}">${body}</div>`;
   return `${head}${row}${panel}${finished}${popup}`;
 }

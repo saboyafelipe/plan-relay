@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./model": "./src/model.ts",
+    "./testing": "./src/testing/index.ts",
     "./panel.css": "./src/panel.css"
   },
   "dependencies": {

@@ -127,6 +127,9 @@ describe('panel model entry point', () => {
       'environmentView',
       'clickOf',
       'TABS',
+      // tabs.ts
+      'tabCounters',
+      'tabLabels',
       // layout.ts
       'PER_PAGE',
       'DONE_BLOCK',

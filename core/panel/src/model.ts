@@ -31,6 +31,7 @@ export * from './error';
 export * from './footer';
 export * from './click';
 export * from './types';
+export * from './tabs';
 export type { StatusMessage } from './messages';
 export * from './layout';
 export * from './confirmation-model';
