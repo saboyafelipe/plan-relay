@@ -22,5 +22,12 @@ export const IDEA_GLYPHS: Readonly<Record<IdeaState, string>> = {
   invalid: '!',
 };
 
+/** The mark of a chosen tab or filter, beside its name: a choice never rests on the color alone. */
+export const ACTIVE_MARK = '▸';
+
+/** The mark of an open section and of a closed one, beside its name. */
+export const OPEN_MARK = '▾';
+export const CLOSED_MARK = '▸';
+
 /** The glyph a reading error carries. */
 export const ERROR_GLYPH = '⚠';

@@ -29,7 +29,11 @@ function status(): StatusMessage {
 function setUp() {
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   const refreshed: number[] = [];
-  const actions: ShellActions = { selectTab: (tab) => panes.selectTab('p', tab), refresh: () => refreshed.push(1) };
+  const actions: ShellActions = {
+    selectTab: (tab) => panes.selectTab('p', tab),
+    refresh: () => refreshed.push(1),
+    act: (transition) => panes.change('p', transition),
+  };
   const draw = (layout: 'narrow' | 'wide' = 'wide') => nodeOf(shell(fakeElements(), panes.of('p'), layout, x, actions));
   return { panes, refreshed, draw };
 }
@@ -54,6 +58,16 @@ describe('shell', () => {
     expect(byKey(tree, 'tab-now')?.props.label).toBe(`Now (${counters.now}) · ${ofOwner} waiting on you`);
     expect(byKey(tree, 'tab-plans')?.props.label).toBe('▸ Plans (2)');
     expect(byKey(tree, 'tab-ideas')?.props.label).toBe('Ideas (2)');
+  });
+
+  it('the Now tab draws the Now body under its title', () => {
+    const s = setUp();
+    s.panes.status(status());
+    press(s.draw(), 'tab-now');
+    const tree = s.draw();
+    expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Now');
+    expect(byKey(tree, 'search')?.type).toBe('Input');
+    expect(byKey(tree, 'plan-filter')?.type).toBe('Select');
   });
 
   it('pressing a tab selects it; the body shows its title', () => {

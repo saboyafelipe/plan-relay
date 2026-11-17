@@ -92,11 +92,41 @@ export interface ButtonProps {
   onPress: (e: UiPressArgument) => void;
 }
 
+export interface InputProps {
+  key: string;
+  label?: string;
+  placeholder?: string;
+  /** The text the field holds when drawn; the person's typing replaces it until the next draw. */
+  value?: string;
+  autoFocus?: true;
+  /** Runs on every change of the text, with the whole text. */
+  onInput?: (value: string) => void;
+  /** Runs on Enter; required by the surface. */
+  onSubmit: (value: string) => void;
+}
+
+export interface SelectOption {
+  value: string;
+  label?: string;
+}
+
+export interface SelectProps {
+  key: string;
+  label?: string;
+  /** At least one, values unique. */
+  options: readonly SelectOption[];
+  value?: string;
+  autoFocus?: true;
+  onSelect: (value: string) => void;
+}
+
 /** The elements every surface carries that this mod draws with. */
 export interface Elements {
   Box: ElementConstructor<BoxProps>;
   Text: ElementConstructor<TextProps>;
   Button: ElementConstructor<ButtonProps>;
+  Input: ElementConstructor<InputProps>;
+  Select: ElementConstructor<SelectProps>;
 }
 
 /** One entry of `$.fs.list`, the entry itself: a symbolic link is `other`, and `mtimeMs` is 0 for all but a file. */

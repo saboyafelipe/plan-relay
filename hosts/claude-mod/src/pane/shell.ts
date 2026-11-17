@@ -5,17 +5,19 @@
 import type { Strings } from '@plan-relay/i18n';
 import { TABS, tabCounters, tabLabels, type PanelState, type PlanView, type Tab } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
-import { ERROR_GLYPH } from './glyphs';
+import { ACTIVE_MARK, ERROR_GLYPH } from './glyphs';
+import { nowBody } from './now';
 import type { Layout } from './width';
 
 export const TITLE = 'Plan Relay';
 
-/** The active tab's mark, beside its name: the selection never rests on the color alone. */
-export const ACTIVE_MARK = '▸';
+export { ACTIVE_MARK };
 
 export interface ShellActions {
   selectTab: (tab: Tab) => void;
   refresh: () => void;
+  /** Applies a transition of the panel's state to this pane: a filter, a section, a page. */
+  act: (transition: (s: PanelState) => PanelState) => void;
 }
 
 /** A tab's text: its name and counter, with the tasks waiting on the owner said in words. */
@@ -39,9 +41,11 @@ function planRow({ Box, Text }: Elements, p: PlanView): RenderElement {
   });
 }
 
-function body(el: Elements, s: PanelState, label: string): RenderElement {
+function body(el: Elements, s: PanelState, label: string, layout: Layout, x: Strings, actions: ShellActions): RenderElement {
   const title = el.Text({ key: 'tab-title', bold: true, children: label });
-  const rows = s.tab === 'plans' ? (s.last?.plans ?? []).map((p) => planRow(el, p)) : [];
+  let rows: RenderElement[] = [];
+  if (s.tab === 'plans') rows = (s.last?.plans ?? []).map((p) => planRow(el, p));
+  if (s.tab === 'now') rows = [nowBody(el, s, layout, x, actions.act)];
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...rows] });
 }
 
@@ -75,5 +79,5 @@ export function shell(el: Elements, s: PanelState, layout: Layout, x: Strings, a
       Box({ key: 'actions', flexDirection: 'row', columnGap: 1, children: [refresh, ...updated] }),
     ],
   });
-  return Box({ key: 'pane', flexDirection: 'column', children: [top, body(el, s, labels[s.tab])] });
+  return Box({ key: 'pane', flexDirection: 'column', children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
 }

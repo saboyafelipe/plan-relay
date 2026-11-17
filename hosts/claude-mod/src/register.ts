@@ -207,6 +207,7 @@ export function registerPane(on: On, strings: Strings): void {
     return shell($.ui.resolve(e), host.panes.of(id), layoutOf(e.viewport), strings, {
       selectTab: (tab) => host.panes.selectTab(id, tab),
       refresh: () => host.refreshNow(),
+      act: (transition) => host.panes.change(id, transition),
     });
   });
 

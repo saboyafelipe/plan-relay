@@ -88,7 +88,8 @@ export class PaneStates {
     this.states.delete(id);
   }
 
-  private change(id: string, transition: (s: PanelState) => PanelState): void {
+  /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */
+  change(id: string, transition: (s: PanelState) => PanelState): void {
     const next = transition(this.of(id));
     this.states.set(id, next);
     this.saved = savedOf(next);

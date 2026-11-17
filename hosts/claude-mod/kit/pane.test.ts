@@ -6,16 +6,22 @@ const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const;
 
 const ROOT = '/home/dev/project';
 const PLAN = `${ROOT}/agent_plans/recipes`;
+const OTHER = `${ROOT}/agent_plans/garden`;
 
 // A small plan, as `$.fs` would find it: plan.json and one task.
 const FILES: Record<string, string> = {
   [`${PLAN}/plan.json`]: '{"contract":1,"name":"recipes","source":null,"created":"2026-11-13T15:00Z"}',
   [`${PLAN}/phase-0-base/F0-01-setup.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Setup\n',
+  [`${OTHER}/plan.json`]: '{"contract":1,"name":"garden","source":null,"created":"2026-11-13T15:00Z"}',
+  [`${OTHER}/phase-0-base/F0-01-dig.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Dig\n',
 };
 
 const DIRS: Record<string, string[]> = {
-  [`${ROOT}/agent_plans`]: ['recipes'],
+  [`${ROOT}/agent_plans`]: ['recipes', 'garden'],
   [PLAN]: ['phase-0-base'],
+  [OTHER]: ['phase-0-base'],
+  [`${PLAN}/phase-0-base`]: [],
+  [`${OTHER}/phase-0-base`]: [],
 };
 
 function entries(path: string) {
@@ -31,7 +37,7 @@ function missing(path: string): Error {
 }
 
 // A stub of the host API answers with `{ value }`; a bare value makes the engine skip the stub.
-test('the pane reads a small plan and shows its name on every surface', async ($, on) => {
+function stubHost(on: Parameters<Parameters<typeof test>[1]>[1]): void {
   mock.clock(on);
   mock.store(on);
   on('session.root', async () => ({ value: ROOT }));
@@ -47,11 +53,27 @@ test('the pane reads a small plan and shows its name on every surface', async ($
   });
   on('process.run', async () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }));
   on('ui.log', async () => ({ value: undefined }));
+}
 
+test('the pane reads a small plan and shows its name on every surface', async ($, on) => {
+  stubHost(on);
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
     expect(await ui.find({ type: 'Button', text: /Plans/ })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: /^recipes$/ })).toBeDefined();
+    await ui.unmount();
+  }
+});
+
+test('the Now tab draws its search Input, plan Select and group chips on every surface', async ($, on) => {
+  stubHost(on);
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Text', text: /^recipes$/ });
+    await ui.press({ key: 'tab-now' });
+    expect(await ui.find({ type: 'Input' })).toBeDefined();
+    expect(await ui.find({ type: 'Select' })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /free/ })).toBeDefined();
     await ui.unmount();
   }
 });

@@ -10,7 +10,7 @@ import { actionProblems, clockProblems, colorless, colorOnlyProblems, themeProbl
 import { settle } from './testing/clock';
 import { fakeDollar, fakeNext, fakeOn, PLAN, smallPlan } from './testing/dollar';
 import { memoryFs } from './testing/fs';
-import { fakeElements, nodeOf, press, textOf, type UiNode } from './testing/ui';
+import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from './testing/ui';
 
 /** The module hooked with the fakes and its pane drawn once, the first read done. */
 async function mounted(files: Record<string, string>) {
@@ -98,6 +98,64 @@ describe('the shell', () => {
     expect(pane.clock.timers.some((t) => t.kind === 'every')).toBe(true);
     await pane.hookOf('ui.close')(pane.$, { id: PANE_ID, origin: { kind: 'person' } }, fakeNext(undefined).next);
     expect(pane.clock.active()).toEqual([]);
+  });
+});
+
+/** Two plans, with a task in progress, one waiting on you, one free and one waiting on the others. */
+function twoPlans(): Record<string, string> {
+  const other = PLAN.replace('recipes', 'garden');
+  return {
+    ...smallPlan(),
+    [`${PLAN}/phase-0-base/F0-02-bake.md`]: 'Status: in-progress\nType: code\nTrack: base\nBlocked by: F0-01\n\n# F0-02 - Bake\n',
+    [`${PLAN}/phase-0-base/F0-03-serve.md`]: 'Status: ready\nType: decision\nTrack: base\n\n# F0-03 - Serve\n',
+    [`${PLAN}/phase-0-base/F0-04-eat.md`]: 'Status: ready\nType: code\nTrack: base\nBlocked by: F0-02\n\n# F0-04 - Eat\n',
+    [`${other}/plan.json`]: '{"contract":1,"name":"garden","source":null,"created":"2026-11-13T15:00Z"}',
+    [`${other}/phase-0-base/F0-01-dig.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Dig\n',
+  };
+}
+
+describe('the Now tab', () => {
+  const nowTab = async (width: 'narrow' | 'wide') => {
+    const pane = await mounted(twoPlans());
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await pane.hookOf('ui.render')(
+          pane.$,
+          { surface: 'terminal', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    press(await drawAt(), 'tab-now');
+    return { pane, drawAt };
+  };
+
+  it.each(['narrow', 'wide'] as const)('%s, with and without a filter: actions are keyed Buttons, colors are theme keys', async (width) => {
+    const { drawAt } = await nowTab(width);
+    const plain = await drawAt();
+    expect(textOf(plain)).toContain('Waiting on you');
+    expect(allChecks(plain)).toEqual([]);
+    press(plain, 'chip-owner');
+    const filtered = await drawAt();
+    expect(allChecks(filtered)).toEqual([]);
+    expect(textOf(filtered)).toContain('Clear filters');
+  });
+
+  it('each state reads apart without color: chips off and on, a section closed, nothing found', async () => {
+    const { pane, drawAt } = await nowTab('wide');
+    const states: Record<string, UiNode> = { plain: await drawAt() };
+    press(states.plain as UiNode, 'chip-owner');
+    states['chip on'] = await drawAt();
+    press(states['chip on'], 'clear');
+    const closed = await drawAt();
+    const section = byType(closed, 'Button').find((b) => String(b.props.key).startsWith('section:'));
+    press(closed, String(section?.props.key));
+    states['section closed'] = await drawAt();
+    const search = byKey(states['section closed'], 'search');
+    (search?.props.onInput as (v: string) => void)('zzz');
+    states['nothing found'] = await drawAt();
+    expect(pane.redraws.count).toBeGreaterThan(0);
+    expect(colorOnlyProblems(states)).toEqual([]);
   });
 });
 
