@@ -240,6 +240,7 @@ sh agent_plans/<plan>/task.sh claim|close|release|reopen <ID>
 sh agent_plans/<plan>/task.sh cancel <ID> [--replaced-by <ID>] --reason <text>
 sh agent_plans/<plan>/task.sh giveup <ID> [--json]
 sh agent_plans/<plan>/task.sh giveup <ID> --reason <text> --yes
+sh agent_plans/<plan>/task.sh trash --yes
 sh agent_plans/<plan>/map.sh
 ```
 
@@ -249,6 +250,7 @@ sh agent_plans/<plan>/map.sh
 - `--help` or `-h` prints the usage on stdout and exits `0` (since scripts version 23): for `task.sh`, as the first argument, `task.usage` and one `task.help*` line per verb; for `map.sh`, as any argument, `map.usage`, before any other argument is judged and without touching `MAP.md`. `task.sh` with no arguments still gives `task.usage` on stderr, exit `1`.
 - `claim`, `close` and `release`: see [claim, close and release](#claim-close-and-release).
 - `cancel`, `giveup` and `reopen`: see [Cancel, give up and reopen](#cancel-give-up-and-reopen).
+- `trash` (since scripts version 24) acts on the whole plan and takes no `<ID>`; without `--yes`, or with any other argument, it is refused with `task.usage`. It takes the lock of every task in [order](#order) (each id once), so a live lock refuses with `task.lockBusy` naming the task; a task `in-progress` does not refuse. It then moves the plan folder to `agent_plans/_trash/<plan>-<YYYYMMDDTHHMMSSZ>` (UTC, to the second), adding `-2`, `-3`… when that name exists, never overwriting; creates `_trash/` when missing, with a `.gitignore` holding `*` when it has none; and prints the destination from the project root on stdout. A plan folder that is not directly inside `agent_plans/` is refused with `task.trashOutside`; a move that fails, with `task.trashFailed`, and the plan stays. `_trash/` starts with `_`, so nothing in it is a plan. Older scripts refuse `trash --yes` with `task.unknownAction`.
 - Every verb is a writer and follows [Writers](#writers): lock, write order, temporary files.
 - Exit code `0` when the file changed (and for a `giveup` preview that would be accepted), `1` with the reason on stderr when refused or on wrong usage.
 - A refusal is identified by its key (`task.invalidReason`, `task.reopenAtRoot`, …), not by its text: the wording is translated and is not part of the contract. An implementation conforms when it refuses with the same key; the conformance cases (`x-test` language) compare keys.

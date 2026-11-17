@@ -53,6 +53,12 @@ describe('discover', () => {
     expect(r.map((p) => p.name)).toEqual(['alfa', 'zeta']);
   });
 
+  it('a plan moved to _trash/ by task.sh trash is not a plan', async () => {
+    createPlan(ws1, join('_trash', 'velho-20261117T093100Z'));
+    const r = await discoverPlans([ws1]);
+    expect(r.map((p) => p.name)).toEqual(['alfa', 'zeta']);
+  });
+
   it('a broken plan.json gives an entry with an error', async () => {
     createPlan(ws2, 'partido', '{ "contract": 1, ');
     const r = await discoverPlans([ws2]);
