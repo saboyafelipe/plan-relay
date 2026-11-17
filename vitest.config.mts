@@ -18,8 +18,10 @@ export default defineConfig({
     ],
     globals: true,
     environment: 'node',
-    // The suites share no module state, so the files can reuse one module graph per worker.
+    // The files reuse one module graph per worker. The only module state the suites share is the Claude Code pane's
+    // (the confirmation shown, the focus to hand back, the notice), which the setup file clears before each test.
     isolate: false,
+    setupFiles: ['hosts/claude-mod/src/testing/setup.ts'],
     coverage: {
       provider: 'v8',
       include: [
