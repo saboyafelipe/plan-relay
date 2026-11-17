@@ -7,8 +7,10 @@ core/*/out/
 hosts/claude-mod/out/
 *.vsix
 
-# The mod API types Claude Code writes for the editor (`--plugin-dir`); third-party, never versioned
+# The mod API types Claude Code writes for the editor (`--plugin-dir`), with the tsconfig.json that points
+# to them in a plugin folder that has none; third-party, never versioned
 .claude-plugin/types/
+/dist/*/tsconfig.json
 
 # Test leftovers and the development host
 .vscode-test/
