@@ -10,6 +10,9 @@ import * as esbuild from 'esbuild';
 //   node esbuild.mjs --check   builds in memory and exits 1 when a versioned bundle differs
 const check = process.argv.includes('--check');
 const here = fileURLToPath(new URL('.', import.meta.url));
+// The bundle names each source in a comment, relative to the working folder: fixed at the repository root, so the
+// output is the same from `npm run build --workspace=hosts/claude-mod` (run in this folder) and from the root.
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const languages = ['pt-BR', 'en'];
 
 /** The options for one language: the entry is a two-line stdin module that fixes the table, so src/ stays language-free. */
@@ -22,6 +25,7 @@ function options(language) {
       sourcefile: 'entry.ts',
       loader: 'ts',
     },
+    absWorkingDir: root,
     bundle: true,
     format: 'esm',
     platform: 'neutral',
