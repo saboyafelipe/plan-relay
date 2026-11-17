@@ -2,11 +2,15 @@ import { registerFor } from './index';
 
 type Handler = (...args: unknown[]) => unknown;
 
+/** What `on` returns: a registration whose `.catch` these tests do not use. */
+const registration = { catch: () => undefined };
+
 /** Runs the `session.start` hook of a register and returns the description it gave the slash command. */
 async function commandDescription(language?: string): Promise<string> {
   let start: Handler | undefined;
   registerFor((event: string, ...rest: unknown[]) => {
     if (event === 'session.start') start = rest[rest.length - 1] as Handler;
+    return registration;
   }, language);
   let description = '';
   const $ = {
@@ -28,6 +32,7 @@ describe('the hooks module entry', () => {
     const events: string[] = [];
     registerFor((event: string) => {
       events.push(event);
+      return registration;
     });
     expect(events).toEqual(['session.start', 'session.attach', 'command.run', 'ui.render']);
   });

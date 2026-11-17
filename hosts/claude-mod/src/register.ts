@@ -72,8 +72,13 @@ export function registerPane(on: On, strings: Strings): void {
     return next(e);
   });
 
-  on('command.run', { command: COMMAND }, async ($) => {
+  // The matcher is a literal, not COMMAND: `claude plugin validate` reads it from the bundle's text. The command is a
+  // gate, so a `.catch` answers it even when the open overruns the hook's budget.
+  on('command.run', { command: 'plan-relay-panel' }, async ($) => {
     await openPane($, 'command');
+    return {};
+  }).catch(($) => {
+    debug($, `/${COMMAND}: the pane did not open in time`);
     return {};
   });
 

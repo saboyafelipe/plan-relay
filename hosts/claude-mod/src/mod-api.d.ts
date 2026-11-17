@@ -121,10 +121,22 @@ export interface PaneRenderInput {
 export type Next<I, O> = (e: I) => Promise<O>;
 export type Hook<I, O> = ($: Dollar, e: I, next: Next<I, O>) => O | Promise<O>;
 
+/**
+ * What `on(...)` returns: the registration, which takes one `.catch`. Its handler runs when the hook throws or overruns
+ * its budget, and its answer stands as the hook's result; without one, a failed hook is absent.
+ */
+export interface Registration<I, O> {
+  catch: (handler: ($: Dollar, e: I, next: Next<I, O>) => O | undefined | Promise<O | undefined>) => void;
+}
+
 /** `on`, as `register` receives it: the overloads for the events this mod hooks. */
 export interface On {
   (event: 'session.start', hook: Hook<SessionStartInput, SessionStartResult>): unknown;
   (event: 'session.attach', hook: Hook<SessionAttachInput, SessionAttachResult>): unknown;
-  (event: 'command.run', matcher: { command: string }, hook: Hook<CommandRunInput, CommandRunResult>): unknown;
+  (
+    event: 'command.run',
+    matcher: { command: string },
+    hook: Hook<CommandRunInput, CommandRunResult>,
+  ): Registration<CommandRunInput, CommandRunResult>;
   (event: 'ui.render', matcher: { component: 'Pane' }, hook: Hook<PaneRenderInput, RenderElement>): unknown;
 }

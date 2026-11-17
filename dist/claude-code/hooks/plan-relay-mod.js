@@ -1329,8 +1329,11 @@ function registerPane(on, strings) {
     void openIfDue($, "session.attach", e.surface);
     return next(e);
   });
-  on("command.run", { command: COMMAND }, async ($) => {
+  on("command.run", { command: "plan-relay-panel" }, async ($) => {
     await openPane($, "command");
+    return {};
+  }).catch(($) => {
+    debug($, `/${COMMAND}: the pane did not open in time`);
     return {};
   });
   on("ui.render", { component: "Pane" }, ($, e, next) => e.requestId === PANE_ID ? emptyPane($.ui.resolve(e), strings) : next(e));

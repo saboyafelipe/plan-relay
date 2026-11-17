@@ -1,5 +1,5 @@
 import { stringsFor } from '@plan-relay/i18n';
-import type { Dollar, PaneOpenArgs, RenderElement, UiOpenResult } from './mod-api';
+import type { CommandRunInput, CommandRunResult, Dollar, PaneOpenArgs, Registration, RenderElement, UiOpenResult } from './mod-api';
 import { COMMAND, PANE_ID, registerPane } from './register';
 
 // The fakes: `on` keeps each hook by event, and `$` implements only what the hooks call, recording the calls.
@@ -10,20 +10,35 @@ interface Registered {
   event: string;
   matcher: unknown;
   hook: AnyHook;
+  /** The handler given to the registration's `.catch`, if any. */
+  caught?: AnyHook;
 }
 
 function fakeOn() {
   const hooks: Registered[] = [];
   const on = (event: string, ...rest: unknown[]) => {
     const hook = rest.pop() as AnyHook;
-    hooks.push({ event, matcher: rest[0], hook });
+    const registered: Registered = { event, matcher: rest[0], hook };
+    hooks.push(registered);
+    const registration: Registration<CommandRunInput, CommandRunResult> = {
+      catch: (handler) => {
+        registered.caught = handler as AnyHook;
+      },
+    };
+    return registration;
   };
-  const hookOf = (event: string) => {
+  const find = (event: string) => {
     const found = hooks.find((h) => h.event === event);
     if (!found) throw new Error(`no hook for ${event}`);
-    return found.hook;
+    return found;
   };
-  return { on, hooks, hookOf };
+  const hookOf = (event: string) => find(event).hook;
+  const catchOf = (event: string) => {
+    const { caught } = find(event);
+    if (!caught) throw new Error(`no .catch for ${event}`);
+    return caught;
+  };
+  return { on, hooks, hookOf, catchOf };
 }
 
 interface FakeOptions {
@@ -85,9 +100,9 @@ function fakeNext<O>(result: O) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setUp(options?: FakeOptions) {
-  const { on, hooks, hookOf } = fakeOn();
+  const { on, hooks, hookOf, catchOf } = fakeOn();
   registerPane(on, stringsFor('en'));
-  return { hooks, hookOf, ...fakeDollar(options) };
+  return { hooks, hookOf, catchOf, ...fakeDollar(options) };
 }
 
 describe('register(on)', () => {
@@ -221,6 +236,14 @@ describe('the reopen command', () => {
   it('an open that rejects: the command still answers', async () => {
     const s = setUp({ open: new Error('no-surface') });
     expect(await s.hookOf('command.run')(s.$, { command: COMMAND, args: '' }, fakeNext({}).next)).toEqual({});
+  });
+
+  it('a hook that fails or overruns its budget: the .catch answers the command and logs to debug only', async () => {
+    const s = setUp();
+    const { next, calls } = fakeNext({ text: 'core' });
+    expect(await s.catchOf('command.run')(s.$, { command: COMMAND, args: '' }, next)).toEqual({});
+    expect(calls).toEqual([]);
+    expect(s.logs).toEqual([{ text: `/${COMMAND}: the pane did not open in time`, to: 'debug' }]);
   });
 });
 
