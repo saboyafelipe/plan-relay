@@ -25,20 +25,21 @@ describe('Claude Code checks', () => {
     const v = await claudeCodeChecks('/p', { state: 'active-project', scope: 'project' }, d);
     expect(v.map((c) => [c.id, c.required])).toEqual([
       ['agent-cli', false],
+      ['panel-version', false],
       ['agent-auth', false],
       ['plugin', false],
       ['plugin-current', false],
     ]);
-    expect(status(v)).toEqual({ 'agent-cli': 'ok', 'agent-auth': 'ok', plugin: 'ok', 'plugin-current': 'ok' });
+    expect(status(v)).toEqual({ 'agent-cli': 'ok', 'panel-version': 'unknown', 'agent-auth': 'ok', plugin: 'ok', 'plugin-current': 'ok' });
     expect(v[0]?.detail).toBe('/bin/claude');
-    expect(v[1]?.detail).toContain('claude.ai');
+    expect(v[2]?.detail).toContain('claude.ai');
     expect(JSON.stringify(v)).not.toMatch(/x@y\.z|Org/);
     expect(d.calls).toEqual([['auth', 'status', '--json']]);
   });
 
   it('the plugin messages name the package given: plan-relay-pt-br for the pt-BR one, plan-relay without one', async () => {
     const missing = async (plugin?: 'plan-relay' | 'plan-relay-pt-br') =>
-      (await claudeCodeChecks('/p', { state: 'not-installed' }, deps(plugin ? { plugin } : {})))[2]?.detail;
+      (await claudeCodeChecks('/p', { state: 'not-installed' }, deps(plugin ? { plugin } : {})))[3]?.detail;
     expect(await missing('plan-relay-pt-br')).toContain('plan-relay-pt-br@plan-relay');
     expect(await missing()).toContain('plan-relay@plan-relay');
     expect(await missing()).not.toContain('pt-br');
@@ -47,7 +48,13 @@ describe('Claude Code checks', () => {
   it('without the CLI: agent-cli missing and the rest unknown, running nothing', async () => {
     const d = deps({ search: () => undefined });
     const v = await claudeCodeChecks('/p', { state: 'not-installed' }, d);
-    expect(status(v)).toEqual({ 'agent-cli': 'missing', 'agent-auth': 'unknown', plugin: 'unknown', 'plugin-current': 'unknown' });
+    expect(status(v)).toEqual({
+      'agent-cli': 'missing',
+      'panel-version': 'unknown',
+      'agent-auth': 'unknown',
+      plugin: 'unknown',
+      'plugin-current': 'unknown',
+    });
     expect(d.calls).toEqual([]);
   });
 
@@ -63,10 +70,10 @@ describe('Claude Code checks', () => {
       undefined,
       deps({ runCommand: async () => ({ error: 'claude auth status saiu com 1: {"loggedIn": false}' }) }),
     );
-    expect(withoutLogin[1]).toMatchObject({ id: 'agent-auth', status: 'missing' });
-    expect(withoutLogin[1]?.detail).toContain('claude auth login');
+    expect(withoutLogin[2]).toMatchObject({ id: 'agent-auth', status: 'missing' });
+    expect(withoutLogin[2]?.detail).toContain('claude auth login');
     const unreadable = await claudeCodeChecks('/p', undefined, deps({ runCommand: async () => ({ stdout: 'Usage: …', stderr: '' }) }));
-    expect(unreadable[1]).toMatchObject({ status: 'unknown' });
+    expect(unreadable[2]).toMatchObject({ status: 'unknown' });
   });
 
   it('the plugin from the state already read: not installed, disabled, new version, error and not yet read', async () => {
@@ -93,7 +100,7 @@ describe('Claude Code checks', () => {
         },
       });
     const current = async (equal: boolean | undefined, scope: 'project' | 'user' = 'project') =>
-      (await claudeCodeChecks('/p', { state: 'active-project', scope, copy }, withFilters(equal)))[3];
+      (await claudeCodeChecks('/p', { state: 'active-project', scope, copy }, withFilters(equal)))[4];
     expect(await current(true)).toMatchObject({ id: 'plugin-current', status: 'ok' });
     expect(compared).toEqual([['/src/dist', copy.cache]]);
     const different = await current(false);
@@ -110,9 +117,9 @@ describe('Claude Code checks', () => {
       { state: 'active-project', scope: 'project', copy, newVersion: { registered: '1', folder: '2' } },
       withFilters(false),
     );
-    expect(checks[3]?.detail).toContain('plugin update');
+    expect(checks[4]?.detail).toContain('plugin update');
     expect(compared).toEqual([]);
     // without the dependency (another host): as before
-    expect((await claudeCodeChecks('/p', { state: 'active-project', scope: 'project', copy }, deps()))[3]?.status).toBe('ok');
+    expect((await claudeCodeChecks('/p', { state: 'active-project', scope: 'project', copy }, deps()))[4]?.status).toBe('ok');
   });
 });

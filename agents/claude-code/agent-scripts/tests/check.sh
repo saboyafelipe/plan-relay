@@ -33,13 +33,13 @@ bin() {
 # the least that check.sh may require
 base() { bin "$1" sh uname sed awk; }
 
-# fake claude: "plugin list --json" returns whatever is in $tmp/plugins.json;
+# fake claude: "--version" returns $tmp/version.txt; "plugin list --json" returns whatever is in $tmp/plugins.json;
 # "auth status --json" returns $tmp/auth.json and exits with the code in $tmp/auth.rc
 # (without auth.json, it answers like an old CLI that does not know the command: exits 2)
 fake_claude() {
   mkdir -p "$1"
   c=$(tool_path cat) || exit 1
-  printf '#!/bin/sh\nif [ "$1 $2 $3" = "auth status --json" ]; then\n  [ -f "%s/auth.json" ] || exit 2\n  %s "%s/auth.json"\n  exit $(%s "%s/auth.rc")\nfi\n[ "$1 $2 $3" = "plugin list --json" ] || exit 2\n%s "%s/plugins.json"\n' "$tmp" "$c" "$tmp" "$c" "$tmp" "$c" "$tmp" > "$1/claude"
+  printf '#!/bin/sh\nif [ "$1" = "--version" ]; then\n  %s "%s/version.txt"\n  exit 0\nfi\nif [ "$1 $2 $3" = "auth status --json" ]; then\n  [ -f "%s/auth.json" ] || exit 2\n  %s "%s/auth.json"\n  exit $(%s "%s/auth.rc")\nfi\n[ "$1 $2 $3" = "plugin list --json" ] || exit 2\n%s "%s/plugins.json"\n' "$c" "$tmp" "$tmp" "$c" "$tmp" "$c" "$tmp" "$c" "$tmp" > "$1/claude"
   chmod +x "$1/claude"
 }
 # auth <true|false>: the output of "claude auth status --json" with and without a login (with
@@ -60,6 +60,11 @@ plugins() {
   printf '[{"id": "other@x", "version": "9.9.9", "enabled": true},\n {"id": "plan-relay@plan-relay", "version": "%s", "enabled": %s, "installPath": "/home/dev/.claude/plugins/cache/plan-relay"%s}]\n' "$1" "${3:-true}" "$fv" > "$tmp/plugins.json"
 }
 
+# claude_version <N.N.N>: what the fake "claude --version" prints
+claude_version() { printf '%s (Claude Code)\n' "$1" > "$tmp/version.txt"; }
+# minimum <text>: the first line of the package's hooks/plan-relay-mod.min-version
+minimum() { mkdir -p "$tmp/package/hooks" && printf '%s\n' "$1" > "$tmp/package/hooks/plan-relay-mod.min-version"; }
+
 # run <PATH> [args]: output in $tmp/out, exit code in rc
 run() { p=$1; shift; env -i HOME="$tmp/home" PATH="$p" sh "$script" "$@" > "$tmp/out" 2>"$tmp/err"; rc=$?; }
 field() { "$jq" -r "$1" "$tmp/out" 2>/dev/null; }
@@ -69,7 +74,7 @@ valid() { if "$jq" -e 'has("ok") and has("checks")' "$tmp/out" >/dev/null 2>&1; 
 
 # section <title>: each section starts from the same fake claude (logged in, plugin up to date),
 # whatever the previous one left
-section() { printf '%s\n' "$1"; auth true; plugins 0.1.0 0.1.0; }
+section() { printf '%s\n' "$1"; auth true; plugins 0.1.0 0.1.0; claude_version 2.1.400; minimum '>=2.1.325'; }
 
 section "check.sh — everything present"
 full="$tmp/full"; base "$full"; bin "$full" jq git; fake_claude "$full"
@@ -187,7 +192,7 @@ same_again; plugins 0.1.0 0.1.0
 section "check.sh — CLI authentication (agent-auth)"
 run "$full" --json
 check "with a login → agent-auth ok and optional" "$(status agent-auth) $(required agent-auth)" "ok false"
-check "agent-auth right after agent-cli" "$(field '[.checks[].id] | (index("agent-auth") - index("agent-cli"))')" "1"
+check "agent-auth right after panel-version, which follows agent-cli" "$(field '[.checks[].id] | (index("agent-auth") - index("panel-version"))')" "1"
 check "the detail says the login method" "$(field '.checks[] | select(.id == "agent-auth") | .detail' | grep -c 'claude\.ai')" "1"
 check "the detail never repeats the email or the organization" "$(grep -c -e 'person@example' -e 'Example Org' "$tmp/out")" "0"
 auth false
@@ -206,6 +211,46 @@ check "unreadable answer → agent-auth unknown, JSON still valid" "$(status age
 run "$nocli" --json
 check "without the CLI → agent-auth unknown" "$(status agent-auth)" "unknown"
 auth true
+
+section "check.sh — panel version (panel-version)"
+panel() { status panel-version; }
+panel_detail() { field '.checks[] | select(.id == "panel-version") | .detail'; }
+run "$full" --json
+check "installed above the minimum → ok, optional" "$(panel) $(required panel-version)" "ok false"
+check "the detail names both versions" "$(panel_detail | grep -c -e '2\.1\.400' -e '2\.1\.325')" "1"
+check "panel-version right after agent-cli" "$(field '[.checks[].id] | (index("panel-version") - index("agent-cli"))')" "1"
+claude_version 2.1.325
+run "$full" --json
+check "installed equal to the minimum → ok" "$(panel)" "ok"
+claude_version 2.1.99
+run "$full" --json
+check "2.1.99 against >=2.1.325 compares by number → warning, optional" "$(panel) $(required panel-version)" "warning false"
+check "the warning says the panel is left out and how to update" "$(panel_detail | grep -c -e 'claude update' -e 'painel\|panel')" "1"
+check "a warning does not bring ok down" "$(field .ok) $rc" "true 0"
+claude_version 2.10.0
+run "$full" --json
+check "2.10.0 against >=2.1.325 → ok" "$(panel)" "ok"
+claude_version 2.1.400
+rm -f "$tmp/package/hooks/plan-relay-mod.min-version"
+run "$full" --json
+check "no minimum file (adapter source) → unknown" "$(panel)" "unknown"
+mkdir -p "$tmp/package/hooks/plan-relay-mod.min-version"
+run "$full" --json
+check "unreadable minimum file → unknown" "$(panel)" "unknown"
+rmdir "$tmp/package/hooks/plan-relay-mod.min-version"
+minimum 'garbage'
+run "$full" --json
+check "a minimum that is not a version → unknown" "$(panel)" "unknown"
+minimum '>=2.1.325'
+printf 'no version here\n' > "$tmp/version.txt"
+run "$full" --json
+check "claude --version without a version → unknown" "$(panel)" "unknown"
+claude_version 2.1.400
+run "$nocli" --json
+check "without claude → unknown" "$(panel)" "unknown"
+run "$nojq" --json
+check "without jq the panel check still runs" "$(panel)" "ok"
+check "nothing on stderr" "$(cat "$tmp/err")" ""
 
 section "check.sh — system"
 if path_wins uname; then
@@ -229,7 +274,7 @@ fi
 section "check.sh — text"
 run "$nojq"
 check "without --json: exit code 1 when a required one is missing" "$rc" "1"
-check "one line per check, with the id" "$(grep -c -E '^ *(ok|missing|warning|unknown) ' "$tmp/out")" "8"
+check "one line per check, with the id" "$(grep -c -E '^ *(ok|missing|warning|unknown) ' "$tmp/out")" "9"
 check "at the end, what is missing and how to fix it" "$(grep -c 'brew install jq' "$tmp/out")" "1"
 run "$full"
 check "everything up to date: exit code 0" "$rc" "0"
@@ -247,7 +292,7 @@ check "the check.sh source has the language marker" "$(grep -cx "language='x-tes
 details() { env -i HOME="$tmp/home" PATH="$1" sh "$checkx" --json | "$jq" -r '.checks[] | select(.id | startswith("agent") or startswith("plugin")) | .detail' | sed 's/ .*//' | tr '\n' ' '; }
 check "without claude: the agent details in x-test" "$(details "$nocli")" "x-test:agentcheck.noCli x-test:agentcheck.noCliLogin x-test:agentcheck.noCliPlugin x-test:agentcheck.noCliVersions "
 check "without jq: the plugin details in x-test" "$(env -i HOME="$tmp/home" PATH="$nojq" sh "$checkx" --json | "$jq" -r '.checks[] | select(.id | startswith("plugin")) | .detail' | sed 's/ .*//' | tr '\n' ' ')" "x-test:agentcheck.noJqList x-test:agentcheck.noJqVersions "
-check "text: check.sh's role and verdict in x-test, with the agent" "$(env -i HOME="$tmp/home" PATH="$nocli" sh "$checkx" | grep -c -e 'x-test:check.optional' -e '^x-test:check.missing$' -e '^  agent-cli: x-test:agentcheck.noCli$')" "9"
+check "text: check.sh's role and verdict in x-test, with the agent" "$(env -i HOME="$tmp/home" PATH="$nocli" sh "$checkx" | grep -c -e 'x-test:check.optional' -e '^x-test:check.missing$' -e '^  agent-cli: x-test:agentcheck.noCli$')" "10"
 
 check "no HOME touched" "$(ls -A "$tmp/home" 2>/dev/null)" ""
 

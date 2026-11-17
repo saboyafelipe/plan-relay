@@ -402,7 +402,7 @@ Schema: [`schema/check.schema.json`](schema/check.schema.json).
 - `ok` is `true` when no check with `required: true` has a `status` other than `ok`.
 - `status`: `ok`; `missing` (not there); `warning` (there, with a caveat); `unknown` (cannot be known here; never an error).
 - `detail` is text for people; on `missing` and `warning` it says how to fix it.
-- Known ids: `jq`, `git`, `os`, `shell`, `agent-cli`, `agent-auth`, `plugin`, `plugin-current`. The order of checks is stable; new ids may appear and consumers ignore the ones they do not know.
+- Known ids: `jq`, `git`, `os`, `shell`, `agent-cli`, `panel-version`, `agent-auth`, `plugin`, `plugin-current`. The order of checks is stable; new ids may appear and consumers ignore the ones they do not know.
 - `agent-auth` (added without a contract bump, since consumers ignore unknown ids): whether the agent CLI is signed in, read from local state without the network; `required: false`; `missing` when it is not signed in, `unknown` when the CLI is absent or cannot tell. Its `detail` never carries the account's e-mail or organization.
 - Exit code: `0` when nothing required is missing, `1` when something is, `2` on wrong usage.
 

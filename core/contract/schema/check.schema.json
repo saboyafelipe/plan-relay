@@ -22,7 +22,7 @@
       "required": ["id", "status", "required", "detail"],
       "properties": {
         "id": {
-          "description": "Known ids: jq, git, os, shell, agent-cli, agent-auth, plugin, plugin-current. Others may appear; consumers ignore the ones they do not know.",
+          "description": "Known ids: jq, git, os, shell, agent-cli, panel-version, agent-auth, plugin, plugin-current. Others may appear; consumers ignore the ones they do not know.",
           "type": "string",
           "minLength": 1
         },

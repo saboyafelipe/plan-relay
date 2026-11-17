@@ -1,5 +1,5 @@
-// The Claude Code checks for the panel footer: the same as the adapter's check-agent.sh (agent-cli, agent-auth,
-// plugin, plugin-current; all optional), without sh. The CLI runs through process.ts only for
+// The Claude Code checks for the panel footer: the same as the adapter's check-agent.sh (agent-cli, panel-version,
+// agent-auth, plugin, plugin-current; all optional), without sh. The CLI runs through process.ts only for
 // `auth status --json`; the plugin comes from the state the panel already read through `plugin list --json`.
 import type { Check } from '@plan-relay/reader';
 import type { PluginView } from '@plan-relay/panel';
@@ -108,7 +108,7 @@ async function pluginOf(plugin: PluginView | undefined, deps: AgentEnvironmentDe
   }
 }
 
-/** agent-cli, agent-auth, plugin and plugin-current, in this order (check-agent.sh's). Does not reject. */
+/** agent-cli, panel-version, agent-auth, plugin and plugin-current, in this order (check-agent.sh's). Does not reject. */
 export async function claudeCodeChecks(folder: string, plugin: PluginView | undefined, deps: AgentEnvironmentDeps): Promise<Check[]> {
   const { t } = deps.strings ?? stringsFor();
   const path = cli(deps);
@@ -120,6 +120,7 @@ export async function claudeCodeChecks(folder: string, plugin: PluginView | unde
     const withoutCli = t('environment.noCli', SHORT_NAME);
     return [
       { id: 'agent-cli', status: 'missing', required: false, detail: detail },
+      { id: 'panel-version', status: 'unknown', required: false, detail: withoutCli },
       { id: 'agent-auth', status: 'unknown', required: false, detail: withoutCli },
       { id: 'plugin', status: 'unknown', required: false, detail: withoutCli },
       { id: 'plugin-current', status: 'unknown', required: false, detail: withoutCli },
@@ -127,6 +128,8 @@ export async function claudeCodeChecks(folder: string, plugin: PluginView | unde
   }
   return [
     { id: 'agent-cli', status: 'ok', required: false, detail: path },
+    // The package's check.sh compares the CLI with the panel minimum; the extension has no copy of it, so it only keeps the id and the order.
+    v('panel-version', 'unknown', t('environment.panelVersionUnchecked')),
     await login(folder, deps, t),
     ...(await pluginOf(plugin, deps, t)),
   ];

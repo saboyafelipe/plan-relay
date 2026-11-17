@@ -197,6 +197,7 @@
   "environment.cliMissing": "CLI {0} is not on the PATH; without it the plugin cannot be checked. Install {1} or point to the binary in the extension settings",
   "environment.configuredCliMissing": "the configured binary does not exist or is not executable: {0}",
   "environment.noCli": "without the {0} CLI there is no way to know",
+  "environment.panelVersionUnchecked": "the panel minimum version is checked by the plugin check, not here",
   "environment.authOk": "logged in",
   "environment.authOkMethod": "logged in ({0})",
   "environment.authMissing": "the {0} CLI is not logged in; a new session (a worker's, an isolated test's) stops at the login prompt. Log in with: {0} auth login",

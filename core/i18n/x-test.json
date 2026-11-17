@@ -197,6 +197,7 @@
   "environment.cliMissing": "x-test:environment.cliMissing {0} {1}",
   "environment.configuredCliMissing": "x-test:environment.configuredCliMissing {0}",
   "environment.noCli": "x-test:environment.noCli {0}",
+  "environment.panelVersionUnchecked": "x-test:environment.panelVersionUnchecked",
   "environment.authOk": "x-test:environment.authOk",
   "environment.authOkMethod": "x-test:environment.authOkMethod {0}",
   "environment.authMissing": "x-test:environment.authMissing {0} {0}",

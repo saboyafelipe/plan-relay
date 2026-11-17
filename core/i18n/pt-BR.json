@@ -197,6 +197,7 @@
   "environment.cliMissing": "CLI {0} não está no PATH; sem ele não há como conferir o plugin. Instale o {1} ou indique o binário na configuração da extensão",
   "environment.configuredCliMissing": "o binário configurado não existe ou não é executável: {0}",
   "environment.noCli": "sem o CLI {0}, não há como saber",
+  "environment.panelVersionUnchecked": "a versão mínima do painel é conferida pelo check do plugin, não aqui",
   "environment.authOk": "com login",
   "environment.authOkMethod": "com login ({0})",
   "environment.authMissing": "o CLI {0} está sem login; uma sessão nova (a de um trabalhador, a de um teste isolado) para no pedido de login. Entre com: {0} auth login",
