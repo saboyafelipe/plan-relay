@@ -201,6 +201,65 @@ describe('the Plans tab', () => {
   });
 });
 
+describe('the task detail', () => {
+  /** Plans with a task of each branch; the detail of each is drawn after opening it from its row in the by-state view. */
+  const details = async (width: 'narrow' | 'wide') => {
+    const pane = await mounted(twoPlans());
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await pane.hookOf('ui.render')(
+          pane.$,
+          { surface: 'terminal', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    const first = await drawAt();
+    press(first, `card:${PLAN}`);
+    press(await drawAt(), 'advanced');
+    press(await drawAt(), 'view-status');
+    const out: Record<string, UiNode> = {};
+    const list = await drawAt();
+    const rows = byType(list, 'Button').filter((b) => String(b.props.key).startsWith(`task:${PLAN}:`));
+    for (const row of rows.slice(0, 4)) {
+      press(await drawAt(), row.props.key as string);
+      const detail = await drawAt();
+      // One tree per task shown: the same task drawn twice is the same state, not two to tell apart.
+      const seen = (tree: UiNode) => {
+        const head = textOf(byKey(tree, 'task-head') ?? '');
+        if (!(head in out)) out[head] = tree;
+      };
+      seen(detail);
+      // Follow the first dependency or link, if any, to see a detail reached from another detail.
+      const next = byType(detail, 'Button').find((b) => /^(dep|unblock|link):/.test(String(b.props.key)));
+      if (next) {
+        press(detail, next.props.key as string);
+        seen(await drawAt());
+      }
+      // Back walks the dependency followed first, then leaves for the list.
+      for (let tree = await drawAt(); byType(tree, 'Button').some((b) => String(b.props.key).startsWith('back:')); tree = await drawAt())
+        press(tree, byType(tree, 'Button').find((b) => String(b.props.key).startsWith('back:'))?.props.key as string);
+    }
+    return out;
+  };
+
+  it.each(['narrow', 'wide'] as const)(
+    '%s, each detail and a followed dependency: actions are keyed Buttons, colors are theme keys',
+    async (width) => {
+      const all = await details(width);
+      expect(Object.keys(all).length).toBeGreaterThan(0);
+      for (const tree of Object.values(all)) {
+        expect(textOf(tree)).toContain('Go back');
+        expect(allChecks(tree)).toEqual([]);
+      }
+    },
+  );
+
+  it('each detail reads apart without color', async () => {
+    expect(colorOnlyProblems(await details('wide'))).toEqual([]);
+  });
+});
+
 /** One idea of each state, the mapped one pointing at the plan that exists. */
 function someIdeas(): Record<string, string> {
   const dir = `${ROOT}/agent_plans/_ideas`;

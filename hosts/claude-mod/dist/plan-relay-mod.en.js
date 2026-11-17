@@ -1248,8 +1248,8 @@ function createStrings(language, table) {
 function availableLanguage(requested) {
   if (!requested) return FALLBACK_LANGUAGE;
   const available = languages();
-  const same = available.find((l) => l.toLowerCase() === requested.toLowerCase());
-  if (same) return same;
+  const same2 = available.find((l) => l.toLowerCase() === requested.toLowerCase());
+  if (same2) return same2;
   const base = requested.toLowerCase().split("-")[0];
   return available.find((l) => l.toLowerCase().split("-")[0] === base) ?? FALLBACK_LANGUAGE;
 }
@@ -1344,6 +1344,17 @@ function minutesBetween(started, finished) {
   const b = typeof finished === "string" ? instant(finished) : finished.getTime();
   if (a === void 0 || b === void 0 || b < a) return null;
   return Math.floor((b - a) / 6e4);
+}
+function shortDuration(minutes, strings2 = stringsFor()) {
+  if (minutes < 60) return strings2.t("duration.shortMin", minutes);
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest ? strings2.t("duration.shortHMin", hours, rest) : strings2.t("duration.shortH", hours);
+  }
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+  return remainingHours ? strings2.t("duration.shortDH", days, remainingHours) : strings2.t("duration.shortD", days);
 }
 function minutesText(minutes, strings2 = stringsFor()) {
   if (minutes < 60) return strings2.t("duration.min", minutes);
@@ -2496,6 +2507,103 @@ var OPEN_MARK = "\u25BE";
 var CLOSED_MARK = "\u25B8";
 var ERROR_GLYPH = "\u26A0";
 
+// hosts/claude-mod/src/pane/detail.ts
+function readableDate(text3) {
+  const m = text3 === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text3);
+  return m ? `${m[1]} ${m[2]} UTC` : "\u2014";
+}
+var same = (a, b) => a.plan === b.plan && a.id === b.id;
+var trail = [];
+var focusBack;
+function takeTaskFocusBack() {
+  const ref = focusBack;
+  focusBack = void 0;
+  return ref;
+}
+function openedTask(s) {
+  const ref = s.detail;
+  if (ref === void 0 || !("plan" in ref)) return void 0;
+  const plan = s.last?.plans.find((p) => p.id === ref.plan);
+  const task = plan?.tasks.find((t) => t.id === ref.id);
+  return plan && task ? { plan, task } : void 0;
+}
+function dependencies(c, kind, ids, missing) {
+  const { Box, Button, Text } = c.el;
+  if (ids.length === 0) return [Text({ key: `none:${kind}`, dimColor: true, children: c.x.t("detail.none") })];
+  const byId = new Map(c.plan.tasks.map((k) => [k.id, k]));
+  const items = ids.map((id) => {
+    const d = byId.get(id);
+    if (!d) return Text({ key: `gone:${kind}:${id}`, dimColor: true, children: `${id} (${c.x.t("detail.notInPlan")})` });
+    const said = missing.includes(id) ? ` (${c.x.t("detail.missing")})` : "";
+    const to = { plan: c.plan.id, id };
+    return Button({
+      key: `${kind}:${id}`,
+      label: `${TASK_GLYPHS[d.group]} ${id}${said}`,
+      onPress: () => {
+        trail.push({ from: c.ref, to });
+        c.act((st) => ({ ...st, detail: to }));
+      }
+    });
+  });
+  return [Box({ key: `list:${kind}`, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: items })];
+}
+function taskDetailBody(el, p, t, x, act) {
+  const { Box, Button, Text } = el;
+  const ref = { plan: p.id, id: t.id };
+  const last = trail.at(-1);
+  if (last !== void 0 && !same(last.to, ref)) trail.length = 0;
+  const c = { el, x, act, plan: p, ref };
+  const label = (key, text3) => Text({ key, bold: true, children: text3 });
+  const field = (name, text3, value) => Text({ key: `field:${name}`, wrap: "wrap", children: `${text3}: ${value === "" ? "\u2014" : value}` });
+  const step = t.nextStep && t.nextStep !== "\u2014" ? [label("label-next-step", x.t("detail.nextStep")), Text({ key: "task-next-step", wrap: "wrap", children: t.nextStep })] : [];
+  let output = [];
+  if (t.group === "cancelled" && t.replacement)
+    output = [label("label-link", x.t("detail.replacedBy")), ...dependencies(c, "link", [t.replacement], [])];
+  else if (t.group === "abandoned" && t.giveUpRoot)
+    output = [label("label-link", x.t("detail.abandonedWith")), ...dependencies(c, "link", [t.giveUpRoot], [])];
+  else if (t.group === "abandoned" && t.ownerGiveUp)
+    output = [Text({ key: "owner-give-up", wrap: "wrap", children: x.t("panel.ownerGiveUp") })];
+  const waiting = t.waitingOn.length ? x.t("detail.countMissing", t.waitingOn.length) : "";
+  return Box({
+    key: "task-detail",
+    flexDirection: "column",
+    children: [
+      Button({
+        key: `back:${t.id}`,
+        label: x.t("giveup.back"),
+        autoFocus: true,
+        onPress: () => {
+          const prev = trail.at(-1);
+          if (prev !== void 0) {
+            trail.pop();
+            act((st) => ({ ...st, detail: prev.from }));
+            return;
+          }
+          focusBack = ref;
+          act((st) => ({ ...st, detail: void 0 }));
+        }
+      }),
+      Text({ key: "task-head", bold: true, children: `${TASK_GLYPHS[t.group]} ${t.id} \xB7 ${x.t(`detail.status-${t.group}`)}` }),
+      Text({ key: "task-title", wrap: "wrap", children: t.title }),
+      ...step,
+      ...output,
+      field("phase", x.t("detail.phase"), p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase),
+      field("type", x.t("detail.type"), t.type),
+      field("track", x.t("detail.track"), t.track),
+      field("tier", x.t("detail.tier"), t.tier),
+      field("repos", x.t("detail.repos"), t.repos.join(", ")),
+      field("started", x.t("detail.started"), readableDate(t.started)),
+      field("finished", x.t("detail.finished"), readableDate(t.finished)),
+      field("duration", x.t("detail.duration"), t.duration === null ? "" : shortDuration(t.duration, x)),
+      field("file", x.t("detail.file"), t.file),
+      label("label-depends", `${x.t("detail.dependsOn", t.blockedBy.length)}${waiting}`),
+      ...dependencies(c, "dep", t.blockedBy, t.waitingOn),
+      label("label-unblocks", x.t("detail.unblocks", t.unblocks.length)),
+      ...dependencies(c, "unblock", t.unblocks, [])
+    ]
+  });
+}
+
 // hosts/claude-mod/src/pane/idea-detail.ts
 function ideaSlug(id) {
   return id.replace(/^.*[\\/]/, "").replace(/\.md$/i, "");
@@ -2519,10 +2627,10 @@ function planLink(c, i) {
     onPress: () => c.act((st) => goToIdeaPlan({ ...st, detail: void 0 }, plan).state)
   });
 }
-var focusBack;
+var focusBack2;
 function takeFocusBack() {
-  const id = focusBack;
-  focusBack = void 0;
+  const id = focusBack2;
+  focusBack2 = void 0;
   return id;
 }
 function ideaDetailBody(el, plans, i, x, act) {
@@ -2539,7 +2647,7 @@ function ideaDetailBody(el, plans, i, x, act) {
         label: x.t("giveup.back"),
         autoFocus: true,
         onPress: () => {
-          focusBack = i.id;
+          focusBack2 = i.id;
           act((st) => ({ ...st, detail: void 0 }));
         }
       }),
@@ -2677,17 +2785,18 @@ function nowSub(p, t, x) {
   if (p.parallel.includes(t.id)) sub.push(x.t("now.parallel"));
   return sub;
 }
-function taskRow({ Box, Text }, p, t, x) {
+function taskRow({ Box, Button, Text }, p, t, x, act, back) {
   const sub = nowSub(p, t, x);
-  const title = Text({
+  const title = Button({
     key: `title:${p.id}:${t.id}`,
-    wrap: "wrap",
-    children: [TASK_GLYPHS[t.group], " ", t.id, " ", t.title]
+    label: `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`,
+    ...back?.plan === p.id && back.id === t.id ? { autoFocus: true } : {},
+    onPress: () => act((st) => ({ ...st, detail: { plan: p.id, id: t.id } }))
   });
   const line = sub.length ? [Text({ key: `sub:${p.id}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR) })] : [];
   return Box({ key: `task:${p.id}:${t.id}`, flexDirection: "column", marginTop: 1, children: [title, ...line] });
 }
-function section(el, r, s, s0, x, act) {
+function section(el, r, s, s0, x, act, back) {
   const items = r[s.key];
   if (items.length === 0) return void 0;
   const p = r.plan;
@@ -2702,7 +2811,7 @@ function section(el, r, s, s0, x, act) {
   if (open) {
     const list = `now:${s.group}`;
     const shown = Math.max(s0.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
-    rows.push(...items.slice(0, shown).map((i) => taskRow(el, p, i.task, x)));
+    rows.push(...items.slice(0, shown).map((i) => taskRow(el, p, i.task, x, act, back)));
     const rest = items.length - shown;
     if (rest > 0)
       rows.push(
@@ -2715,7 +2824,7 @@ function section(el, r, s, s0, x, act) {
   }
   return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head, ...rows] });
 }
-function card(el, r, s, x, act) {
+function card(el, r, s, x, act, back) {
   const p = r.plan;
   const marks = [];
   if (p.badge !== void 0) marks.push(el.Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(p.badge, x) }));
@@ -2726,7 +2835,7 @@ function card(el, r, s, x, act) {
     columnGap: 1,
     children: [el.Text({ key: `name:${p.id}`, bold: true, children: p.name }), ...marks]
   });
-  const sections = NOW_SECTIONS.map((def) => section(el, r, def, s, x, act)).filter((c) => c !== void 0);
+  const sections = NOW_SECTIONS.map((def) => section(el, r, def, s, x, act, back)).filter((c) => c !== void 0);
   return el.Box({
     key: `card:${p.id}`,
     flexDirection: "column",
@@ -2751,6 +2860,7 @@ function nowBody(el, s, layout, x, act) {
   const { Box, Text, Button, Input } = el;
   const plans = s.last?.plans ?? [];
   if (plans.length === 0) return Box({ key: "now", flexDirection: "column", children: [] });
+  const back = takeTaskFocusBack();
   const f = s.filters.now;
   const active = activeNowFilters(f);
   const ofPlan = f.plan === "" ? plans : plans.filter((p) => p.id === f.plan);
@@ -2814,7 +2924,7 @@ function nowBody(el, s, layout, x, act) {
   return Box({
     key: "now",
     flexDirection: "column",
-    children: [bar3, ...notice, ...view.plans.map((r) => card(el, r, s, x, act))]
+    children: [bar3, ...notice, ...view.plans.map((r) => card(el, r, s, x, act, back))]
   });
 }
 
@@ -2852,6 +2962,7 @@ function taskRow2(c, plan, t, flat) {
   const button = Button({
     key: `task:${plan}:${t.id}`,
     label,
+    ...c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true } : {},
     onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } }))
   });
   const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR2) })] : [];
@@ -3084,7 +3195,7 @@ function plansBody(el, s, layout, x, act) {
       flexDirection: "column",
       children: [Text({ key: "empty", dimColor: true, children: x.t("panel.empty", "agent_plans/") })]
     });
-  const c = { el, s, x, act, active: activeFilters(s.filters.plans) };
+  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack() };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResult") })] : [];
   return Box({
@@ -3102,10 +3213,12 @@ function tabText(label, count, ofOwner, active, x) {
 }
 function body(el, s, label, layout, x, actions) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
-  let rows = [];
-  if (s.tab === "plans") rows = [plansBody(el, s, layout, x, actions.act)];
-  if (s.tab === "now") rows = [nowBody(el, s, layout, x, actions.act)];
-  if (s.tab === "ideas") rows = [ideasBody(el, s, layout, x, actions.act)];
+  let rows;
+  const opened = s.tab === "ideas" ? void 0 : openedTask(s);
+  if (opened) rows = [taskDetailBody(el, opened.plan, opened.task, x, actions.act)];
+  else if (s.tab === "plans") rows = [plansBody(el, s, layout, x, actions.act)];
+  else if (s.tab === "now") rows = [nowBody(el, s, layout, x, actions.act)];
+  else rows = [ideasBody(el, s, layout, x, actions.act)];
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...rows] });
 }
 function shell(el, s, layout, x, actions) {

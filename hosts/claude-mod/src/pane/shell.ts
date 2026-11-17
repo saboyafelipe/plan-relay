@@ -4,6 +4,7 @@
 import type { Strings } from '@plan-relay/i18n';
 import { TABS, tabCounters, tabLabels, type PanelState, type Tab } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
+import { openedTask, taskDetailBody } from './detail';
 import { ACTIVE_MARK } from './glyphs';
 import { ideasBody } from './ideas';
 import { nowBody } from './now';
@@ -29,10 +30,13 @@ export function tabText(label: string, count: number, ofOwner: number, active: b
 
 function body(el: Elements, s: PanelState, label: string, layout: Layout, x: Strings, actions: ShellActions): RenderElement {
   const title = el.Text({ key: 'tab-title', bold: true, children: label });
-  let rows: RenderElement[] = [];
-  if (s.tab === 'plans') rows = [plansBody(el, s, layout, x, actions.act)];
-  if (s.tab === 'now') rows = [nowBody(el, s, layout, x, actions.act)];
-  if (s.tab === 'ideas') rows = [ideasBody(el, s, layout, x, actions.act)];
+  let rows: RenderElement[];
+  // A task's detail takes the place of the list of Plans or Now it was opened from; a task gone from the plan leaves the list.
+  const opened = s.tab === 'ideas' ? undefined : openedTask(s);
+  if (opened) rows = [taskDetailBody(el, opened.plan, opened.task, x, actions.act)];
+  else if (s.tab === 'plans') rows = [plansBody(el, s, layout, x, actions.act)];
+  else if (s.tab === 'now') rows = [nowBody(el, s, layout, x, actions.act)];
+  else rows = [ideasBody(el, s, layout, x, actions.act)];
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...rows] });
 }
 

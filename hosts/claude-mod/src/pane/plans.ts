@@ -35,9 +35,11 @@ import {
   type PhaseView,
   type PlanView,
   type TaskGroup,
+  type TaskRef,
   type TaskView,
 } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
+import { takeTaskFocusBack } from './detail';
 import { ACTIVE_MARK, CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import { ALL_PLANS, type Act } from './now';
 import type { Layout } from './width';
@@ -64,6 +66,8 @@ interface Ctx {
   act: Act;
   /** A filter is in effect: only the results, everything open. */
   active: boolean;
+  /** The task whose row takes the focus on this draw: the one a detail has just handed back. */
+  back: TaskRef | undefined;
 }
 
 /** The glyph of a phase: done, abandoned, running, only drafts, or not running yet; its `done/total` says the rest. */
@@ -99,6 +103,7 @@ function taskRow(c: Ctx, plan: string, t: TaskView, flat: boolean): RenderElemen
   const button = Button({
     key: `task:${plan}:${t.id}`,
     label,
+    ...(c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true as const } : {}),
     onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } })),
   });
   const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: 'wrap', children: sub.join(SEPARATOR) })] : [];
@@ -372,7 +377,7 @@ export function plansBody(el: Elements, s: PanelState, layout: Layout, x: String
       flexDirection: 'column',
       children: [Text({ key: 'empty', dimColor: true, children: x.t('panel.empty', 'agent_plans/') })],
     });
-  const c: Ctx = { el, s, x, act, active: activeFilters(s.filters.plans) };
+  const c: Ctx = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack() };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: 'no-result', dimColor: true, children: x.t('filter.noResult') })] : [];
   return Box({

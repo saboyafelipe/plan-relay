@@ -25,9 +25,11 @@ import {
   type PanelState,
   type PlanView,
   type TaskGroup,
+  type TaskRef,
   type TaskView,
 } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
+import { takeTaskFocusBack } from './detail';
 import { ACTIVE_MARK, CLOSED_MARK, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import type { Layout } from './width';
 
@@ -57,12 +59,20 @@ function nowSub(p: PlanView, t: TaskView, x: Strings): string[] {
   return sub;
 }
 
-function taskRow({ Box, Text }: Elements, p: PlanView, t: TaskView, x: Strings): RenderElement {
+function taskRow(
+  { Box, Button, Text }: Elements,
+  p: PlanView,
+  t: TaskView,
+  x: Strings,
+  act: Act,
+  back: TaskRef | undefined,
+): RenderElement {
   const sub = nowSub(p, t, x);
-  const title = Text({
+  const title = Button({
     key: `title:${p.id}:${t.id}`,
-    wrap: 'wrap',
-    children: [TASK_GLYPHS[t.group], ' ', t.id, ' ', t.title],
+    label: `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`,
+    ...(back?.plan === p.id && back.id === t.id ? { autoFocus: true as const } : {}),
+    onPress: () => act((st) => ({ ...st, detail: { plan: p.id, id: t.id } })),
   });
   const line = sub.length ? [Text({ key: `sub:${p.id}:${t.id}`, dimColor: true, wrap: 'wrap', children: sub.join(SEPARATOR) })] : [];
   return Box({ key: `task:${p.id}:${t.id}`, flexDirection: 'column', marginTop: 1, children: [title, ...line] });
@@ -75,6 +85,7 @@ function section(
   s0: PanelState,
   x: Strings,
   act: Act,
+  back: TaskRef | undefined,
 ): RenderElement | undefined {
   const items: NowItem[] = r[s.key];
   if (items.length === 0) return undefined;
@@ -90,7 +101,7 @@ function section(
   if (open) {
     const list = `now:${s.group}`;
     const shown = Math.max(s0.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
-    rows.push(...items.slice(0, shown).map((i) => taskRow(el, p, i.task, x)));
+    rows.push(...items.slice(0, shown).map((i) => taskRow(el, p, i.task, x, act, back)));
     const rest = items.length - shown;
     if (rest > 0)
       rows.push(
@@ -105,7 +116,7 @@ function section(
 }
 
 /** The card of a plan: its name and marks, and the sections that have tasks. */
-function card(el: Elements, r: NowPlan, s: PanelState, x: Strings, act: Act): RenderElement {
+function card(el: Elements, r: NowPlan, s: PanelState, x: Strings, act: Act, back: TaskRef | undefined): RenderElement {
   const p = r.plan;
   const marks: RenderElement[] = [];
   if (p.badge !== undefined) marks.push(el.Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(p.badge, x) }));
@@ -117,7 +128,7 @@ function card(el: Elements, r: NowPlan, s: PanelState, x: Strings, act: Act): Re
     columnGap: 1,
     children: [el.Text({ key: `name:${p.id}`, bold: true, children: p.name }), ...marks],
   });
-  const sections = NOW_SECTIONS.map((def) => section(el, r, def, s, x, act)).filter((c): c is RenderElement => c !== undefined);
+  const sections = NOW_SECTIONS.map((def) => section(el, r, def, s, x, act, back)).filter((c): c is RenderElement => c !== undefined);
   return el.Box({
     key: `card:${p.id}`,
     flexDirection: 'column',
@@ -149,6 +160,7 @@ export function nowBody(el: Elements, s: PanelState, layout: Layout, x: Strings,
   const { Box, Text, Button, Input } = el;
   const plans = s.last?.plans ?? [];
   if (plans.length === 0) return Box({ key: 'now', flexDirection: 'column', children: [] });
+  const back = takeTaskFocusBack();
   const f = s.filters.now;
   const active = activeNowFilters(f);
   const ofPlan = f.plan === '' ? plans : plans.filter((p) => p.id === f.plan);
@@ -218,6 +230,6 @@ export function nowBody(el: Elements, s: PanelState, layout: Layout, x: Strings,
   return Box({
     key: 'now',
     flexDirection: 'column',
-    children: [bar, ...notice, ...view.plans.map((r) => card(el, r, s, x, act))],
+    children: [bar, ...notice, ...view.plans.map((r) => card(el, r, s, x, act, back))],
   });
 }

@@ -125,7 +125,7 @@ describe('the sections', () => {
   it('shows a page of the list and «show more» adds the next', () => {
     const many = Array.from({ length: PER_PAGE + 3 }, (_, i) => task(`F${String(i).padStart(2, '0')}`, 'available'));
     const s = setUp([plan(ALPHA, 'alpha', many)]);
-    const shown = (tree: UiNode) => byType(tree, 'Text').filter((t) => /^○ F\d\d/.test(textOf(t))).length;
+    const shown = (tree: UiNode) => byType(tree, 'Button').filter((t) => /^○ F\d\d/.test(textOf(t))).length;
     const first = s.draw();
     expect(shown(first)).toBe(PER_PAGE);
     expect(byKey(first, `more:${ALPHA}:available`)?.props.label).toBe(x.t('panel.showMore', 3, 3));
