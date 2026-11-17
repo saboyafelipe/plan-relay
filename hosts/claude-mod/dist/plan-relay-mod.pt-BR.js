@@ -198,6 +198,7 @@ var pt_BR_default = {
   "environment.cliMissing": "CLI {0} n\xE3o est\xE1 no PATH; sem ele n\xE3o h\xE1 como conferir o plugin. Instale o {1} ou indique o bin\xE1rio na configura\xE7\xE3o da extens\xE3o",
   "environment.configuredCliMissing": "o bin\xE1rio configurado n\xE3o existe ou n\xE3o \xE9 execut\xE1vel: {0}",
   "environment.noCli": "sem o CLI {0}, n\xE3o h\xE1 como saber",
+  "environment.panelVersionUnchecked": "a vers\xE3o m\xEDnima do painel \xE9 conferida pelo check do plugin, n\xE3o aqui",
   "environment.authOk": "com login",
   "environment.authOkMethod": "com login ({0})",
   "environment.authMissing": "o CLI {0} est\xE1 sem login; uma sess\xE3o nova (a de um trabalhador, a de um teste isolado) para no pedido de login. Entre com: {0} auth login",
@@ -607,8 +608,7 @@ var pt_BR_default = {
   "gate.savedOff": "port\xE3o da janela de 5 h desligado. Vale para as sess\xF5es do {0} abertas a partir de agora.",
   "gate.noFolder": "abra uma pasta para ligar ou desligar o port\xE3o da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} \u2192 {1}",
-  "mod.command": "Abre o painel do Plan Relay",
-  "mod.tabs": "Abas: {0}"
+  "mod.command": "Abre o painel do Plan Relay"
 };
 
 // core/i18n/en.json
@@ -811,6 +811,7 @@ var en_default = {
   "environment.cliMissing": "CLI {0} is not on the PATH; without it the plugin cannot be checked. Install {1} or point to the binary in the extension settings",
   "environment.configuredCliMissing": "the configured binary does not exist or is not executable: {0}",
   "environment.noCli": "without the {0} CLI there is no way to know",
+  "environment.panelVersionUnchecked": "the panel minimum version is checked by the plugin check, not here",
   "environment.authOk": "logged in",
   "environment.authOkMethod": "logged in ({0})",
   "environment.authMissing": "the {0} CLI is not logged in; a new session (a worker's, an isolated test's) stops at the login prompt. Log in with: {0} auth login",
@@ -1220,8 +1221,7 @@ var en_default = {
   "gate.savedOff": "5-hour window gate off. It applies to {0} sessions opened from now on.",
   "gate.noFolder": "open a folder to turn the 5-hour window gate on or off.",
   "log.windowGate": "5-hour window: {0} \u2192 {1}",
-  "mod.command": "Opens the Plan Relay panel",
-  "mod.tabs": "Tabs: {0}"
+  "mod.command": "Opens the Plan Relay panel"
 };
 
 // core/i18n/src/index.ts
@@ -1233,8 +1233,8 @@ function isLanguage(name) {
 function languages() {
   return Object.keys(TABLES).filter(isLanguage);
 }
-function format(text, args) {
-  return text.replace(/\{(\d+)\}/g, (marker, n) => Number(n) < args.length ? String(args[Number(n)]) : marker);
+function format(text3, args) {
+  return text3.replace(/\{(\d+)\}/g, (marker, n) => Number(n) < args.length ? String(args[Number(n)]) : marker);
 }
 function createStrings(language, table) {
   return { language, t: (key, ...args) => format(table[key], args) };
@@ -1252,6 +1252,997 @@ function stringsFor(language) {
   return createStrings(chosen, TABLES[chosen]);
 }
 
+// hosts/claude-mod/src/data/fingerprint.ts
+var MISSING = "-";
+async function listed(fs, folder) {
+  try {
+    return await fs.list(folder);
+  } catch {
+    return void 0;
+  }
+}
+function linesOf(folder, entries) {
+  if (!entries) return [`${folder} ${MISSING}`];
+  return entries.map((e) => `${folder}/${e.name} ${e.kind === "file" ? `${e.mtimeMs}:${e.size}` : e.kind}`).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+}
+async function planLines(fs, base, name) {
+  const folder = `${base}/${name}`;
+  const entries = await listed(fs, folder);
+  const inner = (entries ?? []).filter((e) => e.kind === "dir" && (e.name.startsWith("phase-") || e.name === "notes"));
+  const nested = await Promise.all(inner.map(async (e) => linesOf(`${folder}/${e.name}`, await listed(fs, `${folder}/${e.name}`))));
+  return [...linesOf(folder, entries), ...nested.flat()];
+}
+async function fingerprint(fs, root) {
+  const base = `${root.replace(/\/+$/, "")}/agent_plans`;
+  const entries = await listed(fs, base);
+  const folders = (entries ?? []).filter(
+    (e) => e.kind === "dir" && !e.name.startsWith(".") && (e.name === "_ideas" || !e.name.startsWith("_"))
+  );
+  const nested = await Promise.all(
+    folders.map(
+      async (e) => e.name === "_ideas" ? linesOf(`${base}/_ideas`, await listed(fs, `${base}/_ideas`)) : planLines(fs, base, e.name)
+    )
+  );
+  return [...linesOf(base, entries), ...nested.flat()].join("\n");
+}
+
+// hosts/claude-mod/src/data/files.ts
+function codeOf(error) {
+  const code = error?.code;
+  return typeof code === "string" ? code : void 0;
+}
+function saysMissing(error) {
+  const code = codeOf(error);
+  if (code === "ENOENT" || code === "ENOTDIR") return true;
+  return error instanceof Error && /\b(?:ENOENT|ENOTDIR)\b/.test(error.message);
+}
+async function orMissing(fs, path, call) {
+  try {
+    return await call();
+  } catch (error) {
+    if (saysMissing(error)) return void 0;
+    let exists = true;
+    try {
+      exists = await fs.exists(path);
+    } catch {
+    }
+    if (!exists) return void 0;
+    throw error;
+  }
+}
+function modFiles(fs) {
+  return {
+    async list(folder) {
+      const entries = await orMissing(fs, folder, () => fs.list(folder));
+      return entries?.map((e) => ({ name: e.name, directory: e.kind === "dir" }));
+    },
+    read: (file) => orMissing(fs, file, () => fs.read(file)),
+    join: (...parts) => parts.filter((p) => p !== "").map((p, i) => i === 0 ? p.replace(/\/+$/, "") : p.replace(/^\/+|\/+$/g, "")).join("/")
+  };
+}
+
+// core/panel/src/duration.ts
+var FORMAT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})Z$/;
+function instant(text3) {
+  const m = FORMAT.exec(text3);
+  if (!m) return void 0;
+  const [year = NaN, month = NaN, day = NaN, hour = NaN, minute = NaN] = m.slice(1).map(Number);
+  const t = Date.UTC(year, month - 1, day, hour, minute);
+  const d = new Date(t);
+  const check = d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day && d.getUTCHours() === hour && d.getUTCMinutes() === minute;
+  return check ? t : void 0;
+}
+function minutesBetween(started, finished) {
+  if (started === null || finished === null) return null;
+  const a = instant(started);
+  const b = typeof finished === "string" ? instant(finished) : finished.getTime();
+  if (a === void 0 || b === void 0 || b < a) return null;
+  return Math.floor((b - a) / 6e4);
+}
+
+// core/panel/src/error.ts
+function errorText(error, strings2 = stringsFor()) {
+  const args = error.cause ? [...error.args, errorText(error.cause, strings2)] : error.args;
+  const key = `reader.${error.code}`;
+  return strings2.t(key, ...args);
+}
+
+// core/panel/src/badge.ts
+function decideBadge(status) {
+  const { done, total } = status.progress;
+  if (total > 0 && done === total) return "done";
+  if (status.run?.open) return "run-open";
+  if (status.tasks.some((t) => t.group === "owner")) return "owner";
+  if (status.tasks.some((t) => t.group === "in-progress")) return "in-progress";
+  return "idle";
+}
+
+// core/panel/src/view.ts
+var IDEA_ACTIONS = ["refine", "map", "open", "new", "folder"];
+function ideasView(ideas, actions) {
+  return {
+    actions: [...actions],
+    items: ideas.map((i) => ({
+      id: i.file,
+      title: i.title,
+      status: i.status,
+      questions: i.openQuestions,
+      ...i.status === "mapped" && i.plan ? { plan: i.plan } : {}
+    }))
+  };
+}
+function percentage(done, total) {
+  return total > 0 ? Math.round(done / total * 100) : 0;
+}
+function depthOf(id) {
+  return id.split(".").length - 1;
+}
+function viewTasks(tasks, now) {
+  const unblocks = /* @__PURE__ */ new Map();
+  for (const t of tasks) {
+    for (const b of t.blocked_by) {
+      const list = unblocks.get(b);
+      if (list) list.push(t.id);
+      else unblocks.set(b, [t.id]);
+    }
+  }
+  return tasks.map((t) => ({
+    id: t.id,
+    title: t.title,
+    file: t.file,
+    group: t.group,
+    type: t.type,
+    track: t.track,
+    tier: t.tier,
+    repos: [...t.repos],
+    blockedBy: [...t.blocked_by],
+    waitingOn: [...t.waiting_on],
+    unblocks: unblocks.get(t.id) ?? [],
+    pendingUnblocks: t.unblocks,
+    started: t.started,
+    finished: t.finished,
+    nextStep: t.next_step,
+    phase: t.file.split("/")[0] ?? "",
+    depth: depthOf(t.id),
+    duration: t.finished !== null ? minutesBetween(t.started, t.finished) : t.group === "in-progress" ? minutesBetween(t.started, now) : null,
+    ...t.replaced_by ? { replacement: t.replaced_by } : {},
+    ...t.given_up_with ? { giveUpRoot: t.given_up_with } : {},
+    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {}
+  }));
+}
+function countOf(tasks) {
+  const c = {};
+  for (const t of tasks) c[t.group] = (c[t.group] ?? 0) + 1;
+  return c;
+}
+function planView(plan, now, strings2 = stringsFor()) {
+  if ("error" in plan) {
+    return {
+      id: plan.folder,
+      name: plan.name,
+      pct: 0,
+      done: 0,
+      total: 0,
+      phases: [],
+      tasks: [],
+      parallel: [],
+      error: errorText(plan.error, strings2)
+    };
+  }
+  const { status } = plan;
+  const tasks = viewTasks(status.tasks, now);
+  const byPhase = /* @__PURE__ */ new Map();
+  for (const t of tasks) {
+    const list = byPhase.get(t.phase);
+    if (list) list.push(t);
+    else byPhase.set(t.phase, [t]);
+  }
+  return {
+    id: plan.folder,
+    name: plan.name,
+    badge: decideBadge(status),
+    pct: status.progress.pct,
+    done: status.progress.done,
+    total: status.progress.total,
+    phases: status.phases.map((f) => {
+      const phaseTasks = byPhase.get(f.dir) ?? [];
+      return {
+        title: f.title,
+        done: f.done,
+        total: f.total,
+        pct: percentage(f.done, f.total),
+        dir: f.dir,
+        inProgress: f.in_progress,
+        abandoned: f.abandoned === true,
+        counts: countOf(phaseTasks),
+        tasks: phaseTasks
+      };
+    }),
+    tasks,
+    parallel: [...status.parallel],
+    ...status.run ? { log: status.run.log, runOpen: status.run.open } : {}
+  };
+}
+
+// core/reader/src/util.ts
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function isRecord(x) {
+  return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+
+// core/reader/src/contract.ts
+function tierOf(v) {
+  return v === "junior" || v === "mid" ? v : "senior";
+}
+var PLAN_FILE = "plan.json";
+function readerError(code, ...args) {
+  return { code, args };
+}
+var Invalid = class extends Error {
+  error;
+  constructor(code, ...args) {
+    super(code);
+    this.error = readerError(code, ...args);
+  }
+};
+function object(x, where) {
+  if (typeof x !== "object" || x === null || Array.isArray(x)) {
+    throw new Invalid("notObject", where);
+  }
+  return x;
+}
+function text(o, field, where) {
+  const v = o[field];
+  if (typeof v !== "string") throw new Invalid("notText", `${where}.${field}`);
+  return v;
+}
+function textOrNull(o, field, where) {
+  const v = o[field];
+  if (v !== null && typeof v !== "string") throw new Invalid("notTextNorNull", `${where}.${field}`);
+  return v;
+}
+function contractOne(o) {
+  if (o.contract !== 1) throw new Invalid("wrongContract", String(JSON.stringify(o.contract)));
+  return 1;
+}
+function validate(read) {
+  try {
+    return read();
+  } catch (e) {
+    if (e instanceof Invalid) return { error: e.error };
+    throw e;
+  }
+}
+function validatePlanJson(x) {
+  return validate(() => {
+    const o = object(x, PLAN_FILE);
+    return {
+      contract: contractOne(o),
+      name: text(o, "name", PLAN_FILE),
+      source: textOrNull(o, "source", PLAN_FILE),
+      created: text(o, "created", PLAN_FILE)
+    };
+  });
+}
+
+// core/reader/src/discover.ts
+var OLD_FORMAT_FILE = "plano.json";
+async function readPlan(files, base) {
+  let raw;
+  try {
+    raw = await files.read(files.join(base.folder, PLAN_FILE));
+    if (raw === void 0) {
+      const old = await files.read(files.join(base.folder, OLD_FORMAT_FILE));
+      return old === void 0 ? void 0 : { ...base, error: readerError("oldFormat", OLD_FORMAT_FILE, PLAN_FILE) };
+    }
+  } catch (e) {
+    return { ...base, error: readerError("unreadable", PLAN_FILE, errorMessage(e)) };
+  }
+  let json;
+  try {
+    json = JSON.parse(raw);
+  } catch (e) {
+    return { ...base, error: readerError("notJson", PLAN_FILE, errorMessage(e)) };
+  }
+  const plan = validatePlanJson(json);
+  if ("error" in plan) return { ...base, error: { ...readerError("invalid", PLAN_FILE), cause: plan.error } };
+  return { ...base, plan };
+}
+async function plansOfFolder(files, workspaceFolder) {
+  const root = files.join(workspaceFolder, "agent_plans");
+  let entries;
+  try {
+    entries = await files.list(root) ?? [];
+  } catch {
+    return [];
+  }
+  const names = entries.filter((e) => e.directory && !e.name.startsWith("_") && !e.name.startsWith(".")).map((e) => e.name).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const read = await Promise.all(names.map((name) => readPlan(files, { workspaceFolder, name, folder: files.join(root, name) })));
+  return read.filter((p) => p !== void 0);
+}
+async function discover(files, folders) {
+  const perFolder = await Promise.all(folders.map((p) => plansOfFolder(files, p)));
+  return perFolder.flat();
+}
+
+// core/reader/src/ideas.ts
+var IDEA_STATES = ["open", "refining", "ready", "mapped"];
+var KEY = /^(Status|Created|Open questions|Plan):[ \t]*/;
+var DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/;
+function readIdea(text3, slug) {
+  const keys = /* @__PURE__ */ new Map();
+  let title = slug;
+  for (const rawLine of text3.split("\n")) {
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    if (line.startsWith("# ")) {
+      title = line.slice(2);
+      break;
+    }
+    const m = KEY.exec(line);
+    const key = m?.[1]?.split(" ")[0];
+    if (m && key !== void 0) keys.set(key, line.slice(m[0].length));
+  }
+  const raw = keys.get("Status");
+  const valid = IDEA_STATES.includes(raw ?? "");
+  const status = valid ? raw : "invalid";
+  const created = keys.get("Created");
+  const questions = keys.get("Open");
+  const plan = keys.get("Plan");
+  const idea = {
+    slug,
+    title,
+    status,
+    created: created !== void 0 && DATE.test(created) ? created : null,
+    openQuestions: questions !== void 0 && /^\d+$/.test(questions) ? Number(questions) : null,
+    plan: status === "mapped" && plan ? plan : null
+  };
+  if (status === "invalid") idea.text = text3;
+  return idea;
+}
+async function ideasOfFolder(files, folder) {
+  const root = files.join(folder, "agent_plans", "_ideas");
+  let entries;
+  try {
+    entries = await files.list(root) ?? [];
+  } catch (e) {
+    return [{ folder, file: root, ...readIdea("", "_ideas"), text: errorMessage(e) }];
+  }
+  const slugs = entries.filter((e) => !e.directory && e.name.endsWith(".md") && !e.name.startsWith("_") && !e.name.startsWith(".")).map((e) => e.name.slice(0, -3)).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  return Promise.all(
+    slugs.map(async (slug) => {
+      const file = files.join(root, `${slug}.md`);
+      try {
+        const text3 = await files.read(file);
+        if (text3 !== void 0) return { folder, file, ...readIdea(text3, slug) };
+        return { folder, file, ...readIdea("", slug), text: "" };
+      } catch (e) {
+        return { folder, file, ...readIdea("", slug), text: errorMessage(e) };
+      }
+    })
+  );
+}
+async function discoverIdeas(files, folders) {
+  const perFolder = await Promise.all(folders.map((p) => ideasOfFolder(files, p)));
+  return perFolder.flat();
+}
+
+// core/reader/src/status.ts
+var ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*/;
+var TITLE_WITHOUT_ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*[ \t]*(—|-)[ \t]*/;
+var NEXT_STEP = /^[ \t]*([-*][ \t]+)?Next step:[ \t]*/;
+var AUTOPILOT_LOG = /^run-([0-9]{4}-[0-9]{2}-[0-9]{2})(?:-([0-9]+))?\.md$/;
+var STAMP = /^# scripts_version: ([0-9]+)$/;
+function headerList(v) {
+  return v.replace(/[ \t]/g, "").split(",").filter((x) => x !== "");
+}
+function readHeader(text3) {
+  const c = {
+    status: "",
+    type: "",
+    track: "",
+    tier: "senior",
+    repos: [],
+    blocked_by: [],
+    started: "",
+    finished: "",
+    title: "",
+    next_step: null,
+    replaced_by: "",
+    given_up_by: "",
+    given_up_with: ""
+  };
+  let inHeader = true;
+  for (const raw of text3.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    if (!inHeader) {
+      if (NEXT_STEP.test(line)) c.next_step = line.replace(NEXT_STEP, "");
+      continue;
+    }
+    const m = /^(Status|Type|Track|Tier|Repos|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(line);
+    if (m) {
+      const v = line.slice(m[0].length);
+      switch (m[1]) {
+        case "Status":
+          c.status = v;
+          break;
+        case "Type":
+          c.type = v;
+          break;
+        case "Track":
+          c.track = v;
+          break;
+        case "Tier":
+          c.tier = tierOf(v);
+          break;
+        case "Repos":
+          c.repos = headerList(v);
+          break;
+        case "Started":
+          c.started = v;
+          break;
+        case "Finished":
+          c.finished = v;
+          break;
+        case "Blocked by":
+          c.blocked_by = headerList(v);
+          break;
+        case "Replaced by":
+          c.replaced_by = v;
+          break;
+        case "Given up by":
+          c.given_up_by = v;
+          break;
+        case "Given up with":
+          c.given_up_with = v;
+          break;
+      }
+      continue;
+    }
+    if (line.startsWith("# ")) {
+      c.title = line.slice(2).replace(TITLE_WITHOUT_ID, "");
+      inHeader = false;
+    }
+  }
+  return c;
+}
+function excluded(status) {
+  return status === "cancelled" || status === "abandoned";
+}
+function padded9(x) {
+  return String(parseInt(x, 10) || 0).padStart(9, "0");
+}
+function orderKey(phase, file) {
+  let k = padded9(phase.replace(/^phase-/, "").split("-")[0] ?? "");
+  const m = ID.exec(file);
+  if (m) for (const part of m[0].slice(1).split(/[-.]/)) k += "." + padded9(part);
+  else k += "~" + file;
+  return `${k}	${phase}/${file}`;
+}
+function byBytes(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function folderName(folder) {
+  const parts = folder.split(/[\\/]/).filter((p) => p !== "");
+  return parts[parts.length - 1] ?? folder;
+}
+function planField(planJson, field, fallback) {
+  if (planJson === void 0) return fallback;
+  let depth = 0;
+  let topIsObject = false;
+  let state = "key";
+  let key = "";
+  let found;
+  for (let i = 0; i < planJson.length; i++) {
+    const c = planJson[i];
+    if (c === '"') {
+      let j = i + 1;
+      let escaped = false;
+      while (j < planJson.length && planJson[j] !== '"') {
+        if (planJson[j] === "\\") {
+          escaped = true;
+          j++;
+        }
+        j++;
+      }
+      const text3 = planJson.slice(i + 1, j);
+      i = j;
+      if (depth !== 1 || !topIsObject) continue;
+      if (state === "key") {
+        key = text3;
+        state = "colon";
+      } else if (state === "value") {
+        if (key === field) found = escaped ? "" : text3;
+        state = "comma";
+      }
+    } else if (c === "{" || c === "[") {
+      if (depth === 1 && state === "value") {
+        if (key === field) found = "";
+        state = "comma";
+      }
+      depth++;
+      if (depth === 1) {
+        topIsObject = c === "{";
+        state = "key";
+      }
+    } else if (c === "}" || c === "]") {
+      depth--;
+    } else if (depth === 1 && topIsObject) {
+      if (c === ":" && state === "colon") state = "value";
+      else if (c === ",") state = "key";
+      else if (state === "value" && !/[ \t\r\n]/.test(c ?? "")) {
+        if (key === field) found = "";
+        state = "comma";
+      }
+    }
+  }
+  return found ? found : fallback;
+}
+function readStamp(statusSh) {
+  if (statusSh === void 0) return null;
+  for (const line of statusSh.split("\n")) {
+    const m = STAMP.exec(line);
+    if (m) return Number(m[1]);
+  }
+  return null;
+}
+async function readRun(files, folder) {
+  const notes = await files.list(files.join(folder, "notes")) ?? [];
+  let best;
+  for (const e of notes) {
+    const m = e.directory ? null : AUTOPILOT_LOG.exec(e.name);
+    if (!m) continue;
+    const key = `${m[1]} ${String(m[2] === void 0 ? 1 : parseInt(m[2], 10)).padStart(9, "0")} ${e.name}`;
+    if (!best || key > best.key) best = { key, name: e.name };
+  }
+  if (!best) return null;
+  const text3 = await files.read(files.join(folder, "notes", best.name)) ?? "";
+  return { log: `notes/${best.name}`, open: !/^## Closing/m.test(text3), handoff: lastHandoff(text3) };
+}
+function lastHandoff(text3) {
+  let rest = null;
+  for (const m of text3.matchAll(/^## Handoff(?![A-Za-z0-9_])(.*)$/gm)) rest = m[1] ?? "";
+  if (rest === null) return null;
+  const h = rest.replace(/^[ \t]+/, "").replace(/^(—|–|-)/, "").replace(/^[ \t]+/, "").replace(/[ \t\r]+$/, "");
+  const stamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?!\d)/.exec(h);
+  return stamp ? stamp[0] : h;
+}
+async function phaseTitle(files, folder, phase) {
+  const text3 = await files.read(files.join(folder, phase, "PHASE.md"));
+  const line = text3?.split("\n").find((l) => l.startsWith("# "));
+  return line === void 0 ? phase : line.slice(2).replace(/\r$/, "");
+}
+async function readStatus(files, folder, filter2) {
+  const entries = await files.list(folder);
+  if (entries === void 0) return { error: readerError("folderMissing", folder) };
+  const [planJson, statusSh, run] = await Promise.all([
+    files.read(files.join(folder, "plan.json")),
+    files.read(files.join(folder, "status.sh")),
+    readRun(files, folder)
+  ]);
+  const phasesOnDisk = entries.filter((e) => e.directory && e.name.startsWith("phase-")).map((e) => e.name);
+  const perPhase = await Promise.all(
+    phasesOnDisk.map(
+      async (phase) => (await files.list(files.join(folder, phase)) ?? []).filter((e) => !e.directory && /^F[0-9].*\.md$/.test(e.name)).map((e) => ({ phase, name: e.name, key: orderKey(phase, e.name) }))
+    )
+  );
+  const ordered = perPhase.flat().sort((a, b) => byBytes(a.key, b.key));
+  const read = await Promise.all(
+    ordered.map(async ({ phase, name }) => {
+      const text3 = await files.read(files.join(folder, phase, name)) ?? "";
+      const m = ID.exec(name);
+      return { ...readHeader(text3), id: m ? m[0] : name, phase, file: `${phase}/${name}` };
+    })
+  );
+  const seen = /* @__PURE__ */ new Set();
+  const duplicated = /* @__PURE__ */ new Set();
+  for (const t of read) (seen.has(t.id) ? duplicated : seen).add(t.id);
+  const state = (t) => duplicated.has(t.id) ? "" : t.status;
+  const byId = /* @__PURE__ */ new Map();
+  for (const t of read) if (!byId.has(t.id)) byId.set(t.id, t);
+  const unblocks = /* @__PURE__ */ new Map();
+  for (const t of read) {
+    const e = state(t);
+    if (e === "done" || e === "cancelled" || e === "abandoned") continue;
+    for (const b of t.blocked_by) unblocks.set(b, (unblocks.get(b) ?? 0) + 1);
+  }
+  const passes2 = (t) => !filter2 || t.id.startsWith(filter2) || t.track === filter2;
+  const owner = (t) => t.type === "decision" || t.type === "human";
+  const filtered = read.filter(passes2);
+  const tasks = filtered.map((t) => {
+    let group;
+    let waiting_on = [];
+    const e = state(t);
+    if (["in-progress", "done", "cancelled", "abandoned", "draft"].includes(e)) group = e;
+    else if (e !== "ready") group = "invalid";
+    else {
+      waiting_on = t.blocked_by.flatMap((b) => {
+        const blocker = byId.get(b);
+        if (!blocker) return [`${b}(?)`];
+        return state(blocker) === "done" ? [] : [b];
+      });
+      group = waiting_on.length > 0 ? "blocked" : owner(t) ? "owner" : "available";
+    }
+    return {
+      id: t.id,
+      title: t.title,
+      status: t.status,
+      type: t.type,
+      track: t.track,
+      tier: t.tier,
+      repos: t.repos,
+      blocked_by: t.blocked_by,
+      waiting_on,
+      group,
+      unblocks: unblocks.get(t.id) ?? 0,
+      started: t.started === "" ? null : t.started,
+      finished: t.finished === "" ? null : t.finished,
+      next_step: t.next_step,
+      file: t.file,
+      ...t.replaced_by === "" ? {} : { replaced_by: t.replaced_by },
+      ...t.given_up_by === "" ? {} : { given_up_by: t.given_up_by },
+      ...t.given_up_with === "" ? {} : { given_up_with: t.given_up_with }
+    };
+  });
+  const counts = /* @__PURE__ */ new Map();
+  for (const t of tasks) {
+    const phase = t.file.slice(0, t.file.indexOf("/"));
+    let f = counts.get(phase);
+    if (!f) counts.set(phase, f = { dir: phase, title: phase, done: 0, total: 0, in_progress: 0 });
+    if (!excluded(t.group)) f.total++;
+    if (t.group === "done") f.done++;
+    if (t.group === "in-progress") f.in_progress++;
+  }
+  const phases = [...counts.values()];
+  for (const f of phases) {
+    const ofPhase = read.filter((t) => t.phase === f.dir);
+    if (ofPhase.every((t) => excluded(state(t))) && ofPhase.some((t) => state(t) === "abandoned")) f.abandoned = true;
+  }
+  await Promise.all(phases.map(async (f) => f.title = await phaseTitle(files, folder, f.dir)));
+  const busy = new Set(tasks.filter((t) => t.group === "in-progress").flatMap((t) => t.repos));
+  const parallel = [];
+  for (const t of tasks.filter((x) => x.group === "available").sort((a, b) => b.unblocks - a.unblocks)) {
+    if (t.repos.some((r) => busy.has(r))) continue;
+    for (const r of t.repos) busy.add(r);
+    parallel.push(t.id);
+  }
+  const done = tasks.filter((t) => t.group === "done").length;
+  const total = tasks.filter((t) => !excluded(t.group)).length;
+  return {
+    contract: 1,
+    name: folderName(folder),
+    language: planField(planJson, "language", "pt-BR"),
+    profile: planField(planJson, "profile", "full"),
+    scripts_version: readStamp(statusSh),
+    progress: {
+      done,
+      total,
+      pct: total > 0 ? Math.floor(100 * done / total + 0.5) : 0,
+      in_progress: tasks.filter((t) => t.group === "in-progress").length,
+      draft: tasks.filter((t) => t.group === "draft").length
+    },
+    phases,
+    tasks,
+    parallel,
+    run
+  };
+}
+
+// core/panel/src/util.ts
+function recordOf(x) {
+  return isRecord(x) ? x : {};
+}
+
+// core/panel/src/filter.ts
+var EMPTY_NOW_FILTERS = { q: "", groups: [], plan: "" };
+var EMPTY_IDEAS_FILTERS = { q: "", states: [] };
+
+// core/panel/src/layout.ts
+var IDEAS_KEY = "\0ideas";
+
+// core/panel/src/shape.ts
+var GROUPS = [
+  "in-progress",
+  "available",
+  "owner",
+  "blocked",
+  "draft",
+  "done",
+  "cancelled",
+  "abandoned",
+  "invalid"
+];
+var TIERS = ["junior", "mid", "senior"];
+var BADGES = ["done", "run-open", "owner", "in-progress", "idle"];
+var IDEA_STATES2 = ["open", "refining", "ready", "mapped", "invalid"];
+function isText(x) {
+  return typeof x === "string";
+}
+function isNumber(x) {
+  return typeof x === "number" && Number.isFinite(x);
+}
+function isTexts(x) {
+  return Array.isArray(x) && x.every(isText);
+}
+function isTextOrNull(x) {
+  return x === null || isText(x);
+}
+function isTask(x) {
+  if (!isRecord(x)) return false;
+  return isText(x.id) && isText(x.title) && isText(x.file) && GROUPS.includes(x.group) && isText(x.type) && isText(x.track) && TIERS.includes(x.tier) && isTexts(x.repos) && isTexts(x.blockedBy) && isTexts(x.waitingOn) && isTexts(x.unblocks) && isNumber(x.pendingUnblocks) && isTextOrNull(x.started) && isTextOrNull(x.finished) && isTextOrNull(x.nextStep) && isText(x.phase) && isNumber(x.depth) && (x.duration === null || isNumber(x.duration)) && (x.replacement === void 0 || isText(x.replacement)) && (x.giveUpRoot === void 0 || isText(x.giveUpRoot)) && (x.ownerGiveUp === void 0 || x.ownerGiveUp === true);
+}
+function isCounts(x) {
+  return isRecord(x) && Object.entries(x).every(([group, n]) => GROUPS.includes(group) && isNumber(n));
+}
+function isPhase(x) {
+  if (!isRecord(x)) return false;
+  return isText(x.title) && isNumber(x.done) && isNumber(x.total) && isNumber(x.pct) && isText(x.dir) && isNumber(x.inProgress) && typeof x.abandoned === "boolean" && isCounts(x.counts) && Array.isArray(x.tasks) && x.tasks.every(isTask);
+}
+function isPlanView(x) {
+  if (!isRecord(x)) return false;
+  return isText(x.id) && isText(x.name) && (x.badge === void 0 || BADGES.includes(x.badge)) && isNumber(x.pct) && isNumber(x.done) && isNumber(x.total) && Array.isArray(x.phases) && x.phases.every(isPhase) && Array.isArray(x.tasks) && x.tasks.every(isTask) && isTexts(x.parallel) && (x.log === void 0 || isText(x.log)) && (x.runOpen === void 0 || typeof x.runOpen === "boolean") && (x.error === void 0 || isText(x.error));
+}
+function isIdea(x) {
+  if (!isRecord(x)) return false;
+  return isText(x.id) && isText(x.title) && IDEA_STATES2.includes(x.status) && (x.questions === null || isNumber(x.questions)) && (x.plan === void 0 || isText(x.plan));
+}
+function isIdeasView(x) {
+  if (!isRecord(x)) return false;
+  const actions = IDEA_ACTIONS;
+  return Array.isArray(x.items) && x.items.every(isIdea) && Array.isArray(x.actions) && x.actions.every((a) => actions.includes(a));
+}
+
+// core/panel/src/types.ts
+var TABS = ["now", "plans", "ideas"];
+
+// core/panel/src/messages.ts
+var PLUGIN_STATES = /* @__PURE__ */ new Set(["active-project", "active-user", "inactive", "not-installed", "error", "checking", "installing"]);
+var CHECK_STATUSES = /* @__PURE__ */ new Set(["ok", "missing", "warning", "unknown"]);
+function isCheck(x) {
+  if (!isRecord(x)) return false;
+  return typeof x.id === "string" && typeof x.status === "string" && CHECK_STATUSES.has(x.status) && typeof x.required === "boolean" && typeof x.detail === "string";
+}
+function isEnvironment(x) {
+  return isRecord(x) && typeof x.ok === "boolean" && Array.isArray(x.checks) && x.checks.every(isCheck);
+}
+function isHostMessage(m) {
+  if (!isRecord(m)) return false;
+  switch (m.type) {
+    case "status":
+      return Array.isArray(m.plans) && m.plans.every(isPlanView) && typeof m.updated === "string" && (m.ideas === void 0 || isIdeasView(m.ideas));
+    case "loading":
+      return typeof m.active === "boolean";
+    case "plugin":
+      return isRecord(m.plugin) && typeof m.plugin.state === "string" && PLUGIN_STATES.has(m.plugin.state);
+    case "environment":
+      return isEnvironment(m.environment);
+    case "notices":
+      return Array.isArray(m.notices) && m.notices.every((a) => typeof a === "string");
+    case "collapseAll":
+    case "filter":
+      return true;
+    default:
+      return false;
+  }
+}
+
+// core/panel/src/saved.ts
+var SAVED_VERSION = 3;
+var GROUPS2 = ["in-progress", "available", "owner", "blocked", "draft", "done", "cancelled", "abandoned", "invalid"];
+function isGroup(x) {
+  return typeof x === "string" && GROUPS2.includes(x);
+}
+var IDEA_STATES3 = ["open", "refining", "ready", "mapped", "invalid"];
+function isIdeaState(x) {
+  return typeof x === "string" && IDEA_STATES3.includes(x);
+}
+function isTab(x) {
+  return typeof x === "string" && TABS.includes(x);
+}
+function text2(x) {
+  return typeof x === "string" ? x : "";
+}
+function strings(x) {
+  return Array.isArray(x) ? x.filter((v) => typeof v === "string") : [];
+}
+function readFilters(raw) {
+  const f = recordOf(raw);
+  const fresh = ["now", "plans", "ideas"].some((k) => typeof f[k] === "object" && f[k] !== null);
+  const p = fresh ? recordOf(f.plans) : f;
+  const a = recordOf(f.now);
+  const i = recordOf(f.ideas);
+  return {
+    now: fresh ? { q: text2(a.q), groups: strings(a.groups).filter(isGroup), plan: text2(a.plan) } : { ...EMPTY_NOW_FILTERS, groups: [] },
+    plans: { q: text2(p.q), groups: strings(p.groups).filter(isGroup), track: text2(p.track), tier: text2(p.tier) },
+    ideas: fresh ? { q: text2(i.q), states: strings(i.states).filter(isIdeaState) } : { ...EMPTY_IDEAS_FILTERS, states: [] }
+  };
+}
+function isDrawableStatus(x) {
+  return isHostMessage(x) && x.type === "status";
+}
+function renamedKeys(raw) {
+  if (raw.version === SAVED_VERSION) return raw;
+  const { vista, ultimo, ...rest } = raw;
+  const fields = raw.version === 2 ? raw : { ...rest, view: vista, last: ultimo };
+  return { ...fields, openPhases: renamedBlocks(fields.openPhases), pages: renamedBlocks(fields.pages) };
+}
+var OLD_KEY_SUFFIXES = [
+  ["\0estado", "\0status"],
+  ["\0agora", "\0now"],
+  ["\0ideias", "\0ideas"]
+];
+var OLD_BLOCKS = { "@concluidas": "@done", "@abandonadas": "@abandoned" };
+function renamedBlocks(x) {
+  if (typeof x !== "object" || x === null || Array.isArray(x)) return x;
+  const out = {};
+  for (const [key, value] of Object.entries(x)) {
+    let k = key;
+    for (const [from, to] of OLD_KEY_SUFFIXES) {
+      const at = k.indexOf(from);
+      const rest = at < 0 ? void 0 : k.slice(at + from.length);
+      if (rest !== void 0 && (rest === "" || rest.startsWith(":"))) k = k.slice(0, at) + to + rest;
+    }
+    out[k] = Array.isArray(value) ? value.map((v) => typeof v === "string" ? OLD_BLOCKS[v] ?? v : v) : value;
+  }
+  return out;
+}
+function hostData(g) {
+  return {
+    ...isDrawableStatus(g.last) ? { last: g.last } : {},
+    ...isHostMessage({ type: "plugin", plugin: g.plugin }) ? { plugin: g.plugin } : {},
+    ...isHostMessage({ type: "environment", environment: g.environment }) ? { environment: g.environment } : {},
+    ...Array.isArray(g.notices) ? { notices: strings(g.notices) } : {}
+  };
+}
+function readSaved(x) {
+  const raw = recordOf(x);
+  const known = raw.version === void 0 || raw.version === 1 || raw.version === 2 || raw.version === SAVED_VERSION;
+  const g = known ? renamedKeys(raw) : {};
+  const openPhases = {};
+  for (const [plan, dirs] of Object.entries(recordOf(g.openPhases))) openPhases[plan] = strings(dirs);
+  const pages = {};
+  for (const [list, n] of Object.entries(recordOf(g.pages))) if (typeof n === "number" && Number.isInteger(n) && n > 0) pages[list] = n;
+  return {
+    version: SAVED_VERSION,
+    expanded: strings(g.expanded),
+    tab: isTab(g.tab) ? g.tab : "plans",
+    openPhases,
+    filters: readFilters(g.filters),
+    advanced: g.advanced === true,
+    view: g.view === "status" ? "status" : "phase",
+    pages,
+    ...g.version !== void 0 ? hostData(g) : {}
+  };
+}
+
+// core/panel/src/state.ts
+function fromSaved(saved) {
+  const { expanded, tab, openPhases, filters, advanced, view, pages, last, plugin, environment, notices } = saved;
+  return {
+    expanded,
+    tab,
+    openPhases,
+    filters,
+    advanced,
+    view,
+    pages,
+    last,
+    plugin,
+    environment,
+    notices: notices ?? [],
+    loading: false
+  };
+}
+function toSaved(s) {
+  return {
+    version: SAVED_VERSION,
+    expanded: [...s.expanded],
+    tab: s.tab,
+    openPhases: Object.fromEntries(Object.entries(s.openPhases).map(([k, v]) => [k, [...v]])),
+    filters: s.filters,
+    advanced: s.advanced,
+    view: s.view,
+    pages: { ...s.pages },
+    last: s.last,
+    plugin: s.plugin,
+    environment: s.environment,
+    notices: [...s.notices]
+  };
+}
+function receiveStatus(s, m) {
+  const ids = new Set(m.plans.map((p) => p.id));
+  const openPhases = Object.fromEntries(
+    Object.entries(s.openPhases).filter(([k]) => k === IDEAS_KEY || ids.has(k.split("\0")[0] ?? k))
+  );
+  const pages = Object.fromEntries(
+    Object.entries(s.pages).filter(([k]) => {
+      const cut = k.indexOf("\0");
+      return cut < 0 || ids.has(k.slice(0, cut));
+    })
+  );
+  const { detail } = s;
+  let detailStays = false;
+  if (detail && "idea" in detail) detailStays = m.ideas?.items.some((i) => i.id === detail.idea) === true;
+  else if (detail) detailStays = m.plans.find((p) => p.id === detail.plan)?.tasks.some((t) => t.id === detail.id) === true;
+  return {
+    ...s,
+    last: m,
+    expanded: s.expanded.filter((id) => ids.has(id)),
+    openPhases,
+    pages,
+    menuOpen: s.menuOpen !== void 0 && ids.has(s.menuOpen) ? s.menuOpen : void 0,
+    detail: detailStays ? detail : void 0
+  };
+}
+function receive(s, m) {
+  switch (m.type) {
+    case "status":
+      return receiveStatus(s, m);
+    case "loading":
+      return { ...s, loading: m.active };
+    case "plugin":
+      return { ...s, plugin: m.plugin };
+    case "environment":
+      return { ...s, environment: m.environment };
+    case "notices":
+      return { ...s, notices: m.notices };
+  }
+}
+function selectTab(s, tab) {
+  return { ...s, tab, advanced: tab === s.tab ? s.advanced : false, menuOpen: void 0 };
+}
+
+// core/panel/src/tabs.ts
+function tabCounters(plans, ideas) {
+  const tasksIn = (group) => plans.reduce((sum, p) => sum + p.tasks.filter((t) => t.group === group).length, 0);
+  const ofOwner = tasksIn("owner");
+  return {
+    ofOwner,
+    counters: {
+      now: tasksIn("in-progress") + ofOwner + tasksIn("available"),
+      plans: plans.length,
+      ideas: ideas?.items.filter((i) => i.status !== "mapped" && i.status !== "invalid").length ?? 0
+    }
+  };
+}
+function tabLabels(x) {
+  return { now: x.t("view.now"), plans: x.t("view.plans"), ideas: x.t("ideas.title") };
+}
+
+// hosts/claude-mod/src/data/load.ts
+var IDEA_ACTIONS2 = [];
+async function loadPlans(files, root) {
+  const discovered = await discover(files, [root]);
+  return Promise.all(
+    discovered.map(async (p) => {
+      const base = { workspaceFolder: p.workspaceFolder, name: p.name, folder: p.folder };
+      try {
+        const r = "error" in p ? p : await readStatus(files, p.folder);
+        return "error" in r ? { ...base, error: r.error } : { ...base, status: r };
+      } catch (e) {
+        return { ...base, error: readerError("exception", errorMessage(e)) };
+      }
+    })
+  );
+}
+async function readPlans(files, root) {
+  const [plans, ideas] = await Promise.all([loadPlans(files, root), discoverIdeas(files, [root])]);
+  return { plans, ideas };
+}
+function hourMinute(d) {
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+function statusMessage(reading, when, strings2) {
+  return {
+    type: "status",
+    plans: reading.plans.map((p) => planView(p, when, strings2)),
+    updated: hourMinute(when),
+    ideas: ideasView(reading.ideas, IDEA_ACTIONS2)
+  };
+}
+
 // hosts/claude-mod/src/open.ts
 function shouldOpen({ trigger, surface, hasPlans: hasPlans2 }) {
   if (trigger === "command") return true;
@@ -1264,29 +2255,247 @@ function outcomeOf(settled) {
   return settled.value.isPlaced ? { kind: "placed" } : { kind: "waiting", reason: settled.value.reason };
 }
 
-// core/panel/src/types.ts
-var TABS = ["now", "plans", "ideas"];
+// hosts/claude-mod/src/pane/glyphs.ts
+var ERROR_GLYPH = "\u26A0";
 
-// hosts/claude-mod/src/pane.ts
+// hosts/claude-mod/src/pane/shell.ts
 var TITLE = "Plan Relay";
-function tabName(tab) {
-  return tab.charAt(0).toUpperCase() + tab.slice(1);
+var ACTIVE_MARK = "\u25B8";
+function tabText(label, count, ofOwner, active, x) {
+  const owner = ofOwner > 0 ? ` \xB7 ${x.t("tabs.ofOwner", ofOwner)}` : "";
+  return `${active ? `${ACTIVE_MARK} ` : ""}${label} (${count})${owner}`;
 }
-function emptyPane({ Box, Text }, strings) {
+function planRow({ Box, Text }, p) {
+  if (p.error === void 0) return Text({ key: `plan:${p.name}`, children: p.name });
   return Box({
+    key: `error:${p.name}`,
     flexDirection: "column",
+    borderStyle: "round",
+    borderColor: "error",
+    paddingX: 1,
     children: [
-      Text({ key: "title", bold: true, children: TITLE }),
-      Text({ key: "tabs", dimColor: true, children: strings.t("mod.tabs", TABS.map(tabName).join(" \xB7 ")) })
+      Text({ key: `error-name:${p.name}`, bold: true, children: p.name }),
+      Text({ key: `error-text:${p.name}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${p.error}` })
     ]
   });
 }
+function body(el, s, label) {
+  const title = el.Text({ key: "tab-title", bold: true, children: label });
+  const rows = s.tab === "plans" ? (s.last?.plans ?? []).map((p) => planRow(el, p)) : [];
+  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...rows] });
+}
+function shell(el, s, layout, x, actions) {
+  const { Box, Text, Button } = el;
+  const labels = tabLabels(x);
+  const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
+  const tabs = TABS.map(
+    (tab) => Button({
+      key: `tab-${tab}`,
+      label: tabText(labels[tab], counters[tab], tab === "now" ? ofOwner : 0, tab === s.tab, x),
+      ...tab === s.tab ? { variant: "primary", autoFocus: true } : {},
+      onPress: () => actions.selectTab(tab)
+    })
+  );
+  const refresh = Button({
+    key: "refresh",
+    label: s.loading ? x.t("panel.refreshing") : x.t("panel.refresh"),
+    ...s.loading ? { dimColor: true } : {},
+    onPress: () => {
+      if (!s.loading) actions.refresh();
+    }
+  });
+  const updated = s.last ? [Text({ key: "updated", dimColor: true, children: x.t("panel.updatedAt", s.last.updated) })] : [];
+  const top = Box({
+    key: "top",
+    flexDirection: layout === "wide" ? "row" : "column",
+    columnGap: 2,
+    children: [
+      Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: tabs }),
+      Box({ key: "actions", flexDirection: "row", columnGap: 1, children: [refresh, ...updated] })
+    ]
+  });
+  return Box({ key: "pane", flexDirection: "column", children: [top, body(el, s, labels[s.tab])] });
+}
+
+// hosts/claude-mod/src/pane/state.ts
+var STORE_KEY = "panel";
+function savedOf(s) {
+  const { last: _last, ...saved } = toSaved(s);
+  return saved;
+}
+var PaneStates = class {
+  deps;
+  states = /* @__PURE__ */ new Map();
+  saved = readSaved(void 0);
+  last;
+  loading = false;
+  constructor(deps) {
+    this.deps = deps;
+  }
+  /** The state of the pane `id`; a pane not seen yet starts from the saved choices and the last reading. */
+  of(id) {
+    let s = this.states.get(id);
+    if (!s) {
+      s = this.fresh();
+      this.states.set(id, s);
+    }
+    return s;
+  }
+  /** The panes known, by id. */
+  ids() {
+    return [...this.states.keys()];
+  }
+  /** What the store held: the UI choices of every pane come from it, the reading stays. Nothing held, nothing changes. */
+  restore(raw) {
+    if (raw === void 0) return;
+    this.saved = readSaved(raw);
+    for (const id of this.states.keys()) this.states.set(id, this.fresh());
+    if (this.states.size > 0) this.deps.invalidate();
+  }
+  /** A reading arrived: every pane receives it, the read is over, and the panes draw again once. */
+  status(message2) {
+    this.last = message2;
+    this.loading = false;
+    for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message2), { type: "loading", active: false }));
+    this.deps.invalidate();
+  }
+  /** A read started or ended without a reading; draws again only when asked (the button), so a read draws once. */
+  setLoading(active, redraw) {
+    this.loading = active;
+    for (const [id, s] of this.states) this.states.set(id, receive(s, { type: "loading", active }));
+    if (redraw) this.deps.invalidate();
+  }
+  selectTab(id, tab) {
+    this.change(id, (s) => selectTab(s, tab));
+  }
+  /** The pane closed: its state goes; the saved choices stay for the next one. */
+  forget(id) {
+    this.states.delete(id);
+  }
+  change(id, transition) {
+    const next = transition(this.of(id));
+    this.states.set(id, next);
+    this.saved = savedOf(next);
+    this.deps.persist(this.saved);
+    this.deps.invalidate();
+  }
+  fresh() {
+    const s = fromSaved(this.saved);
+    const withLast = this.last ? receive(s, this.last) : s;
+    return { ...withLast, loading: this.loading };
+  }
+};
+
+// hosts/claude-mod/src/pane/width.ts
+var WIDE_FROM = 100;
+function layoutOf(viewport) {
+  return viewport !== void 0 && viewport.columns >= WIDE_FROM ? "wide" : "narrow";
+}
+
+// hosts/claude-mod/src/refresh.ts
+var POLL_MS = 6e4;
+var DEBOUNCE_MS = 500;
+function touchesPlans(call) {
+  return Object.entries(call).some(
+    ([name, value]) => name !== "tool" && name !== "tool_use_id" && typeof value === "string" && value.includes("agent_plans")
+  );
+}
+var Refresh = class {
+  deps;
+  /** Bumped by start and stop: what an older run finishes with is dropped. */
+  epoch = 0;
+  started = false;
+  poll;
+  debounce;
+  loading = false;
+  pending;
+  /** The fingerprint taken with the last read. */
+  baseline;
+  constructor(deps) {
+    this.deps = deps;
+  }
+  get isStarted() {
+    return this.started;
+  }
+  /** The pane opened: reads at once and starts the poll. A second start does nothing. */
+  start() {
+    if (this.started) return;
+    this.started = true;
+    this.epoch++;
+    this.poll = this.deps.clock.every(POLL_MS, () => void this.onPoll());
+    this.run("open");
+  }
+  /** The pane closed: the poll and the debounce stop, and requests do nothing until the next start. */
+  stop() {
+    if (!this.started) return;
+    this.started = false;
+    this.epoch++;
+    this.poll?.cancel();
+    this.poll = void 0;
+    this.debounce?.cancel();
+    this.debounce = void 0;
+    this.loading = false;
+    this.pending = void 0;
+  }
+  /** A session event: reads after the debounce, events close together giving one read. */
+  request(reason) {
+    if (!this.started) return;
+    this.debounce?.cancel();
+    this.debounce = this.deps.clock.after(DEBOUNCE_MS, () => {
+      this.debounce = void 0;
+      this.run(reason);
+    });
+  }
+  /** Reads now (the button), or at the end of the read in progress. */
+  now(reason) {
+    if (!this.started) return;
+    this.debounce?.cancel();
+    this.debounce = void 0;
+    this.run(reason);
+  }
+  async onPoll() {
+    if (!this.started || this.loading) return;
+    const epoch = this.epoch;
+    const print = await this.fingerprint();
+    if (epoch !== this.epoch || this.loading) return;
+    if (print === void 0 || print !== this.baseline) this.run("poll", print);
+  }
+  async fingerprint() {
+    try {
+      return await this.deps.fingerprint();
+    } catch {
+      return void 0;
+    }
+  }
+  run(reason, known) {
+    if (!this.started) return;
+    if (this.loading) {
+      this.pending = reason;
+      return;
+    }
+    this.loading = true;
+    const epoch = this.epoch;
+    void (async () => {
+      const print = known ?? await this.fingerprint();
+      try {
+        await this.deps.read(reason);
+      } catch {
+      }
+      if (epoch !== this.epoch) return;
+      this.baseline = print;
+      this.loading = false;
+      const pending = this.pending;
+      this.pending = void 0;
+      if (pending !== void 0) this.run(pending);
+    })();
+  }
+};
 
 // hosts/claude-mod/src/register.ts
 var PANE_ID = "plan-relay";
 var COMMAND = "plan-relay-panel";
-function debug($, text) {
-  $.ui.log(text, { to: "debug" });
+function debug($, text3) {
+  $.ui.log(text3, { to: "debug" });
 }
 function message(error) {
   return error instanceof Error ? error.message : String(error);
@@ -1312,17 +2521,100 @@ async function hasPlans($) {
 async function openIfDue($, trigger, surface) {
   if (shouldOpen({ trigger, surface, hasPlans: await hasPlans($) })) await openPane($, trigger);
 }
-async function registerCommand($, strings) {
+async function registerCommand($, strings2) {
   try {
-    await $.command.register({ name: COMMAND, description: strings.t("mod.command") });
+    await $.command.register({ name: COMMAND, description: strings2.t("mod.command") });
   } catch (error) {
     debug($, `/${COMMAND}: not registered, ${message(error)}`);
   }
 }
-function registerPane(on, strings) {
+function hostApi($) {
+  return {
+    fs: {
+      exists: (path) => $.fs.exists(path),
+      read: (path) => $.fs.read(path),
+      list: (path) => $.fs.list(path)
+    },
+    after: (ms, fn) => $.clock.after(ms, fn),
+    every: (ms, fn) => $.clock.every(ms, fn),
+    now: () => $.clock.now(),
+    // The session's root, absolute; the working directory when it cannot be asked.
+    root: async () => {
+      try {
+        return await $.session.root();
+      } catch {
+        return ".";
+      }
+    },
+    invalidate: () => {
+      $.ui.invalidate("ui.render");
+    },
+    load: () => $.store.get(STORE_KEY),
+    save: (value) => $.store.set(STORE_KEY, value),
+    log: (text3) => {
+      $.ui.log(text3, { to: "debug" });
+    }
+  };
+}
+function paneHost(strings2) {
+  let api;
+  let refresh;
+  const panes = new PaneStates({
+    // One redraw per change; the surface folds sooner calls.
+    invalidate: () => api?.invalidate(),
+    persist: (saved) => {
+      const host = api;
+      if (host) host.save(saved).catch((error) => host.log(`pane state: not saved, ${message(error)}`));
+    }
+  });
+  async function read(host, reason) {
+    panes.setLoading(true, reason === "button");
+    try {
+      const reading = await readPlans(modFiles(host.fs), await host.root());
+      panes.status(statusMessage(reading, new Date(await host.now()), strings2));
+    } catch (error) {
+      host.log(`read (${reason}): ${message(error)}`);
+      panes.setLoading(false, true);
+    }
+  }
+  async function restore(host) {
+    try {
+      panes.restore(await host.load());
+    } catch (error) {
+      host.log(`pane state: not restored, ${message(error)}`);
+    }
+  }
+  return {
+    panes,
+    /** The pane drew: the schedule starts, once, with the host calls of that render. */
+    start(host) {
+      if (refresh?.isStarted) return;
+      api = host;
+      refresh = new Refresh({
+        clock: { after: host.after, every: host.every },
+        fingerprint: async () => fingerprint(host.fs, await host.root()),
+        read: (reason) => read(host, reason)
+      });
+      void restore(host);
+      refresh.start();
+    },
+    stop(id) {
+      refresh?.stop();
+      panes.forget(id);
+    },
+    request(reason) {
+      refresh?.request(reason);
+    },
+    refreshNow() {
+      refresh?.now("button");
+    }
+  };
+}
+function registerPane(on, strings2) {
+  const host = paneHost(strings2);
   on("session.start", async ($, e, next) => {
     void openIfDue($, "session.start", e.surface);
-    await registerCommand($, strings);
+    await registerCommand($, strings2);
     return next(e);
   });
   on("session.attach", ($, e, next) => {
@@ -1336,7 +2628,31 @@ function registerPane(on, strings) {
     debug($, `/${COMMAND}: the pane did not open in time`);
     return {};
   });
-  on("ui.render", { component: "Pane" }, ($, e, next) => e.requestId === PANE_ID ? emptyPane($.ui.resolve(e), strings) : next(e));
+  on("ui.render", { component: "Pane" }, ($, e, next) => {
+    if (e.requestId !== PANE_ID) return next(e);
+    host.start(hostApi($));
+    const id = e.requestId;
+    return shell($.ui.resolve(e), host.panes.of(id), layoutOf(e.viewport), strings2, {
+      selectTab: (tab) => host.panes.selectTab(id, tab),
+      refresh: () => host.refreshNow()
+    });
+  });
+  on("ui.close", (_$, e, next) => {
+    if (e.id === PANE_ID) host.stop(e.id);
+    return next(e);
+  });
+  on("turn.complete", (_$, e, next) => {
+    host.request("event");
+    return next(e);
+  });
+  on("tool.call", (_$, e, next) => {
+    const result = next(e);
+    if (touchesPlans(e)) {
+      const ask = () => host.request("event");
+      void result.then(ask, ask);
+    }
+    return result;
+  });
 }
 
 // hosts/claude-mod/src/index.ts

@@ -607,6 +607,5 @@
   "gate.savedOff": "5-hour window gate off. It applies to {0} sessions opened from now on.",
   "gate.noFolder": "open a folder to turn the 5-hour window gate on or off.",
   "log.windowGate": "5-hour window: {0} → {1}",
-  "mod.command": "Opens the Plan Relay panel",
-  "mod.tabs": "Tabs: {0}"
+  "mod.command": "Opens the Plan Relay panel"
 }

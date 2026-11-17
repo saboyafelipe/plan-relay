@@ -28,13 +28,13 @@ async function commandDescription(language?: string): Promise<string> {
 }
 
 describe('the hooks module entry', () => {
-  it('hooks the four events of the pane', () => {
+  it('hooks the events of the pane', () => {
     const events: string[] = [];
     registerFor((event: string) => {
       events.push(event);
       return registration;
     });
-    expect(events).toEqual(['session.start', 'session.attach', 'command.run', 'ui.render']);
+    expect(events).toEqual(['session.start', 'session.attach', 'command.run', 'ui.render', 'ui.close', 'turn.complete', 'tool.call']);
   });
 
   it('gives each language its own table, English by default', async () => {

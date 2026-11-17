@@ -607,6 +607,5 @@
   "gate.savedOff": "portão da janela de 5 h desligado. Vale para as sessões do {0} abertas a partir de agora.",
   "gate.noFolder": "abra uma pasta para ligar ou desligar o portão da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} → {1}",
-  "mod.command": "Abre o painel do Plan Relay",
-  "mod.tabs": "Abas: {0}"
+  "mod.command": "Abre o painel do Plan Relay"
 }

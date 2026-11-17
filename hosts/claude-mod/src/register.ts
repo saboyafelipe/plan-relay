@@ -1,9 +1,16 @@
-// The hooks module's entry: `register(on)` hooks the session start, a surface attaching, the reopen command and the
-// render of the pane. No hook ever throws into the session: what fails goes to the debug log (`claude --debug-file`).
+// The hooks module's entry: `register(on)` hooks the session start, a surface attaching, the reopen command, the render
+// and the close of the pane, and the session events that ask for a read (a turn ending, a tool touching agent_plans/).
+// No hook ever throws into the session: what fails goes to the debug log (`claude --debug-file`).
 import type { Strings } from '@plan-relay/i18n';
-import type { Dollar, On, Surface } from './mod-api';
+import { fingerprint } from './data/fingerprint';
+import { modFiles, type ModFs } from './data/files';
+import { readPlans, statusMessage } from './data/load';
+import type { Dollar, On, Surface, TimerCall } from './mod-api';
 import { outcomeOf, shouldOpen, type OpenSettled, type Trigger } from './open';
-import { emptyPane, TITLE } from './pane';
+import { shell, TITLE } from './pane/shell';
+import { PaneStates, STORE_KEY } from './pane/state';
+import { layoutOf } from './pane/width';
+import { Refresh, touchesPlans, type RefreshReason } from './refresh';
 
 /** The pane's id: `$.ui.open` takes it and `ui.render` hands it back as `e.requestId`. */
 export const PANE_ID = 'plan-relay';
@@ -55,10 +62,122 @@ async function registerCommand($: Dollar, strings: Strings): Promise<void> {
 }
 
 /**
- * Hooks the session start, a surface attaching, the reopen command and the render of the pane. A plain function taking
- * `on`, not a factory: `claude plugin validate` only lets `on` go to a function declared at the top level.
+ * The host calls the pane's schedule makes after the render returns. `claude plugin validate` lets `$` go only to a
+ * function declared at the top level and never be kept, bound or passed on, so each call is spelled `$.noun.method`
+ * here, inside a closure, and only the closures travel.
+ */
+interface PaneHostApi {
+  fs: ModFs;
+  after: TimerCall;
+  every: TimerCall;
+  now: () => Promise<number>;
+  root: () => Promise<string>;
+  invalidate: () => void;
+  load: () => Promise<unknown>;
+  save: (value: unknown) => Promise<void>;
+  log: (text: string) => void;
+}
+
+function hostApi($: Dollar): PaneHostApi {
+  return {
+    fs: {
+      exists: (path) => $.fs.exists(path),
+      read: (path) => $.fs.read(path),
+      list: (path) => $.fs.list(path),
+    },
+    after: (ms, fn) => $.clock.after(ms, fn),
+    every: (ms, fn) => $.clock.every(ms, fn),
+    now: () => $.clock.now(),
+    // The session's root, absolute; the working directory when it cannot be asked.
+    root: async () => {
+      try {
+        return await $.session.root();
+      } catch {
+        return '.';
+      }
+    },
+    invalidate: () => {
+      $.ui.invalidate('ui.render');
+    },
+    load: () => $.store.get(STORE_KEY),
+    save: (value) => $.store.set(STORE_KEY, value),
+    log: (text) => {
+      $.ui.log(text, { to: 'debug' });
+    },
+  };
+}
+
+/**
+ * What the pane keeps while the session lasts: the state of each pane and the schedule of its reads. The schedule
+ * starts with the first render of the pane and stops when it closes; its timers keep the host calls of that render.
+ */
+function paneHost(strings: Strings) {
+  let api: PaneHostApi | undefined;
+  let refresh: Refresh | undefined;
+  const panes = new PaneStates({
+    // One redraw per change; the surface folds sooner calls.
+    invalidate: () => api?.invalidate(),
+    persist: (saved) => {
+      const host = api;
+      if (host) host.save(saved).catch((error: unknown) => host.log(`pane state: not saved, ${message(error)}`));
+    },
+  });
+
+  async function read(host: PaneHostApi, reason: RefreshReason): Promise<void> {
+    // Only the button draws the read in progress: an automatic read draws once, at its end.
+    panes.setLoading(true, reason === 'button');
+    try {
+      const reading = await readPlans(modFiles(host.fs), await host.root());
+      panes.status(statusMessage(reading, new Date(await host.now()), strings));
+    } catch (error) {
+      host.log(`read (${reason}): ${message(error)}`);
+      panes.setLoading(false, true);
+    }
+  }
+
+  async function restore(host: PaneHostApi): Promise<void> {
+    try {
+      panes.restore(await host.load());
+    } catch (error) {
+      host.log(`pane state: not restored, ${message(error)}`);
+    }
+  }
+
+  return {
+    panes,
+    /** The pane drew: the schedule starts, once, with the host calls of that render. */
+    start(host: PaneHostApi): void {
+      if (refresh?.isStarted) return;
+      api = host;
+      refresh = new Refresh({
+        clock: { after: host.after, every: host.every },
+        fingerprint: async () => fingerprint(host.fs, await host.root()),
+        read: (reason) => read(host, reason),
+      });
+      void restore(host);
+      refresh.start();
+    },
+    stop(id: string): void {
+      refresh?.stop();
+      panes.forget(id);
+    },
+    request(reason: RefreshReason): void {
+      refresh?.request(reason);
+    },
+    refreshNow(): void {
+      refresh?.now('button');
+    },
+  };
+}
+
+/**
+ * Hooks the session start, a surface attaching, the reopen command, the render and close of the pane, and the events
+ * that ask for a read. A plain function taking `on`, not a factory: `claude plugin validate` only lets `on` go to a
+ * function declared at the top level.
  */
 export function registerPane(on: On, strings: Strings): void {
+  const host = paneHost(strings);
+
   // A hook that returns without next(e) is skipped, so every path returns it.
   on('session.start', async ($, e, next) => {
     void openIfDue($, 'session.start', e.surface);
@@ -82,5 +201,34 @@ export function registerPane(on: On, strings: Strings): void {
     return {};
   });
 
-  on('ui.render', { component: 'Pane' }, ($, e, next) => (e.requestId === PANE_ID ? emptyPane($.ui.resolve(e), strings) : next(e)));
+  on('ui.render', { component: 'Pane' }, ($, e, next) => {
+    if (e.requestId !== PANE_ID) return next(e);
+    host.start(hostApi($));
+    const id = e.requestId;
+    return shell($.ui.resolve(e), host.panes.of(id), layoutOf(e.viewport), strings, {
+      selectTab: (tab) => host.panes.selectTab(id, tab),
+      refresh: () => host.refreshNow(),
+    });
+  });
+
+  // The pane closing stops its schedule; next(e) lets it close.
+  on('ui.close', (_$, e, next) => {
+    if (e.id === PANE_ID) host.stop(e.id);
+    return next(e);
+  });
+
+  // A turn's end and a tool call on agent_plans/ ask for a read, after the call: the debounce folds them.
+  on('turn.complete', (_$, e, next) => {
+    host.request('event');
+    return next(e);
+  });
+
+  on('tool.call', (_$, e, next) => {
+    const result = next(e);
+    if (touchesPlans(e)) {
+      const ask = () => host.request('event');
+      void result.then(ask, ask);
+    }
+    return result;
+  });
 }

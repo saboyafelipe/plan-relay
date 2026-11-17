@@ -1,100 +1,10 @@
 import { stringsFor } from '@plan-relay/i18n';
-import type { CommandRunInput, CommandRunResult, Dollar, PaneOpenArgs, Registration, RenderElement, UiOpenResult } from './mod-api';
+import { STORE_KEY } from './pane/state';
+import { DEBOUNCE_MS, POLL_MS } from './refresh';
 import { COMMAND, PANE_ID, registerPane } from './register';
-
-// The fakes: `on` keeps each hook by event, and `$` implements only what the hooks call, recording the calls.
-
-type AnyHook = ($: Dollar, e: unknown, next: (e: unknown) => Promise<unknown>) => unknown;
-
-interface Registered {
-  event: string;
-  matcher: unknown;
-  hook: AnyHook;
-  /** The handler given to the registration's `.catch`, if any. */
-  caught?: AnyHook;
-}
-
-function fakeOn() {
-  const hooks: Registered[] = [];
-  const on = (event: string, ...rest: unknown[]) => {
-    const hook = rest.pop() as AnyHook;
-    const registered: Registered = { event, matcher: rest[0], hook };
-    hooks.push(registered);
-    const registration: Registration<CommandRunInput, CommandRunResult> = {
-      catch: (handler) => {
-        registered.caught = handler as AnyHook;
-      },
-    };
-    return registration;
-  };
-  const find = (event: string) => {
-    const found = hooks.find((h) => h.event === event);
-    if (!found) throw new Error(`no hook for ${event}`);
-    return found;
-  };
-  const hookOf = (event: string) => find(event).hook;
-  const catchOf = (event: string) => {
-    const { caught } = find(event);
-    if (!caught) throw new Error(`no .catch for ${event}`);
-    return caught;
-  };
-  return { on, hooks, hookOf, catchOf };
-}
-
-interface FakeOptions {
-  hasPlans?: boolean | Error;
-  open?: UiOpenResult | Error;
-  /** What `$.command.register` throws, when it fails: an Error or anything else. */
-  register?: unknown;
-}
-
-function element(type: string) {
-  return (props: object): RenderElement => ({ type, ...props });
-}
-
-function fakeDollar({ hasPlans = true, open = { isPlaced: true }, register }: FakeOptions = {}) {
-  const opened: PaneOpenArgs[] = [];
-  const commands: string[] = [];
-  const logs: { text: string; to: string | undefined }[] = [];
-  const existsAsked: string[] = [];
-  const $: Dollar = {
-    ui: {
-      open: async (pane) => {
-        opened.push(pane);
-        if (open instanceof Error) throw open;
-        return open;
-      },
-      resolve: () => ({ Box: element('Box'), Text: element('Text') }),
-      log: (text, options) => logs.push({ text, to: options?.to }),
-    },
-    command: {
-      register: async (spec) => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error -- a thrown non-Error is one of the cases tested
-        if (register !== undefined) throw register;
-        commands.push(spec.name);
-        return { command: spec.name };
-      },
-    },
-    fs: {
-      exists: async (path) => {
-        existsAsked.push(path);
-        if (hasPlans instanceof Error) throw hasPlans;
-        return hasPlans;
-      },
-    },
-  };
-  return { $, opened, commands, logs, existsAsked };
-}
-
-/** The `next` of the chain: echoes what core would, and counts the calls. */
-function fakeNext<O>(result: O) {
-  const calls: unknown[] = [];
-  const next = async (e: unknown) => {
-    calls.push(e);
-    return result;
-  };
-  return { next, calls };
-}
+import { settle as flush } from './testing/clock';
+import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, type FakeOptions } from './testing/dollar';
+import { byKey, nodeOf, press, textOf } from './testing/ui';
 
 /** Lets the opens that the hooks start without waiting settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -106,13 +16,16 @@ function setUp(options?: FakeOptions) {
 }
 
 describe('register(on)', () => {
-  it('hooks session.start, session.attach, its own command and the render of its pane', () => {
+  it('hooks session.start, session.attach, its own command, the render and close of its pane, and the read events', () => {
     const { hooks } = setUp();
     expect(hooks.map((h) => [h.event, h.matcher])).toEqual([
       ['session.start', undefined],
       ['session.attach', undefined],
       ['command.run', { command: COMMAND }],
       ['ui.render', { component: 'Pane' }],
+      ['ui.close', undefined],
+      ['turn.complete', undefined],
+      ['tool.call', undefined],
     ]);
   });
 
@@ -257,18 +170,111 @@ describe('ui.render', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('its own pane: the empty pane, a title and the line of the tabs', async () => {
+  it('its own pane: the shell, and the first render starts the read; its end draws again with the plan', async () => {
     const s = setUp();
     const { next, calls } = fakeNext({ type: 'Box' });
-    const tree = await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, next);
+    const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, next));
+    const first = await draw();
     expect(calls).toEqual([]);
-    expect(tree).toEqual({
-      type: 'Box',
-      flexDirection: 'column',
-      children: [
-        { type: 'Text', key: 'title', bold: true, children: 'Plan Relay' },
-        { type: 'Text', key: 'tabs', dimColor: true, children: 'Tabs: Now · Plans · Ideas' },
-      ],
-    });
+    expect(byKey(first, 'tab-plans')?.type).toBe('Button');
+    expect(byKey(first, 'plan:recipes')).toBeUndefined();
+    await flush();
+    expect(s.redraws.count).toBe(1);
+    const second = await draw();
+    expect(textOf(byKey(second, 'plan:recipes') ?? '')).toBe('recipes');
+    expect(textOf(byKey(second, 'updated') ?? '')).toBe('Updated at 09:05');
+    // Drawing again starts nothing more: one poll.
+    expect(s.clock.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: POLL_MS, cancelled: false }]);
+  });
+
+  it('the poll reads again only when a file changed; «Refresh» reads at once', async () => {
+    const s = setUp();
+    await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next);
+    await flush();
+    const reads = () => s.fs.calls.read;
+    const before = reads();
+    await s.clock.advance(POLL_MS);
+    expect(reads()).toBe(before);
+    s.fs.write(`${PLAN}/phase-0-base/F0-01-setup.md`, 'Status: in-progress\nType: code\n\n# F0-01 - Setup\n');
+    await s.clock.advance(POLL_MS);
+    expect(reads()).toBeGreaterThan(before);
+    const afterPoll = reads();
+    press(nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next)), 'refresh');
+    await flush();
+    expect(reads()).toBeGreaterThan(afterPoll);
+  });
+
+  it('a tab chosen is saved in the store and comes back on the next session', async () => {
+    const store: Record<string, unknown> = {};
+    const s = setUp({ store });
+    const draw = async (t: typeof s) => nodeOf(await t.hookOf('ui.render')(t.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
+    await draw(s);
+    await flush();
+    press(await draw(s), 'tab-now');
+    await flush();
+    expect((store[STORE_KEY] as { tab: string }).tab).toBe('now');
+    const again = setUp({ store });
+    await draw(again);
+    await flush();
+    expect(byKey(await draw(again), 'tab-now')?.props.label).toMatch(/^▸ Now/);
+  });
+});
+
+describe('ui.close', () => {
+  it('its own pane closing stops the poll and the debounce, and returns next(e)', async () => {
+    const s = setUp();
+    await s.hookOf('ui.render')(s.$, { surface: 'terminal', component: 'Pane', props: {}, requestId: PANE_ID }, fakeNext({}).next);
+    await flush();
+    await s.hookOf('turn.complete')(s.$, {}, fakeNext({}).next);
+    const { next, calls } = fakeNext(undefined);
+    await s.hookOf('ui.close')(s.$, { id: PANE_ID, origin: { kind: 'person' } }, next);
+    expect(calls).toHaveLength(1);
+    expect(s.clock.active()).toEqual([]);
+  });
+
+  it("another plugin's pane closing changes nothing", async () => {
+    const s = setUp();
+    await s.hookOf('ui.render')(s.$, { surface: 'terminal', component: 'Pane', props: {}, requestId: PANE_ID }, fakeNext({}).next);
+    await s.hookOf('ui.close')(s.$, { id: 'other', origin: { kind: 'person' } }, fakeNext(undefined).next);
+    expect(s.clock.active().filter((t) => t.kind === 'every')).toHaveLength(1);
+  });
+});
+
+describe('the read events', () => {
+  async function opened() {
+    const s = setUp();
+    await s.hookOf('ui.render')(s.$, { surface: 'terminal', component: 'Pane', props: {}, requestId: PANE_ID }, fakeNext({}).next);
+    await flush();
+    return s;
+  }
+
+  it('a turn ending returns next(e) and reads after the debounce', async () => {
+    const s = await opened();
+    const { next, calls } = fakeNext({ ok: true });
+    expect(await s.hookOf('turn.complete')(s.$, {}, next)).toEqual({ ok: true });
+    expect(calls).toHaveLength(1);
+    const before = s.redraws.count;
+    await s.clock.advance(DEBOUNCE_MS);
+    expect(s.redraws.count).toBe(before + 1);
+  });
+
+  it('a tool call on agent_plans/ returns what next gave and reads after it; one elsewhere does not read', async () => {
+    const s = await opened();
+    const before = s.redraws.count;
+    const outside = { tool: 'Edit', tool_use_id: '1', file_path: `${ROOT}/src/a.ts` };
+    expect(await s.hookOf('tool.call')(s.$, outside, fakeNext({ text: 'ok' }).next)).toEqual({ text: 'ok' });
+    await s.clock.advance(DEBOUNCE_MS);
+    expect(s.redraws.count).toBe(before);
+    const inside = { tool: 'Edit', tool_use_id: '2', file_path: `${PLAN}/phase-0-base/F0-01-setup.md` };
+    expect(await s.hookOf('tool.call')(s.$, inside, fakeNext({ text: 'ok' }).next)).toEqual({ text: 'ok' });
+    await s.clock.advance(DEBOUNCE_MS);
+    expect(s.redraws.count).toBe(before + 1);
+  });
+
+  it('before the pane drew, the events ask for nothing', async () => {
+    const s = setUp();
+    await s.hookOf('turn.complete')(s.$, {}, fakeNext({}).next);
+    await s.clock.advance(POLL_MS);
+    expect(s.fs.calls).toEqual({ list: 0, read: 0, exists: 0 });
   });
 });
