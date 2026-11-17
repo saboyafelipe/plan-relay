@@ -1,12 +1,12 @@
 // The pane's shell: the Now, Plans and Ideas tabs as Buttons with the counters the VS Code panel shows, «Refresh» (marked
 // while a read runs), the time of the last read, and the body of the active tab. The bodies are the views' own; until a
-// tab has one, it shows its title only. The Plans tab lists each plan by name, and a plan that could not be read as an
-// error card with the reader's text.
+// tab has one, it shows its title only.
 import type { Strings } from '@plan-relay/i18n';
-import { TABS, tabCounters, tabLabels, type PanelState, type PlanView, type Tab } from '@plan-relay/panel/model';
+import { TABS, tabCounters, tabLabels, type PanelState, type Tab } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
-import { ACTIVE_MARK, ERROR_GLYPH } from './glyphs';
+import { ACTIVE_MARK } from './glyphs';
 import { nowBody } from './now';
+import { plansBody } from './plans';
 import type { Layout } from './width';
 
 export const TITLE = 'Plan Relay';
@@ -26,25 +26,10 @@ export function tabText(label: string, count: number, ofOwner: number, active: b
   return `${active ? `${ACTIVE_MARK} ` : ''}${label} (${count})${owner}`;
 }
 
-function planRow({ Box, Text }: Elements, p: PlanView): RenderElement {
-  if (p.error === undefined) return Text({ key: `plan:${p.name}`, children: p.name });
-  return Box({
-    key: `error:${p.name}`,
-    flexDirection: 'column',
-    borderStyle: 'round',
-    borderColor: 'error',
-    paddingX: 1,
-    children: [
-      Text({ key: `error-name:${p.name}`, bold: true, children: p.name }),
-      Text({ key: `error-text:${p.name}`, color: 'error', wrap: 'wrap', children: `${ERROR_GLYPH} ${p.error}` }),
-    ],
-  });
-}
-
 function body(el: Elements, s: PanelState, label: string, layout: Layout, x: Strings, actions: ShellActions): RenderElement {
   const title = el.Text({ key: 'tab-title', bold: true, children: label });
   let rows: RenderElement[] = [];
-  if (s.tab === 'plans') rows = (s.last?.plans ?? []).map((p) => planRow(el, p));
+  if (s.tab === 'plans') rows = [plansBody(el, s, layout, x, actions.act)];
   if (s.tab === 'now') rows = [nowBody(el, s, layout, x, actions.act)];
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...rows] });
 }

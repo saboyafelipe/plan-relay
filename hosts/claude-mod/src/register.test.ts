@@ -178,11 +178,11 @@ describe('ui.render', () => {
     const first = await draw();
     expect(calls).toEqual([]);
     expect(byKey(first, 'tab-plans')?.type).toBe('Button');
-    expect(byKey(first, 'plan:recipes')).toBeUndefined();
+    expect(byKey(first, `card:${PLAN}`)).toBeUndefined();
     await flush();
     expect(s.redraws.count).toBe(1);
     const second = await draw();
-    expect(textOf(byKey(second, 'plan:recipes') ?? '')).toBe('recipes');
+    expect(byKey(second, `card:${PLAN}`)?.props.label).toBe('▸ recipes');
     expect(textOf(byKey(second, 'updated') ?? '')).toBe('Updated at 09:05');
     // Drawing again starts nothing more: one poll.
     expect(s.clock.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: POLL_MS, cancelled: false }]);

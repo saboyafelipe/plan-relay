@@ -1,0 +1,58 @@
+// What drawing the Plans tab costs on the panel's large plan (12 phases, 540 tasks): the card open as it opens by default,
+// and the whole tree open, every phase and block, every page shown. The bounds are loose on purpose (a slow CI machine);
+// the numbers print, so a regression shows before it fails.
+import { stringsFor } from '@plan-relay/i18n';
+import { DONE_BLOCK, ABANDONED_BLOCK, ideasView, pageKey, planView, type PanelState } from '@plan-relay/panel/model';
+import { largePlan } from '@plan-relay/panel/testing';
+import { fakeElements, nodeOf, walk } from '../testing/ui';
+import { plansBody } from './plans';
+import { PaneStates } from './state';
+
+const x = stringsFor('en');
+const PLAN = '/home/dev/project/agent_plans/big';
+
+function timed(run: () => unknown, times = 5): { count: number; ms: number } {
+  let best = Infinity;
+  let count = 0;
+  for (let i = 0; i < times; i++) {
+    const start = performance.now();
+    const tree = nodeOf(run());
+    best = Math.min(best, performance.now() - start);
+    count = walk(tree).length;
+  }
+  return { count, ms: Math.round(best * 10) / 10 };
+}
+
+describe('performance with the large plan', () => {
+  it('the Plans tree draws cheaply, open by default and all open; the numbers print', () => {
+    const plan = planView({ folder: PLAN, name: 'big', status: largePlan() }, new Date(2026, 10, 17, 9, 5), x);
+    const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
+    panes.status({ type: 'status', plans: [plan], updated: '09:05', ideas: ideasView([], []) });
+    panes.change('p', (s) => ({ ...s, tab: 'plans', expanded: [PLAN] }));
+    const draw = () => plansBody(fakeElements(), panes.of('p'), 'wide', x, () => undefined);
+    const byDefault = timed(draw);
+
+    const lists = plan.phases.map((f) => f.dir);
+    panes.change('p', (s): PanelState => ({
+      ...s,
+      openPhases: { [PLAN]: [...lists, DONE_BLOCK, ABANDONED_BLOCK] },
+      pages: Object.fromEntries(lists.map((dir) => [pageKey(PLAN, dir), plan.tasks.length])),
+    }));
+    const allOpen = timed(draw);
+    const rows = walk(nodeOf(draw())).filter((w) => String(w.node.props.key).startsWith('task:')).length;
+    expect(rows).toBe(plan.tasks.length);
+
+    // A search that every task passes: everything opens, each list on its first page; what each key typed draws.
+    panes.change('p', (s): PanelState => ({ ...s, pages: {}, filters: { ...s.filters, plans: { ...s.filters.plans, q: 'f' } } }));
+    const searching = timed(draw);
+
+    console.info(
+      `Plans tab, large plan (${plan.tasks.length} tasks): open by default ${byDefault.count} elements in ${byDefault.ms} ms; ` +
+        `all open ${allOpen.count} elements in ${allOpen.ms} ms; a search every task passes ${searching.count} elements in ` +
+        `${searching.ms} ms (best of 5)`,
+    );
+    expect(byDefault.ms).toBeLessThan(250);
+    expect(allOpen.ms).toBeLessThan(1000);
+    expect(searching.ms).toBeLessThan(250);
+  });
+});

@@ -159,6 +159,48 @@ describe('the Now tab', () => {
   });
 });
 
+describe('the Plans tab', () => {
+  const plansTab = async (width: 'narrow' | 'wide') => {
+    const pane = await mounted(twoPlans());
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await pane.hookOf('ui.render')(
+          pane.$,
+          { surface: 'terminal', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    return { pane, drawAt };
+  };
+
+  /** Collapsed, open by phase, open by state, with a chip on and with the advanced part open. */
+  const states = async (width: 'narrow' | 'wide') => {
+    const { drawAt } = await plansTab(width);
+    const out: Record<string, UiNode> = { collapsed: await drawAt() };
+    press(out.collapsed as UiNode, `card:${PLAN}`);
+    out['by phase'] = await drawAt();
+    press(out['by phase'], 'advanced');
+    out['advanced open'] = await drawAt();
+    press(out['advanced open'], 'view-status');
+    out['by state'] = await drawAt();
+    press(out['by state'], 'chip-owner');
+    out.filtered = await drawAt();
+    return out;
+  };
+
+  it.each(['narrow', 'wide'] as const)('%s, in every state: actions are keyed Buttons, colors are theme keys', async (width) => {
+    const all = await states(width);
+    expect(textOf(all['by phase'] as UiNode)).toContain('F0-03 Serve');
+    expect(textOf(all.filtered as UiNode)).toContain('Clear filters');
+    for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
+  });
+
+  it('each state reads apart without color', async () => {
+    expect(colorOnlyProblems(await states('wide'))).toEqual([]);
+  });
+});
+
 describe('the checks themselves', () => {
   const { Box, Text, Button } = fakeElements();
   const onPress = () => undefined;

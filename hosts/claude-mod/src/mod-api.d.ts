@@ -63,6 +63,7 @@ export interface BoxProps {
   columnGap?: number;
   marginTop?: number;
   paddingX?: number;
+  paddingLeft?: number;
   borderStyle?: string;
   borderColor?: ThemeKey;
   display?: 'flex' | 'none';

@@ -1978,6 +1978,9 @@ var EMPTY_FILTERS = { q: "", groups: [], track: "", tier: "" };
 function termsOf(q) {
   return [...new Set(q.toLowerCase().split(/\s+/).filter(Boolean))];
 }
+function activeFilters(f) {
+  return termsOf(f.q).length > 0 || f.groups.length > 0 || f.track !== "" || f.tier !== "";
+}
 function haystack(t) {
   return [t.id, t.title, t.track, t.type, ...t.repos].join("\n").toLowerCase();
 }
@@ -2008,8 +2011,38 @@ var EMPTY_IDEAS_FILTERS = { q: "", states: [] };
 
 // core/panel/src/layout.ts
 var PER_PAGE = 8;
+var DONE_BLOCK = "@done";
+var ABANDONED_BLOCK = "@abandoned";
+function phaseDone(f) {
+  return f.total > 0 && f.done === f.total;
+}
 function pageKey(plan, dir) {
   return `${plan}\0${dir}`;
+}
+function openPhasesByDefault(p) {
+  const alive = p.phases.filter((f) => !f.abandoned);
+  if (alive.length > 0 && alive.every(phaseDone)) return [DONE_BLOCK];
+  const running = p.phases.filter((f) => f.inProgress > 0 || f.tasks.some((t) => t.group === "in-progress"));
+  if (running.length) return running.map((f) => f.dir);
+  const free = p.phases.find((f) => f.tasks.some((t) => t.group === "available" || t.group === "owner"));
+  return free ? [free.dir] : [];
+}
+var STATE_ORDER = [
+  "in-progress",
+  "owner",
+  "available",
+  "blocked",
+  "draft",
+  "done",
+  "cancelled",
+  "abandoned",
+  "invalid"
+];
+function groupsKey(plan) {
+  return `${plan}\0status`;
+}
+function openGroupsByDefault() {
+  return STATE_ORDER.filter((g) => g !== "done" && g !== "cancelled" && g !== "abandoned");
 }
 function nowKey(plan) {
   return `${plan}\0now`;
@@ -2279,8 +2312,23 @@ function receive(s, m) {
 function selectTab(s, tab) {
   return { ...s, tab, advanced: tab === s.tab ? s.advanced : false, menuOpen: void 0 };
 }
+function collapseAll(s) {
+  const openPhases = { ...s.openPhases };
+  for (const plan of s.last?.plans ?? []) openPhases[plan.id] = [];
+  return { ...selectTab(s, "plans"), menuOpen: s.menuOpen, openPhases };
+}
+function toggleCard(s, plan) {
+  return { ...s, expanded: toggled(s.expanded, plan) };
+}
 function toggleOpen(s, key, item, fallback) {
   return { ...s, openPhases: { ...s.openPhases, [key]: toggled(s.openPhases[key] ?? fallback, item) } };
+}
+function togglePhase(s, plan, phase) {
+  const p = s.last?.plans.find((k) => k.id === plan);
+  return toggleOpen(s, plan, phase, p ? openPhasesByDefault(p) : []);
+}
+function toggleGroup(s, plan, group) {
+  return toggleOpen(s, groupsKey(plan), group, openGroupsByDefault());
 }
 function toggleNowSection(s, plan, group) {
   return toggleOpen(s, nowKey(plan), group, nowSectionsByDefault());
@@ -2292,6 +2340,12 @@ function toggleChip(s, chip) {
   if (s.tab === "now") return { ...s, filters: { ...f, now: { ...f.now, groups: toggled(f.now.groups, chip.group) } } };
   if (s.tab === "plans") return { ...s, filters: { ...f, plans: { ...f.plans, groups: toggled(f.plans.groups, chip.group) } } };
   return s;
+}
+function toggleAdvanced(s) {
+  return { ...s, advanced: !s.advanced };
+}
+function setView(s, view) {
+  return { ...s, view };
 }
 function clearFilters(s) {
   const f = s.filters;
@@ -2521,7 +2575,7 @@ function nowBody(el, s, layout, x, act) {
       ]
     })
   ] : [];
-  const bar = Box({
+  const bar2 = Box({
     key: "filters",
     flexDirection: "column",
     children: [
@@ -2535,7 +2589,7 @@ function nowBody(el, s, layout, x, act) {
     return Box({
       key: "now",
       flexDirection: "column",
-      children: [bar, Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultNow") })]
+      children: [bar2, Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultNow") })]
     });
   let notice = [];
   if (!active && view.empty !== null)
@@ -2543,7 +2597,283 @@ function nowBody(el, s, layout, x, act) {
   return Box({
     key: "now",
     flexDirection: "column",
-    children: [bar, ...notice, ...view.plans.map((r) => card(el, r, s, x, act))]
+    children: [bar2, ...notice, ...view.plans.map((r) => card(el, r, s, x, act))]
+  });
+}
+
+// hosts/claude-mod/src/pane/plans.ts
+var SEPARATOR2 = " \xB7 ";
+var ALL = ALL_PLANS;
+var COUNTER_STATES = ["in-progress", "owner", "available", "blocked", "draft"];
+var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
+var INDENT = 2;
+function phaseGlyph(f) {
+  if (f.abandoned) return TASK_GLYPHS.abandoned;
+  if (phaseDone(f)) return TASK_GLYPHS.done;
+  if (f.inProgress > 0 || (f.counts["in-progress"] ?? 0) > 0) return TASK_GLYPHS["in-progress"];
+  if (f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft")) return TASK_GLYPHS.draft;
+  return TASK_GLYPHS.available;
+}
+function taskSub(t, x) {
+  const sub = [];
+  if (t.group === "cancelled" && t.replacement) sub.push(`\u2192 ${t.replacement}`);
+  if (t.group === "abandoned") {
+    if (t.giveUpRoot) sub.push(x.t("panel.abandonedWith", t.giveUpRoot));
+    else if (t.ownerGiveUp) sub.push(x.t("panel.ownerGiveUp"));
+  }
+  if (t.group === "in-progress") {
+    if (t.duration !== null) sub.push(minutesText(t.duration, x));
+    if (t.nextStep) sub.push(t.nextStep);
+  }
+  if (t.group === "blocked" && t.waitingOn.length) sub.push(x.t("panel.waits", t.waitingOn.join(", ")));
+  return sub;
+}
+function taskRow2(c, plan, t, flat) {
+  const { Box, Button, Text } = c.el;
+  const sub = taskSub(t, c.x);
+  const label = flat ? `${t.id} ${t.title}` : `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`;
+  const button = Button({
+    key: `task:${plan}:${t.id}`,
+    label,
+    onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } }))
+  });
+  const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR2) })] : [];
+  const depth = flat ? 0 : Math.min(t.depth, 2);
+  return Box({
+    key: `row:${plan}:${t.id}`,
+    flexDirection: "column",
+    ...depth > 0 ? { paddingLeft: depth * INDENT } : {},
+    children: [button, ...line]
+  });
+}
+function taskList(c, plan, list, tasks, flat) {
+  const shown = Math.max(c.s.pages[pageKey(plan, list)] ?? PER_PAGE, PER_PAGE);
+  const rows = tasks.slice(0, shown).map((t) => taskRow2(c, plan, t, flat));
+  const rest = tasks.length - shown;
+  if (rest > 0)
+    rows.push(
+      c.el.Button({
+        key: `more:${plan}:${list}`,
+        label: c.x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
+        onPress: () => c.act((st) => showMore(st, plan, list))
+      })
+    );
+  return rows;
+}
+function section2(c, key, open, text3, toggle, body2) {
+  const head = c.el.Button({ key, label: `${open ? OPEN_MARK : CLOSED_MARK} ${text3}`, onPress: () => c.act(toggle) });
+  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [head, ...open ? body2() : []] });
+}
+function phaseSection(c, p, f, opened, inBlock) {
+  const tasks = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
+  if (c.active && tasks.length === 0) return void 0;
+  const counters = COUNTER_STATES.filter((g) => (f.counts[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]}${f.counts[g]}`).join(" ");
+  const num = f.abandoned ? c.x.t("panel.abandonedPhase") : `${f.done}/${f.total}`;
+  const text3 = [`${inBlock ? "" : `${phaseGlyph(f)} `}${f.title}`, ...counters ? [counters] : [], num].join(SEPARATOR2);
+  return section2(
+    c,
+    `phase:${p.id}:${f.dir}`,
+    c.active || opened.has(f.dir),
+    text3,
+    (st) => togglePhase(st, p.id, f.dir),
+    () => taskList(c, p.id, f.dir, tasks, false)
+  );
+}
+function phaseBlock(c, p, block, phases, opened) {
+  if (phases.length === 0) return [];
+  const done = block === DONE_BLOCK;
+  const n = phases.reduce((sum, f) => sum + (done ? f.total : f.tasks.length), 0);
+  const title = c.x.t(done ? "panel.completedPhases" : "panel.abandonedPhases");
+  const glyph = TASK_GLYPHS[done ? "done" : "abandoned"];
+  return [
+    section2(
+      c,
+      `phase:${p.id}:${block}`,
+      opened.has(block),
+      `${glyph} ${title}${SEPARATOR2}${c.x.t("panel.nTasks", n)}`,
+      (st) => togglePhase(st, p.id, block),
+      () => phases.map((f) => phaseSection(c, p, f, opened, true)).filter((e) => e !== void 0)
+    )
+  ];
+}
+function planPhases(c, p) {
+  const opened = new Set(c.s.openPhases[p.id] ?? openPhasesByDefault(p));
+  const draw = (fs) => fs.map((f) => phaseSection(c, p, f, opened, false)).filter((e) => e !== void 0);
+  if (c.active) return draw(p.phases);
+  const ongoing = p.phases.filter((f) => !phaseDone(f) && !f.abandoned);
+  const completed = p.phases.filter(phaseDone);
+  const abandoned = p.phases.filter((f) => f.abandoned && !phaseDone(f));
+  return [...draw(ongoing), ...phaseBlock(c, p, DONE_BLOCK, completed, opened), ...phaseBlock(c, p, ABANDONED_BLOCK, abandoned, opened)];
+}
+function planGroups(c, p) {
+  const opened = new Set(c.s.openPhases[groupsKey(p.id)] ?? openGroupsByDefault());
+  const tasks = c.active ? filter(p.tasks, c.s.filters.plans) : p.tasks;
+  return STATE_ORDER.flatMap((g) => {
+    const ofGroup = tasks.filter((t) => t.group === g);
+    if (ofGroup.length === 0) return [];
+    return [
+      section2(
+        c,
+        `group:${p.id}:${g}`,
+        c.active || opened.has(g),
+        `${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)} (${ofGroup.length})`,
+        (st) => toggleGroup(st, p.id, g),
+        () => taskList(c, p.id, `@${g}`, ofGroup, true)
+      )
+    ];
+  });
+}
+function progressText(p, x) {
+  const n = /* @__PURE__ */ new Map();
+  for (const t of p.tasks) n.set(t.group, (n.get(t.group) ?? 0) + 1);
+  const legend = LEGEND_STATES.filter((g) => (n.get(g) ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n.get(g)} ${x.t(`group.${g}`)}`);
+  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR2);
+}
+function card2(c, p) {
+  const { Box, Button, Text } = c.el;
+  const expanded = c.active || c.s.expanded.includes(p.id);
+  const badge = p.error !== void 0 ? "error" : p.badge;
+  const marks = [];
+  if (badge !== void 0) marks.push(Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(badge, c.x) }));
+  if (p.runOpen && badge !== "run-open") marks.push(Text({ key: `run:${p.id}`, dimColor: true, children: c.x.t("panel.runOpen") }));
+  const head = Box({
+    key: `head:${p.id}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    children: [
+      Button({
+        key: `card:${p.id}`,
+        label: `${expanded ? OPEN_MARK : CLOSED_MARK} ${p.name}`,
+        onPress: () => c.act((st) => toggleCard(st, p.id))
+      }),
+      ...marks
+    ]
+  });
+  const summary = p.error === void 0 ? Text({ key: `progress:${p.id}`, dimColor: true, wrap: "wrap", children: progressText(p, c.x) }) : Text({ key: `error-text:${p.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${p.error}` });
+  const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
+  return Box({
+    key: `plan:${p.id}`,
+    flexDirection: "column",
+    borderStyle: "round",
+    ...p.error === void 0 ? {} : { borderColor: "error" },
+    paddingX: 1,
+    marginTop: 1,
+    children: [head, summary, ...tree]
+  });
+}
+function fieldSelect(c, field, values, chosen) {
+  const list = [...values];
+  if (chosen !== "" && !list.includes(chosen)) list.push(chosen);
+  return c.el.Select({
+    key: `filter-${field}`,
+    label: c.x.t(field === "track" ? "filter.track" : "filter.tier"),
+    options: [
+      { value: ALL, label: c.x.t(field === "track" ? "filter.allTracks" : "filter.allTiers") },
+      ...list.map((v) => ({ value: v, label: v }))
+    ],
+    value: chosen === "" ? ALL : chosen,
+    onSelect: (value) => c.act((st) => setField(st, field, value === ALL ? "" : value))
+  });
+}
+function advancedPart(c, all, f) {
+  const { Box, Button } = c.el;
+  const tracks = [...new Set(all.map((t) => t.track).filter(Boolean))].sort();
+  const tiers = [...new Set(all.map((t) => t.tier))].sort();
+  const viewButton = (v) => {
+    const on = c.s.view === v;
+    const name = c.x.t(v === "phase" ? "filter.byPhase" : "filter.byState");
+    return Button({
+      key: `view-${v}`,
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${name}`,
+      ...on ? { variant: "primary" } : {},
+      onPress: () => c.act((st) => setView(st, v))
+    });
+  };
+  return Box({
+    key: "advanced-part",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2,
+    children: [fieldSelect(c, "track", tracks, f.track), fieldSelect(c, "tier", tiers, f.tier), viewButton("phase"), viewButton("status")]
+  });
+}
+function bar(c, plans, layout) {
+  const { Box, Button, Input, Text } = c.el;
+  const f = c.s.filters.plans;
+  const all = plans.flatMap((p) => p.tasks);
+  const counts = countByState(all, f);
+  const chips = STATE_ORDER.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
+    const on = f.groups.includes(g);
+    return Button({
+      key: `chip-${g}`,
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${c.x.t(`group.${g}`)} (${counts[g] ?? 0})`,
+      ...on ? { variant: "primary" } : {},
+      onPress: () => c.act((st) => toggleChip(st, { group: g }))
+    });
+  });
+  const advancedActive = f.track !== "" || f.tier !== "" || c.s.view === "status";
+  const searchRow = [
+    Input({
+      key: "search",
+      placeholder: c.x.t("filter.search"),
+      value: f.q,
+      onInput: (value) => c.act((st) => setField(st, "q", value)),
+      onSubmit: () => void 0
+    }),
+    Box({
+      key: "bar-actions",
+      flexDirection: "row",
+      columnGap: 1,
+      children: [
+        Button({
+          key: "advanced",
+          label: `${c.s.advanced ? OPEN_MARK : CLOSED_MARK} ${c.x.t(advancedActive ? "filter.moreActive" : "filter.more")}`,
+          onPress: () => c.act(toggleAdvanced)
+        }),
+        Button({ key: "collapse-all", label: c.x.t("panel.collapseAll"), onPress: () => c.act(collapseAll) })
+      ]
+    })
+  ];
+  const clear = c.active ? [
+    Box({
+      key: "filter-state",
+      flexDirection: "row",
+      columnGap: 1,
+      children: [
+        Text({ key: "n-of-m", dimColor: true, children: c.x.t("filter.nOfM", filter(all, f).length, all.length) }),
+        Button({ key: "clear", label: c.x.t("filter.clearLabel"), onPress: () => c.act(clearFilters) })
+      ]
+    })
+  ] : [];
+  return Box({
+    key: "filters",
+    flexDirection: "column",
+    children: [
+      Box({ key: "search-row", flexDirection: layout === "wide" ? "row" : "column", columnGap: 2, children: searchRow }),
+      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
+      ...c.s.advanced ? [advancedPart(c, all, f)] : [],
+      ...clear
+    ]
+  });
+}
+function plansBody(el, s, layout, x, act) {
+  const { Box, Text } = el;
+  if (s.last === void 0) return Box({ key: "plans", flexDirection: "column", children: [] });
+  const plans = s.last.plans;
+  if (plans.length === 0)
+    return Box({
+      key: "plans",
+      flexDirection: "column",
+      children: [Text({ key: "empty", dimColor: true, children: x.t("panel.empty", "agent_plans/") })]
+    });
+  const c = { el, s, x, act, active: activeFilters(s.filters.plans) };
+  const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
+  const noResult = c.active && visible.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResult") })] : [];
+  return Box({
+    key: "plans",
+    flexDirection: "column",
+    children: [bar(c, plans, layout), ...visible.map((p) => card2(c, p)), ...noResult]
   });
 }
 
@@ -2553,24 +2883,10 @@ function tabText(label, count, ofOwner, active, x) {
   const owner = ofOwner > 0 ? ` \xB7 ${x.t("tabs.ofOwner", ofOwner)}` : "";
   return `${active ? `${ACTIVE_MARK} ` : ""}${label} (${count})${owner}`;
 }
-function planRow({ Box, Text }, p) {
-  if (p.error === void 0) return Text({ key: `plan:${p.name}`, children: p.name });
-  return Box({
-    key: `error:${p.name}`,
-    flexDirection: "column",
-    borderStyle: "round",
-    borderColor: "error",
-    paddingX: 1,
-    children: [
-      Text({ key: `error-name:${p.name}`, bold: true, children: p.name }),
-      Text({ key: `error-text:${p.name}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${p.error}` })
-    ]
-  });
-}
 function body(el, s, label, layout, x, actions) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
   let rows = [];
-  if (s.tab === "plans") rows = (s.last?.plans ?? []).map((p) => planRow(el, p));
+  if (s.tab === "plans") rows = [plansBody(el, s, layout, x, actions.act)];
   if (s.tab === "now") rows = [nowBody(el, s, layout, x, actions.act)];
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...rows] });
 }

@@ -55,12 +55,16 @@ function stubHost(on: Parameters<Parameters<typeof test>[1]>[1]): void {
   on('ui.log', async () => ({ value: undefined }));
 }
 
-test('the pane reads a small plan and shows its name on every surface', async ($, on) => {
+test('the pane reads a small plan, shows its card and opens its tree on every surface', async ($, on) => {
   stubHost(on);
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
     expect(await ui.find({ type: 'Button', text: /Plans/ })).toBeDefined();
-    expect(await ui.find({ type: 'Text', text: /^recipes$/ })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /recipes/ })).toBeDefined();
+    await ui.press({ key: `card:${PLAN}` });
+    expect(await ui.find({ type: 'Button', text: /F0-01 Setup/ })).toBeDefined();
+    // The open cards are saved: closing it again leaves the next surface as this one started.
+    await ui.press({ key: `card:${PLAN}` });
     await ui.unmount();
   }
 });
@@ -69,7 +73,7 @@ test('the Now tab draws its search Input, plan Select and group chips on every s
   stubHost(on);
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
-    await ui.find({ type: 'Text', text: /^recipes$/ });
+    await ui.find({ type: 'Button', text: /recipes/ });
     await ui.press({ key: 'tab-now' });
     expect(await ui.find({ type: 'Input' })).toBeDefined();
     expect(await ui.find({ type: 'Select' })).toBeDefined();

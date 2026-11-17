@@ -97,14 +97,15 @@ describe('shell', () => {
     expect(textOf(byKey(s.draw(), 'updated') ?? '')).toBe('Updated at 09:05');
   });
 
-  it("Plans lists each plan by name, and a plan that could not be read as an error card with the reader's text", () => {
+  it("the Plans tab draws a card per plan, a plan that could not be read with the reader's text", () => {
     const s = setUp();
     s.panes.status(status());
     const tree = s.draw();
-    expect(textOf(byKey(tree, 'plan:big') ?? '')).toBe('big');
-    const card = byKey(tree, 'error:broken');
+    expect(byKey(tree, 'search')?.type).toBe('Input');
+    expect(byKey(tree, 'card:/home/dev/project/agent_plans/big')?.props.label).toBe('▸ big');
+    const card = byKey(tree, 'plan:/home/dev/project/agent_plans/broken');
     expect(card?.props.borderColor).toBe('error');
-    expect(textOf(card ?? '')).toBe(`broken⚠ ${x.t('reader.notJson', 'plan.json', 'Unexpected token')}`);
+    expect(textOf(card ?? '')).toContain(`⚠ ${x.t('reader.notJson', 'plan.json', 'Unexpected token')}`);
   });
 
   it('narrow stacks the tabs over the actions, wide puts them on one row', () => {
