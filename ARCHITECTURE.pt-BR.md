@@ -15,12 +15,12 @@ core/                     nada de agente nem de editor
   reader/   @plan-relay/reader   lê os planos e calcula o estado do status.sh --json, sem rodá-lo
   panel/    @plan-relay/panel    modelo de vista, render, CSS e mensagens do painel; sem API de host nem de Node
 agents/<agente>/          adaptador: skills, hooks, scripts do agente, agent.conf (valores dos marcadores {{AGENT_…}})
-hosts/<host>/             hospedeiro do painel: hoje vscode/, a extensão do VS Code
+hosts/<host>/             hospedeiro do painel: vscode/ (a extensão do VS Code) e claude-mod/ (o pane dentro do Claude Code)
 dist/<agente>[-en]/       o plugin instalável, gerado por tools/build.sh a partir de core/ + agents/<agente>/
 tools/                    build, textos embutidos, versões, release e as suítes de tools/tests/
 ```
 
-O `core/` é a fonte única. Um **adaptador** guarda o que só um agente de código usa; um **hospedeiro** (host), o que só um editor ou aplicativo usa. Hoje há um de cada: o Claude Code (`agents/claude-code/`) e o VS Code (`hosts/vscode/`).
+O `core/` é a fonte única. Um **adaptador** guarda o que só um agente de código usa; um **hospedeiro** (host), o que só um editor ou aplicativo usa. Hoje há um adaptador, o Claude Code (`agents/claude-code/`), e dois hospedeiros: o VS Code (`hosts/vscode/`) e o pane que roda dentro do próprio Claude Code (`hosts/claude-mod/`, um módulo de hooks que o plugin leva como um arquivo só, já empacotado).
 
 ## Direção das dependências
 
@@ -35,12 +35,16 @@ flowchart LR
     contract["contract/"]
   end
   host["hosts/vscode"]
+  mod["hosts/claude-mod"]
   adapter["agents/claude-code"]
   build["tools/build.sh"]
   dist["dist/claude-code e dist/claude-code-en"]
   host --> panel
   host --> reader
   host --> i18n
+  mod --> panel
+  mod --> reader
+  mod --> i18n
   panel --> reader
   panel --> i18n
   reader --> i18n
@@ -52,7 +56,7 @@ flowchart LR
   build --> dist
 ```
 
-- As setas cheias são imports de TypeScript: `hosts/vscode` → `@plan-relay/panel` → `@plan-relay/reader` → `@plan-relay/i18n`, e o host também importa o reader e o i18n diretamente. Nada no `core/` importa de `hosts/` nem de `agents/`.
+- As setas cheias são imports de TypeScript: `hosts/vscode` → `@plan-relay/panel` → `@plan-relay/reader` → `@plan-relay/i18n`, e o host também importa o reader e o i18n diretamente. O `hosts/claude-mod` importa o `@plan-relay/reader`, o `@plan-relay/i18n` e só a parte do `@plan-relay/panel` que não tem DOM (o modelo dele); não importa nada de `vscode` nem de `hosts/vscode`. Nada no `core/` importa de `hosts/` nem de `agents/`.
 - Como se garante:
   - **npm workspaces com `exports`:** cada pacote diz o que é público; o resto não se importa pelo nome.
   - **Project references do TypeScript (`composite`):** um import de fora do pacote, ou de um pacote que ele não declara, não compila. `core/panel` e `core/i18n` compilam sem os tipos do Node.
@@ -115,5 +119,5 @@ As palavras que o README, as skills e o painel usam, com o nome inglês entre pa
 - **Harness de teste em shell, sem dependência.** As suítes shell são `sh` puro, com um harness feito em casa ([tools/tests/lib.sh](tools/tests/lib.sh)). Por quê: testar scripts POSIX não deve exigir bats, Node nem Python; as suítes rodam igual no macOS, no Ubuntu do CI e num container, onde quer que rodem os scripts que elas testam.
 - **Sem `set -eu` nos scripts do plano e do plugin.** Os scripts que rodam na máquina de quem usa (`core/`, `agents/`) tratam cada erro onde ele acontece, com mensagem e código de saída próprios. Por quê: o `set -e` se comporta de forma diferente entre shells e é ignorado em silêncio dentro de funções chamadas de um `if`, `&&` ou `||`, então esconde a causa da falha em vez de mostrá-la; o `set -u` quebra com variáveis de ambiente opcionais. A escolha é deliberada, não um esquecimento. O `tools/ci-tools.sh`, um script curto de download do CI sem variáveis opcionais, é a única exceção.
 - **Um núcleo sem agente nem editor.** O que é do Claude Code fica em `agents/claude-code/`; o que é do VS Code, em `hosts/vscode/`. Por quê: o formato do plano é aberto, e outro agente ou outro editor entram com um adaptador, um provedor ou um hospedeiro, sem tocar no `core/`. O `core/` escreve marcadores `{{AGENT_…}}` onde vai a sintaxe de invocação, e o build os preenche. O caso que deu forma a isso é o **ZCode**, um agente de código de terceiros com aplicativo de desktop: ele mostraria o mesmo painel (um hospedeiro sem barra de título, então o painel mantém a própria linha de ações) e precisa do seu próprio provedor (pode não saber instalar o plugin nem abrir com um prompt, e então o painel copia o prompt). Ele também deixa variáveis do plugin como `${CLAUDE_PLUGIN_ROOT}` sem substituir no corpo de uma skill, e é por isso que o caminho do plugin chega às skills por um hook. Nenhum hospedeiro nem provedor do ZCode sai hoje, e o README só promete o Claude Code; o código cita o ZCode onde uma decisão foi tomada pensando nele.
-- **O painel não roda scripts do workspace.** O reader calcula o estado em TypeScript. Por quê: abrir uma pasta não deve executar código dela.
+- **O painel não roda scripts do workspace.** O reader calcula o estado em TypeScript. Por quê: abrir uma pasta não deve executar código dela. Uma exceção, escrita aqui: o pane do Claude Code roda só o `task.sh` do próprio plano, só depois de você confirmar, para desistir de uma task, reabri-la e mover um plano para `agent_plans/_trash/`. Abrir o pane só lê, em TypeScript. Por quê: assim os locks e os bytes gravados são os do contrato, e nada roda sem que você tenha pedido.
 - **Comandos literais nas skills.** Uma chamada de shell por comando, sem `$VAR`, `$(…)`, pipes nem `&&` ([agents/claude-code/COMMANDS.md](agents/claude-code/COMMANDS.md)). Por quê: o sistema de permissões do agente confere cada chamada contra regras; um comando composto não casa e, no piloto automático, ninguém está ali para aprovar.

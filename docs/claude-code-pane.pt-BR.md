@@ -1,0 +1,26 @@
+[English](claude-code-pane.md) | **Português**
+
+# O pane no Claude Code
+
+O pane «Plan Relay» mostra os planos do projeto dentro do Claude Code, no terminal e na aba Code do aplicativo Desktop. Ele tem as mesmas abas do [painel do VS Code](../hosts/vscode/README.pt-BR.md) (Agora, Planos, Ideias), os mesmos filtros e as mesmas regras, porque os dois leem os planos com o mesmo código. O que muda é o que a interface do Claude Code sabe desenhar e fazer. Para saber onde o pane aparece e qual é a versão mínima, veja o [README](../README.pt-BR.md).
+
+## Como se atualiza
+
+Depois de cada turno e de cada chamada de ferramenta, a cada minuto e pelo botão «Atualizar». Ele só relê quando um arquivo do plano mudou. A aba e os filtros que você escolheu valem para qualquer projeto que abrir depois.
+
+## O que difere do painel do VS Code
+
+- **Apagar um plano:** o VS Code o manda para a lixeira do sistema; o pane o move para `agent_plans/_trash/`. Nos dois casos dá para recuperar.
+- **Sem abrir arquivo:** não há «Abrir» do plano, da ideia nem da pasta das ideias, porque o Claude Code não abre arquivo num editor.
+- **Ações só no detalhe e no cartão:** executar ou retomar, refinar e criar tasks ficam no rodapé do detalhe da task ou da ideia, não em cada linha, para a árvore não ganhar mais uma parada de Tab por linha.
+- **Confirmações dentro do pane:** o que o VS Code pergunta numa janela (desistir, reabrir, apagar, conduzir o plano com um run já aberto) é um bloco que toma o lugar do pane, com os mesmos textos. O botão Confirmar fica esmaecido, não desabilitado, enquanto o motivo não é válido; apertado, ele diz isso e não roda nada.
+- **Avisos em texto:** o sucesso de copiar, desistir, reabrir ou apagar, e as recusas, aparecem numa linha do pane, não numa notificação.
+- **Busca sem realce:** a lista se estreita aos resultados, mas o trecho encontrado não é destacado.
+- **Progresso em texto:** a barra empilhada de um cartão é uma linha como «40% · 4/10 · ● 4 concluídas…», e o anel de progresso de uma fase é um glifo (● feita, ⌀ abandonada, ◐ em andamento, ◌ só rascunhos, ○ por começar) com «feitas/total».
+- **Sem dica ao passar o ponteiro:** o que o VS Code diz numa dica está no texto ou não aparece.
+- **Links em texto:** «→ substituta» e a raiz de uma desistência são texto na linha; os botões que levam a elas estão no detalhe.
+- **Atualização fixa:** a cada minuto, só com o pane aberto. O VS Code tem uma configuração para o intervalo e pausa com a view escondida.
+
+## Instale um só pacote
+
+Instale o `plan-relay` ou o `plan-relay-pt-br`, não os dois. Com os dois, o Claude Code mostraria dois panes, um por idioma.

@@ -1,0 +1,26 @@
+**English** | [Português](claude-code-pane.pt-BR.md)
+
+# The pane in Claude Code
+
+The "Plan Relay" pane shows the plans of the project inside Claude Code, in the terminal and in the Code tab of the Desktop app. It has the same tabs as the [VS Code panel](../hosts/vscode/README.md) (Now, Plans, Ideas), the same filters and the same rules, because both read the plans with the same code. What changes is what the Claude Code interface can draw and do. For where the pane appears and the minimum version, see the [README](../README.md).
+
+## How it refreshes
+
+After each turn and each tool call, every minute, and with the "Refresh" button. It reads only when a file of the plan changed. The tab and the filters you chose are kept for any project you open next.
+
+## What differs from the VS Code panel
+
+- **Deleting a plan:** VS Code sends it to the system trash; the pane moves it to `agent_plans/_trash/`. Either way you can recover it.
+- **No file opening:** there is no "Open" for a plan, an idea or the ideas folder, because Claude Code cannot open a file in an editor.
+- **Actions only in the detail and on the card:** run or resume, refine and create tasks are in the footer of the task or idea detail, not on each row, so the tree does not gain one more Tab stop per row.
+- **Confirmations inside the pane:** what VS Code asks in a dialog (give up, reopen, delete, run the plan with a run already open) is a block that takes the place of the pane, with the same texts. The Confirm button is dimmed, not disabled, while the reason is not valid; pressed, it says so and runs nothing.
+- **Notices as text:** the success of copying, giving up, reopening or deleting, and the refusals, appear as a line in the pane, not as a notification.
+- **Search without highlight:** the list narrows to the matches, but the matching text is not highlighted.
+- **Progress in text:** the stacked bar of a card is a line such as "40% · 4/10 · ● 4 done…", and the progress ring of a phase is a glyph (● done, ⌀ given up, ◐ in progress, ◌ drafts only, ○ not started) with "done/total".
+- **No hover hints:** what VS Code says in a tooltip is in the text or is not shown.
+- **Links as text:** "→ replacement" and the root of a give-up are text on the row; the buttons that go to them are in the detail.
+- **Fixed refresh:** every minute, only while the pane is open. VS Code has a setting for the interval and pauses while the view is hidden.
+
+## Install one package
+
+Install `plan-relay` or `plan-relay-pt-br`, not both. With both, Claude Code would show two panes, one per language.

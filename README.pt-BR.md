@@ -25,6 +25,15 @@ Hoje o plan-relay é um plugin do Claude Code (skills `map`, `plan`, `run`, `che
 4. Abra o projeto no VS Code, confie no workspace quando ele perguntar, abra o painel (ícone «Plan Relay» da barra lateral secundária) e clique em «Executar» numa task livre, ou em «Conduzir» para o piloto automático.
 5. Se algo faltar no ambiente, `/plan-relay-pt-br:check` diz o que é e como resolver.
 
+## O pane no Claude Code
+
+O próprio Claude Code também mostra os planos, num pane «Plan Relay» que o plugin traz, com as mesmas abas do painel do VS Code (Agora, Planos, Ideias).
+
+- **Onde aparece:** ele abre sozinho no terminal (quando a janela tem 144 colunas ou mais) e na aba Code do aplicativo Desktop, sempre que o projeto tem `agent_plans/` na raiz. No VS Code ele não abre, porque a extensão já mostra o painel ali. `/plan-relay-panel` o reabre em qualquer superfície, mesmo num projeto sem `agent_plans/`.
+- **Versão mínima:** Claude Code 2.1.325 ou mais novo. O `/plan-relay-pt-br:check` avisa quando a instalada é mais antiga, e só o pane fica de fora: as skills continuam funcionando.
+- **Ações:** os botões que pedem trabalho do agente (executar uma task, conduzir o plano, mapear ou refinar uma ideia) rodam a skill na sessão atual. Desistir de uma task, reabri-la e apagar um plano são feitos pelo próprio pane, depois de uma confirmação, com o `task.sh` do plano. Um plano apagado vai para `agent_plans/_trash/`, de onde dá para recuperá-lo (no VS Code ele vai para a lixeira do sistema).
+- **O que difere do painel do VS Code:** uma lista curta, em [docs/claude-code-pane.pt-BR.md](docs/claude-code-pane.pt-BR.md).
+
 ## Um arquivo de task
 
 Cada task é um arquivo Markdown numa pasta de fase do plano, `agent_plans/<plano>/phase-<n>-<slug>/`. As linhas acima do título são o cabeçalho que os scripts e o painel leem; as seções abaixo dele são para o agente e para você. Resumido:
@@ -74,7 +83,7 @@ Só o Claude Code está provado hoje, nos três níveis. O nível 1 vale para qu
 
 ## Acessibilidade
 
-A acessibilidade é um requisito do painel, conferido pelos testes dele como qualquer outra regra. O painel garante:
+A acessibilidade é um requisito do painel, conferido pelos testes dele como qualquer outra regra. O painel do VS Code garante:
 
 - **Teclado:** cada árvore (as tasks de um plano, as ideias) é uma parada só do Tab, e as ações de uma task ou de uma ideia estão também no detalhe que abre do item dela na árvore.
 - **Não só cor:** nenhum estado é dito só por uma cor ou uma dica. A aba Agora diz no nome quantas tasks esperam por você; uma dependência que ainda falta diz isso no nome.
@@ -84,9 +93,20 @@ A acessibilidade é um requisito do painel, conferido pelos testes dele como qua
 
 Como se testa: `core/panel/src/a11y.test.ts` confere os casos acima no DOM que o painel desenha, e `core/panel/src/axe.test.ts` roda as regras WCAG 2.x A e AA do axe-core sobre cada vista, com uma violação plantada que prova que ele falha. O contraste não se mede ali: o DOM de teste não tem layout, e as cores são as do tema.
 
+### O pane no Claude Code
+
+O pane se desenha com os controles do Claude Code, não com um DOM, então as garantias não são as mesmas:
+
+- **Vale:** toda ação é um botão no anel de foco da superfície, alcançado com Tab e Enter, e nenhum aparece só ao passar o ponteiro. Nenhum estado é dito só por uma cor: cada estado de task e de ideia tem texto ou glifo próprio. Toda cor é do tema, então o contraste é o do seu tema.
+- **Vale em parte:** a árvore tem uma parada de Tab por linha, porque a superfície não tem roving focus. O realce de cores forçadas do sistema fica a cargo da superfície. Nada se anima.
+- **Não vale:** as mudanças não são anunciadas, porque não há região viva; os avisos aparecem como texto no pane.
+
+Como se testa: `hosts/claude-mod/src/a11y.test.ts` roda quatro verificações sobre os elementos de cada vista (ações são botões com chave e texto, estados distintos sem cor, só chaves de tema, nenhum timer anima).
+
 ## Documentação
 
 - [hosts/vscode/README.pt-BR.md](hosts/vscode/README.pt-BR.md): a extensão do VS Code, os requisitos e as configurações.
+- [docs/claude-code-pane.pt-BR.md](docs/claude-code-pane.pt-BR.md): o pane dentro do Claude Code e no que ele difere do painel do VS Code.
 - [ARCHITECTURE.pt-BR.md](ARCHITECTURE.pt-BR.md): as camadas, como dependem umas das outras e os princípios de desenho.
 - [core/contract/contract.md](core/contract/contract.md) (em inglês): o contrato do plano (cabeçalho, status, log).
 - [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md): como propor uma mudança.
