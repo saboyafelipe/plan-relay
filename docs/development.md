@@ -210,6 +210,7 @@ sh core/template/tests/run.sh
 sh tools/tests/build.sh
 sh tools/tests/languages.sh             # every pt-BR text has its English pair in the en/ folders
 sh tools/tests/versions.sh              # every package has the same version in all manifests (tools/versions.sh)
+sh tools/tests/claude-cli-version.sh    # the Claude Code pinned in tools/claude-cli/ is not older than engines["claude-code"] of hosts/claude-mod
 sh tools/tests/release.sh               # the release logic (tools/release.sh) with a fake gh
 sh tools/build.sh --check               # dist/ is the build of core/ and agents/claude-code/
 sh tools/script-strings.sh --check      # the texts of core/i18n and agents/claude-code/i18n, and core/template/header.awk, embedded in the scripts are up to date
@@ -239,6 +240,7 @@ sh tools/tests/links.sh
 claude plugin validate --strict .
 claude plugin validate --strict dist/claude-code
 claude plugin validate --strict dist/claude-code-en
+sh tools/mod-test.sh                    # the mod kit tests (claude plugin test) on a copy of dist/claude-code-en
 ```
 
 Around the list: `tools/ci-tools.sh` installs shellcheck, actionlint, zizmor and lychee for those jobs, at the versions it pins; `.github/workflows/codeql.yml` runs CodeQL (`javascript-typescript` and `actions`) on `main` and on pull requests once the repository is public; and `release.yml` calls this whole workflow at the tag before it publishes anything.
