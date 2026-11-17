@@ -366,11 +366,16 @@ describe('the idea detail', () => {
   });
 });
 
+/** The timers of the last pane a group drew, for the clock check over its actions. */
+type Timers = ReturnType<typeof fakeDollar>['clock']['timers'];
+
 describe('the action buttons and the inline confirmation', () => {
+  let timers: Timers = [];
   const drawn = async (width: 'narrow' | 'wide', files: Record<string, string>, copied = true) => {
     const { on, hookOf } = fakeOn();
     registerPane(on, stringsFor('en'));
     const fake = fakeDollar({ fs: memoryFs(files), copied: copied ? { isCopied: true } : { isCopied: false, reason: 'no-clipboard' } });
+    timers = fake.clock.timers;
     const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
     const drawAt = async () =>
       nodeOf(
@@ -424,9 +429,16 @@ describe('the action buttons and the inline confirmation', () => {
   it('each reads apart without color', async () => {
     expect(colorOnlyProblems(await states('wide'))).toEqual([]);
   });
+
+  it('no timer animates through them: the clock only polls', async () => {
+    await states('wide');
+    expect(timers.some((t) => t.kind === 'every')).toBe(true);
+    expect(clockProblems(timers)).toEqual([]);
+  });
 });
 
 describe('the confirmations of Give up and Reopen', () => {
+  let timers: Timers = [];
   const files = () => ({
     ...smallPlan(),
     [`${PLAN}/phase-0-base/F0-02-soup.md`]: 'Status: draft\nType: code\nBlocked by: F0-01\n\n# F0-02 - Soup\n',
@@ -438,6 +450,7 @@ describe('the confirmations of Give up and Reopen', () => {
     const { on, hookOf } = fakeOn();
     registerPane(on, stringsFor('en'));
     const fake = fakeDollar({ fs: memoryFs(files()), processed: { exitCode: 1, stdout: '', stderr: 'Another session holds the lock.' } });
+    timers = fake.clock.timers;
     const draw = async () =>
       nodeOf(
         await hookOf('ui.render')(fake.$, { surface: 'terminal', component: 'Pane', requestId: PANE_ID, props: {} }, fakeNext({}).next),
@@ -481,9 +494,16 @@ describe('the confirmations of Give up and Reopen', () => {
   it('each reads apart without color', async () => {
     expect(colorOnlyProblems(await states())).toEqual([]);
   });
+
+  it('no timer animates through them: the clock only polls', async () => {
+    await states();
+    expect(timers.some((t) => t.kind === 'every')).toBe(true);
+    expect(clockProblems(timers)).toEqual([]);
+  });
 });
 
 describe('the confirmations of Delete plan and Delete and map again', () => {
+  let timers: Timers = [];
   const IDEA = `${ROOT}/agent_plans/_ideas/c-ready.md`;
   const files = () => ({
     ...someIdeas(),
@@ -496,6 +516,7 @@ describe('the confirmations of Delete plan and Delete and map again', () => {
     const { on, hookOf } = fakeOn();
     registerPane(on, stringsFor('en'));
     const fake = fakeDollar({ fs: memoryFs(files()), processed: { exitCode: 1, stdout: '', stderr: 'Unknown action: trash' } });
+    timers = fake.clock.timers;
     const draw = async () =>
       nodeOf(
         await hookOf('ui.render')(fake.$, { surface: 'terminal', component: 'Pane', requestId: PANE_ID, props: {} }, fakeNext({}).next),
@@ -535,6 +556,12 @@ describe('the confirmations of Delete plan and Delete and map again', () => {
 
   it('each reads apart without color', async () => {
     expect(colorOnlyProblems(await states())).toEqual([]);
+  });
+
+  it('no timer animates through them: the clock only polls', async () => {
+    await states();
+    expect(timers.some((t) => t.kind === 'every')).toBe(true);
+    expect(clockProblems(timers)).toEqual([]);
   });
 });
 
