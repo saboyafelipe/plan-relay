@@ -1,6 +1,5 @@
 // The panel state and its transitions: plain data in, new plain data out, no DOM. The page keeps the current state,
 // draws it and saves the part that outlives the view.
-import type { Strings } from '@plan-relay/i18n';
 import type { EnvironmentInput, HostMessage, PluginView, StatusMessage } from './messages';
 import type { TaskGroup } from './input';
 import { EMPTY_FILTERS, EMPTY_IDEAS_FILTERS, EMPTY_NOW_FILTERS, type IdeaState } from './filter';
@@ -16,9 +15,8 @@ import {
   openPhasesByDefault,
   pageKey,
   pathToTask,
-  type RenderInput,
-  type Tab,
-} from './render';
+} from './layout';
+import type { Tab } from './types';
 import { SAVED_VERSION, type FiltersByTab, type Saved, type TasksView } from './saved';
 
 /** A task of a plan, by the `id` of the plan and of the task. */
@@ -92,31 +90,6 @@ export function toSaved(s: PanelState): Saved {
     plugin: s.plugin,
     environment: s.environment,
     notices: [...s.notices],
-  };
-}
-
-/** What `render` draws for this state, or nothing before the first status. */
-export function renderInput(s: PanelState, strings: Strings, actionsInRow: boolean): RenderInput | undefined {
-  if (!s.last) return undefined;
-  return {
-    plans: s.last.plans,
-    updated: s.last.updated,
-    expanded: new Set(s.expanded),
-    loading: s.loading,
-    plugin: s.plugin,
-    strings,
-    environment: s.environment,
-    ideas: s.last.ideas,
-    notices: s.notices,
-    tab: s.tab,
-    menuOpen: s.menuOpen,
-    openPhases: s.openPhases,
-    pages: s.pages,
-    detail: s.detail,
-    filters: s.filters.plans,
-    view: s.view,
-    actionsInRow,
-    tabBar: { now: s.filters.now, ideas: s.filters.ideas, advanced: s.advanced },
   };
 }
 

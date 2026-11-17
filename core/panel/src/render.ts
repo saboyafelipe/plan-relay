@@ -15,6 +15,7 @@ import { taskDetail } from './render-detail';
 import { nowBody } from './render-now';
 import { ideaDetail, ideasBody, IDEAS_KEY } from './render-ideas';
 import { plansBody } from './render-plans';
+import type { PanelState } from './state';
 
 export { PER_PAGE, DONE_BLOCK, ABANDONED_BLOCK, pageKey } from './render-shared';
 export { escapeHtml } from './util';
@@ -59,6 +60,31 @@ export interface RenderInput {
   actionsInRow?: boolean | undefined;
   /** The Now and Ideas filters and the advanced switch. */
   tabBar?: TabBar | undefined;
+}
+
+/** What `render` draws for this state, or nothing before the first status. */
+export function renderInput(s: PanelState, strings: Strings, actionsInRow: boolean): RenderInput | undefined {
+  if (!s.last) return undefined;
+  return {
+    plans: s.last.plans,
+    updated: s.last.updated,
+    expanded: new Set(s.expanded),
+    loading: s.loading,
+    plugin: s.plugin,
+    strings,
+    environment: s.environment,
+    ideas: s.last.ideas,
+    notices: s.notices,
+    tab: s.tab,
+    menuOpen: s.menuOpen,
+    openPhases: s.openPhases,
+    pages: s.pages,
+    detail: s.detail,
+    filters: s.filters.plans,
+    view: s.view,
+    actionsInRow,
+    tabBar: { now: s.filters.now, ideas: s.filters.ideas, advanced: s.advanced },
+  };
 }
 
 /**

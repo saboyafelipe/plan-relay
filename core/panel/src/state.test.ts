@@ -8,7 +8,6 @@ import {
   goToTask,
   isFieldName,
   receive,
-  renderInput,
   selectTab,
   setField,
   setView,
@@ -24,7 +23,7 @@ import {
   togglePhase,
   type PanelState,
 } from './state';
-import { groupsKey, IDEAS_KEY, nowKey, pageKey, PER_PAGE } from './render';
+import { groupsKey, IDEAS_KEY, nowKey, pageKey, PER_PAGE, renderInput } from './render';
 import { stringsFor } from '@plan-relay/i18n';
 import { TASK_VIEW } from './testing/views';
 
