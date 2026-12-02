@@ -552,24 +552,36 @@ if command -v node >/dev/null 2>&1; then
   rm -f "$tmp/fifo.ready" "$tmp/bridge.out"
   node -e '
     const fs = require("node:fs");
-    const net = require("node:net");
     const [pipePath, readyPath, outPath] = process.argv.slice(1);
     const rd = fs.openSync(pipePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
-    const wr = fs.openSync(pipePath, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK);
-    const sock = new net.Socket({ fd: rd, readable: true, writable: false });
-    const timer = setTimeout(() => { sock.destroy(); try { fs.closeSync(wr); } catch {} process.exit(1); }, 6000);
-    let buf = "";
-    sock.on("data", (d) => {
-      buf += d.toString("utf8");
-      if (buf.includes("\n")) {
-        clearTimeout(timer);
-        fs.writeFileSync(outPath, buf.split("\n")[0]);
-        sock.destroy();
-        try { fs.closeSync(wr); } catch {}
-        process.exit(0);
-      }
-    });
     fs.writeFileSync(readyPath, "ready");
+    const chunk = Buffer.alloc(4096);
+    const deadlineAt = Date.now() + 5000;
+    let buf = "";
+    const poll = () => {
+      for (;;) {
+        try {
+          const n = fs.readSync(rd, chunk, 0, chunk.length, null);
+          if (n === 0) break;
+          buf += chunk.subarray(0, n).toString("utf8");
+          if (buf.includes("\n")) {
+            fs.writeFileSync(outPath, buf.split("\n")[0]);
+            try { fs.closeSync(rd); } catch {}
+            process.exit(0);
+          }
+        } catch (err) {
+          if (err && err.code === "EAGAIN") break;
+          try { fs.closeSync(rd); } catch {}
+          process.exit(1);
+        }
+      }
+      if (Date.now() >= deadlineAt) {
+        try { fs.closeSync(rd); } catch {}
+        process.exit(1);
+      }
+      setTimeout(poll, 20);
+    };
+    poll();
   ' "$live_pipe" "$tmp/fifo.ready" "$tmp/bridge.out" &
   bg_pid=$!
   n=0
@@ -589,24 +601,36 @@ if command -v node >/dev/null 2>&1; then
   rm -f "$tmp/fifo.ready" "$tmp/bridge.out"
   node -e '
     const fs = require("node:fs");
-    const net = require("node:net");
     const [pipePath, readyPath, outPath] = process.argv.slice(1);
     const rd = fs.openSync(pipePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
-    const wr = fs.openSync(pipePath, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK);
-    const sock = new net.Socket({ fd: rd, readable: true, writable: false });
-    const timer = setTimeout(() => { sock.destroy(); try { fs.closeSync(wr); } catch {} process.exit(1); }, 6000);
-    let buf = "";
-    sock.on("data", (d) => {
-      buf += d.toString("utf8");
-      if (buf.includes("\n")) {
-        clearTimeout(timer);
-        fs.writeFileSync(outPath, buf.split("\n")[0]);
-        sock.destroy();
-        try { fs.closeSync(wr); } catch {}
-        process.exit(0);
-      }
-    });
     fs.writeFileSync(readyPath, "ready");
+    const chunk = Buffer.alloc(4096);
+    const deadlineAt = Date.now() + 5000;
+    let buf = "";
+    const poll = () => {
+      for (;;) {
+        try {
+          const n = fs.readSync(rd, chunk, 0, chunk.length, null);
+          if (n === 0) break;
+          buf += chunk.subarray(0, n).toString("utf8");
+          if (buf.includes("\n")) {
+            fs.writeFileSync(outPath, buf.split("\n")[0]);
+            try { fs.closeSync(rd); } catch {}
+            process.exit(0);
+          }
+        } catch (err) {
+          if (err && err.code === "EAGAIN") break;
+          try { fs.closeSync(rd); } catch {}
+          process.exit(1);
+        }
+      }
+      if (Date.now() >= deadlineAt) {
+        try { fs.closeSync(rd); } catch {}
+        process.exit(1);
+      }
+      setTimeout(poll, 20);
+    };
+    poll();
   ' "$live_pipe" "$tmp/fifo.ready" "$tmp/bridge.out" &
   bg_pid=$!
   n=0
