@@ -6,16 +6,16 @@
 
 Work plans split into tasks, run by coding agents, one task per session. You write a plan (or map one from a document); the agent runs it task by task, resumes where it stopped and, on autopilot, drives the whole plan and stops when it needs you.
 
-Today plan-relay is a Claude Code plugin (skills `map`, `plan`, `run`, `check`, `idea`, `refine`, `handoff`) and a VS Code extension, with a panel that shows the plans in your workspace and opens the agent with the prompt for each action.
+Today plan-relay ships adapters and panels for **Claude Code** + **VS Code** (`hosts/vscode/`, `agents/claude-code/`) and **Antigravity** (`hosts/antigravity/`, `agents/antigravity/` — an MCP App control panel, skills, `worker` subagent, lifecycle hooks, and optional `run_workflow` autopilot).
 
 ![The plan-relay panel in VS Code, showing a sample plan](docs/panel.png)
 
 ## Requirements
 
-- **Claude Code**, where the plugin's skills run.
+- **Claude Code** or **Antigravity**, where the plugin's skills run.
 - **`jq`** on the PATH. The panel footer warns you when it is missing.
 - **On Windows,** Git Bash or WSL: the scripts are `sh`. Task files saved with CRLF line endings are read like LF ones, but CI runs only on macOS and Linux: Windows is not tested there.
-- **Node and npm,** only to build the VS Code extension from a clone (step 2 below).
+- **Node and npm,** to build/install the Antigravity plugin (`install-plugin.mjs`) or build the VS Code extension from a clone.
 
 ## First use
 
@@ -24,6 +24,8 @@ Today plan-relay is a Claude Code plugin (skills `map`, `plan`, `run`, `check`, 
 3. In a Claude Code session at the root of your project, map a document: `/plan-relay:map <document>.md`. The skill designs the tasks, waits for your approval and writes the plan to `agent_plans/<name>/`.
 4. Open the project in VS Code, trust the workspace when asked, open the panel ("Plan Relay" icon in the secondary side bar) and click "Run" on a free task, or "Run plan" for autopilot.
 5. If something is missing from your environment, `/plan-relay:check` tells you what it is and how to fix it.
+
+Using **Antigravity** instead of Claude Code + VS Code? Build and install the unified MCP App + plugin package as described in [hosts/antigravity/README.md](hosts/antigravity/README.md).
 
 ## A task file
 
@@ -63,14 +65,15 @@ The build writes `out/index.json`, which maps each ingredient to the recipes tha
 | Level | What the agent needs | What it delivers | Who is there |
 |---|---|---|---|
 | 1. Protocol | read Markdown and run a command | run and resume tasks by following the plan's `README.md` | any agent |
-| 2. Commands | installable slash commands, skills or prompts | ideas, mapping, briefing, run by command | Claude Code |
-| 3. Autopilot | parallel subagents, hooks, structured questions | drive the plan unsupervised | Claude Code |
+| 2. Commands | installable slash commands, skills or prompts | ideas, mapping, briefing, run by command | Claude Code, Antigravity |
+| 3. Autopilot | parallel subagents, hooks, structured questions | drive the plan unsupervised | Claude Code, Antigravity |
 
-Only Claude Code is proven today, on all three levels. Level 1 holds for any agent that reads Markdown and runs `sh`; levels 2 and 3 depend on what the agent offers, and no other agent has been validated.
+Claude Code and Antigravity are proven today across all three levels. Level 1 holds for any agent that reads Markdown and runs `sh`; levels 2 and 3 depend on what the agent offers, and no other agent has been validated.
 
 ## Limits
 
-- **5-hour quota:** autopilot can read your subscription usage with a real call to Claude Code. It is off until you turn it on, from the panel's ⋯ menu ("5-hour window gate…") or with `PLAN_RELAY_WINDOW=on`. See [docs/development.md](docs/development.md#5-hour-window) for the costs.
+- **5-hour quota:** autopilot in Claude Code can read your subscription usage with a real call to Claude Code. It is off until you turn it on, from the panel's ⋯ menu ("5-hour window gate…") or with `PLAN_RELAY_WINDOW=on`. See [docs/development.md](docs/development.md#5-hour-window) for the costs.
+- **Antigravity global session launch:** MCP child processes do not receive Antigravity language-server credentials until an agent turn runs a command and registers them over the in-memory FIFO bridge; until then, actions in `global` view copy prompts to the clipboard cleanly without blocking.
 
 ## Accessibility
 
@@ -87,6 +90,7 @@ How it is tested: `core/panel/src/a11y.test.ts` checks the cases above on the DO
 ## Documentation
 
 - [hosts/vscode/README.md](hosts/vscode/README.md): the VS Code extension, its requirements and settings.
+- [hosts/antigravity/README.md](hosts/antigravity/README.md): the Antigravity MCP App + plugin bundle, requirements and installation.
 - [ARCHITECTURE.md](ARCHITECTURE.md): the layers, how they depend on each other and the design principles.
 - [core/contract/contract.md](core/contract/contract.md): the plan contract (header, status, log).
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to propose a change.
