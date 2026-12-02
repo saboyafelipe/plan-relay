@@ -84,7 +84,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/ci.yml
     with:
-      ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      release: true
       pre-release: ${{ needs.check.outputs.pre_release == 'true' }}
 
   github:

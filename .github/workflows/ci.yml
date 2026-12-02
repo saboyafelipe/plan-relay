@@ -10,9 +10,9 @@
 # links of the Markdown files (lychee, offline) and keeps the .vsix as a workflow artifact.
 #
 # release.yml calls this same workflow (workflow_call) at the tag before it publishes anything, so a
-# release passes exactly these gates on exactly the tagged code. When called, `ref` is the tag to
-# check out, the npm and VS Code caches are off (the published .vsix is built from a clean
-# install, never from a cache an earlier run wrote) and `pre-release` packages the .vsix as one.
+# release passes exactly these gates on exactly the tagged code. When called with `release: true`,
+# the npm and VS Code caches are off (published artifacts are built from a clean install, never from
+# a cache an earlier run wrote) and `pre-release` packages the .vsix as one.
 #
 # The gates are listed in docs/development.md, "CI gates"; tools/tests/gates.sh fails when a run: here
 # is missing from that list or the list names a command this file does not run. npm ci runs with
@@ -27,13 +27,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
   workflow_call:
     inputs:
-      ref:
-        description: 'The ref to check out (release.yml passes the tag); empty for the event ref'
+      release:
+        description: 'Disable caches when called from release.yml so published artifacts build from a clean install'
         required: false
-        type: string
-        default: ''
+        type: boolean
+        default: false
       pre-release:
         description: 'Package the .vsix as a pre-release'
         required: false
@@ -51,13 +52,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: ${{ !inputs.ref && 'npm' || '' }}
+          cache: ${{ !inputs.release && 'npm' || '' }}
           cache-dependency-path: |
             package-lock.json
             hosts/antigravity/package-lock.json
@@ -99,13 +99,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: ${{ !inputs.ref && 'npm' || '' }}
+          cache: ${{ !inputs.release && 'npm' || '' }}
           cache-dependency-path: |
             package-lock.json
             hosts/antigravity/package-lock.json
@@ -131,13 +130,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: ${{ !inputs.ref && 'npm' || '' }}
+          cache: ${{ !inputs.release && 'npm' || '' }}
           cache-dependency-path: package-lock.json
 
       - run: npm ci --ignore-scripts
@@ -145,7 +143,7 @@ jobs:
         id: vscode
         run: echo "version=$(node -p "require('./hosts/vscode/package.json').engines.vscode")" >> "$GITHUB_OUTPUT"
       # The downloaded VS Code (~150 MB) is cached per version, except when release.yml calls this workflow.
-      - if: ${{ !inputs.ref }}
+      - if: ${{ !inputs.release }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: hosts/vscode/.vscode-test/vscode-*
@@ -165,7 +163,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: jq
         run: |
@@ -224,7 +221,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: ${{ !inputs.ref && 'npm' || '' }}
+          cache: ${{ !inputs.release && 'npm' || '' }}
           cache-dependency-path: package-lock.json
       - run: sh agents/antigravity/agent-scripts/tests/antigravity.sh
       - run: npm ci --ignore-scripts
@@ -237,7 +234,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       # A fixed version, not the one the runner image brings: a new warning in a new image does not break CI.
       - name: Linters at fixed versions
@@ -254,7 +250,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       # shellcheck too: actionlint runs it over every run: block it finds on the PATH.
       - name: Linters at fixed versions
@@ -272,7 +267,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Linters at fixed versions
         run: |
@@ -289,7 +283,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
