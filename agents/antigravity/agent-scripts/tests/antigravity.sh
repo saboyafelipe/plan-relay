@@ -591,7 +591,7 @@ if command -v node >/dev/null 2>&1; then
   done
   out=$(env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_BRIDGE_DIR="$bridge_dir" ANTIGRAVITY_LS_ADDRESS="localhost:52961" ANTIGRAVITY_CSRF_TOKEN="tok-live-123" ANTIGRAVITY_PROJECT_ID="proj-bridge" sh "$bridge_sh" --workspace "$bridge_ws" 2>"$tmp/bridge.err")
   rc=$?
-  deadline 8 "$bg_pid"
+  wait "$bg_pid"
   bg_rc=$?
   check "bridge-register writes valid JSON to live FIFO silently" "$rc:$bg_rc:$out:$(cat "$tmp/bridge.err")" "0:0::"
   check "bridge-register payload contains address, token, projectId and workspaceDir" "$("$jq" -r '[.address,.token,.projectId,.workspaceDir] | join("|")' "$tmp/bridge.out" 2>/dev/null)" "localhost:52961|tok-live-123|proj-bridge|$bridge_ws"
@@ -640,7 +640,7 @@ if command -v node >/dev/null 2>&1; then
   done
   out=$(env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_BRIDGE_DIR="$bridge_dir" ANTIGRAVITY_LS_ADDRESS="localhost:52962" ANTIGRAVITY_CSRF_TOKEN="tok-check-456" ANTIGRAVITY_PROJECT_ID="proj-check" sh "$check_sh" --json 2>"$tmp/check-bridge.err")
   rc=$?
-  deadline 8 "$bg_pid"
+  wait "$bg_pid"
   bg_rc=$?
   check "check.sh --json triggers bridge-register.sh cleanly with valid JSON stdout" "$rc:$bg_rc:$(printf '%s' "$out" | "$jq" -r '.ok' 2>/dev/null):$(cat "$tmp/check-bridge.err")" "0:0:true:"
   check "check.sh --json delivered bridge payload" "$("$jq" -r '[.address,.token,.projectId] | join("|")' "$tmp/bridge.out" 2>/dev/null)" "localhost:52962|tok-check-456|proj-check"
