@@ -5,6 +5,7 @@ hosts/vscode/out/
 hosts/antigravity/node_modules/
 hosts/antigravity/dist/
 hosts/antigravity/out/
+hosts/antigravity/*.tar.gz
 # Declarations that `tsc -b` emits for the core packages (project references)
 core/*/out/
 *.vsix

@@ -8,6 +8,10 @@
 #                       Release with the notes from the root CHANGELOG.md. The plugin is distributed
 #                       through the git marketplace, which reads the repository at the tag: there is
 #                       no store and no attachment.
+#   antigravity-vX.Y.Z  checks the version, runs the whole CI at the tag (ci.yml, which packages
+#                       both portable .tar.gz bundles: en and pt-BR) and creates the GitHub Release
+#                       with the two tarballs, build provenance attestations, and the notes from
+#                       the root CHANGELOG.md.
 #
 # Nothing publishes before the CI job is green: it is the same workflow as pushes and pull requests
 # (workflow_call), checked out at the tag, so a release passes every gate on the code it ships.
@@ -31,11 +35,11 @@ name: Release
 
 on:
   push:
-    tags: ['vscode-v*', 'claude-code-v*']
+    tags: ['vscode-v*', 'claude-code-v*', 'antigravity-v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to publish again (vscode-vX.Y.Z or claude-code-vX.Y.Z); what already shipped is skipped'
+        description: 'Tag to publish again (vscode-vX.Y.Z, claude-code-vX.Y.Z or antigravity-vX.Y.Z); what already shipped is skipped'
         required: true
         type: string
 
@@ -59,6 +63,8 @@ jobs:
       version: ${{ steps.info.outputs.version }}
       pre_release: ${{ steps.info.outputs.pre_release }}
       vsix: ${{ steps.info.outputs.vsix }}
+      tarball_en: ${{ steps.info.outputs.tarball_en }}
+      tarball_pt_br: ${{ steps.info.outputs.tarball_pt_br }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,17 +104,31 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: vsix
-      # Build provenance of the .vsix: `gh attestation verify` proves it came from this workflow, at
-      # this tag. Attestations need a public repository (or Enterprise Cloud), so a private one skips it.
+      - if: needs.check.outputs.package == 'antigravity'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: antigravity-plugin
+      # Build provenance of the release assets: `gh attestation verify` proves they came from this workflow,
+      # at this tag. Attestations need a public repository (or Enterprise Cloud), so a private one skips it.
       - if: needs.check.outputs.package == 'vscode' && !github.event.repository.private
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ needs.check.outputs.vsix }}
-      - name: Create the release (or reattach the .vsix)
+      - if: needs.check.outputs.package == 'antigravity' && !github.event.repository.private
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ needs.check.outputs.tarball_en }}
+      - if: needs.check.outputs.package == 'antigravity' && !github.event.repository.private
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ needs.check.outputs.tarball_pt_br }}
+      - name: Create the release (or reattach the assets)
         env:
           GH_TOKEN: ${{ github.token }}
           VSIX: ${{ needs.check.outputs.vsix }}
-        run: sh tools/release.sh github "$TAG" "$VSIX"
+          TARBALL_EN: ${{ needs.check.outputs.tarball_en }}
+          TARBALL_PT_BR: ${{ needs.check.outputs.tarball_pt_br }}
+        run: sh tools/release.sh github "$TAG" "$VSIX" "$TARBALL_EN" "$TARBALL_PT_BR"
 
   marketplace:
     name: Visual Studio Marketplace

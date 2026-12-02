@@ -16,6 +16,19 @@ For what plan-relay is and the shared plan contract, see the [main README](../..
 
 ## Install
 
+### From a GitHub Release
+
+Download `plan-relay-antigravity-en-<version>.tar.gz` (or `plan-relay-antigravity-pt-BR-<version>.tar.gz` for Brazilian Portuguese) from the latest `antigravity-v*` GitHub Release and extract it into Antigravity's plugins folder:
+
+```sh
+mkdir -p ~/.gemini/config/plugins
+tar -xzf plan-relay-antigravity-en-<version>.tar.gz -C ~/.gemini/config/plugins
+```
+
+Antigravity discovers `~/.gemini/config/plugins/plan-relay/` automatically (requires `node` and `jq` on the `PATH`, with no build step).
+
+### From a clone
+
 From the repository root, install dependencies and run the installer for your preferred skill language:
 
 ```sh
@@ -26,7 +39,7 @@ npm run install-plugin:en --prefix hosts/antigravity
 
 To install with skills and scripts in Brazilian Portuguese instead, run `npm run install-plugin:pt-br --prefix hosts/antigravity` (or `npm run install-plugin --prefix hosts/antigravity`, which defaults to `pt-BR`).
 
-By default, the installer writes the unified plugin to `~/.gemini/config/plugins/plan-relay/`. Pass `--dest <dir>` (or set `PLAN_RELAY_PLUGIN_DIR`) to target a custom location.
+By default, the installer writes the unified plugin to `~/.gemini/config/plugins/plan-relay/`. Pass `--dest <dir>` (or set `PLAN_RELAY_PLUGIN_DIR`) to target a custom location, or `--portable` to write `"node"` instead of the current Node binary path in `mcp_config.json`.
 
 ## What gets installed
 

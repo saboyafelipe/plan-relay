@@ -115,6 +115,14 @@ jobs:
       - run: npm ci --ignore-scripts --prefix hosts/antigravity
       - run: npm test --prefix hosts/antigravity
       - run: npm run build --prefix hosts/antigravity
+      - run: npm run package --prefix hosts/antigravity
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: antigravity-plugin
+          path: hosts/antigravity/plan-relay-antigravity-*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
 
   integration:
     name: Extension (integration in a real VS Code)

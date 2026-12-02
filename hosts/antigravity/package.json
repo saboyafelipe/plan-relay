@@ -7,6 +7,7 @@
   "scripts": {
     "build": "node esbuild.mjs",
     "test": "../../node_modules/.bin/vitest run --config vitest.config.mts",
+    "package": "node esbuild.mjs && node package-plugin.mjs",
     "install-plugin": "node esbuild.mjs && node install-plugin.mjs",
     "install-plugin:en": "node esbuild.mjs && node install-plugin.mjs --lang en",
     "install-plugin:pt-br": "node esbuild.mjs && node install-plugin.mjs --lang pt-BR"

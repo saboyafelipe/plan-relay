@@ -213,6 +213,7 @@ npm run package                         # the .vsix, kept as a workflow artifact
 # Antigravity (tests, bundle), after npm ci --ignore-scripts and npm ci --ignore-scripts --prefix hosts/antigravity
 npm test --prefix hosts/antigravity     # Antigravity vitest suite (server, bridge, webview)
 npm run build --prefix hosts/antigravity # esbuild bundle -> dist/{server.mjs,panel.html}
+npm run package --prefix hosts/antigravity # portable en and pt-BR plugin tarballs, kept as a workflow artifact
 
 # Extension (integration in a real VS Code)
 xvfb-run -a npm run test:integration
@@ -358,20 +359,21 @@ The Antigravity MCP App host (`hosts/antigravity/`) and adapter (`agents/antigra
 
 ## Publish a version
 
-The repository has two packages, each with its own version and its own tag:
+The repository has three packages, each with its own version and its own tag:
 
 | Package | Tag | Manifests with the version |
 |---|---|---|
 | `vscode` (the extension) | `vscode-vX.Y.Z` | `hosts/vscode/package.json` and the root `package-lock.json` (in `packages["hosts/vscode"]`) |
-| `claude-code` (the plugin) | `claude-code-vX.Y.Z` | `agents/claude-code/.claude-plugin/plugin.json`, the copies in `dist/claude-code/` and `dist/claude-code-en/`, and `plugins[].version` of both `.claude-plugin/marketplace.json` entries (`plan-relay` and `plan-relay-pt-br`) |
+| `claude-code` (the Claude Code plugin) | `claude-code-vX.Y.Z` | `agents/claude-code/.claude-plugin/plugin.json`, the copies in `dist/claude-code/` and `dist/claude-code-en/`, and `plugins[].version` of both `.claude-plugin/marketplace.json` entries (`plan-relay` and `plan-relay-pt-br`) |
+| `antigravity` (the Antigravity plugin) | `antigravity-vX.Y.Z` | `hosts/antigravity/package.json` and `hosts/antigravity/package-lock.json` (root `.version` and `packages[""].version`) |
 
 The plugin version is not the `scripts_version` of the plan scripts: that one goes up only when `status.sh`, `task.sh` or `map.sh` change.
 
-1. Raise the version in all the package's manifests. For the extension, at the root: `npm version X.Y.Z --no-git-tag-version --workspace=hosts/vscode` (changes the extension's `package.json` and the root lock together). For the plugin: edit `agents/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, and run `sh tools/build.sh` for the `dist/` copies.
-2. Replace the title of the CHANGELOG's `## [Unreleased]` section with the version, with the date, and open an empty `[Unreleased]` above it. The extension uses `## [X.Y.Z] - YYYY-MM-DD` in `hosts/vscode/CHANGELOG.md` (which is what the store shows); the plugin uses `## [claude-code-vX.Y.Z] - YYYY-MM-DD` in the root `CHANGELOG.md`, and the extension's part of that file goes to a `## [vscode-vX.Y.Z]` section. The GitHub Release notes are the body of that section, and the release refuses when it is missing or empty.
-3. Check: `sh tools/versions.sh` exits 0 and lists the version of each package; when something diverges, it says which manifest and with what value. `sh tools/release.sh notes vscode-vX.Y.Z` (or `claude-code-vX.Y.Z`) prints the notes the release will use.
+1. Raise the version in all the package's manifests. For the extension, at the root: `npm version X.Y.Z --no-git-tag-version --workspace=hosts/vscode` (changes the extension's `package.json` and the root lock together). For Claude Code: edit `agents/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, and run `sh tools/build.sh` for the `dist/` copies. For Antigravity: `npm version X.Y.Z --no-git-tag-version --prefix hosts/antigravity`.
+2. Replace the title of the CHANGELOG's `## [Unreleased]` section with the version, with the date, and open an empty `[Unreleased]` above it. The extension uses `## [X.Y.Z] - YYYY-MM-DD` in `hosts/vscode/CHANGELOG.md` (which is what the store shows); the Claude Code and Antigravity plugins use `## [claude-code-vX.Y.Z] - YYYY-MM-DD` and `## [antigravity-vX.Y.Z] - YYYY-MM-DD` in the root `CHANGELOG.md`, and the extension's part of that file goes to a `## [vscode-vX.Y.Z]` section. The GitHub Release notes are the body of that section, and the release refuses when it is missing or empty.
+3. Check: `sh tools/versions.sh` exits 0 and lists the version of each package; when something diverges, it says which manifest and with what value. `sh tools/release.sh notes vscode-vX.Y.Z` (or `claude-code-vX.Y.Z`, `antigravity-vX.Y.Z`) prints the notes the release will use.
 4. Commit with the manifests and the CHANGELOG.
-5. Tag the package, checked beforehand: `sh tools/versions.sh --tag vscode-vX.Y.Z` (or `claude-code-vX.Y.Z`) exits 0, and then `git tag vscode-vX.Y.Z` and the tag push.
+5. Tag the package, checked beforehand: `sh tools/versions.sh --tag vscode-vX.Y.Z` (or `claude-code-vX.Y.Z`, `antigravity-vX.Y.Z`) exits 0, and then `git tag <tag>` and the tag push.
 
 `sh tools/versions.sh --version <package>` prints the package version, for scripts and workflows.
 
@@ -381,6 +383,7 @@ Pushing the tag runs `.github/workflows/release.yml`; no other workflow fires on
 
 - **`vscode-vX.Y.Z`:** the `check` job runs `sh tools/release.sh info` (well-formed tag, version equal to the manifests', pre-release or not) and `notes`; the `ci` job calls `ci.yml` at the tag, the same workflow and gates as a pull request, with no npm or VS Code cache, and its extension job packages the `.vsix` (as a pre-release when the minor is odd); then, in parallel, `github` creates the GitHub Release with the `.vsix` and the notes, `marketplace` publishes to the Visual Studio Marketplace and `openvsx` publishes to Open VSX. The two store jobs install `vsce` and `ovsx` from `tools/publish/` with `npm ci --ignore-scripts`, nothing else.
 - **`claude-code-vX.Y.Z`:** `check`, the same `ci` job and `github`, which creates the release with the notes only. The plugin installs through the git marketplace, which reads the repository at the tag; there is no store and no attachment.
+- **`antigravity-vX.Y.Z`:** `check`, the same `ci` job (whose `antigravity` job packages both portable `en` and `pt-BR` `.tar.gz` bundles as the `antigravity-plugin` artifact) and `github`, which attests both tarballs (`actions/attest` when the repository is public) and creates the GitHub Release with the two tarballs and the notes from the root `CHANGELOG.md`.
 
 Nothing publishes unless every CI job is green at the tag.
 

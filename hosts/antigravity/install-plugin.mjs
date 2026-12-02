@@ -18,6 +18,7 @@ function parseCliArgs(argv) {
   let lang = 'pt-BR';
   let dest = process.env.PLAN_RELAY_PLUGIN_DIR || join(homedir(), '.gemini', 'config', 'plugins', 'plan-relay');
   let distDir = join(here, 'dist');
+  let portable = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -43,15 +44,17 @@ function parseCliArgs(argv) {
         throw new Error('Missing value for --dist-dir.');
       }
       distDir = resolve(raw);
+    } else if (arg === '--portable') {
+      portable = true;
     } else if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node install-plugin.mjs [--lang en|pt-BR] [--dest <dir>] [--dist-dir <dir>]');
+      console.log('Usage: node install-plugin.mjs [--lang en|pt-BR] [--dest <dir>] [--dist-dir <dir>] [--portable]');
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
 
-  return { lang, dest, distDir };
+  return { lang, dest, distDir, portable };
 }
 
 async function fileExists(targetPath) {
@@ -177,7 +180,12 @@ async function verifyBundleExists(distDir) {
   }
 }
 
-const { lang: packageLanguage, dest: pluginDir, distDir } = parseCliArgs(process.argv.slice(2));
+const { lang: packageLanguage, dest: pluginDir, distDir, portable } = parseCliArgs(process.argv.slice(2));
+const pkg = JSON.parse(await readFile(join(here, 'package.json'), 'utf8'));
+const version = pkg.version;
+if (!version || typeof version !== 'string') {
+  throw new Error('hosts/antigravity/package.json has no version.');
+}
 const agentConf = await loadAgentConf(join(adapterDir, 'agent.conf'));
 await validatePairs();
 await verifyBundleExists(distDir);
@@ -236,9 +244,15 @@ if (packageLanguage === 'en') {
 const pluginJson = {
   name: PLUGIN_NAME,
   displayName: 'Plan Relay',
-  version: '0.1.0',
+  version,
   description:
     'Task-based agent plans (agent_plans/) for Antigravity: visual control panel (MCP App), skills (idea, refine, map, plan, run, check, handoff), and parallel autopilot.',
+  author: 'saboyafelipe',
+  homepage: 'https://github.com/saboyafelipe/plan-relay#readme',
+  repository: {
+    type: 'git',
+    url: 'https://github.com/saboyafelipe/plan-relay.git',
+  },
   logo: 'assets/logo.svg',
   suggestedPrompts: [
     'Open the Plan Relay panel for this workspace',
@@ -250,7 +264,7 @@ const pluginJson = {
 const mcpConfig = {
   mcpServers: {
     'plan-relay': {
-      command: process.execPath,
+      command: portable ? 'node' : process.execPath,
       args: ['${PLUGIN_ROOT}/dist/server.mjs', '--data_dir=${PLUGIN_DATA}', '--html=${PLUGIN_ROOT}/dist/panel.html'],
     },
   },
