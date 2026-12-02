@@ -48,6 +48,10 @@ if printf '%s\n' "$list" | grep -Eq '^npm (run|test)' && [ ! -d "$root/node_modu
   echo "gates.sh: no node_modules in $root; run npm ci --ignore-scripts first" >&2
   exit 2
 fi
+if printf '%s\n' "$list" | grep -q -- '--prefix hosts/antigravity' && [ ! -d "$root/hosts/antigravity/node_modules" ]; then
+  echo "gates.sh: no node_modules in $root/hosts/antigravity; run npm ci --ignore-scripts --prefix hosts/antigravity first" >&2
+  exit 2
+fi
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/gates.XXXXXX") || exit 2
 trap 'rm -rf "$tmp"' EXIT

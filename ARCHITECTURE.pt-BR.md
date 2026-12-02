@@ -14,13 +14,13 @@ core/                     nada de agente nem de editor
   i18n/     @plan-relay/i18n     textos curtos por língua, para o painel e os scripts
   reader/   @plan-relay/reader   lê os planos e calcula o estado do status.sh --json, sem rodá-lo
   panel/    @plan-relay/panel    modelo de vista, render, CSS e mensagens do painel; sem API de host nem de Node
-agents/<agente>/          adaptador: skills, hooks, scripts do agente, agent.conf (valores dos marcadores {{AGENT_…}})
-hosts/<host>/             hospedeiro do painel: hoje vscode/, a extensão do VS Code
-dist/<agente>[-en]/       o plugin instalável, gerado por tools/build.sh a partir de core/ + agents/<agente>/
+agents/<agente>/          adaptador: skills, hooks, scripts do agente, agent.conf (valores dos marcadores {{AGENT_…}}) — claude-code/ e antigravity/
+hosts/<host>/             hospedeiro do painel: vscode/ (extensão do VS Code) e antigravity/ (MCP App e instalador do Antigravity)
+dist/<agente>[-en]/       plugin instalável do Claude Code, gerado por tools/build.sh a partir de core/ + agents/claude-code/ (hosts/antigravity/install-plugin.mjs monta o pacote do Antigravity sob demanda)
 tools/                    build, textos embutidos, versões, release e as suítes de tools/tests/
 ```
 
-O `core/` é a fonte única. Um **adaptador** guarda o que só um agente de código usa; um **hospedeiro** (host), o que só um editor ou aplicativo usa. Hoje há um de cada: o Claude Code (`agents/claude-code/`) e o VS Code (`hosts/vscode/`).
+O `core/` é a fonte única. Um **adaptador** guarda o que só um agente de código usa; um **hospedeiro** (host), o que só um editor ou aplicativo usa. Hoje existem dois pares: Claude Code (`agents/claude-code/`) + VS Code (`hosts/vscode/`), e Antigravity (`agents/antigravity/`) + o MCP App do Antigravity (`hosts/antigravity/`).
 
 ## Direção das dependências
 
@@ -34,10 +34,10 @@ flowchart LR
     scripts["scripts/"]
     contract["contract/"]
   end
-  host["hosts/vscode"]
-  adapter["agents/claude-code"]
-  build["tools/build.sh"]
-  dist["dist/claude-code e dist/claude-code-en"]
+  host["hosts/vscode e hosts/antigravity"]
+  adapter["agents/claude-code e agents/antigravity"]
+  build["tools/build.sh e install-plugin.mjs"]
+  dist["dist/claude-code[-en] e plugin Antigravity"]
   host --> panel
   host --> reader
   host --> i18n
@@ -52,13 +52,13 @@ flowchart LR
   build --> dist
 ```
 
-- As setas cheias são imports de TypeScript: `hosts/vscode` → `@plan-relay/panel` → `@plan-relay/reader` → `@plan-relay/i18n`, e o host também importa o reader e o i18n diretamente. Nada no `core/` importa de `hosts/` nem de `agents/`.
+- As setas cheias são imports de TypeScript: `hosts/*` → `@plan-relay/panel` → `@plan-relay/reader` → `@plan-relay/i18n`, e cada host também importa o reader e o i18n diretamente (`hosts/antigravity` fica fora dos `workspaces` da raiz com seu próprio lockfile para manter isolada a auditoria do `.vsix` do VS Code, participando de `tsc -b`, ESLint e Prettier da raiz). Nada no `core/` importa de `hosts/` nem de `agents/`.
 - Como se garante:
-  - **npm workspaces com `exports`:** cada pacote diz o que é público; o resto não se importa pelo nome.
-  - **Project references do TypeScript (`composite`):** um import de fora do pacote, ou de um pacote que ele não declara, não compila. `core/panel` e `core/i18n` compilam sem os tipos do Node.
-  - **`no-restricted-imports` por camada** no [eslint.config.mjs](eslint.config.mjs): `vscode` é proibido no `core/`; `node:*` e `@plan-relay/reader/node` são proibidos em `core/panel` e `core/i18n`, que rodam no navegador; no `core/reader`, `node:*` só é aceito em `src/node.ts` e na fixture de teste.
-  - **[architecture.test.ts](hosts/vscode/src/architecture.test.ts)** para o que a regra de lint não vê: `import('vscode')` e `require('vscode')`.
-- Ninguém importa `agents/` em TypeScript: ele chega a quem usa pelo build, que o junta com `core/template/` e `core/scripts/` no `dist/`. O host fala com o agente por um **provedor** ([hosts/vscode/src/agents/provider.ts](hosts/vscode/src/agents/provider.ts)).
+  - **npm workspaces com `exports`:** cada pacote do núcleo diz o que é público; o resto não se importa pelo nome.
+  - **Project references do TypeScript (`composite`):** um import de fora do pacote, ou de um pacote que ele não declara, não compila. `core/panel`, `core/i18n` e `hosts/antigravity/src/webview/` compilam sem os tipos do Node.
+  - **`no-restricted-imports` por camada** no [eslint.config.mjs](eslint.config.mjs): `vscode` é proibido no `core/` e em `hosts/antigravity/src/`; `node:*` e `@plan-relay/reader/node` são proibidos em `core/panel`, `core/i18n` e `hosts/antigravity/src/webview/`, que rodam no navegador; no `core/reader`, `node:*` só é aceito em `src/node.ts` e na fixture de teste.
+  - **[architecture.test.ts](hosts/vscode/src/architecture.test.ts)** para o que a regra de lint não vê: `import('vscode')` e `require('vscode')`, além de violações dinâmicas ou relativas no `core/` e em `hosts/antigravity/src/webview/`.
+- Ninguém importa `agents/` em TypeScript: ele chega a quem usa pelo `tools/build.sh` (Claude Code) ou pelo `hosts/antigravity/install-plugin.mjs` (Antigravity). O VS Code fala com o Claude Code por um **provedor** ([hosts/vscode/src/agents/provider.ts](hosts/vscode/src/agents/provider.ts)), enquanto o Antigravity roda como servidor MCP App + vista web ([hosts/antigravity/README.pt-BR.md](hosts/antigravity/README.pt-BR.md)).
 - Os scripts shell do `core/template/` não dependem de nada além de `sh`, `awk`, `sed` e `jq`: são copiados para dentro de cada plano.
 
 ## Fluxo de ponta a ponta
@@ -75,7 +75,7 @@ flowchart LR
 1. **Documento → `map`.** Num projeto, `/plan-relay-pt-br:map <documento>.md` (ou «Criar tasks deste plano» no VS Code) desenha fases e tasks e, aprovado, copia `core/template/` para `agent_plans/<nome>/` com `plan.json`, `PLAN.md`, `MAP.md` e os arquivos das tasks.
 2. **Plano.** O estado vive só nos cabeçalhos das tasks (`Status:`, `Blocked by:`…), como o [contrato](core/contract/contract.md) define. O `status.sh` calcula o estado, o `task.sh` é a única forma de mudar `Status:` e o `map.sh` reescreve o `MAP.md`.
 3. **`plan` / `run`.** `/plan-relay-pt-br:plan <plano> [ID]` faz o briefing, reclama, executa e fecha uma task numa sessão. `/plan-relay-pt-br:run` conduz o plano inteiro com trabalhadores em paralelo, para quando precisa do dono e passa o bastão quando o contexto acaba.
-4. **Painel.** A extensão acha `agent_plans/*/plan.json` com o `@plan-relay/reader`, que calcula o mesmo estado do `status.sh --json` sem rodar nenhum script do workspace, desenha com o `@plan-relay/panel` e, em cada ação, abre o agente com o prompt (`/plan-relay-pt-br:plan …`, `/plan-relay-pt-br:run …`, `/plan-relay-pt-br:map …`) na caixa de texto, sem enviá-lo.
+4. **Painel.** A extensão do VS Code ou o servidor MCP do Antigravity acha `agent_plans/*/plan.json` com o `@plan-relay/reader`, que calcula o mesmo estado do `status.sh --json` sem rodar nenhum script do workspace, desenha com o `@plan-relay/panel` e, em cada ação, abre o agente com o prompt (`/plan-relay-pt-br:plan …`, `/plan-relay:plan …`, etc.) na caixa de texto sem enviá-lo (VS Code), envia ao chat ou inicia uma sessão em background via `ConversationService` (Antigravity), ou copia para a área de transferência como fallback.
 
 ## Glossário
 
@@ -114,6 +114,6 @@ As palavras que o README, as skills e o painel usam, com o nome inglês entre pa
 - **`dist/` gerado e versionado.** O plugin instalável é gerado pelo `tools/build.sh` e entra no mesmo commit da fonte; o CI recusa um `dist/` desatualizado (`--check`). Por quê: um plugin do Claude Code só lê arquivos da própria pasta, e um marketplace git lê o repositório como está, sem passo de build.
 - **Harness de teste em shell, sem dependência.** As suítes shell são `sh` puro, com um harness feito em casa ([tools/tests/lib.sh](tools/tests/lib.sh)). Por quê: testar scripts POSIX não deve exigir bats, Node nem Python; as suítes rodam igual no macOS, no Ubuntu do CI e num container, onde quer que rodem os scripts que elas testam.
 - **Sem `set -eu` nos scripts do plano e do plugin.** Os scripts que rodam na máquina de quem usa (`core/`, `agents/`) tratam cada erro onde ele acontece, com mensagem e código de saída próprios. Por quê: o `set -e` se comporta de forma diferente entre shells e é ignorado em silêncio dentro de funções chamadas de um `if`, `&&` ou `||`, então esconde a causa da falha em vez de mostrá-la; o `set -u` quebra com variáveis de ambiente opcionais. A escolha é deliberada, não um esquecimento. O `tools/ci-tools.sh`, um script curto de download do CI sem variáveis opcionais, é a única exceção.
-- **Um núcleo sem agente nem editor.** O que é do Claude Code fica em `agents/claude-code/`; o que é do VS Code, em `hosts/vscode/`. Por quê: o formato do plano é aberto, e outro agente ou outro editor entram com um adaptador, um provedor ou um hospedeiro, sem tocar no `core/`. O `core/` escreve marcadores `{{AGENT_…}}` onde vai a sintaxe de invocação, e o build os preenche. O caso que deu forma a isso é o **ZCode**, um agente de código de terceiros com aplicativo de desktop: ele mostraria o mesmo painel (um hospedeiro sem barra de título, então o painel mantém a própria linha de ações) e precisa do seu próprio provedor (pode não saber instalar o plugin nem abrir com um prompt, e então o painel copia o prompt). Ele também deixa variáveis do plugin como `${CLAUDE_PLUGIN_ROOT}` sem substituir no corpo de uma skill, e é por isso que o caminho do plugin chega às skills por um hook. Nenhum hospedeiro nem provedor do ZCode sai hoje, e o README só promete o Claude Code; o código cita o ZCode onde uma decisão foi tomada pensando nele.
+- **Um núcleo sem agente nem editor.** O que é do Claude Code fica em `agents/claude-code/`; o que é do Antigravity fica em `agents/antigravity/` e `hosts/antigravity/`; o que é do VS Code fica em `hosts/vscode/`. Por quê: o formato do plano é aberto, e outro agente ou outro editor entram com um adaptador, um provedor ou um hospedeiro, sem tocar no `core/`. O `core/` escreve marcadores `{{AGENT_…}}` onde vai a sintaxe de invocação, e cada adaptador os preenche. O desenho de terceiro hospedeiro que moldou `actionsInRow` e a injeção da raiz do plugin em `SessionStart` (sem deixar `${CLAUDE_PLUGIN_ROOT}` no corpo das skills) também atende diretamente ao Antigravity e a aplicativos desktop semelhantes ao ZCode.
 - **O painel não roda scripts do workspace.** O reader calcula o estado em TypeScript. Por quê: abrir uma pasta não deve executar código dela.
-- **Comandos literais nas skills.** Uma chamada de shell por comando, sem `$VAR`, `$(…)`, pipes nem `&&` ([agents/claude-code/COMMANDS.md](agents/claude-code/COMMANDS.md)). Por quê: o sistema de permissões do agente confere cada chamada contra regras; um comando composto não casa e, no piloto automático, ninguém está ali para aprovar.
+- **Comandos literais nas skills.** Uma chamada de shell por comando, sem `$VAR`, `$(…)`, pipes nem `&&` ([agents/claude-code/COMMANDS.md](agents/claude-code/COMMANDS.md), [agents/antigravity/COMMANDS.md](agents/antigravity/COMMANDS.md)). Por quê: o sistema de permissões do agente confere cada chamada contra regras; um comando composto não casa e, no piloto automático, ninguém está ali para aprovar.

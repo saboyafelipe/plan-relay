@@ -50,6 +50,8 @@ case "$package" in
     changelog=hosts/vscode/CHANGELOG.md section=$version title="Plan Relay for VS Code $version" ;;
   claude-code)
     changelog=CHANGELOG.md section=$tag title="Plan Relay for Claude Code $version" ;;
+  antigravity)
+    changelog=CHANGELOG.md section=$tag title="Plan Relay for Antigravity $version" ;;
   *) fail "the package $package has no release defined" ;;
 esac
 
@@ -73,6 +75,10 @@ case "$mode" in
   info)
     printf 'package=%s\nversion=%s\npre_release=%s\n' "$package" "$version" "$pre_release"
     [ "$package" = vscode ] && printf 'vsix=%s\n' "plan-relay-$version.vsix"
+    if [ "$package" = antigravity ]; then
+      printf 'tarball_en=%s\n' "plan-relay-antigravity-en-$version.tar.gz"
+      printf 'tarball_pt_br=%s\n' "plan-relay-antigravity-pt-BR-$version.tar.gz"
+    fi
     exit 0 ;;
   notes)
     notes ;;

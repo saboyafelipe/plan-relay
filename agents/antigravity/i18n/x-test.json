@@ -1,0 +1,7 @@
+{
+  "agentcheck.manifestMissing": "x-test:agentcheck.manifestMissing {0}",
+  "agentcheck.mcpAppMissing": "x-test:agentcheck.mcpAppMissing",
+  "agentcheck.mcpAppReady": "x-test:agentcheck.mcpAppReady",
+  "agentcheck.runtimeActive": "x-test:agentcheck.runtimeActive {0}",
+  "agentcheck.runtimeLocal": "x-test:agentcheck.runtimeLocal"
+}

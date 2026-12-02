@@ -7,6 +7,7 @@
 # agent, the same name: and disable-model-invocation: in the frontmatter.
 #   template: core/template/{README.md,PHASE.md,_template.md,idea.md}  ↔ core/template/en/
 #   adapter:  agents/claude-code/{COMMANDS.md,agents/*.md,skills/**/*.md} ↔ agents/claude-code/en/
+#   adapter:  agents/antigravity/{COMMANDS.md,agents/*.md,skills/**/*.md} ↔ agents/antigravity/en/
 # Usage: sh tools/tests/languages.sh [root]
 #   no root    checks the repository and proves the red on a copy (a pair removed, one too many)
 #   with root  only checks that tree (exits 1 with the list of what is missing)
@@ -42,10 +43,13 @@ pair() {
 
 m="$root/core/template"
 a="$root/agents/claude-code"
+ag="$root/agents/antigravity"
 printf '%s\n' "template and adapter pairs"
 for f in README.md PHASE.md _template.md idea.md; do pair "template/$f" "$m/$f" "$m/en/$f"; done
 pt_list() { (cd "$a" && { [ -f COMMANDS.md ] && echo COMMANDS.md; find agents skills -name '*.md' 2>/dev/null; } | LC_ALL=C sort); }
 for f in $(pt_list); do pair "$f" "$a/$f" "$a/en/$f"; done
+ag_list() { (cd "$ag" && { [ -f COMMANDS.md ] && echo COMMANDS.md; find agents skills -name '*.md' 2>/dev/null; } | LC_ALL=C sort); }
+for f in $(ag_list); do pair "antigravity/$f" "$ag/$f" "$ag/en/$f"; done
 # the reverse direction: a file in en/ without a pt-BR pair
 if [ -d "$m/en" ]; then
   for f in $(cd "$m/en" && find . -type f ! -name .DS_Store | sed 's|^\./||'); do
@@ -57,11 +61,16 @@ if [ -d "$a/en" ]; then
     [ -f "$a/$f" ] || ko "en/$f: no pt-BR pair"
   done
 fi
+if [ -d "$ag/en" ]; then
+  for f in $(cd "$ag/en" && find . -type f ! -name .DS_Store | sed 's|^\./||'); do
+    [ -f "$ag/$f" ] || ko "antigravity/en/$f: no pt-BR pair"
+  done
+fi
 
 # Public documents: X.md in English and X.pt-BR.md in pt-BR, side by side. The first line of each
 # is the language selector and is not counted. Checked: ## headings, code fences, images (with
 # ".pt-BR" before .png ignored) and relative links (with .pt-BR.md read as .md, without internal #… anchors).
-docs="README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md ARCHITECTURE.md docs/autopilot.md hosts/vscode/README.md"
+docs="README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md ARCHITECTURE.md docs/autopilot.md hosts/vscode/README.md hosts/antigravity/README.md"
 h2() { sed 1d "$1" | grep -c '^## '; }
 fences() { sed 1d "$1" | grep -c '^```'; }
 images() { sed 1d "$1" | grep -o '!\[[^]]*\]([^)]*)' | sed 's/^[^(]*(//; s/)$//; s/\.pt-BR\.png$/.png/' | tr '\n' ' '; }
@@ -85,8 +94,8 @@ for f in $docs; do doc_pair "$f"; done
 if [ -z "${1-}" ]; then
   printf '%s\n' "red on a copy"
   mkdir -p "$tmp/core" "$tmp/agents" || exit 2
-  cp -R "$m" "$tmp/core/template" && cp -R "$a" "$tmp/agents/claude-code" || exit 2
-  mkdir -p "$tmp/hosts/vscode" "$tmp/docs" || exit 2
+  cp -R "$m" "$tmp/core/template" && cp -R "$a" "$tmp/agents/claude-code" && cp -R "$ag" "$tmp/agents/antigravity" || exit 2
+  mkdir -p "$tmp/hosts/vscode" "$tmp/hosts/antigravity" "$tmp/docs" || exit 2
   for f in $docs; do cp "$root/$f" "$tmp/$f" && cp "$root/${f%.md}.pt-BR.md" "$tmp/${f%.md}.pt-BR.md" || exit 2; done
   awk '/^## / && !done { done = 1; next } { print }' "$root/SECURITY.pt-BR.md" > "$tmp/SECURITY.pt-BR.md"
   out=$(sh "$here/languages.sh" "$tmp" 2>&1); rc=$?
@@ -107,6 +116,9 @@ if [ -z "${1-}" ]; then
   rm -r "$tmp/agents/claude-code/en/skills/extra"
   printf '{{AGENT_EXTRA}}\n' >> "$tmp/agents/claude-code/en/COMMANDS.md"
   if sh "$here/languages.sh" "$tmp" 2>&1 | grep -q 'FAIL  COMMANDS.md: {{…}} placeholders'; then ok "an extra placeholder in en: flagged"; else ko "an extra placeholder in en: flagged"; fi
+  cp "$a/en/COMMANDS.md" "$tmp/agents/claude-code/en/COMMANDS.md"
+  rm "$tmp/agents/antigravity/en/COMMANDS.md"
+  if sh "$here/languages.sh" "$tmp" 2>&1 | grep -q 'FAIL  antigravity/COMMANDS.md: the English pair is missing'; then ok "without antigravity/en/COMMANDS.md: flagged"; else ko "without antigravity/en/COMMANDS.md: flagged"; fi
 fi
 
 suite_end

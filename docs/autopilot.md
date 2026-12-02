@@ -2,12 +2,12 @@
 
 # Autopilot
 
-`/plan-relay:run <plan>` drives a whole plan on its own: one session, the conductor, picks the free tasks and hands each one to a background agent, records what happened in a journal and stops when only work that needs you is left. `<plan>` is the folder name under `agent_plans/` (`recipe-site`) or its path (`agent_plans/recipe-site`).
+`/plan-relay:run <plan>` drives a whole plan on its own in **Claude Code** or **Antigravity**: one session, the conductor, picks the free tasks and hands each one to a background agent, records what happened in a journal and stops when only work that needs you is left. `<plan>` is the folder name under `agent_plans/` (`recipe-site`) or its path (`agent_plans/recipe-site`).
 
 ## How to use
 
-1. Open a Claude Code session at the repository root, preferably in **auto mode**. A background agent's permission request waits for someone who is away, and the run stops there. In the VS Code Agents window auto mode is required ("Auto Mode" in the session's permission picker): there, a command without a saved rule is refused with no card.
-2. Run `/plan-relay:run <plan>`. The preflight shows what needs you and asks all its questions at once: how many agents at the same time, whether `decision` tasks are only prepared for you or decided on the spot, which of your own tasks you want to settle before letting go, and the 5-hour window threshold. After that it is autopilot.
+1. Open a session at the repository root. In **Claude Code**, use **auto mode** (a background agent's permission request waits for someone who is away, and the run stops there; in the VS Code Agents window auto mode is required). In **Antigravity**, sandboxed `run_command` steps run automatically without prompting.
+2. Run `/plan-relay:run <plan>`. The preflight shows what needs you and asks all its questions at once: how many agents at the same time, whether `decision` tasks are only prepared for you or decided on the spot, which of your own tasks you want to settle before letting go, plus (in Claude Code) the 5-hour window threshold or (in Antigravity) the execution mode (`workflow` via `run_workflow` vs conversational `conversa`) and worktree isolation (`inherit` vs `share` when the plan folder is tracked in git). After that it is autopilot.
 3. Follow along, if you like, through the journal `agent_plans/<plan>/notes/run-<YYYY-MM-DD>.md`, or through `sh agent_plans/<plan>/status.sh`.
 4. To stop, say "stop". The conductor stops launching, waits for the agents in progress and closes the journal.
 5. To resume (another day, after a handoff, after deciding what was left waiting), run `/plan-relay:run <plan>` again. The preflight finds the open journal and continues it.
@@ -20,6 +20,7 @@ The journal's `## Closing` lists what needs you: the decisions the autopilot too
 
 None of these stops a run; the preflight briefing says which ones are missing and what changes without them.
 
-- **5-hour window gate:** off by default, because each probe is a real call that spends quota. See [the 5-hour window](development.md#5-hour-window) to turn it on.
-- **Context warning:** the plugin's hook warns the conductor near the context limit (150k tokens, or `PLAN_RELAY_CONTEXT_LIMIT`), and the conductor hands off to a new session through the journal.
-- **Notifications:** with the `PushNotification` tool, warnings reach you outside the session; without it, they stay in the journal and the final message.
+- **5-hour window gate (Claude Code):** off by default, because each probe is a real call that spends quota. See [the 5-hour window](development.md#5-hour-window) to turn it on.
+- **Context warning (Claude Code):** the plugin's hook warns the conductor near the context limit (150k tokens, or `PLAN_RELAY_CONTEXT_LIMIT`), and the conductor hands off to a new session through the journal.
+- **Notifications (Claude Code):** with the `PushNotification` tool, warnings reach you outside the session; without it, they stay in the journal and the final message.
+- **Deterministic workflow and worktree isolation (Antigravity):** when a plan has 6+ tasks left, Antigravity can drive waves through `run_workflow` (`skills/run/workflow.py`) outside the LLM context window, and `Workspace: share` runs tasks in parallel git worktrees (even when sharing `Repos:`) and cherry-picks worker commits locally in the conductor; see [hosts/antigravity/README.md](../hosts/antigravity/README.md).

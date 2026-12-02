@@ -13,8 +13,8 @@
 # The plugin scripts that run outside a plan get the same block, each one with its own area;
 # their $language is the package language, which tools/build.sh writes in place of the
 # {{PACKAGE_LANGUAGE}} marker (in the source it matches no table: English). Those in core/
-# read core/i18n/; those of the adapter, which cite the agent's CLI, read
-# agents/claude-code/i18n/ (same shape; core/ does not have the agent's word).
+# read core/i18n/; those of the adapters, which cite the agent's CLI, read
+# agents/<agent>/i18n/ (same shape; core/ does not have the agent's word).
 # check-agent.sh, sourced with "." by check.sh, gets a "joined" block: it only appends its own
 # table to check.sh's MSG_TABLE, without redefining msg.
 # Before writing, it checks that every language has the same keys as pt-BR in each area.
@@ -71,7 +71,7 @@ command -v jq >/dev/null || { printf '%s\n' "script-strings.sh: needs jq" >&2; e
 
 case "$0" in */*) here=${0%/*} ;; *) here=. ;; esac
 root=$(cd "$here/.." && pwd) || exit 2
-for d in core/i18n agents/claude-code/i18n; do
+for d in core/i18n agents/claude-code/i18n agents/antigravity/i18n; do
   [ -f "$root/$d/pt-BR.json" ] || { printf '%s\n' "script-strings.sh: $d/pt-BR.json is missing" >&2; exit 1; }
 done
 
@@ -107,7 +107,8 @@ core/scripts/idea.sh:idea:core/i18n
 core/scripts/summary.sh:summary:core/i18n
 agents/claude-code/agent-scripts/check-agent.sh:agentcheck:agents/claude-code/i18n:joined
 agents/claude-code/agent-scripts/context-hook.sh:contextHook:agents/claude-code/i18n
-agents/claude-code/agent-scripts/window.sh:window:agents/claude-code/i18n"
+agents/claude-code/agent-scripts/window.sh:window:agents/claude-code/i18n
+agents/antigravity/agent-scripts/check-agent.sh:agentcheck:agents/antigravity/i18n:joined"
 
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
