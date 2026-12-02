@@ -93,5 +93,6 @@ export function ring(fraction: number): string {
 
 /** The icon of a task status; the color comes from the `status-<group>` class in the CSS. An unknown group becomes the empty circle. */
 export function statusIcon(group: TaskGroup): string {
-  return `<svg ${OPEN} class="ic ic-status status-${group}">${STATUS[group] ?? STATUS.available}</svg>`;
+  const safeGroup: TaskGroup = Object.hasOwn(STATUS, group) ? group : 'available';
+  return `<svg ${OPEN} class="ic ic-status status-${safeGroup}">${STATUS[safeGroup]}</svg>`;
 }

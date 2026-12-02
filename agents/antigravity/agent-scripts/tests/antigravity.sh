@@ -557,7 +557,7 @@ if command -v node >/dev/null 2>&1; then
     const rd = fs.openSync(pipePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     const wr = fs.openSync(pipePath, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK);
     const sock = new net.Socket({ fd: rd, readable: true, writable: false });
-    const timer = setTimeout(() => { sock.destroy(); try { fs.closeSync(wr); } catch {} process.exitCode = 1; }, 6000);
+    const timer = setTimeout(() => { sock.destroy(); try { fs.closeSync(wr); } catch {} process.exit(1); }, 6000);
     let buf = "";
     sock.on("data", (d) => {
       buf += d.toString("utf8");
@@ -566,6 +566,7 @@ if command -v node >/dev/null 2>&1; then
         fs.writeFileSync(outPath, buf.split("\n")[0]);
         sock.destroy();
         try { fs.closeSync(wr); } catch {}
+        process.exit(0);
       }
     });
     fs.writeFileSync(readyPath, "ready");
@@ -593,7 +594,7 @@ if command -v node >/dev/null 2>&1; then
     const rd = fs.openSync(pipePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     const wr = fs.openSync(pipePath, fs.constants.O_WRONLY | fs.constants.O_NONBLOCK);
     const sock = new net.Socket({ fd: rd, readable: true, writable: false });
-    const timer = setTimeout(() => { sock.destroy(); try { fs.closeSync(wr); } catch {} process.exitCode = 1; }, 6000);
+    const timer = setTimeout(() => { sock.destroy(); try { fs.closeSync(wr); } catch {} process.exit(1); }, 6000);
     let buf = "";
     sock.on("data", (d) => {
       buf += d.toString("utf8");
@@ -602,6 +603,7 @@ if command -v node >/dev/null 2>&1; then
         fs.writeFileSync(outPath, buf.split("\n")[0]);
         sock.destroy();
         try { fs.closeSync(wr); } catch {}
+        process.exit(0);
       }
     });
     fs.writeFileSync(readyPath, "ready");
