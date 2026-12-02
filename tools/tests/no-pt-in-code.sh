@@ -1,8 +1,9 @@
 #!/bin/sh
 # Flags Portuguese in the production code, where no-pt-in-tests.sh does not look:
-#   - the *.ts of core/ and hosts/vscode/src/, except the tests (*.test.ts), their helpers (testing/) and the
+#   - the *.ts of core/, hosts/vscode/src/ and hosts/antigravity/src/, except the tests (*.test.ts), their helpers (testing/) and the
 #     integration run (integration/), which no-pt-in-tests.sh reads;
-#   - the key names of the string tables (core/i18n/*.json, agents/claude-code/i18n/*.json), not their texts;
+#   - the key names of the string tables (core/i18n/*.json, agents/claude-code/i18n/*.json, agents/antigravity/i18n/*.json,
+#     hosts/antigravity/src/webview/i18n/*.json), not their texts;
 #   - the field ids of the issue forms (.github/ISSUE_TEMPLATE/*.yml).
 # In the code every word counts, string literals included: a sentinel such as 'motivo-invalido' or a persisted key
 # such as '@concluidas' is as much code as an identifier. Only what sits inside «» is data, and in a comment also
@@ -87,7 +88,7 @@ core/panel/src/saved.ts:abandonadas
 "
 
 rc=0
-for f in $(git ls-files -- 'core/*.ts' 'hosts/vscode/src/*.ts' 'core/i18n/*.json' 'agents/claude-code/i18n/*.json' '.github/ISSUE_TEMPLATE/*.yml'); do
+for f in $(git ls-files -- 'core/*.ts' 'hosts/vscode/src/*.ts' 'hosts/antigravity/src/*.ts' 'core/i18n/*.json' 'agents/claude-code/i18n/*.json' 'agents/antigravity/i18n/*.json' 'hosts/antigravity/src/webview/i18n/*.json' '.github/ISSUE_TEMPLATE/*.yml'); do
   case $f in
     *.test.ts | */testing/* | hosts/vscode/src/integration/*) continue ;;
   esac

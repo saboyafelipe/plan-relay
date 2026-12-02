@@ -59,12 +59,15 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: ${{ !inputs.ref && 'npm' || '' }}
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            hosts/antigravity/package-lock.json
 
       - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix hosts/antigravity
       # tsc -b: the project references reject a file in core/ that imports from hosts/ or from an undeclared package.
       - run: npm run typecheck
-      # ESLint and Prettier cover hosts/vscode/src and the TypeScript in core/{reader,panel,i18n}; ESLint draws the
+      # ESLint and Prettier cover hosts/vscode/src, hosts/antigravity/src and the TypeScript in core/{reader,panel,i18n}; ESLint draws the
       # import boundary of each layer (vscode outside core/, Node modules outside core/panel, core/i18n and the browser side of core/reader).
       - run: npm run lint
       - run: npm run format:check
@@ -89,6 +92,29 @@ jobs:
           path: hosts/vscode/*.vsix
           if-no-files-found: error
           retention-days: 30
+
+  antigravity:
+    name: Antigravity (tests, bundle)
+    # Kept outside the root workspaces so hosts/vscode stays isolated from hosts/antigravity runtime dependencies.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: ${{ !inputs.ref && 'npm' || '' }}
+          cache-dependency-path: |
+            package-lock.json
+            hosts/antigravity/package-lock.json
+
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix hosts/antigravity
+      - run: npm test --prefix hosts/antigravity
+      - run: npm run build --prefix hosts/antigravity
 
   integration:
     name: Extension (integration in a real VS Code)
@@ -193,6 +219,7 @@ jobs:
           node-version-file: .nvmrc
           cache: ${{ !inputs.ref && 'npm' || '' }}
           cache-dependency-path: package-lock.json
+      - run: sh agents/antigravity/agent-scripts/tests/antigravity.sh
       - run: npm ci --ignore-scripts
       - name: JSON Schema (status.sh --json, check.sh --json, plan.json)
         run: sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh

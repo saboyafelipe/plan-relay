@@ -32,7 +32,7 @@ other_re='[Dd]ecis(ã|a)o [0-9]+|[Dd]ecision [0-9]+|agent_plans/[a-z0-9][a-z0-9-
 id_allowed() {
   case "$1" in
     *.test.ts | */testing/* | */tests/* | fixtures/* | core/contract/* | core/template/* | hosts/vscode/src/integration/*) return 0 ;;
-    agents/claude-code/skills/* | agents/claude-code/en/skills/* | dist/*) return 0 ;;
+    agents/claude-code/skills/* | agents/claude-code/en/skills/* | agents/antigravity/skills/* | agents/antigravity/en/skills/* | dist/*) return 0 ;;
   esac
   return 1
 }

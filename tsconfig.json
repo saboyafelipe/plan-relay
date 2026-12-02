@@ -10,6 +10,7 @@
     { "path": "core/reader/tsconfig.test.json" },
     { "path": "core/panel" },
     { "path": "core/panel/tsconfig.test.json" },
-    { "path": "hosts/vscode" }
+    { "path": "hosts/vscode" },
+    { "path": "hosts/antigravity" }
   ]
 }
