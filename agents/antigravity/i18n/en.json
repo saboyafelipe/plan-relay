@@ -1,0 +1,7 @@
+{
+  "agentcheck.manifestMissing": "plugin.json not found in {0}",
+  "agentcheck.mcpAppMissing": "MCP App bundle missing; run npm run install-plugin --prefix hosts/antigravity",
+  "agentcheck.mcpAppReady": "MCP App ready (server.mjs + panel.html)",
+  "agentcheck.runtimeActive": "Antigravity active ({0})",
+  "agentcheck.runtimeLocal": "Antigravity (local session)"
+}
