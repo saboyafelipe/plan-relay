@@ -10,9 +10,9 @@
 # links of the Markdown files (lychee, offline) and keeps the .vsix as a workflow artifact.
 #
 # release.yml calls this same workflow (workflow_call) at the tag before it publishes anything, so a
-# release passes exactly these gates on exactly the tagged code. When called, `ref` is the tag to
-# check out, the npm and VS Code caches are off (the published .vsix is built from a clean
-# install, never from a cache an earlier run wrote) and `pre-release` packages the .vsix as one.
+# release passes exactly these gates on exactly the tagged code. When called with `release: true`,
+# the npm and VS Code caches are off (published artifacts are built from a clean install, never from
+# a cache an earlier run wrote) and `pre-release` packages the .vsix as one.
 #
 # The gates are listed in docs/development.md, "CI gates"; tools/tests/gates.sh fails when a run: here
 # is missing from that list or the list names a command this file does not run. npm ci runs with
@@ -30,11 +30,11 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      ref:
-        description: 'The ref to check out (release.yml passes the tag); empty for the event ref'
+      release:
+        description: 'Disable caches when called from release.yml so published artifacts build from a clean install'
         required: false
-        type: string
-        default: ''
+        type: boolean
+        default: false
       pre-release:
         description: 'Package the .vsix as a pre-release'
         required: false
@@ -52,19 +52,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: ${{ !inputs.ref && 'npm' || '' }}
-          cache-dependency-path: package-lock.json
+          cache: ${{ !inputs.release && 'npm' || '' }}
+          cache-dependency-path: |
+            package-lock.json
+            hosts/antigravity/package-lock.json
 
       - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix hosts/antigravity
       # tsc -b: the project references reject a file in core/ that imports from hosts/ or from an undeclared package.
       - run: npm run typecheck
-      # ESLint and Prettier cover hosts/vscode/src and the TypeScript in core/{reader,panel,i18n}; ESLint draws the
+      # ESLint and Prettier cover hosts/vscode/src, hosts/antigravity/src and the TypeScript in core/{reader,panel,i18n}; ESLint draws the
       # import boundary of each layer (vscode outside core/, Node modules outside core/panel, core/i18n and the browser side of core/reader).
       - run: npm run lint
       - run: npm run format:check
@@ -90,6 +92,36 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  antigravity:
+    name: Antigravity (tests, bundle)
+    # Kept outside the root workspaces so hosts/vscode stays isolated from hosts/antigravity runtime dependencies.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: ${{ !inputs.release && 'npm' || '' }}
+          cache-dependency-path: |
+            package-lock.json
+            hosts/antigravity/package-lock.json
+
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix hosts/antigravity
+      - run: npm test --prefix hosts/antigravity
+      - run: npm run build --prefix hosts/antigravity
+      - run: npm run package --prefix hosts/antigravity
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: antigravity-plugin
+          path: hosts/antigravity/plan-relay-antigravity-*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
   integration:
     name: Extension (integration in a real VS Code)
     # Opens VS Code at the minimum engines.vscode version, with the extension under development, on a copy of
@@ -98,13 +130,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: ${{ !inputs.ref && 'npm' || '' }}
+          cache: ${{ !inputs.release && 'npm' || '' }}
           cache-dependency-path: package-lock.json
 
       - run: npm ci --ignore-scripts
@@ -112,7 +143,7 @@ jobs:
         id: vscode
         run: echo "version=$(node -p "require('./hosts/vscode/package.json').engines.vscode")" >> "$GITHUB_OUTPUT"
       # The downloaded VS Code (~150 MB) is cached per version, except when release.yml calls this workflow.
-      - if: ${{ !inputs.ref }}
+      - if: ${{ !inputs.release }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: hosts/vscode/.vscode-test/vscode-*
@@ -132,7 +163,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: jq
         run: |
@@ -144,7 +174,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: ${{ !inputs.ref && 'npm' || '' }}
+          cache: ${{ !inputs.release && 'npm' || '' }}
           cache-dependency-path: package-lock.json
       - run: npm ci --ignore-scripts
       - run: sh core/scripts/tests/run.sh
@@ -199,6 +229,7 @@ jobs:
       # with the same self-test on broken copies.
       - name: Contract edit cases
         run: sh core/contract/conformance/edit.sh --self-test core/template/task.sh
+      - run: sh agents/antigravity/agent-scripts/tests/antigravity.sh
       - name: JSON Schema (status.sh --json, check.sh --json, plan.json)
         run: sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh
 
@@ -208,7 +239,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       # A fixed version, not the one the runner image brings: a new warning in a new image does not break CI.
       - name: Linters at fixed versions
@@ -225,7 +255,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       # shellcheck too: actionlint runs it over every run: block it finds on the PATH.
       - name: Linters at fixed versions
@@ -243,7 +272,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Linters at fixed versions
         run: |
@@ -260,7 +288,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

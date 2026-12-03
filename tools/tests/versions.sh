@@ -29,7 +29,7 @@ printf '%s\n' "repository tree"
 expect "no argument: both packages up to date" 0 "" --root "$root"
 manifests=$(sh "$script" --manifests) || ko "--manifests exits 0"
 packages=$(printf '%s\n' "$manifests" | cut -f1 | uniq)
-for p in vscode claude-code; do
+for p in vscode claude-code antigravity; do
   printf '%s\n' "$packages" | grep -q -x "$p" || ko "--manifests has the package $p"
 done
 for p in $packages; do

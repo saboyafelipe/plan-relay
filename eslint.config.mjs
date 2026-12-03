@@ -20,6 +20,7 @@ import { builtinModules } from 'node:module';
 
 const CORE = ['core/reader/**/*.ts', 'core/panel/**/*.ts', 'core/i18n/**/*.ts'];
 const BROWSER = ['core/panel/**/*.ts', 'core/i18n/**/*.ts'];
+const ANTIGRAVITY_WEBVIEW = ['hosts/antigravity/src/webview/**/*.ts'];
 const READER_NODE = ['core/reader/src/node.ts', 'core/reader/src/testing/**/*.ts'];
 // Tests run in Node under vitest and may read fixtures from disk.
 const TESTS = ['**/*.test.ts'];
@@ -67,11 +68,15 @@ const modPanelBarrel = {
   name: '@plan-relay/panel',
   message: 'The panel barrel brings the HTML render and the DOM: take @plan-relay/panel/model.',
 };
+const noRelativeReaderNode = {
+  regex: 'core/reader/src/node(?:\\.ts)?$',
+  message: 'The panel runs in the browser: take the reader without its Node side (core/reader/src/index.ts).',
+};
 
 export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/dist/**', '**/out/**'] },
   {
-    files: ['hosts/vscode/src/**/*.ts', ...MOD, ...CORE],
+    files: ['hosts/vscode/src/**/*.ts', ...MOD, 'hosts/antigravity/src/**/*.ts', ...CORE],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       // Typed rules read each file's types through the TypeScript language service, which finds the
@@ -100,6 +105,13 @@ export default tseslint.config(
     },
   },
   {
+    files: ['hosts/antigravity/src/**/*.ts'],
+    ignores: ANTIGRAVITY_WEBVIEW,
+    rules: {
+      'no-restricted-imports': ['error', { paths: [noVscode], patterns: [noVscodePattern] }],
+    },
+  },
+  {
     files: ['core/reader/**/*.ts'],
     ignores: [...READER_NODE, ...TESTS],
     rules: {
@@ -114,7 +126,14 @@ export default tseslint.config(
     },
   },
   {
-    files: ['core/panel/**/*.test.ts', 'core/i18n/**/*.test.ts'],
+    files: ANTIGRAVITY_WEBVIEW,
+    ignores: TESTS,
+    rules: {
+      'no-restricted-imports': ['error', { paths: [noVscode], patterns: [noVscodePattern, noNode, noReaderNode, noRelativeReaderNode] }],
+    },
+  },
+  {
+    files: ['core/panel/**/*.test.ts', 'core/i18n/**/*.test.ts', 'hosts/antigravity/src/webview/**/*.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { paths: [noVscode], patterns: [noVscodePattern] }],
     },

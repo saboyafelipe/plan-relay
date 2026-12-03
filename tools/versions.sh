@@ -27,7 +27,10 @@ manifests() {
     claude-code .claude-plugin/marketplace.json '.plugins[]|select(.name=="plan-relay")|.version' \
     claude-code .claude-plugin/marketplace.json '.plugins[]|select(.name=="plan-relay-pt-br")|.version' \
     claude-code hosts/claude-mod/package.json .version \
-    claude-code package-lock.json '.packages["hosts/claude-mod"].version'
+    claude-code package-lock.json '.packages["hosts/claude-mod"].version' \
+    antigravity hosts/antigravity/package.json .version \
+    antigravity hosts/antigravity/package-lock.json .version \
+    antigravity hosts/antigravity/package-lock.json '.packages[""].version'
 }
 
 semver='^[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$'

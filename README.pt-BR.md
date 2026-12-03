@@ -6,16 +6,16 @@
 
 Planos de trabalho em tasks, executados por agentes de código, uma task por sessão. Você escreve (ou mapeia de um documento) um plano; o agente executa task a task, retoma de onde parou e, no piloto automático, conduz o plano inteiro e para quando precisa de você.
 
-Hoje o plan-relay é um plugin do Claude Code (skills `map`, `plan`, `run`, `check`, `idea`, `refine`, `handoff`) e uma extensão do VS Code, com um painel que mostra os planos do workspace e abre o agente com o prompt de cada ação.
+Hoje o plan-relay entrega adaptadores e painéis para **Claude Code** + **VS Code** (`hosts/vscode/`, `agents/claude-code/`) e para **Antigravity** (`hosts/antigravity/`, `agents/antigravity/` — painel de controle MCP App, skills, subagente `worker`, hooks e piloto automático opcional via `run_workflow`).
 
 ![Painel do plan-relay no VS Code, com um plano de exemplo](docs/panel.pt-BR.png)
 
 ## Requisitos
 
-- **Claude Code**, onde rodam as skills do plugin.
+- **Claude Code** ou **Antigravity**, onde rodam as skills do plugin.
 - **`jq`** no PATH. O rodapé do painel avisa quando falta.
 - **No Windows,** Git Bash ou WSL: os scripts são `sh`. Arquivos de task salvos com fim de linha CRLF são lidos como os LF, mas o CI roda só em macOS e Linux: o Windows não é testado lá.
-- **Node e npm,** só para compilar a extensão do VS Code a partir de um clone (passo 2 abaixo).
+- **Node e npm,** para compilar e instalar o plugin do Antigravity (`install-plugin.mjs`) ou compilar a extensão do VS Code a partir de um clone.
 
 ## Primeiro uso
 
@@ -24,6 +24,8 @@ Hoje o plan-relay é um plugin do Claude Code (skills `map`, `plan`, `run`, `che
 3. Numa sessão do Claude Code na raiz do seu projeto, mapeie um documento: `/plan-relay-pt-br:map <documento>.md`. A skill desenha as tasks, espera a sua aprovação e escreve o plano em `agent_plans/<nome>/`.
 4. Abra o projeto no VS Code, confie no workspace quando ele perguntar, abra o painel (ícone «Plan Relay» da barra lateral secundária) e clique em «Executar» numa task livre, ou em «Conduzir» para o piloto automático.
 5. Se algo faltar no ambiente, `/plan-relay-pt-br:check` diz o que é e como resolver.
+
+Usa **Antigravity** em vez de Claude Code + VS Code? Compile e instale o pacote unificado (MCP App + plugin) seguindo o [hosts/antigravity/README.pt-BR.md](hosts/antigravity/README.pt-BR.md).
 
 ## O pane no Claude Code
 
@@ -72,14 +74,15 @@ O `Status:` muda só pelo `task.sh` do plano (`claim`, `close`…), e o `close` 
 | Nível | O que o agente precisa | O que entrega | Quem está aí |
 |---|---|---|---|
 | 1. Protocolo | ler Markdown e rodar um comando | executar e retomar tasks seguindo o `README.md` do plano | qualquer agente |
-| 2. Comandos | slash commands, skills ou prompts instaláveis | ideias, mapear, briefing, executar por comando | Claude Code |
-| 3. Piloto | subagentes em paralelo, hooks, pergunta estruturada | conduzir o plano sem supervisão | Claude Code |
+| 2. Comandos | slash commands, skills ou prompts instaláveis | ideias, mapear, briefing, executar por comando | Claude Code, Antigravity |
+| 3. Piloto | subagentes em paralelo, hooks, pergunta estruturada | conduzir o plano sem supervisão | Claude Code, Antigravity |
 
-Só o Claude Code está provado hoje, nos três níveis. O nível 1 vale para qualquer agente que leia Markdown e rode `sh`; os níveis 2 e 3 dependem do que o agente oferece, e nenhum outro foi validado.
+Claude Code e Antigravity estão provados hoje nos três níveis. O nível 1 vale para qualquer agente que leia Markdown e rode `sh`; os níveis 2 e 3 dependem do que o agente oferece, e nenhum outro foi validado.
 
 ## Limites
 
-- **Cota de 5 h:** o piloto pode ler o uso da assinatura com uma chamada real ao Claude Code. Fica desligado até você ligar, no menu «⋯» do painel («Portão da janela de 5 h…») ou com `PLAN_RELAY_WINDOW=on`. Veja [docs/development.md](docs/development.md#5-hour-window) (em inglês) para os custos.
+- **Cota de 5 h:** o piloto automático no Claude Code pode ler o uso da assinatura com uma chamada real ao Claude Code. Fica desligado até você ligar, no menu «⋯» do painel («Portão da janela de 5 h…») ou com `PLAN_RELAY_WINDOW=on`. Veja [docs/development.md](docs/development.md#5-hour-window) (em inglês) para os custos.
+- **Início global no Antigravity:** o processo filho MCP não recebe as credenciais do servidor de linguagem do Antigravity até que um turno de agente rode um comando e as envie pela ponte FIFO em memória; até lá, as ações na vista `global` copiam o prompt para a área de transferência sem bloquear.
 
 ## Acessibilidade
 
@@ -107,6 +110,7 @@ Como se testa: `hosts/claude-mod/src/a11y.test.ts` roda quatro verificações so
 
 - [hosts/vscode/README.pt-BR.md](hosts/vscode/README.pt-BR.md): a extensão do VS Code, os requisitos e as configurações.
 - [docs/claude-code-pane.pt-BR.md](docs/claude-code-pane.pt-BR.md): o pane dentro do Claude Code e no que ele difere do painel do VS Code.
+- [hosts/antigravity/README.pt-BR.md](hosts/antigravity/README.pt-BR.md): o pacote unificado do Antigravity (MCP App + plugin), pré-requisitos e instalação.
 - [ARCHITECTURE.pt-BR.md](ARCHITECTURE.pt-BR.md): as camadas, como dependem umas das outras e os princípios de desenho.
 - [core/contract/contract.md](core/contract/contract.md) (em inglês): o contrato do plano (cabeçalho, status, log).
 - [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md): como propor uma mudança.

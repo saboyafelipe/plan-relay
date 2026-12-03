@@ -42,6 +42,11 @@ describe('architecture', () => {
     ['core/panel/src/probe.ts', "import { nodeFiles } from '@plan-relay/reader/node';"],
     ['core/reader/src/probe.ts', "import { join } from 'node:path';"],
     ['core/reader/src/probe.ts', "import { readFileSync } from 'fs';"],
+    ['hosts/antigravity/src/probe.ts', "import * as vscode from 'vscode';"],
+    ['hosts/antigravity/src/webview/probe.ts', "import * as vscode from 'vscode';"],
+    ['hosts/antigravity/src/webview/probe.ts', "import { readFileSync } from 'node:fs';"],
+    ['hosts/antigravity/src/webview/probe.ts', "import { nodeFiles } from '@plan-relay/reader/node';"],
+    ['hosts/antigravity/src/webview/probe.ts', "import { nodeFiles } from '../../../../core/reader/src/node.ts';"],
   ])('the lint boundary refuses, in %s: %s', async (path, code) => {
     expect(await restricted(path, code)).toHaveLength(1);
   });
@@ -55,6 +60,9 @@ describe('architecture', () => {
     ['core/panel/src/probe.test.ts', "import { readFileSync } from 'node:fs';"],
     ['core/panel/src/probe.ts', "import { x } from './vscode-like';"],
     ['hosts/vscode/src/probe.ts', "import * as vscode from 'vscode';"],
+    ['hosts/antigravity/src/probe.ts', "import { readFileSync } from 'node:fs';"],
+    ['hosts/antigravity/src/webview/probe.ts', "import { bindPanel } from '../../../../core/panel/src/index.ts';"],
+    ['hosts/antigravity/src/webview/probe.test.ts', "import { readFileSync } from 'node:fs';"],
   ])('the lint boundary accepts, in %s: %s', async (path, code) => {
     expect(await restricted(path, code)).toEqual([]);
   });

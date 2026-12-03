@@ -1,7 +1,8 @@
 #!/bin/sh
 # Proves that the repository's Portuguese text is pt-BR with "você": counts the pt-PT forms in
-# core/, agents/claude-code/, hosts/vscode/ and in the pt-BR root documents (README.pt-BR.md,
-# CONTRIBUTING.pt-BR.md, SECURITY.pt-BR.md, CODE_OF_CONDUCT.pt-BR.md, CHANGELOG.md), and exits 1,
+# core/, agents/claude-code/, agents/antigravity/, hosts/vscode/, the pt-BR Antigravity UI/README
+# files and in the pt-BR root/docs documents (README.pt-BR.md, CONTRIBUTING.pt-BR.md,
+# SECURITY.pt-BR.md, CODE_OF_CONDUCT.pt-BR.md, CHANGELOG.md, docs/autopilot.pt-BR.md), and exits 1,
 # listing file:line, if it finds any. New text is born in pt-BR; this test keeps it from regressing.
 #
 # The forms: registo, ficheiro, projecto, actual/actualizar, acção/acções, facto, contacto;
@@ -49,11 +50,12 @@ if [ "$1" = "--self-test" ]; then
   printf '%s\n' "ok: the pattern flags the pt-PT forms and lets pt-BR through"
 fi
 
-# The en/ folders (core/template/en/, agents/claude-code/en/) are the English text: outside the
+# The en/ folders (core/template/en/, agents/claude-code/en/, agents/antigravity/en/) are the English text: outside the
 # scan, which is about pt-BR. The public documents are X.md (English, not scanned) and
 # X.pt-BR.md (scanned); .github/ and the contract text are in English.
-findings=$(cd "$root" && grep -rIniE "$pattern" core agents/claude-code hosts/vscode \
-  README.pt-BR.md CONTRIBUTING.pt-BR.md SECURITY.pt-BR.md CODE_OF_CONDUCT.pt-BR.md CHANGELOG.md \
+findings=$(cd "$root" && grep -rIniE "$pattern" core agents/claude-code agents/antigravity hosts/vscode \
+  hosts/antigravity/README.pt-BR.md hosts/antigravity/src/webview/i18n/pt-BR.json \
+  README.pt-BR.md CONTRIBUTING.pt-BR.md SECURITY.pt-BR.md CODE_OF_CONDUCT.pt-BR.md CHANGELOG.md docs/autopilot.pt-BR.md \
   --exclude-dir=en --exclude-dir=node_modules --exclude-dir=out --exclude-dir=dist --exclude-dir=.vscode-test \
   --exclude=package-lock.json --exclude='*.vsix' | grep -v '^hosts/vscode/README\.md:')
 
@@ -62,4 +64,4 @@ if [ -n "$findings" ]; then
   printf '%s\n' "pt-PT forms: $(printf '%s\n' "$findings" | wc -l | tr -d ' ') line(s)"
   exit 1
 fi
-printf '%s\n' "ok: no pt-PT form in core/, agents/claude-code/, hosts/vscode/, or the pt-BR root documents"
+printf '%s\n' "ok: no pt-PT form in core/, agents/claude-code/, agents/antigravity/, hosts/vscode/, or the pt-BR documents"

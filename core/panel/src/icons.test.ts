@@ -97,6 +97,6 @@ describe('icons', () => {
   });
 
   it('an unknown status falls back to the empty circle, without throwing', () => {
-    expect(statusIcon('nada' as TaskGroup)).toBe(statusIcon('available').replace('status-available', 'status-nada'));
+    expect(statusIcon('nada' as TaskGroup)).toBe(statusIcon('available'));
   });
 });
