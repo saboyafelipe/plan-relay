@@ -862,11 +862,13 @@ check "trash: without TASK_TEST_NOW the stamp is the current UTC time to the sec
   "$(sh "$tp/task.sh" trash --yes 2>&1 | sed 's/[0-9]\{8\}T[0-9]\{6\}Z$/<stamp>/')" "agent_plans/_trash/tp-<stamp>"
 tr_new
 mkdir "$tp/.lock-F1-02"
-printf '%s %s %s\n' "$host" "$$" "$now_s" > "$tp/.lock-F1-02/owner"
+# A fresh time: $now_s is from the start of the suite, and a lock older than TASK_LOCK_STALE_MIN is an orphan.
+now_tr=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+printf '%s %s %s\n' "$host" "$$" "$now_tr" > "$tp/.lock-F1-02/owner"
 out_tr=$(TASK_LOCK_WAIT=1 sh "$tp/task.sh" trash --yes 2>&1); rc_tr=$?
 check "trash: a live lock refuses naming the task, exit 1, and nothing moves" \
   "$rc_tr|$out_tr|$(test -d "$tp/phase-1-a" && echo kept)|$(cat "$tp/.lock-F1-02/owner")|$(find "$tp" -name '.lock-F1-01' | wc -l | tr -d ' ')" \
-  "1|x-test:task.lockBusy F1-02 agent_plans/tp .lock-F1-02 agent_plans/tp .lock-F1-02|kept|$host $$ $now_s|0"
+  "1|x-test:task.lockBusy F1-02 agent_plans/tp .lock-F1-02 agent_plans/tp .lock-F1-02|kept|$host $$ $now_tr|0"
 printf '%s %s %s\n' "$host" "$dead" "$now_s" > "$tp/.lock-F1-02/owner"
 out_tr=$(TASK_TEST_NOW=2026-11-17T10:00Z TASK_LOCK_WAIT=2 sh "$tp/task.sh" trash --yes 2>&1); rc_tr=$?
 check "trash: an orphan lock is stolen and the plan moves, with no lock left" \
