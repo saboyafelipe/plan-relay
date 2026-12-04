@@ -3,6 +3,7 @@
 import { type Failure, type PlanStatus } from './contract';
 import type { Files } from './files';
 import { readHeader, readStatus } from './status';
+import { afterSeparator, hasLineBreak, isBlank, skipWhile, slugify, stripEnd } from './util';
 
 export interface DecisionOption {
   id: string;
@@ -109,6 +110,19 @@ function splitSections(text: string): { title: string; sections: SectionBlock[] 
   return { title, sections };
 }
 
+/** The line without each `<!-- ... -->` that opens and closes in it, read left to right. */
+function dropClosedComments(line: string): string {
+  let out = '';
+  let from = 0;
+  for (;;) {
+    const open = line.indexOf('<!--', from);
+    const close = open < 0 ? -1 : line.indexOf('-->', open + 4);
+    if (close < 0) return out + line.slice(from);
+    out += line.slice(from, open);
+    from = close + 3;
+  }
+}
+
 function stripComments(lines: ReadonlyArray<{ text: string; lineNo: number }>): Array<{ text: string; lineNo: number }> {
   const out: Array<{ text: string; lineNo: number }> = [];
   let inComment = false;
@@ -120,7 +134,7 @@ function stripComments(lines: ReadonlyArray<{ text: string; lineNo: number }>): 
       line = line.slice(end + 3);
       inComment = false;
     }
-    line = line.replace(/<!--[\s\S]*?-->/g, '');
+    line = dropClosedComments(line);
     const open = line.indexOf('<!--');
     if (open >= 0) {
       line = line.slice(0, open);
@@ -139,12 +153,54 @@ function extractWaitingOnOwner(nextStep: string | null): string | null {
 }
 
 function normalizeOptionId(raw: string): string {
-  return raw
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  return slugify(raw);
+}
+
+const DASHES = '\u2014\u2013-';
+
+/**
+ * The text after the separator that ends an option's label: `[ \t]*`, an optional `(note)`, `[ \t]*`, then one
+ * character of `separators`. Null when the tail does not start that way, or when the text holds a line break.
+ */
+function afterLabelSeparator(tail: string, separators: string): string | null {
+  const at = skipWhile(tail, 0, isBlank);
+  if (tail[at] !== '(') return afterSeparator(tail, separators);
+  const close = tail.indexOf(')', at + 1);
+  return close < 0 ? null : afterSeparator(tail.slice(close + 1), separators);
+}
+
+/** `(a) text`, with an optional dash or colon after the parenthesis. */
+function parseParenChoice(cleaned: string): { label: string; rest: string } | null {
+  const head = /^\([a-z0-9]+\)/i.exec(cleaned);
+  if (!head) return null;
+  const tail = cleaned.slice(head[0].length);
+  if (hasLineBreak(tail)) return null;
+  return { label: head[0], rest: afterSeparator(tail, `${DASHES}:`) ?? tail };
+}
+
+/** `Option A: text`, with an optional `(note)` before the separator. */
+function parseNamedChoice(cleaned: string): { label: string; rest: string } | null {
+  const head = /^(?:Option|Op\u00e7\u00e3o)[ \t]+[a-z0-9]+/i.exec(cleaned);
+  const rest = head ? afterLabelSeparator(cleaned.slice(head[0].length), `:${DASHES}.`) : null;
+  return head && rest !== null ? { label: head[0], rest } : null;
+}
+
+/** `A. text` or `1: text`: a capital letter or a number, a separator and at least one space or tab. */
+function parseLetterChoice(cleaned: string): { label: string; rest: string } | null {
+  const head = /^(?:[A-Z]|\d+)/.exec(cleaned);
+  const rest = head ? afterLabelSeparator(cleaned.slice(head[0].length), '.:\u2014\u2013') : null;
+  return head && rest !== null && isBlank(rest[0]) ? { label: head[0], rest } : null;
+}
+
+/** `label: text` or `label \u2014 text`: a label of up to 40 characters, the separator, a space or tab and some text. */
+function parseLabelledChoice(cleaned: string): { label: string; rest: string } | null {
+  const at = cleaned.search(/[:\u2014\u2013]/);
+  if (at < 1 || cleaned[at] === '\u2013') return null;
+  // The label may give its trailing spaces and tabs to the separator, so only what is left counts for the limit.
+  if (stripEnd(cleaned.slice(0, at), ' \t').length > 40) return null;
+  const rest = cleaned.slice(at + 1);
+  if (!isBlank(rest[0]) || rest.length < 2 || hasLineBreak(rest)) return null;
+  return { label: cleaned.slice(0, at), rest };
 }
 
 function splitOptionMetadata(text: string): { description: string; cost: string | null; consequence: string | null } {
@@ -185,41 +241,28 @@ function parseOptionLine(rawItem: string): Omit<DecisionOption, 'id'> & { rawId:
   let label = '';
   let rest = cleaned;
 
-  const boldPrefix = /^\*\*([^*]+)\*\*[.:]?[ \t]*(.*)$/.exec(cleaned);
+  // The text after the label is trimmed below, so the pattern leaves its leading spaces in the group.
+  const boldPrefix = /^\*\*([^*]+)\*\*[.:]?(.*)$/.exec(cleaned);
   if (boldPrefix) {
-    let rawLabel = boldPrefix[1]!
-      .trim()
-      .replace(/[.:]+$/, '')
-      .trim();
+    let rawLabel = stripEnd(boldPrefix[1]!.trim(), '.:').trim();
     if (RECOMMENDED_PAREN_RE.test(rawLabel)) {
       recommended = true;
       rawLabel = rawLabel.replace(RECOMMENDED_PAREN_RE, '').trim();
     }
-    label = rawLabel.replace(/[.:]+$/, '').trim();
+    label = stripEnd(rawLabel, '.:').trim();
     rest = boldPrefix[2]!.trim();
   } else {
-    const parenChoice = /^(\([a-z0-9]+\))[ \t]*(?:—|–|-|:)?[ \t]*(.*)$/i.exec(cleaned);
-    const namedChoice = /^((?:Option|Op\u00e7\u00e3o)[ \t]+[a-z0-9]+)(?:[ \t]*\([^)]*\))?[ \t]*(?::|—|–|-|\.)[ \t]*(.*)$/i.exec(cleaned);
-    const letterChoice = /^([A-Z]|\d+)(?:[ \t]*\([^)]*\))?[ \t]*(?:\.|:|—|–)[ \t]+(.*)$/.exec(cleaned);
-
-    if (parenChoice) {
-      label = parenChoice[1]!;
-      rest = parenChoice[2]!.trim();
-    } else if (namedChoice) {
-      label = namedChoice[1]!.trim();
-      rest = namedChoice[2]!.trim();
-    } else if (letterChoice) {
-      label = letterChoice[1]!.trim();
-      rest = letterChoice[2]!.trim();
+    const choice = parseParenChoice(cleaned) ?? parseNamedChoice(cleaned) ?? parseLetterChoice(cleaned);
+    const labelled = choice ? null : parseLabelledChoice(cleaned);
+    if (choice) {
+      label = choice.label;
+      rest = choice.rest.trim();
+    } else if (labelled) {
+      label = labelled.label.replace(RECOMMENDED_PAREN_RE, '').trim();
+      rest = labelled.rest.trim();
     } else {
-      const splitColon = /^([^:—–]{1,40})[ \t]*(?::|—)[ \t]+(.+)$/.exec(cleaned);
-      if (splitColon) {
-        label = splitColon[1]!.replace(RECOMMENDED_PAREN_RE, '').trim();
-        rest = splitColon[2]!.trim();
-      } else {
-        label = cleaned.replace(RECOMMENDED_PAREN_RE, '').trim();
-        rest = label;
-      }
+      label = cleaned.replace(RECOMMENDED_PAREN_RE, '').trim();
+      rest = label;
     }
   }
 
@@ -268,7 +311,7 @@ function finalizeOptions(rawItems: readonly string[]): DecisionOption[] {
 function splitInlineChoices(text: string): string[] {
   const normalized = text.trim();
   const bySemi = normalized
-    .split(/[ \t]*;[ \t]*/)
+    .split(';')
     .map((s) => s.trim())
     .filter(Boolean);
   if (bySemi.length >= 2) {

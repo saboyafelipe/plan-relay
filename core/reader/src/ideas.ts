@@ -5,7 +5,7 @@
 // section belongs to whoever writes). A header without a valid `Status:` gives `invalid` with the text read.
 import { stringsFor } from '@plan-relay/i18n';
 import type { Files } from './files';
-import { errorMessage } from './util';
+import { errorMessage, slugify } from './util';
 
 export const IDEA_STATES = ['open', 'refining', 'ready', 'mapped'] as const;
 export type IdeaState = (typeof IDEA_STATES)[number] | 'invalid';
@@ -48,12 +48,7 @@ export interface FormatIdeaOptions {
 
 /** Normalizes free text (such as an idea title) into a lowercase ASCII hyphenated slug. */
 export function normalizeIdeaSlug(input: string): string {
-  return input
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+  return slugify(input);
 }
 
 /** Validates an idea slug against the contract rules (lowercase ASCII with hyphens, no `_` or `.` prefix, no separators). */

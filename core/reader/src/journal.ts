@@ -3,6 +3,7 @@
 import { type Failure, type PlanStatus, type Tier } from './contract';
 import type { Files } from './files';
 import { lastHandoff, readStatus } from './status';
+import { afterSeparator, hasLineBreak, hasWordAt, isBlank, isDigit, isSpace, skipWhile } from './util';
 
 export type RunResultCode = 'COMPLETED' | 'INTERRUPTED' | 'BLOCKED' | 'WAITING-ON-OWNER' | 'UNKNOWN';
 export type WorkspaceMode = 'inherit' | 'share';
@@ -209,18 +210,23 @@ export interface PlanTelemetrySnapshot {
 
 const RUN_FILE_RE = /^run-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.md$/;
 const TASK_ID_RE = /F\d+-\d+(?:\.\d+)*/;
-const TASK_ENTRY_RE = /^###[ \t]+(?:(\d{2}:\d{2})[ \t]+)?(F\d+-\d+(?:\.\d+)*)(?:[ \t]*(?:-|—|–)[ \t]*(.*))?$/;
-const LAUNCH_LINE_RE = /^[-*][ \t]+(\d{2}:\d{2})(?:[ \t]+UTC)?[ \t]+(.*?\bF\d+-\d+(?:\.\d+)*.*)$/i;
-const CONVERSATION_LINK_RE = /\[([^\]]+)\]\(conversation:\/\/([^)\s]+)\)/g;
+// The patterns below stop where a line's free text starts: the text after the head is read by `afterSeparator`, so no
+// pattern has two repetitions that can match the same characters.
+const TASK_ENTRY_HEAD_RE = /^###[ \t]+(?:(\d{2}:\d{2})[ \t]+)?(F\d+-\d+(?:\.\d+)*)/;
+const LAUNCH_HEAD_RE = /^[-*][ \t]+(\d{2}:\d{2})/;
+const LAUNCH_TASK_RE = /\bF\d+-\d/i;
+const CONVERSATION_SCHEME = '](conversation://';
 const ISO_UTC_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})Z$/;
 const SHA_WITH_DIGIT_RE = /\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/gi;
-const REVIEW_COMMENT_RE = /<!--\s*pr-review:\s*([^\s]+)\s+(approved|needs-review|pending)(?:\s+([^>]*?))?\s*-->/gi;
-const REVIEW_LINE_RE = /^[-*][ \t]+([^\s:]+):[ \t]*(approved|needs-review|pending)(?:[ \t]*(?:—|-|:)[ \t]*(.*))?$/i;
+const REVIEW_STATUSES = ['approved', 'needs-review', 'pending'] as const;
+const REVIEW_LINE_HEAD_RE = /^[-*][ \t]+([^\s:]+):[ \t]*(approved|needs-review|pending)/i;
+const DASHES = '\u2014\u2013-';
 
 const DASH_ONLY_RE = /^(?:—|-|–|none|n\x65nhum|n\/a)\b/i;
 const ALTERNATIVE_PREFIX_RE = /^(?:alternativas?(?:\s+d\x65scartad[ao]s?)?|alternatives?(?:\s+discarded)?|d\x65scartad[ao]s?|discarded)\b/i;
-const INLINE_REVIEW_TAG_RE = /\[(approved|aprovad[ao]|needs-review|revisar)(?::[ \t]*([^\]]+))?\]/i;
-const PROGRESS_RE = /(\d+)\s+(?:d\x65|of)\s+(\d+)\s*(?:\(\s*(\d+)\s*%\s*\))?/i;
+const INLINE_REVIEW_TAG_RE = /\[(approved|aprovad[ao]|needs-review|revisar)([\]:])/gi;
+const PENDING_TAG_RE = /\(pending:/gi;
+const TIER_WORD_RE = /\b(?:junior|mid|senior)\b/gi;
 const CONFLICT_RE = /(conflit|conflict|cherry-pick)/i;
 
 const RESULT_CODES = new Set<RunResultCode>(['COMPLETED', 'INTERRUPTED', 'BLOCKED', 'WAITING-ON-OWNER']);
@@ -281,17 +287,47 @@ function diffClockMinutes(startHHMM: string | null, endHHMM: string | null): num
   return wrapped <= 720 ? wrapped : null;
 }
 
-function parseExplicitDurationMinutes(raw: string): number | null {
-  const hm = /(\d+)\s*h(?:ours?|oras?)?\s*(?:(\d+)\s*m(?:in)?)?/i.exec(raw);
-  if (hm) {
-    const h = Number(hm[1]);
-    const m = hm[2] ? Number(hm[2]) : 0;
-    return h * 60 + m;
+/**
+ * The leftmost number in `raw` that a unit follows, spaces allowed in between: the number as written and the index
+ * where the unit starts. `fraction` accepts a decimal part. `isUnit` says whether the unit is at an index.
+ */
+function findQuantity(raw: string, fraction: boolean, isUnit: (at: number) => boolean): { value: string; unitAt: number } | null {
+  let at = 0;
+  while (at < raw.length) {
+    if (!isDigit(raw[at])) {
+      at++;
+      continue;
+    }
+    const start = at;
+    const wholeEnd = skipWhile(raw, at, isDigit);
+    const end = fraction && raw[wholeEnd] === '.' && isDigit(raw[wholeEnd + 1]) ? skipWhile(raw, wholeEnd + 1, isDigit) : wholeEnd;
+    const unitAt = skipWhile(raw, end, isSpace);
+    if (isUnit(unitAt)) return { value: raw.slice(start, end), unitAt };
+    // A decimal part that no unit follows may still be the number of a later unit.
+    at = wholeEnd;
   }
-  const mins = /(\d+(?:\.\d+)?)\s*(?:min|minutes?|m\b)/i.exec(raw);
-  if (mins) return Math.round(Number(mins[1]));
-  const secs = /(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/i.exec(raw);
-  if (secs) return Math.max(0, Math.round(Number(secs[1]) / 60));
+  return null;
+}
+
+/** Whether one of `words` is at `at` and ends there as a whole word. */
+function hasWholeWordAt(raw: string, at: number, words: readonly string[]): boolean {
+  return words.some((word) => hasWordAt(raw, at, word) && !/\w/.test(raw.charAt(at + word.length)));
+}
+
+function parseExplicitDurationMinutes(raw: string): number | null {
+  const hours = findQuantity(raw, false, (at) => hasWordAt(raw, at, 'h'));
+  if (hours) {
+    const afterHour = hours.unitAt + 1;
+    const word = ['ours', 'oras', 'our', 'ora'].find((w) => hasWordAt(raw, afterHour, w)) ?? '';
+    const minutesAt = skipWhile(raw, afterHour + word.length, isSpace);
+    const minutesEnd = skipWhile(raw, minutesAt, isDigit);
+    const hasMinutes = minutesEnd > minutesAt && hasWordAt(raw, skipWhile(raw, minutesEnd, isSpace), 'm');
+    return Number(hours.value) * 60 + (hasMinutes ? Number(raw.slice(minutesAt, minutesEnd)) : 0);
+  }
+  const mins = findQuantity(raw, true, (at) => hasWordAt(raw, at, 'min') || hasWholeWordAt(raw, at, ['m']));
+  if (mins) return Math.round(Number(mins.value));
+  const secs = findQuantity(raw, true, (at) => hasWholeWordAt(raw, at, ['s', 'sec', 'second', 'seconds']));
+  if (secs) return Math.max(0, Math.round(Number(secs.value) / 60));
   return null;
 }
 
@@ -320,26 +356,71 @@ function minutesBetweenIsoUtc(started: string | null, finished: string | null): 
   return Math.floor((b - a) / 60_000);
 }
 
+/** Every `[label](conversation://id)` of the text: the label holds no `]`, the id no `)` and no whitespace. */
 function extractConversationLinks(text: string): ConversationLink[] {
   const links: ConversationLink[] = [];
-  for (const m of text.matchAll(CONVERSATION_LINK_RE)) {
-    const label = m[1]!.trim();
-    const conversationId = m[2]!.trim();
+  let from = 0;
+  // Where the id that starts at or before `idEnd` stops: kept between candidates, so the text is walked once.
+  let idEnd = -1;
+  for (let at = text.indexOf(CONVERSATION_SCHEME); at >= 0; at = text.indexOf(CONVERSATION_SCHEME, at + 1)) {
+    const idStart = at + CONVERSATION_SCHEME.length;
+    if (idEnd < idStart) idEnd = skipWhile(text, idStart, (ch) => ch !== ')' && !isSpace(ch));
+    if (idEnd === idStart || text[idEnd] !== ')') continue;
+    // The label starts at the first `[` after the `]` before it, and after the link before it.
+    const labelFrom = Math.max(from, text.lastIndexOf(']', at - 1) + 1);
+    const open = text.slice(labelFrom, at).indexOf('[');
+    if (open < 0 || labelFrom + open + 1 === at) continue;
+    const label = text.slice(labelFrom + open + 1, at).trim();
+    const conversationId = text.slice(idStart, idEnd).trim();
     links.push({ label, conversationId, uri: `conversation://${conversationId}` });
+    from = idEnd + 1;
+    at = idEnd;
   }
   return links;
 }
 
-function toProgressSnapshot(m: RegExpExecArray): ProgressSnapshot {
-  const done = Number(m[1]);
-  const total = Number(m[2]);
-  const pct = m[3] !== undefined ? Number(m[3]) : total > 0 ? Math.round((done / total) * 100) : 0;
-  return { done, total, pct };
+/**
+ * The first `<done> of <total>` at or after `from` (also with the pt-BR word), with an optional `(<pct>%)` after it,
+ * and the index where it ends.
+ */
+function findProgress(text: string, from: number): { snapshot: ProgressSnapshot; end: number } | null {
+  let at = from;
+  while (at < text.length) {
+    if (!isDigit(text[at])) {
+      at++;
+      continue;
+    }
+    const doneEnd = skipWhile(text, at, isDigit);
+    const wordAt = skipWhile(text, doneEnd, isSpace);
+    const totalAt = skipWhile(text, wordAt + 2, isSpace);
+    const totalEnd = skipWhile(text, totalAt, isDigit);
+    const isWord = hasWordAt(text, wordAt, 'd\x65') || hasWordAt(text, wordAt, 'of');
+    if (wordAt === doneEnd || !isWord || totalAt === wordAt + 2 || totalEnd === totalAt) {
+      at = doneEnd;
+      continue;
+    }
+    const done = Number(text.slice(at, doneEnd));
+    const total = Number(text.slice(totalAt, totalEnd));
+    const pct = readPercent(text, skipWhile(text, totalEnd, isSpace));
+    if (pct) return { snapshot: { done, total, pct: pct.value }, end: pct.end };
+    return { snapshot: { done, total, pct: total > 0 ? Math.round((done / total) * 100) : 0 }, end: totalEnd };
+  }
+  return null;
+}
+
+/** `(<digits>%)` at `at`, spaces allowed around the digits and the sign: the number and the index after it. */
+function readPercent(text: string, at: number): { value: number; end: number } | null {
+  if (text[at] !== '(') return null;
+  const start = skipWhile(text, at + 1, isSpace);
+  const end = skipWhile(text, start, isDigit);
+  const sign = skipWhile(text, end, isSpace);
+  const close = skipWhile(text, sign + 1, isSpace);
+  if (end === start || text[sign] !== '%' || text[close] !== ')') return null;
+  return { value: Number(text.slice(start, end)), end: close + 1 };
 }
 
 function parseProgressSnapshot(text: string): ProgressSnapshot | null {
-  const m = PROGRESS_RE.exec(text);
-  return m ? toProgressSnapshot(m) : null;
+  return findProgress(text, 0)?.snapshot ?? null;
 }
 
 function splitTopLevelSemicolon(raw: string): string[] {
@@ -386,6 +467,28 @@ function normalizeReviewTag(tag: string): DecisionReviewStatus {
   return 'needs-review';
 }
 
+/** The first `[approved]`, `[needs-review: note]` (or the pt-BR words) of the text; a note holds at least one character. */
+function findInlineReviewTag(text: string): { start: number; end: number; word: string; note: string | null } | null {
+  for (const m of text.matchAll(INLINE_REVIEW_TAG_RE)) {
+    const noteAt = m.index + m[0].length;
+    if (m[2] === ']') return { start: m.index, end: noteAt, word: m[1]!, note: null };
+    const close = text.indexOf(']', noteAt);
+    if (close < 0) return null;
+    if (close > noteAt) return { start: m.index, end: close + 1, word: m[1]!, note: text.slice(noteAt, close) };
+  }
+  return null;
+}
+
+/** The text with one space in place of the spaces and tabs before its first em dash that has any. */
+function tightenFirstDash(text: string): string {
+  for (let dash = text.indexOf('\u2014'); dash >= 0; dash = text.indexOf('\u2014', dash + 1)) {
+    let start = dash;
+    while (isBlank(text[start - 1])) start--;
+    if (start < dash) return `${text.slice(0, start)} ${text.slice(dash)}`;
+  }
+  return text;
+}
+
 function parseDecisionSegment(
   raw: string,
   taskId: string,
@@ -398,14 +501,11 @@ function parseDecisionSegment(
 
   let reviewStatus: DecisionReviewStatus = 'pending';
   let reviewNote: string | null = null;
-  const tagMatch = INLINE_REVIEW_TAG_RE.exec(text);
-  if (tagMatch) {
-    reviewStatus = normalizeReviewTag(tagMatch[1]!);
-    reviewNote = tagMatch[2]?.trim() || null;
-    text = (text.slice(0, tagMatch.index) + text.slice(tagMatch.index + tagMatch[0].length))
-      .replace(/[ \t]{2,}/g, ' ')
-      .replace(/[ \t]+—/, ' —')
-      .trim();
+  const tag = findInlineReviewTag(text);
+  if (tag) {
+    reviewStatus = normalizeReviewTag(tag.word);
+    reviewNote = tag.note?.trim() || null;
+    text = tightenFirstDash((text.slice(0, tag.start) + text.slice(tag.end)).replace(/[ \t]{2,}/g, ' ')).trim();
   }
 
   let rationale: string | null = null;
@@ -440,13 +540,25 @@ function tierFromModel(model: string): Tier | null {
   return null;
 }
 
+/** The text inside each `(...)` of `raw`, left to right, without the empty ones. */
+function parenthesized(raw: string): string[] {
+  const groups: string[] = [];
+  for (let open = raw.indexOf('('); open >= 0;) {
+    const close = raw.indexOf(')', open + 1);
+    if (close < 0) break;
+    if (close > open + 1) groups.push(raw.slice(open + 1, close));
+    open = raw.indexOf('(', close + 1);
+  }
+  return groups;
+}
+
 function parseTierAndModel(raw: string): { tier: Tier | null; model: string | null } {
   const tierMatch = /\b(junior|mid|senior)\b/i.exec(raw);
   const tier = tierMatch?.[1] ? (tierMatch[1].toLowerCase() as Tier) : null;
 
   let model: string | null = null;
-  for (const m of raw.matchAll(/\(([^)]+)\)/g)) {
-    const inner = m[1]!.trim();
+  for (const group of parenthesized(raw)) {
+    const inner = group.trim();
     if (/^(?:resume|r\x65tomada|\d+[\u00aaa]?\s+sess\u00e3o|\d+(?:st|nd|rd|th)\s+session)$/i.test(inner)) {
       continue;
     }
@@ -470,6 +582,24 @@ function parseTierAndModel(raw: string): { tier: Tier | null; model: string | nu
   }
 
   return { tier, model };
+}
+
+/**
+ * The reason of an escalation written as `<tier> ...: <reason>`: the text after the first colon that follows a tier
+ * word, when it has some on the last line and only whitespace before that line. Null when no tier word has one.
+ */
+function reasonAfterTier(esc: string): string | null {
+  const lastLine = Math.max(...['\n', '\r', '\u2028', '\u2029'].map((ch) => esc.lastIndexOf(ch))) + 1;
+  let seen = -1;
+  for (const m of esc.matchAll(TIER_WORD_RE)) {
+    const colon = esc.indexOf(':', m.index + m[0].length);
+    if (colon < 0) return null;
+    if (colon === seen) continue;
+    seen = colon;
+    const reasonAt = Math.max(colon + 1, lastLine);
+    if (reasonAt < esc.length && esc.slice(colon + 1, reasonAt).trim() === '') return esc.slice(reasonAt).trim();
+  }
+  return null;
 }
 
 function parseEscalation(rawEsc: string, rawTier: string): JournalEscalation | null {
@@ -519,9 +649,9 @@ function parseEscalation(rawEsc: string, rawTier: string): JournalEscalation | n
   }
 
   let reason: string | null = null;
-  const reasonMatch = /(?:\b(?:junior|mid|senior)\b[^:]*:\s*)(.+)$/i.exec(esc);
-  if (reasonMatch) {
-    reason = reasonMatch[1]!.trim();
+  const tierReason = reasonAfterTier(esc);
+  if (tierReason !== null) {
+    reason = tierReason;
   } else if (esc && !escStartsWithDash) {
     reason = esc;
   }
@@ -549,6 +679,17 @@ function extractShas(text: string): string[] {
   return out;
 }
 
+/** `<repo> <sha>`, alone or followed by spaces, a dash, spaces and a message. */
+function matchNamedCommit(part: string): { hash: string; repo: string; message: string | null } | null {
+  const head = /^([A-Za-z0-9._-]+)[ \t]+([0-9a-f]{7,40})/i.exec(part);
+  if (!head) return null;
+  const tail = part.slice(head[0].length);
+  if (tail === '') return { hash: head[2]!, repo: head[1]!, message: null };
+  const message = isBlank(tail[0]) ? afterSeparator(tail, DASHES) : null;
+  if (message === null || !isBlank(message[0]) || message.length < 2) return null;
+  return { hash: head[2]!, repo: head[1]!, message: message.trim() || null };
+}
+
 function parseCommitsField(raw: string): JournalCommit[] {
   const trimmed = raw.trim();
   if (!trimmed || isEmptyDash(trimmed)) return [];
@@ -562,17 +703,11 @@ function parseCommitsField(raw: string): JournalCommit[] {
 
   for (const part of parts) {
     // Format: `<repo> <sha> — <message>` or `<repo> <sha> - <message>`
-    const named = /^([A-Za-z0-9._-]+)[ \t]+([0-9a-f]{7,40})(?:[ \t]+(?:—|–|-)[ \t]+(.+))?$/i.exec(part);
-    if (named && /\d/.test(named[2]!)) {
-      const hash = named[2]!;
-      if (!seen.has(hash)) {
-        seen.add(hash);
-        commits.push({
-          hash,
-          repo: named[1]!,
-          message: named[3]?.trim() || null,
-          raw: part,
-        });
+    const named = matchNamedCommit(part);
+    if (named && /\d/.test(named.hash)) {
+      if (!seen.has(named.hash)) {
+        seen.add(named.hash);
+        commits.push({ ...named, raw: part });
       }
       continue;
     }
@@ -609,12 +744,15 @@ function parseCancelledField(raw: string): JournalCancelledTask[] {
     .map((s) => s.trim())
     .filter(Boolean)) {
     if (isEmptyDash(part)) continue;
-    const m = /^(F\d+-\d+(?:\.\d+)*)[ \t]*(?:→|->)[ \t]*(F\d+-\d+(?:\.\d+)*)(?:[ \t]*(?:—|–|-)[ \t]*(.+))?$/i.exec(part);
-    if (m) {
+    // `<id> → <id>`, alone or followed by a dash and a reason.
+    const m = /^(F\d+-\d+(?:\.\d+)*)[ \t]*(?:→|->)[ \t]*(F\d+-\d+(?:\.\d+)*)/i.exec(part);
+    const tail = m ? part.slice(m[0].length) : '';
+    const reason = tail === '' ? '' : afterSeparator(tail, DASHES);
+    if (m && (tail === '' || reason)) {
       items.push({
         id: m[1]!,
         replacement: m[2]!,
-        reason: m[3]?.trim() || null,
+        reason: reason?.trim() || null,
         raw: part,
       });
     } else {
@@ -627,6 +765,17 @@ function parseCancelledField(raw: string): JournalCancelledTask[] {
   return items;
 }
 
+/** The trimmed text of the first `(pending: ...)` that holds any character, or undefined. */
+function pendingTagValue(text: string): string | undefined {
+  for (const m of text.matchAll(PENDING_TAG_RE)) {
+    const start = m.index + m[0].length;
+    const close = text.indexOf(')', start);
+    if (close < 0) return undefined;
+    if (close > start) return text.slice(start, close).trim();
+  }
+  return undefined;
+}
+
 function parseConflictFromEntry(entry: JournalTaskEntry, rawCommits: string): ShareConflict | null {
   const combined = `${entry.waitingOnOwner ?? ''} ${entry.surprises ?? ''} ${rawCommits}`;
   if (!CONFLICT_RE.test(combined)) return null;
@@ -636,9 +785,8 @@ function parseConflictFromEntry(entry: JournalTaskEntry, rawCommits: string): Sh
   if (branchTag?.[1]) {
     branch = branchTag[1];
   } else {
-    const pendingTag = /\(pending:[ \t]*([^)]+)\)/i.exec(entry.surprises ?? '');
     const waitRef = /(?:integrar|integrate)[ \t]+([^\s,;)]+)/i.exec(entry.waitingOnOwner ?? '');
-    const candidate = pendingTag?.[1]?.trim() ?? waitRef?.[1]?.trim() ?? '';
+    const candidate = pendingTagValue(entry.surprises ?? '') ?? waitRef?.[1]?.trim() ?? '';
     if (candidate && !/^[0-9a-f]{7,40}$/i.test(candidate)) {
       branch = candidate;
     }
@@ -719,7 +867,8 @@ function parsePreflightLines(lines: readonly string[]): JournalPreflight {
       continue;
     }
 
-    const ownerM = /^(?:Fronteira\s+do\s+dono|Owner\s+boundary):[ \t]*(.*)$/i.exec(body);
+    // The value is trimmed below, so neither pattern skips the spaces after the colon.
+    const ownerM = /^(?:Fronteira\s+do\s+dono|Owner\s+boundary):(.*)$/i.exec(body);
     if (ownerM) {
       activeList = 'owner';
       const val = ownerM[1]!.trim();
@@ -727,7 +876,7 @@ function parsePreflightLines(lines: readonly string[]): JournalPreflight {
       continue;
     }
 
-    const settledM = /^(?:Resolvidas\s+no\s+pr\u00e9-voo|Settled\s+in(?:\s+the)?\s+preflight):[ \t]*(.*)$/i.exec(body);
+    const settledM = /^(?:Resolvidas\s+no\s+pr\u00e9-voo|Settled\s+in(?:\s+the)?\s+preflight):(.*)$/i.exec(body);
     if (settledM) {
       activeList = 'settled';
       const val = settledM[1]!.trim();
@@ -784,10 +933,10 @@ function parseClosingLines(lines: readonly string[]): JournalClosing {
     }
 
     if (sub === null && /^[-*][ \t]+(?:Progresso|Progress):/i.test(trimmed)) {
-      const [first, second] = [...trimmed.matchAll(/(\d+)\s+(?:d\x65|of)\s+(\d+)\s*(?:\(\s*(\d+)\s*%\s*\))?/gi)];
+      const first = findProgress(trimmed, 0);
       if (first) {
-        closing.progressBefore = toProgressSnapshot(first);
-        closing.progressAfter = second ? toProgressSnapshot(second) : closing.progressBefore;
+        closing.progressBefore = first.snapshot;
+        closing.progressAfter = findProgress(trimmed, first.end)?.snapshot ?? closing.progressBefore;
       }
       continue;
     }
@@ -797,9 +946,16 @@ function parseClosingLines(lines: readonly string[]): JournalClosing {
     if (!item) continue;
 
     if (sub === 'decisions') {
-      const idM = /^(F\d+-\d+(?:\.\d+)*)[ \t]*(?:—|–|-)[ \t]*(.+)$/.exec(item);
-      if (idM) {
-        const dec = parseDecisionSegment(idM[2]!, idM[1]!, closing.ownerDecisions.length + 1, null, i + 1);
+      const idM = /^F\d+-\d+(?:\.\d+)*/.exec(item);
+      const decisionText = idM ? afterSeparator(item.slice(idM[0].length), DASHES) : null;
+      if (idM && decisionText) {
+        const dec = parseDecisionSegment(
+          decisionText.slice(skipWhile(decisionText, 0, isBlank)),
+          idM[0],
+          closing.ownerDecisions.length + 1,
+          null,
+          i + 1,
+        );
         if (dec) closing.ownerDecisions.push(dec);
       }
     } else if (sub === 'waiting') {
@@ -864,6 +1020,40 @@ function buildWaves(entries: readonly JournalTaskEntry[]): JournalWave[] {
 }
 
 /**
+ * Every `<!-- pr-review: <id> <status> [note] -->` of the text. The id holds no whitespace, the status is one of
+ * `REVIEW_STATUSES` in any letter case, and the note is what stands between the status and the `-->` that ends at the
+ * first `>`. Each cursor only moves forward, so the text is walked once.
+ */
+function readReviewComments(text: string): Array<{ id: string; status: DecisionReviewStatus; note: string | null }> {
+  const comments: Array<{ id: string; status: DecisionReviewStatus; note: string | null }> = [];
+  let idEnd = -1;
+  let statusAt = -1;
+  let status: DecisionReviewStatus | undefined;
+  let close = -1;
+  for (let at = text.indexOf('<!--'); at >= 0; at = text.indexOf('<!--', at + 4)) {
+    const key = skipWhile(text, at + 4, isSpace);
+    if (!hasWordAt(text, key, 'pr-review:')) continue;
+    const idStart = skipWhile(text, key + 10, isSpace);
+    if (idEnd <= idStart) {
+      idEnd = skipWhile(text, idStart, (ch) => !isSpace(ch));
+      const wordAt = skipWhile(text, idEnd, isSpace);
+      statusAt = wordAt;
+      status = REVIEW_STATUSES.find((word) => hasWordAt(text, wordAt, word));
+    }
+    if (idEnd === idStart || statusAt === idEnd || !status) continue;
+    const noteAt = statusAt + status.length;
+    if (close < noteAt) close = text.indexOf('>', noteAt);
+    if (close < 0) break;
+    if (close - 2 < noteAt || !text.startsWith('--', close - 2)) continue;
+    const note = text.slice(noteAt, close - 2);
+    if (note !== '' && !isSpace(note[0])) continue;
+    comments.push({ id: text.slice(idStart, idEnd), status, note: note.trim() || null });
+    at = close - 3;
+  }
+  return comments;
+}
+
+/**
  * Parses an autopilot run journal (`notes/run-YYYY-MM-DD[-N].md`) in pt-BR or English.
  * Tolerates partial, open, or CRLF files without throwing.
  */
@@ -877,11 +1067,8 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
   const closingLines: string[] = [];
   const reviewOverrides = new Map<string, { status: DecisionReviewStatus; note: string | null }>();
 
-  for (const m of text.matchAll(REVIEW_COMMENT_RE)) {
-    const id = m[1]!.trim();
-    const st = m[2]!.trim().toLowerCase() as DecisionReviewStatus;
-    const note = m[3]?.trim() || null;
-    reviewOverrides.set(id, { status: st, note });
+  for (const comment of readReviewComments(text)) {
+    reviewOverrides.set(comment.id, { status: comment.status, note: comment.note });
   }
 
   const launchByTask = new Map<string, string>();
@@ -953,23 +1140,28 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
       continue;
     }
     if (section === 'review') {
-      const rm = REVIEW_LINE_RE.exec(line.trim());
-      if (rm) {
+      const reviewLine = line.trim();
+      const rm = REVIEW_LINE_HEAD_RE.exec(reviewLine);
+      const noteTail = rm ? reviewLine.slice(rm[0].length) : '';
+      const note = noteTail === '' ? '' : afterSeparator(noteTail, '\u2014-:');
+      if (rm && note !== null) {
         reviewOverrides.set(rm[1]!, {
           status: rm[2]!.toLowerCase() as DecisionReviewStatus,
-          note: rm[3]?.trim() || null,
+          note: note.trim() || null,
         });
       }
       continue;
     }
     if (section !== 'tasks') continue;
 
-    const entryMatch = TASK_ENTRY_RE.exec(line);
-    if (entryMatch) {
+    const entryMatch = TASK_ENTRY_HEAD_RE.exec(line);
+    const entryTail = entryMatch ? line.slice(entryMatch[0].length) : '';
+    const entryResult = entryTail === '' ? '' : afterSeparator(entryTail, DASHES);
+    if (entryMatch && entryResult !== null) {
       finalizeEntry();
       const timestamp = entryMatch[1] ?? null;
       const taskId = entryMatch[2]!;
-      const rawResult = (entryMatch[3] ?? '').trim();
+      const rawResult = entryResult.trim();
       const upper = rawResult.toUpperCase();
       const result: RunResultCode = RESULT_CODES.has(upper as RunResultCode) ? (upper as RunResultCode) : 'UNKNOWN';
       const launchedAt = launchByTask.get(taskId) ?? null;
@@ -997,9 +1189,12 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
     }
 
     if (!currentEntry) {
-      const lm = LAUNCH_LINE_RE.exec(line.trim());
-      if (lm) {
-        for (const idMatch of lm[2]!.matchAll(new RegExp(TASK_ID_RE.source, 'g'))) {
+      // `- HH:MM [UTC] <text naming tasks>`: the time, a space or tab, and a line that names a task.
+      const launchLine = line.trim();
+      const lm = LAUNCH_HEAD_RE.exec(launchLine);
+      const launched = lm ? launchLine.slice(lm[0].length) : '';
+      if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
+        for (const idMatch of launched.matchAll(new RegExp(TASK_ID_RE.source, 'g'))) {
           launchByTask.set(idMatch[0], lm[1]!);
         }
       }

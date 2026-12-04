@@ -258,8 +258,10 @@ function escapeRegExp(raw: string): string {
 
 function sanitizeReviewNote(note: string | undefined): string | null {
   if (!note) return null;
+  // The comment end is cut as plain text, and every `<` and `>` goes too: no variant of it (`--!>`) survives.
   const cleaned = note
-    .replace(/-->/g, ' ')
+    .split('-->')
+    .join(' ')
     .replace(/[\r\n]+/g, ' ')
     .replace(/[<>]/g, ' ')
     .replace(/\s{2,}/g, ' ')

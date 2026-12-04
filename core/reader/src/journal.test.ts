@@ -679,3 +679,272 @@ describe('readPlanJournalsFromFiles & readPlanTelemetryFromFiles', () => {
     });
   });
 });
+
+describe('parseRunJournal: spacing, separators and malformed markers', () => {
+  const ENTRY = '## Tasks\n### 09:30 F1-01 — COMPLETED';
+  const entryWith = (field: string) => parseRunJournal(`${ENTRY}\n${field}`).entries[0]!;
+
+  it.each([
+    ['2 hours 30 min', 150],
+    ['2h', 120],
+    ['1H30M', 90],
+    ['3 horas 5m', 185],
+    ['2 hour x', 120],
+    ['2 hora 15 m', 135],
+    ['2 ora 15 m', 15],
+    ['1.5h', 300],
+    ['45 min', 45],
+    ['1.5 minutes', 2],
+    ['3.5.2 m', 5],
+    ['12.x 7 m', 7],
+    ['5 mint', 5],
+    ['5 mx', null],
+    ['90 seconds', 2],
+    ['30s', 1],
+    ['45 sec', 1],
+    ['10 secs', null],
+    ['1.5.90 s', 0],
+    ['2.100.5 s', 2],
+    ['about an hour', null],
+    ['7', null],
+  ])('reads the duration «%s»', (raw, minutes) => {
+    // Without a duration of its own, the entry has none: it has no launch line to measure from.
+    expect(entryWith(`- Duration: ${raw}`).durationMinutes).toBe(minutes);
+  });
+
+  it.each([
+    ['[a](conversation://x)', { label: 'a', conversationId: 'x' }],
+    ['  [ worker one ](conversation://abc-1) tail', { label: 'worker one', conversationId: 'abc-1' }],
+    ['[](conversation://x) [b](conversation://y)', { label: 'b', conversationId: 'y' }],
+    ['[a](conversation://) [b](conversation://y)', { label: 'b', conversationId: 'y' }],
+    ['[a](conversation://x y) [b](conversation://z)', { label: 'b', conversationId: 'z' }],
+    ['x](conversation://y) [[b](conversation://z)', { label: '[b', conversationId: 'z' }],
+    ['[a](conversation://x](conversation://y) [c](conversation://d)', { label: 'a', conversationId: 'x](conversation://y' }],
+    ['[a](conversation://x', null],
+    ['](conversation://y)', null],
+  ])('reads the conversation link of «%s»', (raw, link) => {
+    const expected = link ? { ...link, uri: `conversation://${link.conversationId}` } : null;
+    expect(entryWith(`- Conversation: ${raw}`).conversation).toEqual(expected);
+  });
+
+  it('reads every conversation link of a line, each after the one before', () => {
+    const journal = parseRunJournal(
+      '## Preflight\n- Conductor: none yet\n- Conductor: [one](conversation://a](conversation://b) [two](conversation://c)',
+    );
+    expect(journal.preflight.conductor).toEqual({
+      label: 'one',
+      conversationId: 'a](conversation://b',
+      uri: 'conversation://a](conversation://b',
+    });
+  });
+
+  it.each([
+    ['mid (sonnet)', 'mid', 'sonnet'],
+    ['mid () (resume) ( opus )', 'mid', 'opus'],
+    ['senior (2nd session) (the pro model)', 'senior', 'pro'],
+    ['junior (flash', 'junior', null],
+    ['mid', 'mid', null],
+  ])('reads the tier and the model of «%s»', (raw, tier, model) => {
+    const entry = entryWith(`- Tier: ${raw}`);
+    expect([entry.tier, entry.model]).toEqual([tier, model]);
+  });
+
+  it.each([
+    ['use A — simpler [approved]', 'use A — simpler', 'simpler', 'approved', null],
+    ['use A \t— simpler [needs-review:  check the cost  ]', 'use A — simpler', 'simpler', 'needs-review', 'check the cost'],
+    ['use A [revisar:] [aprovada: ok] — why', 'use A [revisar:] — why', 'why', 'approved', 'ok'],
+    ['use A [approved: open', 'use A [approved: open', null, 'pending', null],
+    ['use A [pending] — b', 'use A [pending] — b', 'b', 'pending', null],
+    ['a\t—\tb [approved] c — d', 'a —\tb c — d', 'd', 'approved', null],
+    ['a— b [approved]', 'a— b', null, 'approved', null],
+  ])('reads the inline review tag of «%s»', (raw, text, rationale, reviewStatus, reviewNote) => {
+    expect(entryWith(`- Decisions: ${raw}`).decisions).toEqual([expect.objectContaining({ text, rationale, reviewStatus, reviewNote })]);
+  });
+
+  it.each([
+    ['core abc1234 — fix the thing', 'core', 'fix the thing'],
+    ['core abc1234', 'core', null],
+    ['core abc1234  -  spaced  ', 'core', 'spaced'],
+    ['core abc1234 -x', null, null],
+    ['core abc1234 —', null, null],
+    ['core abc1234 x', null, null],
+    ['core abc1234—x', null, null],
+  ])('reads the commit «%s»', (raw, repo, message) => {
+    expect(entryWith(`- Commits: ${raw}`).commits).toEqual([{ hash: 'abc1234', repo, message, raw: raw.trim() }]);
+  });
+
+  it('reads no commit from a hash of more than 40 characters', () => {
+    expect(entryWith(`- Commits: core ${'a1'.repeat(21)}`).commits).toEqual([]);
+  });
+
+  it.each([
+    ['F1-02 → F1-03 — replaced', 'F1-03', 'replaced'],
+    ['F1-02->F1-03', 'F1-03', null],
+    ['F1-02 \t→\t F1-03\t-\tsplit in two', 'F1-03', 'split in two'],
+    ['F1-02 → F1-03 —', null, 'F1-02 → F1-03 —'],
+    ['F1-02 → F1-03 because', null, 'F1-02 → F1-03 because'],
+    ['F1-02 dropped', null, 'F1-02 dropped'],
+  ])('reads the cancelled task «%s»', (raw, replacement, reason) => {
+    expect(entryWith(`- Cancelled: ${raw}`).cancelled).toEqual([{ id: 'F1-02', replacement, reason, raw }]);
+  });
+
+  it.each([
+    ['merge conflict (pending:  plan/x  )', 'plan/x'],
+    ['conflict (pending:) (Pending: b2)', 'b2'],
+    ['conflict (pending: abc', 'fallback'],
+    ['conflict (pending: abc1234)', null],
+  ])('reads the branch of the conflict «%s»', (surprises, branch) => {
+    const journal = parseRunJournal(`${ENTRY}\n- Surprises: ${surprises}\n- Waiting on owner: integrate fallback`);
+    expect(journal.conflicts.map((c) => c.branch)).toEqual([branch]);
+  });
+
+  it.each([
+    ['escalated from junior to senior:   two failures  ', 'two failures'],
+    ['escalated from junior to senior', 'escalated from junior to senior'],
+    ['escalated from mid to senior:', 'escalated from mid to senior:'],
+    ['escalated, mid: senior: again', 'senior: again'],
+    ['escalated from mid:\u2028 to senior: x\u2028y', 'escalated from mid:\u2028 to senior: x\u2028y'],
+    ['escalated from mid:\u2028 the reason', 'the reason'],
+    ['escalated: no tier', 'escalated: no tier'],
+  ])('reads the reason of the escalation «%s»', (raw, reason) => {
+    expect(entryWith(`- Escalation: ${raw}`).escalation?.reason).toBe(reason);
+  });
+
+  it.each([
+    ['### 09:30 F1-01 — COMPLETED', [['09:30', 'F1-01', 'COMPLETED', 'COMPLETED']]],
+    ['###\t09:30\tF1-01\t–\tBLOCKED\t', [['09:30', 'F1-01', 'BLOCKED', 'BLOCKED']]],
+    ['### F1-01', [[null, 'F1-01', 'UNKNOWN', '']]],
+    ['### F1-01 —', [[null, 'F1-01', 'UNKNOWN', '']]],
+    ['### F1-01-interrupted', [[null, 'F1-01', 'INTERRUPTED', 'interrupted']]],
+    ['### F1-01 completed', []],
+    ['### F1-01  ', []],
+    ['### F1-01.2 - x\u2028y', []],
+  ])('reads the task heading «%s»', (heading, expected) => {
+    const entries = parseRunJournal(`## Tasks\n${heading}`).entries;
+    expect(entries.map((e) => [e.timestamp, e.taskId, e.result, e.rawResult])).toEqual(expected);
+  });
+
+  it.each([
+    ['- 09:00 UTC launched F1-01 and F1-02', '09:00'],
+    ['- 09:00\tF1-01', '09:00'],
+    ['* 09:00 utc  F1-01', '09:00'],
+    ['- 09:00UTC F1-01', null],
+    ['- 09:00 xF1-01', null],
+    ['- 09:00 f1-01', null],
+    ['- 09:00 nothing', null],
+    ['- 9:00 F1-01', null],
+    ['- 09:00 F1-01\u2028x', null],
+  ])('reads the launch line «%s»', (launch, launchedAt) => {
+    expect(parseRunJournal(`## Tasks\n${launch}\n### 09:30 F1-01 — COMPLETED`).entries[0]!.launchedAt).toBe(launchedAt);
+  });
+
+  it.each([
+    ['<!-- pr-review: F1-01#1 approved -->', 'approved', null],
+    ['<!--pr-review:F1-01#1 needs-review-->', 'needs-review', null],
+    ['<!--  PR-Review:  F1-01#1   APPROVED   looks  fine   -->', 'approved', 'looks  fine'],
+    ['<!-- pr-review: F1-01#1 approved fine --->', 'approved', 'fine -'],
+    ['<!-- note --> <!-- pr-review: x<!-- pr-review: F1-01#1 approved -->', 'approved', null],
+    ['<!-- pr-review: F1-01#1 approved a --> <!-- pr-review: F1-01#1 needs-review b -->', 'needs-review', 'b'],
+    ['<!-- pr-review: F1-01#1 approvedx -->', 'pending', null],
+    ['<!-- pr-review: F1-01#1 approved > -->', 'pending', null],
+    ['<!-- pr-review: F1-01#1 approved ->', 'pending', null],
+    ['<!--pr-review:<!--pr-review:F1-01#1 approved y> -->', 'pending', null],
+    ['<!-- pr-review: F1-01#1 approved', 'pending', null],
+    ['<!-- pr-review: F1-01#1 other -->', 'pending', null],
+    ['<!-- pr-review: F1-01#1', 'pending', null],
+    ['<!-- pr-review: -->', 'pending', null],
+    ['<!-- pr-review:', 'pending', null],
+  ])('reads the review comment «%s»', (comment, reviewStatus, reviewNote) => {
+    const journal = parseRunJournal(`${ENTRY}\n- Decisions: one\n\n${comment}`);
+    expect(journal.decisions).toEqual([expect.objectContaining({ reviewStatus, reviewNote })]);
+  });
+
+  it.each([
+    ['- F1-01#1: approved', 'approved', null],
+    ['- F1-01#1:approved — good', 'approved', 'good'],
+    ['*\tF1-01#1:\tNEEDS-REVIEW\t:\tcheck\t', 'needs-review', 'check'],
+    ['- F1-01#1: approved-', 'approved', null],
+    ['- F1-01#1: approved  ', 'approved', null],
+    ['- F1-01#1: approved good', 'pending', null],
+    ['- F1-01#1: approved - a\u2028b', 'pending', null],
+    ['- F1-01#1 approved', 'pending', null],
+  ])('reads the review line «%s»', (line, reviewStatus, reviewNote) => {
+    const journal = parseRunJournal(`${ENTRY}\n- Decisions: one\n## Review\n${line}`);
+    expect(journal.decisions).toEqual([expect.objectContaining({ reviewStatus, reviewNote })]);
+  });
+
+  it.each([
+    ['3 of 10', { done: 3, total: 10, pct: 30 }],
+    ['3   of\t10   (  30  %  )', { done: 3, total: 10, pct: 30 }],
+    ['3 OF 10(31%)', { done: 3, total: 10, pct: 31 }],
+    ['3 of 10 (31)', { done: 3, total: 10, pct: 30 }],
+    ['3 of 10 ( %)', { done: 3, total: 10, pct: 30 }],
+    ['3 of 10 (31 % x', { done: 3, total: 10, pct: 30 }],
+    ['1 2 of 0', { done: 2, total: 0, pct: 0 }],
+    ['3of 10', null],
+    ['3 of10', null],
+    ['3 off 10', null],
+    ['3 of x', null],
+    ['none', null],
+  ])('reads the starting progress «%s»', (raw, progress) => {
+    expect(parseRunJournal(`## Preflight\n- Starting progress: ${raw}`).preflight.progressStart).toEqual(progress);
+  });
+
+  it('reads the progress before and after of the closing, with or without the second one', () => {
+    const both = parseRunJournal('## Closing\n- Progress: 1 of 4 (25%) → 2 of 4 ( 50 % )').closing!;
+    expect([both.progressBefore, both.progressAfter]).toEqual([
+      { done: 1, total: 4, pct: 25 },
+      { done: 2, total: 4, pct: 50 },
+    ]);
+    const one = parseRunJournal('## Closing\n- Progress: 1 of 4').closing!;
+    expect(one.progressAfter).toEqual({ done: 1, total: 4, pct: 25 });
+    expect(parseRunJournal('## Closing\n- Progress: soon').closing!.progressBefore).toBeNull();
+  });
+
+  it.each([
+    ['- F1-01 — keep it', [['F1-01', 'keep it', 'pending']]],
+    ['- F1-01\t-\t [autopilot] keep it [approved]', [['F1-01', 'keep it', 'approved']]],
+    ['- F1-01: keep', []],
+    ['- F1-01 —', []],
+    ['- F1-01', []],
+    ['- other — x', []],
+  ])('reads the closing decision «%s»', (line, expected) => {
+    const closing = parseRunJournal(`## Closing\n**Decisions [autopilot]**\n${line}`).closing!;
+    expect(closing.ownerDecisions.map((d) => [d.taskId, d.text, d.reviewStatus])).toEqual(expected);
+  });
+
+  it('trims the inline values of the owner boundary and of what the preflight settled', () => {
+    const preflight = parseRunJournal(
+      '## Preflight\n- Owner boundary: \t keep the API \t\n- Settled in the preflight:\tuse tabs\n- Settled in preflight:use spaces\n- Owner boundary:',
+    ).preflight;
+    expect(preflight.ownerBoundary).toEqual(['keep the API']);
+    expect(preflight.settledInPreflight).toEqual(['use tabs', 'use spaces']);
+  });
+
+  it('reads long runs of repeated characters in linear time', () => {
+    const n = 20_000;
+    const started = Date.now();
+    parseRunJournal(
+      [
+        '## Preflight',
+        `- Starting progress: ${'1 '.repeat(n)}`,
+        `- Conductor: ${'[a](conversation://'.repeat(n)}`,
+        `- Owner boundary:${'\t'.repeat(n)}`,
+        '## Tasks',
+        `- 09:00${'\t'.repeat(n)}x`,
+        `### F1-01 —${'\t'.repeat(n)}`,
+        `- Duration: ${'1'.repeat(n)} ${'1.'.repeat(n)}`,
+        `- Tier: ${'('.repeat(n)}`,
+        `- Decisions: ${'[revisar:'.repeat(n)}; a${'\t'.repeat(n)}b [approved]`,
+        `- Commits: core abc1234 —${'\t'.repeat(n)}`,
+        `- Cancelled: F1-02 → F1-03 —${'\t'.repeat(n)}`,
+        `- Surprises: conflict ${'(pending:'.repeat(n)}`,
+        `- Escalation: escalated ${'mid '.repeat(n)}`,
+        '## Review',
+        `- F1-01#1: approved —${'\t'.repeat(n)}`,
+        `${'<!--pr-review:'.repeat(n)} x pending${' '.repeat(n)}`,
+      ].join('\n'),
+    );
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});

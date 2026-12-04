@@ -87,6 +87,14 @@ describe('annotateAutopilotDecisionInText', () => {
     expect(second.decision.reviewNote).toBe('check edge case now');
   });
 
+  it('leaves no comment delimiter of any form in the note it writes', () => {
+    const res = annotateAutopilotDecisionInText(SAMPLE_JOURNAL, 'F1-01#1', 'needs-review', 'a --!> b <!-- c --> d -- > e');
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.text).toContain('<!-- pr-review: F1-01#1 needs-review a --! b !-- c d -- e -->');
+    expect(res.decision.reviewNote).toBe('a --! b !-- c d -- e');
+  });
+
   it('updates an existing ## Review line in place and preserves CRLF line endings', () => {
     const withReviewSection = [
       '# Autopilot — demo — 2026-12-05',

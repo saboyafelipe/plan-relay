@@ -485,3 +485,85 @@ Blocked by: F1-03
     expect(res).toEqual({ error: { code: 'folderMissing', args: ['/missing'] } });
   });
 });
+
+describe('parseDecisionDetails: spacing and separators of an option', () => {
+  const option = (line: string) => parseDecisionDetails(`# T\n## Options\n- ${line}\n- last`).options[0]!;
+  const fields = (line: string) => {
+    const { id, label, description, recommended } = option(line);
+    return [id, label, description, recommended];
+  };
+
+  it.each([
+    ['**Fast path.**   ship now', ['fast-path', 'Fast path', 'ship now', false]],
+    ['**Fast (recommended):** ship', ['fast', 'Fast', 'ship', true]],
+    ['**Fast..::**\tship', ['fast', 'Fast', 'ship', false]],
+    ['(a)  —  first', ['a', '(a)', 'first', false]],
+    ['(b)second', ['b', '(b)', 'second', false]],
+    ['(c) : third', ['c', '(c)', 'third', false]],
+    ['Option A: do it', ['option-a', 'Option A', 'do it', false]],
+    ['Option  B (recommended)  —  do that', ['option-b', 'Option  B', 'do that', true]],
+    ['Opção 2. faz', ['opcao-2', 'Opção 2', 'faz', false]],
+    ['Option C (unclosed: x', ['option-c-unclosed', 'Option C (unclosed', 'x', false]],
+    ['Option D x', ['option-d-x', 'Option D x', 'Option D x', false]],
+    ['A. first', ['a', 'A', 'first', false]],
+    ['B (note) — second', ['b', 'B', 'second', false]],
+    ['12: twelfth', ['12', '12', 'twelfth', false]],
+    ['C.third', ['c-third', 'C.third', 'C.third', false]],
+    ['D first', ['d-first', 'D first', 'D first', false]],
+    ['Short label: long text', ['short-label', 'Short label', 'long text', false]],
+    ['Label — text', ['label', 'Label', 'text', false]],
+    ['Label\t :\ttext', ['label', 'Label', 'text', false]],
+    ['Label – text', ['label-text', 'Label – text', 'Label – text', false]],
+    ['Label:text', ['label-text', 'Label:text', 'Label:text', false]],
+    ['Label: ', ['label', 'Label:', 'Label:', false]],
+    [': text', ['text', ': text', 'text', false]],
+    ['---weird---: t', ['weird', '---weird---', 't', false]],
+    [`${'x'.repeat(40)}   : t`, ['x'.repeat(40), 'x'.repeat(40), 't', false]],
+    [`${'x'.repeat(41)}: t`, [`${'x'.repeat(41)}-t`, `${'x'.repeat(41)}: t`, `${'x'.repeat(41)}: t`, false]],
+    ['plain text', ['plain-text', 'plain text', 'plain text', false]],
+  ])('reads the option «%s»', (line, expected) => {
+    expect(fields(line)).toEqual(expected);
+  });
+
+  it('drops the closed comments of a line and what follows a comment left open', () => {
+    expect(fields('keep <!-- a --> this <!-- b')).toEqual(['keep-this', 'keep  this', 'keep this', false]);
+    // A comment that only appears once another one is removed is cut as an open one, never left in the text.
+    expect(fields('keep <!<!-- a -->-- that -->')).toEqual(['keep', 'keep', 'keep', false]);
+    expect(fields('keep <!--> that')).toEqual(['keep', 'keep', 'keep', false]);
+  });
+
+  it('splits inline choices at each semicolon, whatever the spaces around it', () => {
+    const details = parseDecisionDetails('# T\n## Log\n- Options: (a) one ;\t(b) two;; (c) three ');
+    expect(details.options.map((o) => [o.id, o.label, o.description])).toEqual([
+      ['a', '(a)', 'one'],
+      ['b', '(b)', 'two'],
+      ['c', '(c)', 'three'],
+    ]);
+  });
+
+  it('reads an option that holds a line separator as plain text', () => {
+    const nested = (item: string) => parseDecisionDetails(`# T\n## Log\n- Options:\n  - ${item}\n  - last`).options[0]!;
+    expect(nested('(d) x y').label).toBe('(d) x y');
+    expect(nested('Option E: a b').label).toBe('Option E: a b');
+    expect(nested('F. a b').label).toBe('F. a b');
+    expect(nested('Label: a b').label).toBe('Label: a b');
+    expect(nested('(d) x y').label).toBe('(d)');
+  });
+
+  it('reads long runs of repeated characters in linear time', () => {
+    const n = 20_000;
+    const started = Date.now();
+    for (const line of [
+      `**)**${'\t'.repeat(n)} `,
+      `(0)${'\t'.repeat(n)} `,
+      `Option 0 —${'\t'.repeat(n)} `,
+      `A.${'\t'.repeat(n)} `,
+      `9:${'\t'.repeat(n)} `,
+      `**${'.'.repeat(n)}x**`,
+      '-'.repeat(n),
+    ]) {
+      parseDecisionDetails(`# T\n## Log\n- Options:\n  - ${line}\n- Options: ${'\t;'.repeat(n)}`);
+    }
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
