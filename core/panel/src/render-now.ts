@@ -1,5 +1,5 @@
 // The Now tab: a card per plan with something to do, its sections (in progress, waiting for you, available, next) and the filter bar.
-import type { Key, Strings } from '@plan-relay/i18n';
+import type { Strings } from '@plan-relay/i18n';
 import { minutesText } from './duration';
 import type { TaskGroup } from './input';
 import { countByState, filter, activeNowFilters, termsOf, type Filters, type NowFilters } from './filter';
@@ -7,6 +7,9 @@ import { statusIcon } from './icons';
 import { nowView, type NowPlan, type TaskView, type PlanView } from './view';
 import { type Section, taskList, planMarks, planActions, sections, chip, type BarConfig, filterBar } from './render-shared';
 import { escapeHtml } from './util';
+import { NOW_SECTIONS, nowKey, nowSectionsByDefault } from './layout';
+
+export { nowKey, nowSectionsByDefault } from './layout';
 
 /** The «Now» groups in body order, which are also the chips of the bar. */
 const NOW_GROUPS: readonly TaskGroup[] = ['in-progress', 'available', 'owner', 'blocked'];
@@ -16,24 +19,6 @@ interface NowState {
   openPhases: Readonly<Record<string, readonly string[]>>;
   pages: Readonly<Record<string, number>>;
   menuOpen?: string | undefined;
-}
-
-/** The `Saved.openPhases` key of the open «Now» sections of a plan (open by default). */
-export function nowKey(plan: string): string {
-  return `${plan}\u0000now`;
-}
-
-/** The «Now» sections, in card order. */
-const NOW_SECTIONS: readonly { group: TaskGroup; key: 'running' | 'owner' | 'available' | 'next'; label: Key }[] = [
-  { group: 'in-progress', key: 'running', label: 'now.inProgress' },
-  { group: 'owner', key: 'owner', label: 'now.owner' },
-  { group: 'available', key: 'available', label: 'now.free' },
-  { group: 'blocked', key: 'next', label: 'now.next' },
-];
-
-/** The sections that open by themselves in «Now»: all of them. */
-export function nowSectionsByDefault(): TaskGroup[] {
-  return NOW_SECTIONS.map((s) => s.group);
 }
 
 /** The subline of a task in «Now»: what it waits on, how many it unblocks, duration and next step, the phase and whether it can run in parallel. */

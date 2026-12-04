@@ -1,0 +1,423 @@
+import { stringsFor } from '@plan-relay/i18n';
+import {
+  badgeLabel,
+  ideasView,
+  minutesText,
+  PER_PAGE,
+  planView,
+  type PhaseView,
+  type PlanView,
+  type TaskGroup,
+  type TaskView,
+} from '@plan-relay/panel/model';
+import { largePlan, PHASE_VIEW, TASK_VIEW } from '@plan-relay/panel/testing';
+import { fakeAgent } from '../testing/agent';
+import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
+import { ACTIVE_MARK, CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
+import { phaseGlyph, plansBody, progressText } from './plans';
+import { PaneStates } from './state';
+
+const x = stringsFor('en');
+const ALPHA = '/home/dev/project/agent_plans/alpha';
+const BETA = '/home/dev/project/agent_plans/beta';
+const BROKEN = '/home/dev/project/agent_plans/broken';
+
+function task(id: string, group: TaskGroup, phase: string, extra: Partial<TaskView> = {}): TaskView {
+  return { ...TASK_VIEW, id, title: `Title of ${id}`, file: `${phase}/${id}.md`, group, phase, ...extra };
+}
+
+/** A phase whose counters are its tasks'. */
+function phase(dir: string, title: string, tasks: TaskView[], abandoned = false): PhaseView {
+  const counts: Partial<Record<TaskGroup, number>> = {};
+  for (const t of tasks) counts[t.group] = (counts[t.group] ?? 0) + 1;
+  const counted = tasks.filter((t) => t.group !== 'cancelled' && t.group !== 'abandoned');
+  const done = counted.filter((t) => t.group === 'done').length;
+  return {
+    ...PHASE_VIEW,
+    dir,
+    title,
+    tasks,
+    counts,
+    total: counted.length,
+    done,
+    inProgress: counts['in-progress'] ?? 0,
+    abandoned,
+  };
+}
+
+const DRAFTS = Array.from({ length: PER_PAGE + 2 }, (_, i) => task(`D${i + 1}`, 'draft', 'phase-3', { track: 'docs' }));
+
+function alpha(extra: Partial<PlanView> = {}): PlanView {
+  const phases = [
+    phase('phase-1', 'Skeleton', [task('A1', 'done', 'phase-1'), task('A2', 'cancelled', 'phase-1', { replacement: 'A9' })]),
+    phase('phase-2', 'Reading', [
+      task('A3', 'in-progress', 'phase-2', { duration: 90, nextStep: 'Wire the reader' }),
+      task('A4', 'blocked', 'phase-2', { waitingOn: ['A3'] }),
+      task('A4.1', 'available', 'phase-2', { depth: 1, tier: 'senior' }),
+      task('A5', 'owner', 'phase-2'),
+    ]),
+    phase('phase-3', 'Actions', DRAFTS),
+    phase(
+      'phase-4',
+      'Dropped',
+      [task('Z1', 'abandoned', 'phase-4', { giveUpRoot: 'Z2' }), task('Z2', 'abandoned', 'phase-4', { ownerGiveUp: true })],
+      true,
+    ),
+  ];
+  const tasks = phases.flatMap((f) => f.tasks);
+  return { id: ALPHA, name: 'alpha', pct: 6, done: 1, total: 16, phases, tasks, parallel: [], badge: 'in-progress', ...extra };
+}
+
+function beta(): PlanView {
+  const tasks = [task('B1', 'available', 'phase-1', { title: 'Other work', track: 'host' })];
+  return { id: BETA, name: 'beta', pct: 0, done: 0, total: 1, phases: [phase('phase-1', 'Start', tasks)], tasks, parallel: [] };
+}
+
+function broken(): PlanView {
+  return { id: BROKEN, name: 'broken', pct: 0, done: 0, total: 0, phases: [], tasks: [], parallel: [], error: 'plan.json is not JSON' };
+}
+
+function setUp(list: PlanView[] | null = [alpha(), beta(), broken()]) {
+  let redraws = 0;
+  const panes = new PaneStates({ invalidate: () => (redraws += 1), persist: () => undefined });
+  if (list) panes.status({ type: 'status', plans: list, updated: '09:05', ideas: ideasView([], []) });
+  panes.selectTab('p', 'plans');
+  redraws = 0;
+  const draw = (layout: 'narrow' | 'wide' = 'wide') =>
+    nodeOf(plansBody(fakeElements(), panes.of('p'), layout, x, (t) => panes.change('p', t), fakeAgent()));
+  const type = (tree: UiNode, text: string) => (byKey(tree, 'search')?.props.onInput as (v: string) => void)(text);
+  const pick = (tree: UiNode, key: string, value: string) => (byKey(tree, key)?.props.onSelect as (v: string) => void)(value);
+  /** Draws with the card of alpha open. */
+  const open = (id = ALPHA) => {
+    press(draw(), `card:${id}`);
+    return draw();
+  };
+  return { panes, draw, type, pick, open, redraws: () => redraws };
+}
+
+const label = (tree: UiNode, key: string) => byKey(tree, key)?.props.label;
+const phaseKey = (dir: string, planId = ALPHA) => `phase:${planId}:${dir}`;
+const rowKey = (id: string, planId = ALPHA) => `task:${planId}:${id}`;
+const sub = (tree: UiNode, id: string) => textOf(byKey(tree, `sub:${ALPHA}:${id}`) ?? '');
+const keysOf = (tree: UiNode, prefix: string) =>
+  walk(tree)
+    .map((w) => w.node.props.key)
+    .filter((k): k is string => typeof k === 'string' && k.startsWith(prefix));
+
+describe('before and without plans', () => {
+  it('before the first read, nothing; with no plan, the empty line', () => {
+    expect(setUp(null).draw().children).toEqual([]);
+    expect(textOf(setUp([]).draw())).toBe(x.t('panel.empty', 'agent_plans/'));
+  });
+});
+
+describe('the cards', () => {
+  it('one card per plan, closed by default; its Button opens and closes it, and the mark says which', () => {
+    const s = setUp();
+    const tree = s.draw();
+    expect(keysOf(tree, 'plan:')).toEqual([`plan:${ALPHA}`, `plan:${BETA}`, `plan:${BROKEN}`]);
+    expect(label(tree, `card:${ALPHA}`)).toBe(`${CLOSED_MARK} alpha`);
+    expect(byKey(tree, phaseKey('phase-2'))).toBeUndefined();
+    const opened = s.open();
+    expect(label(opened, `card:${ALPHA}`)).toBe(`${OPEN_MARK} alpha`);
+    expect(byKey(opened, phaseKey('phase-2'))).toBeDefined();
+    press(opened, `card:${ALPHA}`);
+    expect(byKey(s.draw(), phaseKey('phase-2'))).toBeUndefined();
+  });
+
+  it('the head has the badge, and the open run only when the badge does not say it', () => {
+    const tree = setUp([alpha({ runOpen: true }), { ...beta(), badge: 'run-open', runOpen: true }]).draw();
+    expect(textOf(byKey(tree, `head:${ALPHA}`) ?? '')).toBe(`${CLOSED_MARK} alpha${badgeLabel('in-progress', x)}${x.t('panel.runOpen')}`);
+    expect(textOf(byKey(tree, `head:${BETA}`) ?? '')).toBe(`${CLOSED_MARK} beta${badgeLabel('run-open', x)}`);
+  });
+
+  it('the progress in text: percent, done of total and the count of each state present', () => {
+    const tree = setUp().draw();
+    const text = textOf(byKey(tree, `progress:${ALPHA}`) ?? '');
+    expect(text).toBe(progressText(alpha(), x));
+    expect(text).toBe(
+      [
+        '6% · 1/16',
+        `${TASK_GLYPHS.done} 1 done`,
+        `${TASK_GLYPHS['in-progress']} 1 in progress`,
+        `${TASK_GLYPHS.owner} 1 on you`,
+        `${TASK_GLYPHS.blocked} 1 waiting`,
+        `${TASK_GLYPHS.draft} ${PER_PAGE + 2} draft`,
+        `${TASK_GLYPHS.available} 1 free`,
+      ].join(' · '),
+    );
+  });
+
+  it('a plan that could not be read: the error badge and its text, marked in words, in place of the progress', () => {
+    const tree = setUp().draw();
+    const card = byKey(tree, `plan:${BROKEN}`);
+    expect(card?.props.borderColor).toBe('error');
+    expect(textOf(byKey(tree, `badge:${BROKEN}`) ?? '')).toBe(badgeLabel('error', x));
+    expect(textOf(byKey(tree, `error-text:${BROKEN}`) ?? '')).toBe(`${ERROR_GLYPH} plan.json is not JSON`);
+    expect(byKey(tree, `progress:${BROKEN}`)).toBeUndefined();
+  });
+});
+
+describe('by phase', () => {
+  it('the phases to do, the running one open by default; each with glyph, title, counters and done/total', () => {
+    const tree = setUp().open();
+    expect(label(tree, phaseKey('phase-2'))).toBe(
+      `${OPEN_MARK} ${TASK_GLYPHS['in-progress']} Reading · ${TASK_GLYPHS['in-progress']}1 ${TASK_GLYPHS.owner}1 ${TASK_GLYPHS.available}1 ${TASK_GLYPHS.blocked}1 · 0/4`,
+    );
+    expect(label(tree, phaseKey('phase-3'))).toBe(
+      `${CLOSED_MARK} ${TASK_GLYPHS.draft} Actions · ${TASK_GLYPHS.draft}${PER_PAGE + 2} · 0/${PER_PAGE + 2}`,
+    );
+    expect(byKey(tree, rowKey('A3'))).toBeDefined();
+    expect(byKey(tree, rowKey('D1'))).toBeUndefined();
+  });
+
+  it('the completed and the abandoned phases in their own blocks, closed, with the count of tasks', () => {
+    const tree = setUp().open();
+    expect(byKey(tree, phaseKey('phase-1'))).toBeUndefined();
+    expect(label(tree, phaseKey('@done'))).toBe(`${CLOSED_MARK} ${TASK_GLYPHS.done} Completed phases · 1 tasks`);
+    expect(label(tree, phaseKey('@abandoned'))).toBe(`${CLOSED_MARK} ${TASK_GLYPHS.abandoned} Abandoned phases · 2 tasks`);
+  });
+
+  it('a block opens to its phases, without their glyph; the abandoned phase says so in place of done/total', () => {
+    const s = setUp();
+    press(s.open(), phaseKey('@done'));
+    press(s.draw(), phaseKey('@abandoned'));
+    const tree = s.draw();
+    expect(label(tree, phaseKey('phase-1'))).toBe(`${CLOSED_MARK} Skeleton · 1/1`);
+    expect(label(tree, phaseKey('phase-4'))).toBe(`${CLOSED_MARK} Dropped · ${x.t('panel.abandonedPhase')}`);
+  });
+
+  it('a phase collapses and opens by its Button', () => {
+    const s = setUp();
+    press(s.open(), phaseKey('phase-2'));
+    expect(byKey(s.draw(), rowKey('A3'))).toBeUndefined();
+    press(s.draw(), phaseKey('phase-3'));
+    expect(byKey(s.draw(), rowKey('D1'))).toBeDefined();
+  });
+
+  it('the glyph of a phase: done, abandoned, running, only drafts, or not running yet', () => {
+    const [p1, p2, p3, p4] = alpha().phases as [PhaseView, PhaseView, PhaseView, PhaseView];
+    expect([p1, p4, p2, p3].map(phaseGlyph)).toEqual([
+      TASK_GLYPHS.done,
+      TASK_GLYPHS.abandoned,
+      TASK_GLYPHS['in-progress'],
+      TASK_GLYPHS.draft,
+    ]);
+    expect(phaseGlyph(phase('x', 'X', [task('X1', 'available', 'x')]))).toBe(TASK_GLYPHS.available);
+  });
+});
+
+describe('the task rows', () => {
+  it('a row is a Button with the glyph, the ID and the title; a subtask is indented by its depth', () => {
+    const tree = setUp().open();
+    expect(label(tree, rowKey('A5'))).toBe(`${TASK_GLYPHS.owner} A5 Title of A5`);
+    expect(byKey(tree, `row:${ALPHA}:A4.1`)?.props.paddingLeft).toBe(2);
+    expect(byKey(tree, `row:${ALPHA}:A5`)?.props.paddingLeft).toBeUndefined();
+  });
+
+  it('the subline: duration and next step of the running one, what the blocked one waits on; none for the rest', () => {
+    const tree = setUp().open();
+    expect(sub(tree, 'A3')).toBe(`${minutesText(90, x)} · Wire the reader`);
+    expect(sub(tree, 'A4')).toBe(x.t('panel.waits', 'A3'));
+    expect(byKey(tree, `sub:${ALPHA}:A5`)).toBeUndefined();
+  });
+
+  it('the subline of the cancelled and the abandoned ones: the replacement, the give-up root, the owner', () => {
+    const s = setUp();
+    press(s.open(), phaseKey('@done'));
+    press(s.draw(), phaseKey('phase-1'));
+    press(s.draw(), phaseKey('@abandoned'));
+    press(s.draw(), phaseKey('phase-4'));
+    const tree = s.draw();
+    expect(sub(tree, 'A2')).toBe('→ A9');
+    expect(sub(tree, 'Z1')).toBe(x.t('panel.abandonedWith', 'Z2'));
+    expect(sub(tree, 'Z2')).toBe(x.t('panel.ownerGiveUp'));
+  });
+
+  it('an abandoned task with neither give-up root nor owner has no subline', () => {
+    const tasks = [task('Z3', 'abandoned', 'phase-9')];
+    const s = setUp([{ ...beta(), id: ALPHA, phases: [phase('phase-9', 'Gone', tasks, true)], tasks }]);
+    press(s.open(), phaseKey('@abandoned'));
+    press(s.draw(), phaseKey('phase-9'));
+    const tree = s.draw();
+    expect(byKey(tree, rowKey('Z3'))).toBeDefined();
+    expect(byKey(tree, `sub:${ALPHA}:Z3`)).toBeUndefined();
+  });
+
+  it('pressing a row opens its detail', () => {
+    const s = setUp();
+    press(s.open(), rowKey('A5'));
+    expect(s.panes.of('p').detail).toEqual({ plan: ALPHA, id: 'A5' });
+  });
+
+  it(`${PER_PAGE} rows per list and «show more» while some remain`, () => {
+    const s = setUp();
+    press(s.open(), phaseKey('phase-3'));
+    const first = s.draw();
+    expect(keysOf(first, `task:${ALPHA}:D`)).toHaveLength(PER_PAGE);
+    expect(label(first, `more:${ALPHA}:phase-3`)).toBe(x.t('panel.showMore', 2, 2));
+    press(first, `more:${ALPHA}:phase-3`);
+    const all = s.draw();
+    expect(keysOf(all, `task:${ALPHA}:D`)).toHaveLength(PER_PAGE + 2);
+    expect(byKey(all, `more:${ALPHA}:phase-3`)).toBeUndefined();
+  });
+});
+
+describe('by state', () => {
+  const byState = () => {
+    const s = setUp();
+    press(s.draw(), 'advanced');
+    press(s.draw(), 'view-status');
+    press(s.draw(), `card:${ALPHA}`);
+    return s;
+  };
+
+  it('one group per state with a task, in work-queue order; those that ask for no action closed', () => {
+    const tree = byState().draw();
+    expect(keysOf(tree, `group:${ALPHA}:`)).toEqual(
+      ['in-progress', 'owner', 'available', 'blocked', 'draft', 'done', 'cancelled', 'abandoned'].map((g) => `group:${ALPHA}:${g}`),
+    );
+    expect(label(tree, `group:${ALPHA}:owner`)).toBe(`${OPEN_MARK} ${TASK_GLYPHS.owner} on you (1)`);
+    expect(label(tree, `group:${ALPHA}:done`)).toBe(`${CLOSED_MARK} ${TASK_GLYPHS.done} done (1)`);
+  });
+
+  it('the rows carry neither glyph nor indentation: the group says the state', () => {
+    const tree = byState().draw();
+    expect(label(tree, rowKey('A5'))).toBe('A5 Title of A5');
+    expect(byKey(tree, `row:${ALPHA}:A4.1`)?.props.paddingLeft).toBeUndefined();
+  });
+
+  it('a group opens and closes by its Button, and pages by its own list', () => {
+    const s = byState();
+    press(s.draw(), `group:${ALPHA}:done`);
+    expect(byKey(s.draw(), rowKey('A1'))).toBeDefined();
+    press(s.draw(), `group:${ALPHA}:owner`);
+    expect(byKey(s.draw(), rowKey('A5'))).toBeUndefined();
+    expect(byKey(s.draw(), `more:${ALPHA}:@draft`)).toBeDefined();
+  });
+});
+
+describe('the bar', () => {
+  it('the search, «more filters», «collapse all» and a chip per state with tasks, counted by the search', () => {
+    const s = setUp();
+    const tree = s.draw();
+    expect(byKey(tree, 'search')?.type).toBe('Input');
+    expect(byKey(tree, 'search')?.props.placeholder).toBe(x.t('filter.search'));
+    expect(label(tree, 'advanced')).toBe(`${CLOSED_MARK} ${x.t('filter.more')}`);
+    expect(label(tree, 'collapse-all')).toBe(x.t('panel.collapseAll'));
+    expect(label(tree, 'chip-available')).toBe('free (2)');
+    expect(byKey(tree, 'chip-invalid')).toBeUndefined();
+    s.type(tree, 'other');
+    const searched = s.draw();
+    expect(label(searched, 'chip-available')).toBe('free (1)');
+    expect(byKey(searched, 'chip-draft')).toBeUndefined();
+  });
+
+  it('a chip on: marked, only the plans with a result, all open, only the phases with one, no blocks, «n of m» and «clear»', () => {
+    const s = setUp();
+    press(s.draw(), 'chip-owner');
+    const tree = s.draw();
+    expect(label(tree, 'chip-owner')).toBe(`${ACTIVE_MARK} on you (1)`);
+    expect(byKey(tree, 'chip-owner')?.props.variant).toBe('primary');
+    expect(keysOf(tree, 'plan:')).toEqual([`plan:${ALPHA}`]);
+    expect(keysOf(tree, `phase:${ALPHA}:`)).toEqual([phaseKey('phase-2')]);
+    expect(keysOf(tree, `task:${ALPHA}:`)).toEqual([rowKey('A5')]);
+    expect(textOf(byKey(tree, 'n-of-m') ?? '')).toBe(x.t('filter.nOfM', 1, 19));
+    press(tree, 'clear');
+    const cleared = s.draw();
+    expect(byKey(cleared, 'clear')).toBeUndefined();
+    expect(label(cleared, `card:${ALPHA}`)).toBe(`${CLOSED_MARK} alpha`);
+  });
+
+  it('a chip stays while chosen even when the search leaves it empty; nothing found says so', () => {
+    const s = setUp();
+    press(s.draw(), 'chip-owner');
+    s.type(s.draw(), 'zzz');
+    const tree = s.draw();
+    expect(label(tree, 'chip-owner')).toBe(`${ACTIVE_MARK} on you (0)`);
+    expect(textOf(byKey(tree, 'no-result') ?? '')).toBe(x.t('filter.noResult'));
+  });
+
+  it('typing draws again once per key', () => {
+    const s = setUp();
+    s.type(s.draw(), 'r');
+    s.type(s.draw(), 're');
+    expect(s.redraws()).toBe(2);
+    const search = byKey(s.draw(), 'search');
+    expect(search?.props.value).toBe('re');
+    // Enter changes nothing: the list already follows the typing.
+    (search?.props.onSubmit as (v: string) => void)('re');
+    expect(s.redraws()).toBe(2);
+  });
+
+  it('the advanced part: track, tier and the grouping; a track or tier in effect is said on its Button', () => {
+    const s = setUp();
+    press(s.draw(), 'advanced');
+    const tree = s.draw();
+    expect(label(tree, 'advanced')).toBe(`${OPEN_MARK} ${x.t('filter.more')}`);
+    expect(byKey(tree, 'filter-track')?.props.options).toEqual([
+      { value: '*', label: x.t('filter.allTracks') },
+      { value: 'docs', label: 'docs' },
+      { value: 'host', label: 'host' },
+      { value: 'panel', label: 'panel' },
+    ]);
+    expect((byKey(tree, 'filter-tier')?.props.options as { value: string }[]).map((o) => o.value)).toEqual(['*', 'mid', 'senior']);
+    expect(label(tree, 'view-phase')).toBe(`${ACTIVE_MARK} ${x.t('filter.byPhase')}`);
+    expect(label(tree, 'view-status')).toBe(x.t('filter.byState'));
+    s.pick(tree, 'filter-track', 'host');
+    const tracked = s.draw();
+    expect(byKey(tracked, 'filter-track')?.props.value).toBe('host');
+    expect(label(tracked, 'advanced')).toBe(`${OPEN_MARK} ${x.t('filter.moreActive')}`);
+    expect(keysOf(tracked, 'plan:')).toEqual([`plan:${BETA}`]);
+    s.pick(tracked, 'filter-tier', 'senior');
+    expect(keysOf(s.draw(), 'plan:')).toEqual([]);
+    s.pick(s.draw(), 'filter-track', '*');
+    expect(keysOf(s.draw(), 'task:')).toEqual([rowKey('A4.1')]);
+  });
+
+  it('a saved track that disappeared stays selectable', () => {
+    const s = setUp();
+    s.panes.change('p', (st) => ({ ...st, advanced: true, filters: { ...st.filters, plans: { ...st.filters.plans, track: 'gone' } } }));
+    const options = byKey(s.draw(), 'filter-track')?.props.options as { value: string }[];
+    expect(options.at(-1)).toEqual({ value: 'gone', label: 'gone' });
+  });
+
+  it('«collapse all» closes every phase', () => {
+    const s = setUp();
+    press(s.open(), 'collapse-all');
+    const tree = s.draw();
+    expect(label(tree, phaseKey('phase-2'))).toBe(
+      `${CLOSED_MARK} ${TASK_GLYPHS['in-progress']} Reading · ${TASK_GLYPHS['in-progress']}1 ${TASK_GLYPHS.owner}1 ${TASK_GLYPHS.available}1 ${TASK_GLYPHS.blocked}1 · 0/4`,
+    );
+    expect(byKey(tree, rowKey('A3'))).toBeUndefined();
+  });
+
+  it('narrow stacks the search over its buttons, wide puts them on one row', () => {
+    const s = setUp();
+    expect(byKey(s.draw('narrow'), 'search-row')?.props.flexDirection).toBe('column');
+    expect(byKey(s.draw('wide'), 'search-row')?.props.flexDirection).toBe('row');
+  });
+});
+
+describe('focus across redraws', () => {
+  const WHEN = new Date(2026, 10, 17, 9, 5);
+  const read = () => planView({ folder: ALPHA, name: 'alpha', status: largePlan() }, WHEN, x);
+  const buttonKeys = (tree: UiNode) => byType(tree, 'Button').map((b) => b.props.key);
+
+  it('every row keeps its key between two readings of the same plan, so the focus stays on it', () => {
+    const s = setUp([read()]);
+    const before = buttonKeys(s.open());
+    s.panes.status({ type: 'status', plans: [read()], updated: '09:06', ideas: ideasView([], []) });
+    expect(buttonKeys(s.draw())).toEqual(before);
+    expect(before.length).toBeGreaterThan(PER_PAGE);
+  });
+
+  it('collapsing a phase keeps its Button and its key', () => {
+    const s = setUp();
+    const before = byKey(s.open(), phaseKey('phase-2'));
+    press(s.draw(), phaseKey('phase-2'));
+    const after = byKey(s.draw(), phaseKey('phase-2'));
+    expect(after?.type).toBe('Button');
+    expect(after?.props.key).toBe(before?.props.key);
+  });
+});

@@ -28,7 +28,7 @@ O `PLAN.md` é a fonte da verdade do que se constrói; a task diz o que fazer ag
   _template.md      ← a forma de uma task
   plan.json         ← nome, documento de origem e versão do contrato
   status.sh         ← progresso, em andamento (e há quanto tempo), livres, sessões paralelas, bloqueadas; --json para máquinas
-  task.sh           ← muda o estado de uma task: claim, close, release, cancel, giveup, reopen
+  task.sh           ← muda o estado de uma task: claim, close, release, cancel, giveup, reopen; trash apaga o plano
   map.sh            ← reescreve o MAP.md a partir dos cabeçalhos
 {{#full}}
   spec/             ← o que se constrói; decisões em spec/decisions.md
@@ -125,6 +125,7 @@ Entrada do `## Log`:
 - **Desistir é do dono:** tira a task do plano junto com tudo o que dependia dela, em cascata e atravessando fases. O agente nunca desiste por conta própria. `sh {{PLAN_PATH}}/task.sh giveup <ID>` mostra o que cairia (com `--json`, para máquinas) e não muda nada; só depois de o dono ver essa lista e dizer «sim», `giveup <ID> --reason "<motivo>" --yes` aplica. A raiz fica com `Given up by: owner`, e as que caíram com ela, com `Given up with: <raiz>`.
 - **Retomar desfaz uma desistência,** como grupo e só a pedido do dono: `sh {{PLAN_PATH}}/task.sh reopen <raiz>` devolve a raiz e as que caíram com ela a `ready` ou `draft`. Uma task cancelada não se retoma.
 - **O motivo** é obrigatório em `cancel` e `giveup --yes`, um só, e vai para o `## Log`: o da raiz, com a frase inteira; o de cada task que caiu junto, com «abandonada junto com <raiz>». Recusa-se vazio ou quando toda palavra tem um caractere só (`-`, `aaa`, `--- 1`).
+- **Apagar o plano é do dono:** `sh {{PLAN_PATH}}/task.sh trash --yes` move a pasta inteira do plano para `agent_plans/_trash/<plano>-<AAAAMMDDTHHMMSSZ>` (hora UTC; `-2`, `-3`… quando o nome já existe), de onde se recupera movendo-a de volta. Recusa enquanto outra sessão tiver o lock de alguma task; task em andamento não impede. O `_trash/` tem um `.gitignore` que o deixa fora do git, e o que está nele não é plano.
 
 ## Tipos
 

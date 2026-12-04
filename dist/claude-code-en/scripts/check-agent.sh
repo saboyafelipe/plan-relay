@@ -2,7 +2,7 @@
 # Claude Code checks for check.sh (sourced with "." by check.sh, in the same package folder;
 # it does not run on its own). Defines check_agent(), which uses check.sh's add, here and
 # jq_path.
-# ids: agent-cli, agent-auth, plugin, plugin-current. Reads "claude plugin list --json" with jq,
+# ids: agent-cli, panel-version, agent-auth, plugin, plugin-current. Reads "claude plugin list --json" with jq,
 # only if there is jq.
 # Strings: the block below appends the table of the agentcheck. area to check.sh's, in its
 # language.
@@ -38,6 +38,11 @@ agentcheck.same	x-test:agentcheck.same {0}
 agentcheck.sameCache	x-test:agentcheck.sameCache {0}
 agentcheck.cacheDiffers	x-test:agentcheck.cacheDiffers {0} {1} {1} {2} {1} {1} {2}
 agentcheck.sameNotCompared	x-test:agentcheck.sameNotCompared {0}
+agentcheck.panelOk	x-test:agentcheck.panelOk {0} {1}
+agentcheck.panelBelow	x-test:agentcheck.panelBelow {0} {1}
+agentcheck.panelNoMin	x-test:agentcheck.panelNoMin
+agentcheck.panelNoVersion	x-test:agentcheck.panelNoVersion {0}
+agentcheck.noCliPanel	x-test:agentcheck.noCliPanel
 ' ;;
   pt-BR) msg_joined_table='agentcheck.loginOk	com login
 agentcheck.loginOkMethod	com login ({0})
@@ -60,6 +65,11 @@ agentcheck.same	{0}, igual à pasta de origem
 agentcheck.sameCache	{0}, igual à pasta de origem; a cópia do cache também
 agentcheck.cacheDiffers	a cópia do cache ({0}) difere da pasta de origem; a Agents window lê a cópia. Reinstale: claude plugin uninstall {1}@{1} --scope {2} e claude plugin install {1}@{1} --scope {2}
 agentcheck.sameNotCompared	{0}, igual à pasta de origem (sem find, sort ou cmp, a cópia do cache não foi comparada)
+agentcheck.panelOk	Claude Code {0}, igual ou acima do mínimo do painel {1}
+agentcheck.panelBelow	Claude Code {0} abaixo de {1}: o painel do Plan Relay não aparece; o resto do plugin funciona. Atualize: claude update
+agentcheck.panelNoMin	não foi possível ler a versão mínima do painel no pacote (hooks/plan-relay-mod.min-version); é esperado fora de um pacote gerado
+agentcheck.panelNoVersion	claude --version não imprimiu uma versão, então não há como comparar com o mínimo do painel {0}
+agentcheck.noCliPanel	sem o CLI claude, não há como comparar a versão dele com o mínimo do painel
 ' ;;
   *) msg_joined_table='agentcheck.loginOk	logged in
 agentcheck.loginOkMethod	logged in ({0})
@@ -82,6 +92,11 @@ agentcheck.same	{0}, same as the source folder
 agentcheck.sameCache	{0}, same as the source folder; so is the cache copy
 agentcheck.cacheDiffers	the cache copy ({0}) differs from the source folder; the Agents window reads the copy. Reinstall: claude plugin uninstall {1}@{1} --scope {2} and claude plugin install {1}@{1} --scope {2}
 agentcheck.sameNotCompared	{0}, same as the source folder (without find, sort or cmp, the cache copy was not compared)
+agentcheck.panelOk	Claude Code {0}, at or above the panel minimum {1}
+agentcheck.panelBelow	Claude Code {0} is below {1}: the Plan Relay panel does not appear; the rest of the plugin works. Update: claude update
+agentcheck.panelNoMin	the panel minimum version could not be read from the package (hooks/plan-relay-mod.min-version); this is expected outside a built package
+agentcheck.panelNoVersion	claude --version did not print a version, so it cannot be compared with the panel minimum {0}
+agentcheck.noCliPanel	without the claude CLI, there is no way to compare its version with the panel minimum
 ' ;;
 esac
 MSG_TABLE="$MSG_TABLE
@@ -106,6 +121,37 @@ check_login() {
   esac
 }
 
+# version_at_least <installed> <minimum>: 0 when installed >= minimum, comparing each
+# dot-separated component as a number (2.1.99 < 2.1.325, 2.10.0 > 2.1.325).
+version_at_least() {
+  ver_a=${1%%.*}; rest_a=${1#*.}; ver_b=${2%%.*}; rest_b=${2#*.}
+  [ "$ver_a" -gt "$ver_b" ] && return 0
+  [ "$ver_a" -lt "$ver_b" ] && return 1
+  [ "$1" = "$ver_a" ] && [ "$2" = "$ver_b" ] && return 0
+  version_at_least "$rest_a" "$rest_b"
+}
+
+# panel-version: the build writes the lowest Claude Code that runs the panel (mod) into the
+# package; an older claude only loses the panel. "claude --version" reads local data only.
+# shellcheck disable=SC2154 # here comes from the check.sh that sources this file
+check_panel_version() {
+  panel_min=$(sed -n 1p "$here/../hooks/plan-relay-mod.min-version" 2>/dev/null)
+  panel_min=${panel_min#>=}
+  case "$panel_min" in
+    [0-9]*.[0-9]*.[0-9]*) ;;
+    *) add panel-version unknown false "$(msg agentcheck.panelNoMin)"; return ;;
+  esac
+  case "$panel_min" in *[!0-9.]*|*..*) add panel-version unknown false "$(msg agentcheck.panelNoMin)"; return ;; esac
+  panel_have=$(claude --version 2>/dev/null | sed -n 's/[^0-9]*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | sed -n 1p)
+  if [ -z "$panel_have" ]; then
+    add panel-version unknown false "$(msg agentcheck.panelNoVersion "$panel_min")"
+  elif version_at_least "$panel_have" "$panel_min"; then
+    add panel-version ok false "$(msg agentcheck.panelOk "$panel_have" "$panel_min")"
+  else
+    add panel-version warning false "$(msg agentcheck.panelBelow "$panel_have" "$panel_min")"
+  fi
+}
+
 # shellcheck disable=SC2154 # here and jq_path come from the check.sh that sources this file
 check_agent() {
   plugin_name=$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$here/../.claude-plugin/plugin.json" 2>/dev/null | sed -n 1p)
@@ -113,12 +159,14 @@ check_agent() {
   case "$plugin_name" in ''|'{{'*) plugin_name=plan-relay ;; esac
   if ! cli=$(command -v claude); then
     add agent-cli missing false "$(msg agentcheck.noCli)"
+    add panel-version unknown false "$(msg agentcheck.noCliPanel)"
     add agent-auth unknown false "$(msg agentcheck.noCliLogin)"
     add plugin unknown false "$(msg agentcheck.noCliPlugin "$plugin_name")"
     add plugin-current unknown false "$(msg agentcheck.noCliVersions)"
     return
   fi
   add agent-cli ok false "$cli"
+  check_panel_version
   check_login
   if [ -z "$jq_path" ]; then
     add plugin unknown false "$(msg agentcheck.noJqList)"

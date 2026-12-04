@@ -5,31 +5,15 @@ import { minutesText } from './duration';
 import type { TaskGroup } from './input';
 import { highlight, type IdeaState, type Filters } from './filter';
 import { icon, statusIcon, type IconName } from './icons';
-import type { PhaseView, TaskView, PlanView } from './view';
+import type { TaskView, PlanView } from './view';
 import { badgeLabel, type CardBadge } from './badge';
 import { button, domId, escapeHtml, labelled } from './util';
+import { GIVE_UP_GROUPS, PER_PAGE, pageKey } from './layout';
+
+export { PER_PAGE, DONE_BLOCK, ABANDONED_BLOCK, phaseDone, pageKey, GIVE_UP_GROUPS } from './layout';
 
 export function openButton(plan: string, file: string, content: string, cls: string): string {
   return `<button type="button" class="${cls}" data-action="open" data-plan="${escapeHtml(plan)}" data-file="${escapeHtml(file)}">${content}</button>`;
-}
-
-/** How many tasks a phase shows per page; «show more» adds another. */
-export const PER_PAGE = 8;
-
-/** The reserved «dir», in the plan `Saved.openPhases`, of the «Completed phases» block. */
-export const DONE_BLOCK = '@done';
-
-/** The reserved «dir» of the «Abandoned phases» block: the phases a give-up emptied, below the completed ones. */
-export const ABANDONED_BLOCK = '@abandoned';
-
-/** The phase is finished: it has tasks and all of them are done. */
-export function phaseDone(f: Pick<PhaseView, 'total' | 'done'>): boolean {
-  return f.total > 0 && f.done === f.total;
-}
-
-/** The page key of a phase in `Saved.pages`: the plan and the phase folder (the `dir`s repeat across plans). */
-export function pageKey(plan: string, dir: string): string {
-  return `${plan}\u0000${dir}`;
 }
 
 /**
@@ -136,9 +120,6 @@ export function sections(list: readonly (Section | undefined)[], tree = false): 
     .map((s, i) => section(s, tree && i === 0))
     .join('');
 }
-
-/** The groups of `Status: ready` (available, owner, waiting) and the draft: only these can be given up. */
-export const GIVE_UP_GROUPS: ReadonlySet<TaskGroup> = new Set(['available', 'owner', 'blocked', 'draft']);
 
 /** The button of the main action of the row (▶), in the «available» color. */
 const MAIN_CLASS = ['ib', 'run'].join(' ');

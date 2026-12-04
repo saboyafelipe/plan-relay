@@ -2,7 +2,7 @@
 import type { WebviewMessage } from './messages';
 import type { TaskGroup } from './input';
 import type { IdeaState } from './filter';
-import type { Tab } from './render';
+import type { Tab } from './types';
 import { isGroup, isIdeaState, isTab, type TasksView } from './saved';
 
 /** The clicks that stay in the page: they change what is drawn and never reach the host. */

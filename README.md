@@ -27,6 +27,15 @@ Today plan-relay ships adapters and panels for **Claude Code** + **VS Code** (`h
 
 Using **Antigravity** instead of Claude Code + VS Code? Install the unified multilingual MCP App + plugin package (1-click via Antigravity Agent Marketplace or portable tarball) as described in [hosts/antigravity/README.md](hosts/antigravity/README.md).
 
+## The pane in Claude Code
+
+Claude Code itself shows the plans too, in a "Plan Relay" pane that the plugin brings, with the same tabs as the VS Code panel (Now, Plans, Ideas).
+
+- **Where it appears:** it opens by itself in the terminal (when the window has 144 columns or more) and in the Code tab of the Desktop app, whenever the project has `agent_plans/` at its root. In VS Code it does not open, because the extension already shows the panel there. `/plan-relay-panel` reopens it on any surface, even in a project without `agent_plans/`.
+- **Minimum version:** Claude Code 2.1.325 or newer. `/plan-relay:check` warns you when the installed one is older, and only the pane is left out: the skills keep working.
+- **Actions:** the buttons that need the agent (run a task, run the plan, map or refine an idea) run the skill in the current session. Giving up a task, reopening it and deleting a plan are done by the pane itself, after a confirmation, with the plan's own `task.sh`. A deleted plan goes to `agent_plans/_trash/`, where you can recover it (in VS Code it goes to the system trash).
+- **What differs from the VS Code panel:** a short list, in [docs/claude-code-pane.md](docs/claude-code-pane.md).
+
 ## A task file
 
 Each task is a Markdown file in a phase folder of the plan, `agent_plans/<plan>/phase-<n>-<slug>/`. The lines above the title are the header that the scripts and the panel read; the sections below it are for the agent and for you. Trimmed:
@@ -77,7 +86,7 @@ Claude Code and Antigravity are proven today across all three levels. Level 1 ho
 
 ## Accessibility
 
-Accessibility is a requirement of the panel, checked by its tests like any other rule. The panel guarantees:
+Accessibility is a requirement of the panel, checked by its tests like any other rule. The VS Code panel guarantees:
 
 - **Keyboard:** each tree (the tasks of a plan, the ideas) is one Tab stop, and the actions of a task or an idea are also in the detail that opens from its tree item.
 - **Not only color:** no state is told only by a color or a tooltip. The Now tab says in its name how many tasks wait on you; a dependency still missing says so in its name.
@@ -87,9 +96,20 @@ Accessibility is a requirement of the panel, checked by its tests like any other
 
 How it is tested: `core/panel/src/a11y.test.ts` checks the cases above on the DOM the panel draws, and `core/panel/src/axe.test.ts` runs the WCAG 2.x A and AA rules of axe-core over each view, with a planted violation that proves it fails. Contrast is not measured there: the test DOM has no layout, and the colors are the theme's.
 
+### The pane in Claude Code
+
+The pane draws with the controls of Claude Code, not with a DOM, so the guarantees are not the same:
+
+- **Holds:** every action is a button in the focus ring of the surface, reached with Tab and Enter, and none appears only on hover. No state is told only by a color: each task and idea state has its own text or glyph. Every color is a theme color, so the contrast is the one of your theme.
+- **Holds in part:** the tree has one Tab stop per row, because the surface has no roving focus. The system's forced-colors highlight is up to the surface. Nothing animates.
+- **Does not hold:** changes are not announced, because there is no live region; notices appear as text in the pane.
+
+How it is tested: `hosts/claude-mod/src/a11y.test.ts` runs four checks over the elements of each view (actions are buttons with a key and a text, states are distinct without color, only theme keys are used, no timer animates).
+
 ## Documentation
 
 - [hosts/vscode/README.md](hosts/vscode/README.md): the VS Code extension, its requirements and settings.
+- [docs/claude-code-pane.md](docs/claude-code-pane.md): the pane inside Claude Code and how it differs from the VS Code panel.
 - [hosts/antigravity/README.md](hosts/antigravity/README.md): the Antigravity MCP App + plugin bundle, requirements and installation.
 - [ARCHITECTURE.md](ARCHITECTURE.md): the layers, how they depend on each other and the design principles.
 - [core/contract/contract.md](core/contract/contract.md): the plan contract (header, status, log).

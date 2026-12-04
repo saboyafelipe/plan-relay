@@ -11,6 +11,8 @@
     { "path": "core/panel" },
     { "path": "core/panel/tsconfig.test.json" },
     { "path": "hosts/vscode" },
+    { "path": "hosts/claude-mod" },
+    { "path": "hosts/claude-mod/tsconfig.test.json" },
     { "path": "hosts/antigravity" }
   ]
 }

@@ -1,0 +1,4373 @@
+// core/i18n/pt-BR.json
+var pt_BR_default = {
+  "document.title": "Plan Relay",
+  "document.reading": "Lendo os planos\u2026",
+  "panel.refresh": "Atualizar",
+  "panel.refreshing": "Atualizando\u2026",
+  "panel.updatedAt": "Atualizado \xE0s {0}",
+  "panel.empty": "Nenhum plano em {0} nesta pasta.",
+  "panel.resume": "Retomar",
+  "panel.run": "Executar",
+  "panel.waits": "espera {0}",
+  "panel.runPlan": "Conduzir",
+  "panel.map": "Mapa",
+  "panel.log": "Di\xE1rio",
+  "panel.runOpen": "condu\xE7\xE3o aberta",
+  "panel.moreActions": "Mais a\xE7\xF5es",
+  "panel.collapseAll": "Recolher tudo",
+  "panel.menuPlan": "Abrir PLAN.md",
+  "panel.menuMap": "Abrir MAP.md",
+  "panel.menuReadme": "Abrir README.md",
+  "panel.menuCopy": "Copiar comando de condu\xE7\xE3o",
+  "panel.menuDelete": "Apagar plano\u2026",
+  "panel.progress": "{0}% \xB7 {1}/{2}",
+  "view.now": "Agora",
+  "now.inProgress": "Em andamento",
+  "now.free": "Livres",
+  "now.owner": "Esperando voc\xEA",
+  "now.next": "Destravam a seguir",
+  "now.parallel": "pode rodar em outra sess\xE3o",
+  "now.unblocks": "destrava {0}",
+  "now.nothingFree": "Nada livre agora; o que destrava a seguir est\xE1 abaixo.",
+  "now.allDone": "Tudo conclu\xEDdo.",
+  "panel.detail": "Detalhe",
+  "detail.status-done": "conclu\xEDda",
+  "detail.status-in-progress": "em andamento",
+  "detail.status-blocked": "\xE0 espera",
+  "detail.status-owner": "com voc\xEA",
+  "detail.status-draft": "rascunho",
+  "detail.status-available": "livre",
+  "detail.status-cancelled": "cancelada",
+  "detail.status-abandoned": "abandonada",
+  "detail.status-invalid": "inv\xE1lida",
+  "detail.phase": "Fase",
+  "detail.type": "Tipo",
+  "detail.track": "Trilha",
+  "detail.tier": "Tier",
+  "detail.repos": "Repos",
+  "detail.started": "Come\xE7ou",
+  "detail.finished": "Terminou",
+  "detail.duration": "Dura\xE7\xE3o",
+  "detail.file": "Arquivo",
+  "detail.nextStep": "Pr\xF3ximo passo",
+  "detail.dependsOn": "Depende de ({0})",
+  "detail.countMissing": " \xB7 faltam {0}",
+  "detail.unblocks": "Destrava ({0})",
+  "detail.none": "nenhuma",
+  "detail.notInPlan": "n\xE3o existe neste plano",
+  "detail.missing": "falta",
+  "detail.close": "Fechar",
+  "detail.copyCommand": "Copiar comando",
+  "duration.shortMin": "{0} min",
+  "duration.shortH": "{0} h",
+  "duration.shortHMin": "{0} h {1} min",
+  "duration.shortD": "{0} d",
+  "duration.shortDH": "{0} d {1} h",
+  "view.plans": "Planos",
+  "group.done": "conclu\xEDdas",
+  "group.in-progress": "em andamento",
+  "group.blocked": "\xE0 espera",
+  "group.owner": "com voc\xEA",
+  "group.draft": "rascunho",
+  "group.available": "livres",
+  "panel.openFile": "Abrir arquivo",
+  "panel.showMore": "Mostrar mais {0} \xB7 faltam {1}",
+  "panel.completedPhases": "Fases conclu\xEDdas",
+  "panel.nTasks": "{0} tasks",
+  "tree.label": "Fases e tasks",
+  "tree.task": "{0} \u2014 {1}, {2}",
+  "tree.phase": "{0}, {1} de {2} conclu\xEDdas",
+  "tree.group": "{0}, {1} tasks",
+  "group.cancelled": "canceladas",
+  "group.abandoned": "abandonadas",
+  "group.invalid": "inv\xE1lidas",
+  "panel.replacedBy": "substitu\xEDda por {0}",
+  "panel.abandonedWith": "abandonada com {0}",
+  "panel.ownerGiveUp": "o dono desistiu",
+  "panel.abandonedPhases": "Fases abandonadas",
+  "panel.abandonedPhase": "abandonada",
+  "tree.abandonedPhase": "{0}, fase abandonada",
+  "detail.replacedBy": "Substitu\xEDda por",
+  "detail.abandonedWith": "Abandonada com",
+  "panel.giveUp": "Desistir",
+  "panel.reopen": "Reabrir",
+  "giveup.title": "Desistir da {0} abandona {1} tasks",
+  "giveup.titleOnly": "Desistir da {0}: ela sai do plano",
+  "giveup.phase": "A fase \xAB{0}\xBB fica inteira abandonada.",
+  "giveup.after": "Para voltar atr\xE1s, use \xABReabrir\xBB na {0}.",
+  "giveup.button": "Abandonar {0} tasks",
+  "giveup.buttonOnly": "Abandonar a task",
+  "giveup.back": "Voltar",
+  "giveup.reasonTitle": "Desistir da {0}",
+  "giveup.reasonQuestion": "Por que desistir? O motivo vai para o ## Log da {0}.",
+  "giveup.changed": "O plano mudou enquanto a confirma\xE7\xE3o estava aberta, e nada foi gravado. {0}",
+  "giveup.graphChanged": "O que cai n\xE3o \xE9 mais o mesmo: desista de novo para ver o grafo novo.",
+  "giveup.doneOnly": "{0} abandonada",
+  "giveup.doneWithOneMore": "{0} abandonada, com mais 1 task",
+  "giveup.doneWithMore": "{0} abandonada, com mais {1} tasks",
+  "reopen.title": "Reabrir a {0} e mais {1} tasks?",
+  "reopen.titleOne": "Reabrir a {0} e mais 1 task?",
+  "reopen.titleOnly": "Reabrir a {0}?",
+  "reopen.detail": "Voltam a ready ou draft:",
+  "reopen.button": "Reabrir {0} tasks",
+  "reopen.buttonOnly": "Reabrir a task",
+  "reopen.doneOnly": "{0} retomada",
+  "reopen.doneOne": "{0} retomada, com mais 1 task",
+  "reopen.done": "{0} retomada, com mais {1} tasks",
+  "edit.notSaved": "{0} tem mudan\xE7as n\xE3o salvas no editor: salve ou descarte antes.",
+  "edit.failed": "N\xE3o deu para gravar ({0}); nenhuma task mudou.",
+  "log.edit": "{0} {1} em {2}: {3}",
+  "log.restoreFailed": "N\xE3o foi poss\xEDvel restaurar {0}: {1}",
+  "filter.search": "Buscar por ID, t\xEDtulo, trilha ou tipo",
+  "filter.clear": "limpar",
+  "filter.clearLabel": "Limpar filtros",
+  "filter.nOfM": "{0} de {1}",
+  "filter.track": "Trilha",
+  "filter.tier": "Tier",
+  "filter.allTracks": "Todas as trilhas",
+  "filter.allTiers": "Todos os tiers",
+  "filter.states": "Filtrar por estado",
+  "filter.view": "Agrupar as tasks",
+  "filter.byPhase": "Por fase",
+  "filter.byState": "Por estado",
+  "filter.noResult": "Nenhuma task com esses filtros.",
+  "filter.searchNow": "Buscar no que pede aten\xE7\xE3o",
+  "filter.searchIdeas": "Buscar ideias por nome ou t\xEDtulo",
+  "filter.more": "Mais filtros",
+  "filter.moreActive": "Mais filtros (algum est\xE1 valendo)",
+  "filter.plan": "Plano",
+  "filter.allPlans": "Todos os planos",
+  "filter.noResultNow": "Nada com esses filtros.",
+  "filter.noResultIdeas": "Nenhuma ideia com esses filtros.",
+  "badge.done": "conclu\xEDdo",
+  "badge.run-open": "corrida aberta",
+  "badge.owner": "precisa de voc\xEA",
+  "badge.in-progress": "em curso",
+  "badge.idle": "parado",
+  "badge.error": "erro",
+  "plugin.checking": "verificando o plugin\u2026",
+  "plugin.installing": "instalando o plugin\u2026",
+  "plugin.installingButton": "Instalando\u2026",
+  "plugin.active": "Plugin ativo ({0})",
+  "plugin.inactive": "Plugin desligado ({0})",
+  "plugin.notInstalled": "Plugin n\xE3o instalado",
+  "plugin.install": "Instalar",
+  "plugin.error": "Plugin: erro \u2014 {0}",
+  "plugin.newVersion": "vers\xE3o nova na pasta ({0} \u2192 {1})",
+  "extension.outdated": "a extens\xE3o instalada ({0}) \xE9 diferente da deste reposit\xF3rio ({1}). Reinstale: npm --prefix hosts/vscode run package e, no VS Code, \xABExtensions: Install from VSIX\u2026\xBB com o .vsix de hosts/vscode/",
+  "scope.project": "projeto",
+  "scope.local": "projeto, local",
+  "scope.user": "usu\xE1rio",
+  "footer.missing": "Falta no ambiente: {0}",
+  "footer.attention": "Pede aten\xE7\xE3o (opcional): {0}",
+  "footer.hint": "O detalhe e como resolver est\xE3o no canal de sa\xEDda \xABPlan Relay\xBB.",
+  "ideas.title": "Ideias",
+  "ideas.state-open": "aberta",
+  "ideas.state-refining": "afinando",
+  "ideas.state-ready": "pronta",
+  "ideas.state-mapped": "mapeada",
+  "ideas.state-invalid": "inv\xE1lida",
+  "ideas.questions": "{0} perguntas em aberto",
+  "ideas.oneQuestion": "1 pergunta em aberto",
+  "ideas.questionsUnknown": "perguntas em aberto: n\xE3o se sabe",
+  "ideas.plan": "\u2192 {0}",
+  "ideas.refine": "Afinar",
+  "ideas.createTasks": "Criar tasks",
+  "ideas.open": "Abrir",
+  "ideas.empty": "Nenhuma ideia em {0} nesta pasta.",
+  "ideas.new": "Nova ideia",
+  "ideas.openFolder": "Abrir pasta",
+  "ideas.section-open": "Abertas",
+  "ideas.section-refining": "Afinando",
+  "ideas.section-ready": "Prontas",
+  "ideas.section-mapped": "Mapeadas",
+  "ideas.section-invalid": "Inv\xE1lidas",
+  "ideas.group": "{0}, {1} ideias",
+  "ideas.tree": "Ideias por estado",
+  "ideas.viewPlan": "Mostrar o plano {0}",
+  "notice.noIdeasFolder": "Ainda n\xE3o h\xE1 {0} nesta pasta: \xABNova ideia\xBB cria a primeira.",
+  "log.noWorkspaceFolder": "{0}: nenhuma pasta aberta no workspace",
+  "tabs.label": "Se\xE7\xF5es do painel",
+  "tabs.ofOwner": "{0} esperando por voc\xEA",
+  "environment.jqMissing": "jq n\xE3o encontrado; o selftest.sh, o summary.sh e a janela de 5 h precisam dele. Instale: brew install jq (macOS) \xB7 sudo apt install jq (Debian/Ubuntu) \xB7 winget install jqlang.jq (Windows)",
+  "environment.gitMissing": "git n\xE3o encontrado; sem ele n\xE3o h\xE1 commits do plano. Instale pelo gerenciador de pacotes do sistema ou em git-scm.com",
+  "environment.shellPosix": "sh POSIX em {0}",
+  "environment.shellWindows": "sh no Windows em {0}",
+  "environment.shellMissing": "sh n\xE3o encontrado no PATH; os scripts do plano precisam de um sh POSIX",
+  "environment.shellMissingWindows": "sem sh no PATH; no Windows os scripts do plano precisam do Git Bash ou do WSL. Instale o Git for Windows (git-scm.com) e reabra o editor",
+  "environment.cliMissing": "CLI {0} n\xE3o est\xE1 no PATH; sem ele n\xE3o h\xE1 como conferir o plugin. Instale o {1} ou indique o bin\xE1rio na configura\xE7\xE3o da extens\xE3o",
+  "environment.configuredCliMissing": "o bin\xE1rio configurado n\xE3o existe ou n\xE3o \xE9 execut\xE1vel: {0}",
+  "environment.noCli": "sem o CLI {0}, n\xE3o h\xE1 como saber",
+  "environment.panelVersionUnchecked": "a vers\xE3o m\xEDnima do painel \xE9 conferida pelo check do plugin, n\xE3o aqui",
+  "environment.authOk": "com login",
+  "environment.authOkMethod": "com login ({0})",
+  "environment.authMissing": "o CLI {0} est\xE1 sem login; uma sess\xE3o nova (a de um trabalhador, a de um teste isolado) para no pedido de login. Entre com: {0} auth login",
+  "environment.authUnreadable": "{0} auth status --json n\xE3o deu uma resposta leg\xEDvel; esta vers\xE3o do CLI pode n\xE3o ter o comando",
+  "environment.pluginOk": "{0} ativo ({1})",
+  "environment.pluginDisabled": "plugin {0} instalado, mas desligado ({1}). Ative: {2} plugin enable {3}",
+  "environment.pluginMissing": "plugin {0} n\xE3o est\xE1 instalado. Instale pelo bot\xE3o \xABInstalar\xBB do painel ou com: {1} plugin install {2}",
+  "environment.pluginError": "n\xE3o foi poss\xEDvel ler o estado do plugin: {0}",
+  "environment.pluginUnread": "o estado do plugin ainda n\xE3o foi lido",
+  "environment.pluginNotInstalled": "plugin n\xE3o instalado",
+  "environment.newVersion": "instalada {0}, a pasta de origem tem {1}. Atualize: {2} plugin update {3}",
+  "environment.versionUpToDate": "nenhuma vers\xE3o mais nova na pasta de origem",
+  "environment.staleCache": "a c\xF3pia do cache ({0}) difere da pasta de origem; a Agents window l\xEA a c\xF3pia. Reinstale: {1} plugin uninstall {2} --scope {3} e {1} plugin install {2} --scope {3}",
+  "environment.required": "obrigat\xF3rio",
+  "environment.optional": "opcional",
+  "environment.agentFailed": "as verifica\xE7\xF5es do agente falharam: {0}",
+  "log.environment": "ambiente: {0} {1} ({2}) \u2014 {3}",
+  "log.environmentSent": "ambiente enviado \xE0 vista ({0})",
+  "log.environmentFailed": "ambiente: a leitura falhou \u2014 {0}",
+  "duration.min": "h\xE1 {0} min",
+  "duration.h": "h\xE1 {0} h",
+  "duration.hMin": "h\xE1 {0} h {1} min",
+  "duration.d": "h\xE1 {0} d",
+  "duration.dH": "h\xE1 {0} d {1} h",
+  "log.updatedNone": "atualizado ({0}): nenhum plano",
+  "log.updatedError": "atualizado ({0}): {1} erro \u2014 {2}",
+  "log.updated": "atualizado ({0}): {1} in_progress={2} done={3}",
+  "log.eventStarted": "evento: {0} {1} come\xE7ou \u2014 {2}",
+  "log.eventFinished": "evento: {0} {1} terminou \u2014 {2}",
+  "log.eventWaitingOnYou": "evento: {0} {1} espera voc\xEA \u2014 {2}: {3}",
+  "log.eventsStarted": "evento: {0} {1} tasks come\xE7aram ({2})",
+  "log.eventsFinished": "evento: {0} {1} tasks terminaram ({2})",
+  "log.eventsWaitingOnYou": "evento: {0} {1} tasks esperam voc\xEA ({2})",
+  "log.eventRunOpened": "evento: {0} corrida abriu ({1})",
+  "log.eventRunClosed": "evento: {0} corrida fechou ({1})",
+  "log.eventHandoff": "evento: {0} bast\xE3o passado ({1}, handoff {2})",
+  "log.eventCancelled": "evento: {0} {1} cancelada \u2014 {2}",
+  "log.eventCancelledReplaced": "evento: {0} {1} cancelada \u2014 {2} (substitu\xEDda por {3})",
+  "log.eventGivenUp": "evento: {0} {1} abandonada \u2014 {2} (com mais {3})",
+  "log.eventsCancelled": "evento: {0} {1} tasks canceladas ({2})",
+  "log.eventsGivenUp": "evento: {0} {1} desist\xEAncias ({2})",
+  "notify.started": "{0} come\xE7ou: {1}",
+  "notify.finished": "{0} terminou: {1}",
+  "notify.manyStarted": "{0}: {1} tasks come\xE7aram ({2})",
+  "notify.manyFinished": "{0}: {1} tasks terminaram ({2})",
+  "notify.runOpened": "Corrida aberta em {0}",
+  "notify.runClosed": "Corrida encerrada em {0}",
+  "notify.handoff": "A condu\xE7\xE3o de {0} passou o bast\xE3o",
+  "notify.continueButton": "Continuar a condu\xE7\xE3o",
+  "notify.waitsForYou": "{0} precisa de voc\xEA: {1}",
+  "notify.manyWaitForYou": "{0}: {1} tasks precisam de voc\xEA ({2})",
+  "notify.taskButton": "Abrir task",
+  "notify.panelButton": "Abrir painel",
+  "notify.cancelled": "{0} cancelada: {1}",
+  "notify.cancelledReplaced": "{0} cancelada \u2192 substitu\xEDda por {1}",
+  "notify.manyCancelled": "{0}: {1} tasks canceladas ({2})",
+  "notify.abandoned": "{0} abandonada: {1}",
+  "notify.abandonedWithOneMore": "{0} abandonada, com mais 1 task",
+  "notify.abandonedWithMore": "{0} abandonada, com mais {1} tasks",
+  "notify.manyAbandoned": "{0}: {1} desist\xEAncias ({2})",
+  "process.timeout": "{0} n\xE3o respondeu em {1} ms",
+  "process.outputTooLarge": "{0} devolveu mais de 10 MB",
+  "process.didNotStart": "{0} n\xE3o arrancou: {1}",
+  "process.exitedWith": "saiu com {0}",
+  "process.endedBy": "terminou por {0}",
+  "delete.refused": "caminho recusado: {0} n\xE3o \xE9 uma pasta de {1}",
+  "delete.notFound": "a pasta do plano j\xE1 n\xE3o existe: {0}",
+  "delete.failed": "n\xE3o foi poss\xEDvel apagar {0}: {1}",
+  "option.open-existing": "Abrir o existente",
+  "option.delete-and-map": "Apagar e mapear de novo",
+  "option.delete": "Apagar",
+  "option.run": "Conduzir",
+  "option.install": "Instalar",
+  "option.map-anyway": "Criar mesmo assim",
+  "option.install-from-folder": "Instalar desta pasta",
+  "notice.brand": "Plan Relay: {0}",
+  "notice.oneTask": "1 task em andamento",
+  "notice.tasks": "{0} tasks em andamento",
+  "notice.alreadyHasPlan": "Este arquivo j\xE1 deu o plano \xAB{0}\xBB (agent_plans/{0}/).",
+  "notice.deletePlan": "Apagar o plano \xAB{0}\xBB (agent_plans/{0}/)?",
+  "notice.trash": "Apagar p\xF5e no lixo a pasta do plano (agent_plans/{0}/).",
+  "notice.statusUnreadable": "N\xE3o foi poss\xEDvel ler o estado do plano: n\xE3o se confirma que n\xE3o h\xE1 trabalho rodando. {0}",
+  "notice.runOpen": "uma corrida do piloto aberta",
+  "notice.and": "{0} e {1}",
+  "notice.workRunning": "Aten\xE7\xE3o: o plano tem {0}. Uma sess\xE3o que ainda escreva nele perde o trabalho. {1}",
+  "notice.runOpenResume": "H\xE1 uma corrida aberta ({0}); conduzir retoma-a.",
+  "notice.runOpenDispute": "Se outra sess\xE3o ainda conduz este plano, as duas disputam as mesmas tasks.",
+  "notice.outsideWorkspace": "o arquivo n\xE3o est\xE1 em nenhuma pasta do workspace.",
+  "log.unknownPlan": "{0}: plano desconhecido {1}",
+  "log.unknownIdea": "{0}: ideia desconhecida {1}",
+  "log.ideaNoButton": "{0}: a ideia {1} n\xE3o tem essa a\xE7\xE3o ({2})",
+  "notice.ideaQuestions": "A ideia \xAB{0}\xBB tem {1} perguntas em aberto.",
+  "notice.ideaQuestionsUnknown": "N\xE3o se sabe quantas perguntas em aberto a ideia \xAB{0}\xBB tem.",
+  "notice.ideaRefine": "Criar as tasks agora segue com elas; afinar a ideia antes costuma evitar retrabalho.",
+  "log.ideaCreateTasks": "criar tasks da ideia {0} (perguntas em aberto: {1})",
+  "log.executeNoState": "executar: {0} sem estado lido \u2014 {1}",
+  "log.executeUnknownTask": "executar: task desconhecida {0} em {1}",
+  "log.executeNoButton": "executar: {0} de {1} n\xE3o tem bot\xE3o ({2})",
+  "log.stoppedPlugin": "{0} \u2014 parado (plugin)",
+  "log.conductRunOpen": "conduzir: {0} com corrida aberta ({1})",
+  "log.commandCopied": "copiar: comando de {0}: {1}",
+  "notice.commandCopied": "O comando foi copiado.",
+  "log.answer": "{0}: resposta {1}",
+  "log.cancel": "Cancelar",
+  "log.alreadyInTrash": " (j\xE1 no lixo: {0})",
+  "log.deleteFailed": "apagar: {0} falhou \u2014 {1}{2}",
+  "log.deleteTrash": "apagar: {0} \u2192 lixo: {1}",
+  "log.deleteWarning": "apagar: {0} (aviso simples)",
+  "log.deleteWarningStrong": "apagar: {0} (aviso forte)",
+  "log.mapOutside": "mapear: fora das pastas do workspace \u2014 {0}",
+  "log.mapAlreadyDone": "mapear: {0} j\xE1 deu {1} (aviso simples)",
+  "log.mapAlreadyDoneStrong": "mapear: {0} j\xE1 deu {1} (aviso forte)",
+  "log.mapNoPlugin": "mapear: plugin n\xE3o ativo \u2014 parado",
+  "log.mapNoMd": "mapear: sem .md (nem argumento, nem editor ativo)",
+  "notice.openTheMd": "abra no editor o .md do plano, ou use o bot\xE3o direito sobre ele no explorador.",
+  "log.openRefused": "abrir: caminho recusado {0} ({1})",
+  "notice.couldNotOpen": "n\xE3o foi poss\xEDvel abrir {0} de {1}.",
+  "log.agentOtherFolder": "agente: plano noutra pasta do workspace \u2014 {0}",
+  "log.modalAnswerGiven": "modal (resposta dada): {0} | {1} \u2192 {2}",
+  "log.modalOutsideOptions": "modal: resposta dada fora das op\xE7\xF5es ({0}): {1}",
+  "notice.pluginToRun": "O {0} precisa dele para executar e conduzir o plano. Instalar agora?",
+  "notice.pluginToMap": "O {0} precisa dele para criar as tasks. Instalar agora?",
+  "notice.readingStatus": "lendo o estado do plano\u2026",
+  "log.stateFailed": "estado de {0}: {1}",
+  "agent.copied": "O prompt foi copiado \u2014 cole-o na caixa do {0}.",
+  "agent.copiedWithoutAgent": "O prompt foi copiado \u2014 cole-o na caixa do seu agente.",
+  "agent.otherFolder": "O {0} abre a sess\xE3o na primeira pasta do workspace (\xAB{1}\xBB), e este plano \xE9 da pasta \xAB{2}\xBB: os caminhos do prompt podem n\xE3o ser encontrados l\xE1.",
+  "log.agentCannotOpen": "agente: {0} n\xE3o sabe abrir \u2014 prompt copiado",
+  "log.agentNoProvider": "agente: sem provedor \u2014 prompt copiado",
+  "provider.restricted": "O workspace est\xE1 em modo restrito e o {0} n\xE3o carrega nele: confie no workspace para o abrir. O prompt foi copiado \u2014 depois de confiar, cole-o na caixa do {0}.",
+  "log.providerCommandOk": "{0}: comando ok",
+  "log.providerCommandFailed": "{0}: comando falhou \u2014 {1}",
+  "log.providerUriSkipped": "{0}: uri saltado \u2014 extens\xE3o {1} n\xE3o instalada",
+  "log.providerUriAccepted": "{0}: uri aceite {1}",
+  "log.providerUriRefused": "{0}: uri recusado {1}",
+  "log.providerUriFailed": "{0}: uri falhou \u2014 {1}",
+  "log.providerPromptCopied": "{0}: prompt copiado",
+  "log.providerRestricted": "{0}: workspace em modo restrito \u2014 a extens\xE3o oficial n\xE3o carrega",
+  "provider.invalidList": "plugin list --json devolveu JSON inv\xE1lido: {0}",
+  "provider.empty": "(vazio)",
+  "provider.listNotList": "plugin list --json n\xE3o devolveu uma lista",
+  "provider.noJson": "resposta do {0} sem JSON: {1}",
+  "provider.blank": "(vazia)",
+  "log.failed": "falhou \u2014 {0}",
+  "provider.howToInstall": "No terminal: {0} (ou a pasta de um clone do plan-relay) e {1}.",
+  "provider.projectScope": "Neste projeto",
+  "provider.projectScopeDescription": "{0} da pasta",
+  "provider.userScope": "Para o usu\xE1rio",
+  "log.pluginInstall": "plugin: instalar --scope {0} de {1} ({2}; {3})",
+  "provider.defaultSourceFailed": "{0} \u2014 fonte padr\xE3o {1}; para outra fonte, configure {2} (pasta, owner/repo ou URL git)",
+  "log.newVersion": " vers\xE3o nova {0} \u2192 {1}",
+  "log.pluginReadFailed": "plugin: leitura falhou: {0}",
+  "log.pluginOffer": "plugin: {0} \u2014 a oferecer a instala\xE7\xE3o",
+  "log.unknown": "desconhecido",
+  "log.pluginOfferGiven": "plugin: oferta (resposta dada) \u2192 {0}",
+  "install.inactiveAs": "o plugin plan-relay n\xE3o est\xE1 ativo nesta pasta. {0}",
+  "install.inactive": "O plugin plan-relay n\xE3o est\xE1 ativo nesta pasta.",
+  "install.openAFolder": "abra uma pasta para instalar o plugin.",
+  "install.notInstalled": "o plugin n\xE3o est\xE1 instalado para esta pasta.",
+  "install.installTitle": "instalar o plugin",
+  "install.whereToInstall": "Onde instalar o plugin plan-relay?",
+  "install.whereToInstallFrom": "Onde instalar o plugin plan-relay? Origem: {0}",
+  "install.fromWorkspace": "Instalar o plugin plan-relay a partir da pasta aberta?",
+  "install.fromWorkspaceDetail": "{0} tem um marketplace plan-relay pr\xF3prio, e o painel instalaria a partir dele em vez do publicado. Os hooks e os scripts do plugin rodam nas suas sess\xF5es do agente: siga s\xF3 se voc\xEA confia nesta pasta.",
+  "install.didNotInstall": "n\xE3o foi poss\xEDvel instalar o plugin \u2014 {0}",
+  "install.didNotUninstall": "n\xE3o foi poss\xEDvel desinstalar o plugin \u2014 {0}",
+  "log.readFailed": "leitura dos planos falhou: {0}",
+  "log.messageRefused": "webview: mensagem recusada {0}",
+  "log.webviewFailed": "webview: {0} falhou: {1}",
+  "log.viewResolved": "vista resolvida",
+  "log.pluginSent": "painel: plugin {0} enviado",
+  "log.plansSent": "painel: {0} planos enviados",
+  "log.watchers": "vigias: {0} ({1} pastas)",
+  "log.revealedFirstTime": "painel revelado (primeira vez)",
+  "log.noProvider": "nenhum provedor de agente",
+  "log.agent": "agente: {0}",
+  "log.agentNotDetected": "agente: {0} (n\xE3o detectado neste editor)",
+  "log.interval": "intervalo: {0} min",
+  "log.soundFailed": "som dos avisos n\xE3o tocou: {0}",
+  "log.soundNoPlayer": "som dos avisos: nenhum tocador conhecido em {0}",
+  "log.revealedCommand": "painel revelado (comando)",
+  "log.enabled": "ativada",
+  "log.revealFailed": "revela\xE7\xE3o na primeira vez falhou: {0}",
+  "log.alertFailed": "o aviso n\xE3o p\xF4de ser mostrado: {0}",
+  "reader.folderMissing": "a pasta do plano n\xE3o existe: {0}",
+  "reader.oldFormat": "formato antigo ({0}): a extens\xE3o s\xF3 l\xEA o contrato 1, com {1} e chaves em ingl\xEAs; converta o plano para o formato novo",
+  "reader.unreadable": "{0} ileg\xEDvel: {1}",
+  "reader.notJson": "{0} n\xE3o \xE9 JSON: {1}",
+  "reader.invalid": "{0} inv\xE1lido: {1}",
+  "reader.notObject": "{0} n\xE3o \xE9 um objeto",
+  "reader.notText": "{0} n\xE3o \xE9 texto",
+  "reader.notTextNorNull": "{0} n\xE3o \xE9 texto nem null",
+  "reader.notNumber": "{0} n\xE3o \xE9 n\xFAmero",
+  "reader.notBoolean": "{0} n\xE3o \xE9 booleano",
+  "reader.notList": "{0} n\xE3o \xE9 lista",
+  "reader.wrongContract": "contract {0}, esperado 1",
+  "reader.unknownGroup": "{0} desconhecido: {1}",
+  "reader.missing": "{0} em falta",
+  "reader.notIntegerNorNull": "{0} n\xE3o \xE9 inteiro nem null",
+  "reader.exception": "{0}",
+  "status.noTasks": "Nenhuma task encontrada em {0}/phase-*/",
+  "status.progress": "PROGRESSO: {0} de {1} conclu\xEDdas ({2}%) \xB7 {3} em andamento \xB7 {4} em rascunho",
+  "status.phaseInProgress": "({0} em andamento)",
+  "status.inProgress": "EM ANDAMENTO ({0})",
+  "status.ago": "h\xE1 {0} (desde {1})",
+  "status.durationDH": "{0} d {1} h",
+  "status.durationHMin": "{0} h {1} min",
+  "status.durationMin": "{0} min",
+  "status.noStarted": "sem Started:",
+  "status.nextStep": "pr\xF3ximo passo: {0}",
+  "status.available": "LIVRES PARA UMA SESS\xC3O ({0})",
+  "status.reposUnblocks": "repos {0} \xB7 desbloqueia {1}",
+  "status.owner": "LIVRES, PRECISAM DO DONO ({0})  \u2014 decision ou human",
+  "status.unblocks": "desbloqueia {0}",
+  "status.parallel": "SESS\xD5ES PARALELAS SUGERIDAS \u2014 sem repos em comum entre si nem com as em andamento",
+  "status.session": "sess\xE3o {0}: {1}",
+  "status.later": "depois:   {0}  (repos ocupados: {1})",
+  "status.waiting": "AGUARDANDO BLOQUEIOS ({0})",
+  "status.waitsOn": "\u2190 espera {0}",
+  "status.noNextStep": "EM ANDAMENTO SEM \xABNext step:\xBB NO REGISTRO ({0}) \u2014 a sess\xE3o seguinte n\xE3o sabe onde retomar",
+  "status.unknownTier": "TIER DESCONHECIDO ({0}) \u2014 vale senior; os valores s\xE3o junior, mid ou senior",
+  "status.invalidStatus": "ESTADO INV\xC1LIDO OU AUSENTE ({0}) \u2014 a 1.\xAA linha deve ser Status: ready|draft|in-progress|done|cancelled|abandoned",
+  "status.duplicateId": "ID REPETIDO ({0}) \u2014 mais de um arquivo com o mesmo ID; renomeie at\xE9 sobrar um arquivo por ID",
+  "status.drafts": "RASCUNHOS ({0}) \u2014 detalhados pela avalia\xE7\xE3o de fecho da fase anterior",
+  "status.done": "CONCLU\xCDDAS ({0})",
+  "status.cancelled": "CANCELADAS ({0})",
+  "status.abandoned": "ABANDONADAS ({0}) \u2014 o dono desistiu; sh task.sh reopen <raiz> traz o grupo de volta",
+  "status.phaseAbandoned": "(abandonada)",
+  "status.legend": "(?) = ID citado em Blocked by que n\xE3o existe como arquivo",
+  "status.unknownOption": "Op\xE7\xE3o desconhecida: {0}. As op\xE7\xF5es s\xE3o --all, --options e --json.",
+  "status.usage": "Uso: sh {0}/status.sh [filtro] [--all] [--options] [--json]",
+  "status.helpFilter": "  filtro     prefixo de ID de task ou nome de trilha; vale o \xFAltimo",
+  "status.helpAll": "  --all      lista tamb\xE9m as tasks feitas, canceladas, abandonadas e os rascunhos",
+  "status.helpOptions": "  --options  s\xF3 as tasks que podem come\xE7ar agora, em TSV, da mais recomendada \xE0 menos",
+  "status.helpJson": "  --json     o mesmo estado num objeto JSON, para m\xE1quinas",
+  "task.usage": "Uso: sh {0}/task.sh claim|close|release|reopen <ID> \xB7 cancel <ID> [--replaced-by <ID>] --reason <motivo> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <motivo> --yes \xB7 trash --yes",
+  "task.helpClaim": "  claim    ready, com todo bloqueio feito \u2192 in-progress",
+  "task.helpClose": '  close    in-progress, sem "- [ ]" em "## Done when" \u2192 done',
+  "task.helpRelease": "  release  in-progress \u2192 ready (sess\xE3o que desistiu antes de alterar qualquer coisa)",
+  "task.helpCancel": "  cancel   troca a task por outra \u2192 cancelled; recusa enquanto houver dependente viva",
+  "task.helpGiveup": "  giveup   o dono tira a task e as dependentes do plano; sem --yes, s\xF3 mostra o que cairia",
+  "task.helpReopen": "  reopen   desfaz uma desist\xEAncia: a raiz e as que ca\xEDram com ela voltam ao estado anterior",
+  "task.helpTrash": "  trash    move o plano inteiro para agent_plans/_trash/<plano>-<hora UTC>, s\xF3 com --yes; recusa enquanto outra sess\xE3o tiver o lock de uma das tasks",
+  "task.unknownAction": "A\xE7\xE3o desconhecida: {0} (claim|close|release|cancel|giveup|reopen|trash)",
+  "task.notFound": "N\xE3o existe task {0} em {1}/phase-*/",
+  "task.ambiguousId": "{0} \xE9 o ID de mais de um arquivo: {1}. Renomeie at\xE9 sobrar um e rode de novo.",
+  "task.lockBusy": "Outra sess\xE3o est\xE1 mexendo em {0} agora (lock {1}/{2}). Tente de novo; se persistir e nenhuma sess\xE3o estiver mexendo nela, apague a pasta {1}/{2}.",
+  "task.rewriteFailed": "Falhou a reescrita de {0}; o arquivo ficou como estava.",
+  "task.rewriteStuck": "Falhou a reescrita de {0}, e desfazer os arquivos j\xE1 gravados tamb\xE9m falhou. Estado de cada arquivo:",
+  "task.stateReplaced": "{0}: trocado (o texto novo ficou)",
+  "task.stateRestored": "{0}: restaurado",
+  "task.stateUntouched": "{0}: intacto",
+  "task.alreadyInProgress": "{0} j\xE1 est\xE1 em andamento ({1}). Retomar pelo \xABNext step:\xBB do registro, ou confirmar com o dono que a outra sess\xE3o parou.",
+  "task.claimOnlyReady": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se reclama uma task ready.",
+  "task.stillWaiting": "{0} ainda espera:{1}",
+  "task.claimDone": "{0} em andamento desde {1}",
+  "task.closeOnlyInProgress": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se fecha uma task in-progress.",
+  "task.doneWhenUnchecked": "{0} tem itens do \xAB## Done when\xBB por marcar:",
+  "task.closeDone": "{0} conclu\xEDda em {1}",
+  "task.releaseOnlyInProgress": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se liberta uma task in-progress.",
+  "task.releaseDone": "{0} voltou a ready",
+  "task.logCancel": "Cancelada. Motivo: {0}",
+  "task.logCancelReplaced": "Cancelada, substitu\xEDda por {0}. Motivo: {1}",
+  "task.logGiveup": "Abandonada pelo dono. Motivo: {0}",
+  "task.logGiveupWith": "Abandonada junto com {0}.",
+  "task.logReopen": "Retomada.",
+  "task.logReopenWith": "Retomada junto com {0}.",
+  "task.invalidReason": "O motivo n\xE3o \xE9 v\xE1lido.",
+  "task.cancelOnlyLive": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se cancela uma task draft, ready ou in-progress.",
+  "task.invalidReplacement": "{0} n\xE3o pode ser substitu\xEDda por {1}: a substituta tem de ser outra task, existir e n\xE3o estar cancelled nem abandoned.",
+  "task.cancelHasDependents": "{0} tem dependentes vivas: {1}. Crie a substituta, troque o ID no \xABBlocked by:\xBB de cada uma e cancele com --replaced-by.",
+  "task.giveupOnlyReadyOrDraft": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se desiste de uma task ready ou draft.",
+  "task.giveupStuck": "N\xE3o d\xE1 para desistir de {0}: cairiam junto tasks que j\xE1 come\xE7aram ou terminaram: {1}.",
+  "task.reopenOnlyAbandoned": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se retoma uma task abandoned.",
+  "task.reopenAtRoot": "{0} caiu junto com {1}: retome {1}, a raiz.",
+  "task.cancelDone": "{0} cancelada",
+  "task.giveupPreview": "Desistir de {0} abandona {1} task(s):",
+  "task.giveupAlso": "tamb\xE9m depende de {0}",
+  "task.giveupPhases": "Fases que ficam abandonadas: {0}",
+  "task.giveupNothingChanged": "Nada mudou. Para desistir: sh {0}/task.sh giveup {1} --reason \xAB<motivo>\xBB --yes",
+  "task.giveupDone": "{0} abandonada, com {1} task(s) no total",
+  "task.reopenDone": "{0} retomada, com {1} task(s) no total",
+  "task.trashOutside": "{0} n\xE3o \xE9 uma pasta de plano direto dentro de agent_plans/; nada foi movido.",
+  "task.trashFailed": "N\xE3o foi poss\xEDvel mover {0} para {1}; o plano ficou onde estava.",
+  "map.noTask": "Nenhuma task encontrada em {0}/phase-*/",
+  "map.title": "Mapa das tasks",
+  "map.generated": "Gerado por `sh {0}/map.sh` a partir dos cabe\xE7alhos; n\xE3o editar \xE0 m\xE3o. O estado de cada task fica s\xF3 no cabe\xE7alho do pr\xF3prio arquivo \u2014 `sh {0}/status.sh` mostra-o ao vivo, e o `README.md` diz como se come\xE7a uma sess\xE3o.",
+  "map.criticalPath": "**Caminho cr\xEDtico** (a cadeia mais longa de bloqueios): {0}",
+  "map.cycle": "**Ciclo de bloqueios** passando por:{0} \u2014 corrigir o `Blocked by:`.",
+  "map.taskColumn": "Task",
+  "map.typeColumn": "Tipo",
+  "map.trackColumn": "Trilha",
+  "map.rewritten": "MAP.md reescrito ({0} tasks)",
+  "map.unknownOption": "Op\xE7\xE3o desconhecida: {0}. O map.sh n\xE3o tem op\xE7\xF5es.",
+  "map.usage": "Uso: sh {0}/map.sh (reescreve o MAP.md a partir dos cabe\xE7alhos das tasks; n\xE3o tem op\xE7\xF5es)",
+  "check.usage": "Uso: sh check.sh [--json]",
+  "check.required": "obrigat\xF3rio",
+  "check.optional": "opcional",
+  "check.jqMissing": "jq n\xE3o encontrado; o selftest.sh, o summary.sh e a janela de 5 h precisam dele. Instale: brew install jq (macOS) \xB7 sudo apt install jq (Debian/Ubuntu) \xB7 winget install jqlang.jq (Windows)",
+  "check.gitMissing": "git n\xE3o encontrado; sem ele n\xE3o h\xE1 commits do plano. Instale pelo gerenciador de pacotes do sistema ou em git-scm.com",
+  "check.unameMudo": "uname n\xE3o respondeu",
+  "check.shellGitBash": "Git Bash (MSYS2) no Windows",
+  "check.shellCygwin": "Cygwin no Windows",
+  "check.shellPosix": "sh POSIX em {0}",
+  "check.systemUnknown": "sistema desconhecido",
+  "check.systemUnrecognized": "sistema n\xE3o reconhecido ({0}); os scripts s\xF3 est\xE3o provados em macOS e Linux. No Windows, use o Git Bash ou o WSL",
+  "check.missing": "O que falta ou pede aten\xE7\xE3o:",
+  "check.allGood": "Tudo em dia.",
+  "boundary.usage": "Uso: sh boundary.sh <pasta-do-plano>",
+  "boundary.noTask": "Nenhuma task em {0}/phase-*/",
+  "boundary.inProgress": "(em andamento)",
+  "boundary.reaches": "O PILOTO ALCAN\xC7A SOZINHO: {0} tasks ({1} em rascunho)",
+  "boundary.freeNow": "DONO, LIVRES AGORA \u2014 resolver no pr\xE9-voo",
+  "boundary.freeDuringRun": "DONO, FICAM LIVRES DURANTE A CORRIDA \u2014 \xE9 aqui que o piloto para",
+  "boundary.behindOwner": "DONO, ATR\xC1S DE OUTRA TASK DO DONO \u2014 fora do alcance desta corrida",
+  "boundary.inProgressTitle": "EM ANDAMENTO \u2014 outra sess\xE3o ou corrida anterior; o piloto n\xE3o lhes toca sem o dono dizer",
+  "idea.usage": "Uso: sh idea.sh count <arquivo> | sync <arquivo> | status <arquivo> <open|refining|ready|mapped> [plano]",
+  "idea.notFound": "idea.sh: {0} n\xE3o existe",
+  "idea.noMarker": "idea.sh: {0} n\xE3o tem o marcador <!-- open-questions -->",
+  "idea.planSoMapped": "idea.sh: Plan: s\xF3 se escreve com mapped",
+  "idea.mappedWithoutPlan": "idea.sh: mapped pede o caminho do plano (agent_plans/<nome>)",
+  "idea.invalidState": "idea.sh: \xAB{0}\xBB n\xE3o \xE9 estado de ideia (open, refining, ready, mapped)",
+  "idea.alreadyMapped": "idea.sh: {0} j\xE1 est\xE1 mapped (Plan: {1}); mapped \xE9 final, mapear de novo gera um plano novo",
+  "idea.warnUnknown": "idea.sh: aviso: Open questions: desconhecido; ready mesmo assim",
+  "idea.warnOpen": "idea.sh: aviso: Open questions: {0}; ready mesmo assim",
+  "idea.decisionsHeading": "Decis\xF5es",
+  "idea.questionsHeading": "Perguntas em aberto",
+  "idea.emptyTitle": "O t\xEDtulo da ideia n\xE3o pode ficar vazio.",
+  "idea.invalidSlug": "Slug inv\xE1lido \xAB{0}\xBB: use apenas letras min\xFAsculas ASCII, n\xFAmeros e h\xEDfens.",
+  "idea.unslugifiableTitle": "N\xE3o foi poss\xEDvel gerar um slug v\xE1lido a partir do t\xEDtulo da ideia.",
+  "idea.workspaceNotDir": "O caminho do workspace n\xE3o \xE9 uma pasta: {0}",
+  "idea.alreadyExists": "A ideia j\xE1 existe: {0}",
+  "summary.usage": "Uso: sh summary.sh <plan-dir> (pasta com status.sh)",
+  "summary.noJq": "summary.sh precisa de jq",
+  "selftest.usage": "Uso: sh selftest.sh <plan-dir> (a pasta precisa de status.sh)",
+  "selftest.fail": "FALHA",
+  "selftest.statusValid": "status.sh sem (?), estado inv\xE1lido nem ID repetido",
+  "selftest.mapNoCycle": "map.sh sem ciclo",
+  "selftest.jsonNoJq": "status.sh --json: jq ausente, n\xE3o h\xE1 como provar",
+  "selftest.jsonValid": "status.sh --json v\xE1lido com contract 1",
+  "selftest.jsonConsistent": "status.sh --json v\xE1lido e coerente com o texto ({0} tasks)",
+  "selftest.jsonInconsistent": "status.sh --json coerente com o texto \u2014 progresso \xAB{0}\xBB vs \xAB{1}\xBB, tasks {2} vs {3}, paralelas \xAB{4}\xBB vs \xAB{5}\xBB",
+  "selftest.profileSame": "perfil {0}: o --json repete o plan.json",
+  "selftest.profileDiffers": "perfil: --json \xAB{0}\xBB, plan.json \xAB{1}\xBB",
+  "selftest.leanClean": "perfil lean: sem spec/, research/ nem prototypes/",
+  "selftest.leanLeftover": "perfil lean com {0}",
+  "selftest.claimBlockedAccepted": "claim {0} (bloqueada) devia recusar",
+  "selftest.claimBlockedRefused": "claim {0} recusada: a task bloqueada espera outra",
+  "selftest.claimBlockedUnnamed": "claim {0} recusou sem nomear o bloqueio: {1}",
+  "selftest.noBlocked": "nenhuma task bloqueada para provar a recusa",
+  "selftest.noFree": "nenhuma task livre para provar claim/close/release",
+  "selftest.claimOk": "claim {0} grava Started: e o status.sh mostra a dura\xE7\xE3o",
+  "selftest.closeAccepted": "close {0} com crit\xE9rio por marcar devia recusar",
+  "selftest.closeRefused": "close {0} recusa com itens por marcar",
+  "selftest.releaseOk": "release {0} volta a ready sem Started:",
+  "selftest.giveupUntouched": "giveup {0} sem --yes n\xE3o muda nada",
+  "selftest.giveupChanged": "giveup {0} sem --yes mudou arquivos",
+  "selftest.allGood": "Selftest: tudo certo (c\xF3pia apagada; {0} intacta)",
+  "selftest.failures": "Selftest: {0} falha(s)",
+  "copy.usage": "Uso: sh copy.sh [--lang <l\xEDngua>] <pasta do plano> | sh copy.sh [--lang <l\xEDngua>] <arquivo do modelo> <destino>",
+  "copy.notAName": "copy.sh: \xAB{0}\xBB n\xE3o \xE9 um nome de arquivo da pasta do modelo",
+  "copy.missing": "copy.sh: falta {0} no modelo ({1})",
+  "copy.alreadyExists": "copy.sh: {0} j\xE1 existe; nada foi copiado",
+  "profile.usage": "Uso: sh profile.sh <full|lean> <origem.md> <destino.md>",
+  "profile.unknown": "profile.sh: perfil \xAB{0}\xBB desconhecido; os perfis s\xE3o full e lean",
+  "profile.missing": "profile.sh: falta {0}",
+  "profile.openInside": "profile.sh: {0}:{1}: bloco aberto dentro do bloco {2}",
+  "profile.closeWithoutOpen": "profile.sh: {0}:{1}: fecho sem abertura: {2}",
+  "profile.noClose": "profile.sh: {0}: bloco {1} sem fecho",
+  "channel.ready": "pronto",
+  "channel.refresh": "atualizar",
+  "channel.install": "instalar",
+  "channel.uninstall": "desinstalar",
+  "channel.open": "abrir",
+  "channel.delete": "apagar",
+  "channel.execute": "executar",
+  "channel.resume": "retomar",
+  "channel.give-up": "desistir",
+  "channel.reopen": "reabrir",
+  "channel.run": "conduzir",
+  "channel.copy": "copiar",
+  "channel.tab": "aba",
+  "channel.refine": "afinar",
+  "channel.map": "mapear",
+  "channel.activation": "ativacao",
+  "channel.file": "arquivo",
+  "channel.interval": "intervalo",
+  "channel.command": "comando",
+  "channel.button": "botao",
+  "channel.active-project": "ativo-projeto",
+  "channel.active-user": "ativo-usuario",
+  "channel.inactive": "inativo",
+  "channel.not-installed": "nao-instalado",
+  "channel.error": "erro",
+  "channel.checking": "a-verificar",
+  "channel.installing": "a-instalar",
+  "channel.configured": "configurado",
+  "channel.known": "conhecido",
+  "channel.default": "padrao",
+  "channel.setting": "configuracao",
+  "channel.official-extension": "extensao-oficial",
+  "channel.copied": "copiado",
+  "channel.applied": "aplicado",
+  "channel.cancelled": "cancelado",
+  "channel.refused": "recusado",
+  "channel.changed": "mudou",
+  "channel.reopened": "reaberto",
+  "gate.invalid": "{0} n\xE3o \xE9 um JSON v\xE1lido, ou o env dele n\xE3o \xE9 um objeto: nada foi alterado.",
+  "gate.outside": "{0} \xE9 um link simb\xF3lico que leva para fora da pasta do workspace: nada foi alterado.",
+  "gate.failed": "n\xE3o foi poss\xEDvel ler ou gravar {0}: {1}",
+  "gate.placeholder": "Port\xE3o da janela de 5 h do piloto neste projeto (agora: {0})",
+  "gate.on": "Ligado",
+  "gate.off": "Desligado",
+  "gate.onDetail": "{0} em {1}: o piloto consulta a cota da assinatura, e cada consulta conta nela",
+  "gate.offDetail": "Sem a vari\xE1vel: o piloto roda sem o port\xE3o da janela de 5 h",
+  "gate.savedOn": "port\xE3o da janela de 5 h ligado. Vale para as sess\xF5es do {0} abertas a partir de agora.",
+  "gate.savedOff": "port\xE3o da janela de 5 h desligado. Vale para as sess\xF5es do {0} abertas a partir de agora.",
+  "gate.noFolder": "abra uma pasta para ligar ou desligar o port\xE3o da janela de 5 h.",
+  "log.windowGate": "janela de 5 h: {0} \u2192 {1}",
+  "mod.command": "Abre o painel do Plan Relay",
+  "mod.commandFailed": "O comando {0} n\xE3o p\xF4de ser executado: {1}",
+  "mod.notCopied": "O comando n\xE3o foi copiado: {0}",
+  "mod.scriptNotRun": "O script do plano n\xE3o rodou ({0}), e nada mudou. Voc\xEA pode pedir a a\xE7\xE3o ao agente.",
+  "mod.trash": "Apagar move a pasta do plano (agent_plans/{0}/) para agent_plans/_trash/, de onde d\xE1 para recuper\xE1-la.",
+  "mod.deleted": "O plano \xAB{0}\xBB foi movido para {1}.",
+  "mod.workChanged": "O trabalho no plano come\xE7ou ou parou: pe\xE7a de novo para ver o aviso novo.",
+  "mod.trashOldScripts": "Os scripts deste plano s\xE3o anteriores ao Apagar. Mova agent_plans/{0}/ para agent_plans/_trash/ \xE0 m\xE3o, ou pe\xE7a ao agente.",
+  "inbox.empty": "Nada esperando na caixa do dono.",
+  "inbox.summary": "{0} item(ns) esperando voc\xEA ({1} decis\xE3o, {2} checklist)",
+  "inbox.checklistProgress": "{0}/{1} marcados",
+  "inbox.readyToClose": "Pronta para fechar",
+  "inbox.noOptions": "Sem op\xE7\xF5es preparadas ainda",
+  "inbox.recommended": "recomendada",
+  "inbox.wrongType": "{0} \xE9 do tipo \xAB{1}\xBB, esperado \xAB{2}\xBB.",
+  "inbox.notActionableStatus": "{0} est\xE1 \xAB{1}\xBB: s\xF3 \xE9 poss\xEDvel resolver na inbox tasks ready ou in-progress.",
+  "inbox.invalidChoice": "Escolha uma op\xE7\xE3o preparada ou informe uma decis\xE3o personalizada v\xE1lida.",
+  "inbox.invalidReason": "Informe uma justificativa v\xE1lida (mais de um \xFAnico caractere repetido).",
+  "inbox.invalidChecklistIndex": "O item {0} do checklist est\xE1 fora do intervalo de {1}.",
+  "inbox.checklistIncomplete": "N\xE3o \xE9 poss\xEDvel concluir {0}: ainda h\xE1 {1} item(ns) obrigat\xF3rio(s) do checklist sem marcar.",
+  "inbox.noChanges": "Nenhuma atualiza\xE7\xE3o de checklist ou nota foi informada para {0}.",
+  "inbox.decisionsDocTitle": "Decis\xF5es \u2014 {0}",
+  "inbox.decisionsHeading": "Decis\xF5es",
+  "inbox.decisionChoiceLabel": "Escolha",
+  "inbox.decisionReasonLabel": "Motivo",
+  "inbox.defaultDecisionReason": "Confirmada pelo dono no painel.",
+  "inbox.logHeader": "{0} \u2014 Inbox do Dono",
+  "inbox.logDecisionDone": "Feito: Decis\xE3o registrada em {0} ({1}): {2}",
+  "inbox.logDecisionChoice": "Decis\xF5es: {0} \u2014 {1}",
+  "inbox.logHumanDone": "Feito: Checklist do dono conclu\xEDdo ({0}/{1}).",
+  "inbox.logHumanDoneNote": "Feito: Checklist do dono conclu\xEDdo ({0}/{1}). Evid\xEAncia: {2}",
+  "inbox.logHumanProgress": "Progresso: Checklist atualizado ({0}/{1}).",
+  "inbox.logHumanProgressNote": "Progresso: Checklist atualizado ({0}/{1}). Evid\xEAncia: {2}",
+  "telemetry.noRuns": "Nenhuma corrida do piloto registrada ainda.",
+  "telemetry.summary": "{0} corrida(s) \xB7 {1} execu\xE7\xE3o(\xF5es) \xB7 escalada {2} \xB7 m\xE9dia por task {3}",
+  "telemetry.modelOther": "outros",
+  "journal.open": "aberto",
+  "journal.closed": "fechado",
+  "journal.pendingDecisions": "{0} decis\xE3o(\xF5es) para revisar",
+  "journal.conflicts": "{0} conflito(s) em share",
+  "journal.pendingPush": "{0} commit(s) aguardando push"
+};
+
+// core/i18n/en.json
+var en_default = {
+  "document.title": "Plan Relay",
+  "document.reading": "Reading the plans\u2026",
+  "panel.refresh": "Refresh",
+  "panel.refreshing": "Refreshing\u2026",
+  "panel.updatedAt": "Updated at {0}",
+  "panel.empty": "No plan in {0} in this folder.",
+  "panel.resume": "Resume",
+  "panel.run": "Run",
+  "panel.waits": "waits {0}",
+  "panel.runPlan": "Run plan",
+  "panel.map": "Map",
+  "panel.log": "Log",
+  "panel.runOpen": "run open",
+  "panel.moreActions": "More actions",
+  "panel.collapseAll": "Collapse all",
+  "panel.menuPlan": "Open PLAN.md",
+  "panel.menuMap": "Open MAP.md",
+  "panel.menuReadme": "Open README.md",
+  "panel.menuCopy": "Copy run command",
+  "panel.menuDelete": "Delete plan\u2026",
+  "panel.progress": "{0}% \xB7 {1}/{2}",
+  "view.now": "Now",
+  "now.inProgress": "In progress",
+  "now.free": "Free",
+  "now.owner": "Waiting on you",
+  "now.next": "Unblock next",
+  "now.parallel": "can run in another session",
+  "now.unblocks": "unblocks {0}",
+  "now.nothingFree": "Nothing free right now; what unblocks next is below.",
+  "now.allDone": "Everything is done.",
+  "panel.detail": "Details",
+  "detail.status-done": "done",
+  "detail.status-in-progress": "in progress",
+  "detail.status-blocked": "waiting",
+  "detail.status-owner": "with you",
+  "detail.status-draft": "draft",
+  "detail.status-available": "free",
+  "detail.status-cancelled": "cancelled",
+  "detail.status-abandoned": "abandoned",
+  "detail.status-invalid": "invalid",
+  "detail.phase": "Phase",
+  "detail.type": "Type",
+  "detail.track": "Track",
+  "detail.tier": "Tier",
+  "detail.repos": "Repos",
+  "detail.started": "Started",
+  "detail.finished": "Finished",
+  "detail.duration": "Duration",
+  "detail.file": "File",
+  "detail.nextStep": "Next step",
+  "detail.dependsOn": "Depends on ({0})",
+  "detail.countMissing": " \xB7 {0} missing",
+  "detail.unblocks": "Unblocks ({0})",
+  "detail.none": "none",
+  "detail.notInPlan": "not in this plan",
+  "detail.missing": "missing",
+  "detail.close": "Close",
+  "detail.copyCommand": "Copy command",
+  "duration.shortMin": "{0} min",
+  "duration.shortH": "{0} h",
+  "duration.shortHMin": "{0} h {1} min",
+  "duration.shortD": "{0} d",
+  "duration.shortDH": "{0} d {1} h",
+  "view.plans": "Plans",
+  "group.done": "done",
+  "group.in-progress": "in progress",
+  "group.blocked": "waiting",
+  "group.owner": "on you",
+  "group.draft": "draft",
+  "group.available": "free",
+  "panel.openFile": "Open file",
+  "panel.showMore": "Show {0} more \xB7 {1} left",
+  "panel.completedPhases": "Completed phases",
+  "panel.nTasks": "{0} tasks",
+  "tree.label": "Phases and tasks",
+  "tree.task": "{0} \u2014 {1}, {2}",
+  "tree.phase": "{0}, {1} of {2} done",
+  "tree.group": "{0}, {1} tasks",
+  "group.cancelled": "cancelled",
+  "group.abandoned": "abandoned",
+  "group.invalid": "invalid",
+  "panel.replacedBy": "replaced by {0}",
+  "panel.abandonedWith": "given up with {0}",
+  "panel.ownerGiveUp": "the owner gave up",
+  "panel.abandonedPhases": "Abandoned phases",
+  "panel.abandonedPhase": "abandoned",
+  "tree.abandonedPhase": "{0}, abandoned phase",
+  "detail.replacedBy": "Replaced by",
+  "detail.abandonedWith": "Given up with",
+  "panel.giveUp": "Give up",
+  "panel.reopen": "Reopen",
+  "giveup.title": "Giving up {0} abandons {1} tasks",
+  "giveup.titleOnly": "Giving up {0}: it leaves the plan",
+  "giveup.phase": "Phase \u201C{0}\u201D is abandoned as a whole.",
+  "giveup.after": "To undo it, use \u201CReopen\u201D on {0}.",
+  "giveup.button": "Abandon {0} tasks",
+  "giveup.buttonOnly": "Abandon the task",
+  "giveup.back": "Go back",
+  "giveup.reasonTitle": "Give up {0}",
+  "giveup.reasonQuestion": "Why give up? The reason goes to the ## Log of {0}.",
+  "giveup.changed": "The plan changed while the confirmation was open, and nothing was written. {0}",
+  "giveup.graphChanged": "What falls is no longer the same: give up again to see the new graph.",
+  "giveup.doneOnly": "{0} abandoned",
+  "giveup.doneWithOneMore": "{0} abandoned, with 1 more task",
+  "giveup.doneWithMore": "{0} abandoned, with {1} more tasks",
+  "reopen.title": "Reopen {0} and {1} more tasks?",
+  "reopen.titleOne": "Reopen {0} and 1 more task?",
+  "reopen.titleOnly": "Reopen {0}?",
+  "reopen.detail": "Back to ready or draft:",
+  "reopen.button": "Reopen {0} tasks",
+  "reopen.buttonOnly": "Reopen the task",
+  "reopen.doneOnly": "{0} reopened",
+  "reopen.doneOne": "{0} reopened, with 1 more task",
+  "reopen.done": "{0} reopened, with {1} more tasks",
+  "edit.notSaved": "{0} has unsaved changes in the editor: save or discard them first.",
+  "edit.failed": "Could not write ({0}); no task changed.",
+  "log.edit": "{0} {1} in {2}: {3}",
+  "log.restoreFailed": "Could not restore {0}: {1}",
+  "filter.search": "Search by ID, title, track or type",
+  "filter.clear": "clear",
+  "filter.clearLabel": "Clear filters",
+  "filter.nOfM": "{0} of {1}",
+  "filter.track": "Track",
+  "filter.tier": "Tier",
+  "filter.allTracks": "All tracks",
+  "filter.allTiers": "All tiers",
+  "filter.states": "Filter by state",
+  "filter.view": "Group the tasks",
+  "filter.byPhase": "By phase",
+  "filter.byState": "By state",
+  "filter.noResult": "No task matches these filters.",
+  "filter.searchNow": "Search what needs attention",
+  "filter.searchIdeas": "Search ideas by name or title",
+  "filter.more": "More filters",
+  "filter.moreActive": "More filters (some are active)",
+  "filter.plan": "Plan",
+  "filter.allPlans": "All plans",
+  "filter.noResultNow": "Nothing matches these filters.",
+  "filter.noResultIdeas": "No idea matches these filters.",
+  "badge.done": "done",
+  "badge.run-open": "run open",
+  "badge.owner": "needs you",
+  "badge.in-progress": "in progress",
+  "badge.idle": "idle",
+  "badge.error": "error",
+  "plugin.checking": "checking the plugin\u2026",
+  "plugin.installing": "installing the plugin\u2026",
+  "plugin.installingButton": "Installing\u2026",
+  "plugin.active": "Plugin active ({0})",
+  "plugin.inactive": "Plugin disabled ({0})",
+  "plugin.notInstalled": "Plugin not installed",
+  "plugin.install": "Install",
+  "plugin.error": "Plugin: error \u2014 {0}",
+  "plugin.newVersion": "new version in the folder ({0} \u2192 {1})",
+  "extension.outdated": `the installed extension ({0}) differs from this repository's ({1}). Reinstall: npm --prefix hosts/vscode run package and, in VS Code, "Extensions: Install from VSIX\u2026" with the .vsix in hosts/vscode/`,
+  "scope.project": "project",
+  "scope.local": "project, local",
+  "scope.user": "user",
+  "footer.missing": "Missing from the environment: {0}",
+  "footer.attention": "Needs attention (optional): {0}",
+  "footer.hint": 'Details and how to fix them are in the "Plan Relay" output channel.',
+  "ideas.title": "Ideas",
+  "ideas.state-open": "open",
+  "ideas.state-refining": "refining",
+  "ideas.state-ready": "ready",
+  "ideas.state-mapped": "mapped",
+  "ideas.state-invalid": "invalid",
+  "ideas.questions": "{0} open questions",
+  "ideas.oneQuestion": "1 open question",
+  "ideas.questionsUnknown": "open questions: unknown",
+  "ideas.plan": "\u2192 {0}",
+  "ideas.refine": "Refine",
+  "ideas.createTasks": "Create tasks",
+  "ideas.open": "Open",
+  "ideas.empty": "No idea in {0} in this folder.",
+  "ideas.new": "New idea",
+  "ideas.openFolder": "Open folder",
+  "ideas.section-open": "Open",
+  "ideas.section-refining": "Refining",
+  "ideas.section-ready": "Ready to map",
+  "ideas.section-mapped": "Mapped",
+  "ideas.section-invalid": "Invalid",
+  "ideas.group": "{0}, {1} ideas",
+  "ideas.tree": "Ideas by state",
+  "ideas.viewPlan": "Show the plan {0}",
+  "notice.noIdeasFolder": 'There is no {0} in this folder yet: "New idea" creates the first one.',
+  "log.noWorkspaceFolder": "{0}: no folder open in the workspace",
+  "tabs.label": "Panel sections",
+  "tabs.ofOwner": "{0} waiting on you",
+  "environment.jqMissing": "jq not found; selftest.sh, summary.sh and the 5 h window need it. Install: brew install jq (macOS) \xB7 sudo apt install jq (Debian/Ubuntu) \xB7 winget install jqlang.jq (Windows)",
+  "environment.gitMissing": "git not found; without it the plan has no commits. Install it with your system package manager or from git-scm.com",
+  "environment.shellPosix": "POSIX sh at {0}",
+  "environment.shellWindows": "sh on Windows at {0}",
+  "environment.shellMissing": "sh not found on the PATH; the plan scripts need a POSIX sh",
+  "environment.shellMissingWindows": "no sh on the PATH; on Windows the plan scripts need Git Bash or WSL. Install Git for Windows (git-scm.com) and reopen the editor",
+  "environment.cliMissing": "CLI {0} is not on the PATH; without it the plugin cannot be checked. Install {1} or point to the binary in the extension settings",
+  "environment.configuredCliMissing": "the configured binary does not exist or is not executable: {0}",
+  "environment.noCli": "without the {0} CLI there is no way to know",
+  "environment.panelVersionUnchecked": "the panel minimum version is checked by the plugin check, not here",
+  "environment.authOk": "logged in",
+  "environment.authOkMethod": "logged in ({0})",
+  "environment.authMissing": "the {0} CLI is not logged in; a new session (a worker's, an isolated test's) stops at the login prompt. Log in with: {0} auth login",
+  "environment.authUnreadable": "{0} auth status --json gave no readable answer; this CLI version may not have the command",
+  "environment.pluginOk": "{0} active ({1})",
+  "environment.pluginDisabled": "plugin {0} is installed but disabled ({1}). Enable it: {2} plugin enable {3}",
+  "environment.pluginMissing": `plugin {0} is not installed. Install it with the panel's "Install" button or with: {1} plugin install {2}`,
+  "environment.pluginError": "could not read the plugin state: {0}",
+  "environment.pluginUnread": "the plugin state has not been read yet",
+  "environment.pluginNotInstalled": "plugin not installed",
+  "environment.newVersion": "installed {0}, the source folder has {1}. Update: {2} plugin update {3}",
+  "environment.versionUpToDate": "no newer version in the source folder",
+  "environment.staleCache": "the cached copy ({0}) differs from the source folder; the Agents window reads the copy. Reinstall: {1} plugin uninstall {2} --scope {3} and {1} plugin install {2} --scope {3}",
+  "environment.required": "required",
+  "environment.optional": "optional",
+  "environment.agentFailed": "the agent checks failed: {0}",
+  "log.environment": "environment: {0} {1} ({2}) \u2014 {3}",
+  "log.environmentSent": "environment sent to the view ({0})",
+  "log.environmentFailed": "environment: the read failed \u2014 {0}",
+  "duration.min": "{0} min ago",
+  "duration.h": "{0} h ago",
+  "duration.hMin": "{0} h {1} min ago",
+  "duration.d": "{0} d ago",
+  "duration.dH": "{0} d {1} h ago",
+  "log.updatedNone": "refreshed ({0}): no plan",
+  "log.updatedError": "refreshed ({0}): {1} error \u2014 {2}",
+  "log.updated": "refreshed ({0}): {1} in_progress={2} done={3}",
+  "log.eventStarted": "event: {0} {1} started \u2014 {2}",
+  "log.eventFinished": "event: {0} {1} completed \u2014 {2}",
+  "log.eventWaitingOnYou": "event: {0} {1} is waiting on you \u2014 {2}: {3}",
+  "log.eventsStarted": "event: {0} {1} tasks started ({2})",
+  "log.eventsFinished": "event: {0} {1} tasks completed ({2})",
+  "log.eventsWaitingOnYou": "event: {0} {1} tasks are waiting on you ({2})",
+  "log.eventRunOpened": "event: {0} run opened ({1})",
+  "log.eventRunClosed": "event: {0} run closed ({1})",
+  "log.eventHandoff": "event: {0} baton passed ({1}, handoff {2})",
+  "log.eventCancelled": "event: {0} {1} cancelled \u2014 {2}",
+  "log.eventCancelledReplaced": "event: {0} {1} cancelled \u2014 {2} (replaced by {3})",
+  "log.eventGivenUp": "event: {0} {1} abandoned \u2014 {2} (with {3} more)",
+  "log.eventsCancelled": "event: {0} {1} tasks cancelled ({2})",
+  "log.eventsGivenUp": "event: {0} {1} tasks given up ({2})",
+  "notify.started": "{0} started: {1}",
+  "notify.finished": "{0} finished: {1}",
+  "notify.manyStarted": "{0}: {1} tasks started ({2})",
+  "notify.manyFinished": "{0}: {1} tasks finished ({2})",
+  "notify.runOpened": "Run opened in {0}",
+  "notify.runClosed": "Run closed in {0}",
+  "notify.handoff": "The run of {0} passed the baton",
+  "notify.continueButton": "Continue the run",
+  "notify.waitsForYou": "{0} needs you: {1}",
+  "notify.manyWaitForYou": "{0}: {1} tasks need you ({2})",
+  "notify.taskButton": "Open task",
+  "notify.panelButton": "Open panel",
+  "notify.cancelled": "{0} cancelled: {1}",
+  "notify.cancelledReplaced": "{0} cancelled \u2192 replaced by {1}",
+  "notify.manyCancelled": "{0}: {1} tasks cancelled ({2})",
+  "notify.abandoned": "{0} abandoned: {1}",
+  "notify.abandonedWithOneMore": "{0} abandoned, with 1 more task",
+  "notify.abandonedWithMore": "{0} abandoned, with {1} more tasks",
+  "notify.manyAbandoned": "{0}: {1} tasks given up ({2})",
+  "process.timeout": "{0} did not answer in {1} ms",
+  "process.outputTooLarge": "{0} returned more than 10 MB",
+  "process.didNotStart": "{0} did not start: {1}",
+  "process.exitedWith": "exited with {0}",
+  "process.endedBy": "ended by {0}",
+  "delete.refused": "path refused: {0} is not a folder of {1}",
+  "delete.notFound": "the plan folder no longer exists: {0}",
+  "delete.failed": "could not delete {0}: {1}",
+  "option.open-existing": "Open the existing one",
+  "option.delete-and-map": "Delete and map again",
+  "option.delete": "Delete",
+  "option.run": "Run plan",
+  "option.install": "Install",
+  "option.map-anyway": "Create anyway",
+  "option.install-from-folder": "Install from this folder",
+  "notice.brand": "Plan Relay: {0}",
+  "notice.oneTask": "1 task in progress",
+  "notice.tasks": "{0} tasks in progress",
+  "notice.alreadyHasPlan": 'This file already produced the plan "{0}" (agent_plans/{0}/).',
+  "notice.deletePlan": 'Delete the plan "{0}" (agent_plans/{0}/)?',
+  "notice.trash": "Deleting moves the plan folder (agent_plans/{0}/) to the trash.",
+  "notice.statusUnreadable": "Could not read the plan state: it is not confirmed that no work is running. {0}",
+  "notice.runOpen": "an open autopilot run",
+  "notice.and": "{0} and {1}",
+  "notice.workRunning": "Warning: the plan has {0}. A session that still writes to it loses its work. {1}",
+  "notice.runOpenResume": "There is an open run ({0}); running the plan resumes it.",
+  "notice.runOpenDispute": "If another session is still running this plan, the two compete for the same tasks.",
+  "notice.outsideWorkspace": "the file is not in any workspace folder.",
+  "log.unknownPlan": "{0}: unknown plan {1}",
+  "log.unknownIdea": "{0}: unknown idea {1}",
+  "log.ideaNoButton": "{0}: idea {1} does not have this action ({2})",
+  "notice.ideaQuestions": 'The idea "{0}" has {1} open questions.',
+  "notice.ideaQuestionsUnknown": 'It is not known how many open questions the idea "{0}" has.',
+  "notice.ideaRefine": "Creating the tasks now goes ahead with them; refining the idea first usually avoids rework.",
+  "log.ideaCreateTasks": "create tasks from idea {0} (open questions: {1})",
+  "log.executeNoState": "run: {0} without a state read \u2014 {1}",
+  "log.executeUnknownTask": "run: unknown task {0} in {1}",
+  "log.executeNoButton": "run: {0} of {1} has no button ({2})",
+  "log.stoppedPlugin": "{0} \u2014 stopped (plugin)",
+  "log.conductRunOpen": "run plan: {0} with an open run ({1})",
+  "log.commandCopied": "copy: command for {0}: {1}",
+  "notice.commandCopied": "The command was copied.",
+  "log.answer": "{0}: answer {1}",
+  "log.cancel": "Cancel",
+  "log.alreadyInTrash": " (already in the trash: {0})",
+  "log.deleteFailed": "delete: {0} failed \u2014 {1}{2}",
+  "log.deleteTrash": "delete: {0} \u2192 trash: {1}",
+  "log.deleteWarning": "delete: {0} (plain warning)",
+  "log.deleteWarningStrong": "delete: {0} (strong warning)",
+  "log.mapOutside": "map: outside the workspace folders \u2014 {0}",
+  "log.mapAlreadyDone": "map: {0} already produced {1} (plain warning)",
+  "log.mapAlreadyDoneStrong": "map: {0} already produced {1} (strong warning)",
+  "log.mapNoPlugin": "map: plugin not active \u2014 stopped",
+  "log.mapNoMd": "map: no .md (neither an argument nor an active editor)",
+  "notice.openTheMd": "open the plan's .md in the editor, or right-click it in the explorer.",
+  "log.openRefused": "open: path refused {0} ({1})",
+  "notice.couldNotOpen": "could not open {0} of {1}.",
+  "log.agentOtherFolder": "agent: plan in another workspace folder \u2014 {0}",
+  "log.modalAnswerGiven": "modal (answer given): {0} | {1} \u2192 {2}",
+  "log.modalOutsideOptions": "modal: answer given outside the options ({0}): {1}",
+  "notice.pluginToRun": "{0} needs it to run the plan. Install now?",
+  "notice.pluginToMap": "{0} needs it to create the tasks. Install now?",
+  "notice.readingStatus": "reading the plan state\u2026",
+  "log.stateFailed": "state of {0}: {1}",
+  "agent.copied": "The prompt was copied \u2014 paste it into the {0} box.",
+  "agent.copiedWithoutAgent": "The prompt was copied \u2014 paste it into your agent's box.",
+  "agent.otherFolder": '{0} opens the session in the first workspace folder ("{1}"), and this plan is in the folder "{2}": the paths in the prompt may not be found there.',
+  "log.agentCannotOpen": "agent: {0} cannot open \u2014 prompt copied",
+  "log.agentNoProvider": "agent: no provider \u2014 prompt copied",
+  "provider.restricted": "The workspace is in restricted mode and {0} does not load in it: trust the workspace to open it. The prompt was copied \u2014 after trusting, paste it into the {0} box.",
+  "log.providerCommandOk": "{0}: command ok",
+  "log.providerCommandFailed": "{0}: command failed \u2014 {1}",
+  "log.providerUriSkipped": "{0}: uri skipped \u2014 extension {1} not installed",
+  "log.providerUriAccepted": "{0}: uri accepted {1}",
+  "log.providerUriRefused": "{0}: uri refused {1}",
+  "log.providerUriFailed": "{0}: uri failed \u2014 {1}",
+  "log.providerPromptCopied": "{0}: prompt copied",
+  "log.providerRestricted": "{0}: workspace in restricted mode \u2014 the official extension does not load",
+  "provider.invalidList": "plugin list --json returned invalid JSON: {0}",
+  "provider.empty": "(empty)",
+  "provider.listNotList": "plugin list --json did not return a list",
+  "provider.noJson": "answer from {0} without JSON: {1}",
+  "provider.blank": "(empty)",
+  "log.failed": "failed \u2014 {0}",
+  "provider.howToInstall": "In the terminal: {0} (or the folder of a plan-relay clone) and {1}.",
+  "provider.projectScope": "In this project",
+  "provider.projectScopeDescription": "{0} of the folder",
+  "provider.userScope": "For the user",
+  "log.pluginInstall": "plugin: install --scope {0} from {1} ({2}; {3})",
+  "provider.defaultSourceFailed": "{0} \u2014 default source {1}; for another source, set {2} (folder, owner/repo or git URL)",
+  "log.newVersion": " new version {0} \u2192 {1}",
+  "log.pluginReadFailed": "plugin: read failed: {0}",
+  "log.pluginOffer": "plugin: {0} \u2014 offering the installation",
+  "log.unknown": "unknown",
+  "log.pluginOfferGiven": "plugin: offer (answer given) \u2192 {0}",
+  "install.inactiveAs": "the plan-relay plugin is not active in this folder. {0}",
+  "install.inactive": "The plan-relay plugin is not active in this folder.",
+  "install.openAFolder": "open a folder to install the plugin.",
+  "install.notInstalled": "the plugin is not installed for this folder.",
+  "install.installTitle": "install the plugin",
+  "install.whereToInstall": "Where should the plan-relay plugin be installed?",
+  "install.whereToInstallFrom": "Where should the plan-relay plugin be installed? Source: {0}",
+  "install.fromWorkspace": "Install the plan-relay plugin from the open folder?",
+  "install.fromWorkspaceDetail": "{0} has a plan-relay marketplace of its own, and the panel would install from it instead of the published one. The plugin's hooks and scripts run in your agent sessions: go on only if you trust this folder.",
+  "install.didNotInstall": "could not install the plugin \u2014 {0}",
+  "install.didNotUninstall": "could not uninstall the plugin \u2014 {0}",
+  "log.readFailed": "reading the plans failed: {0}",
+  "log.messageRefused": "webview: message refused {0}",
+  "log.webviewFailed": "webview: {0} failed: {1}",
+  "log.viewResolved": "view resolved",
+  "log.pluginSent": "panel: plugin {0} sent",
+  "log.plansSent": "panel: {0} plans sent",
+  "log.watchers": "watchers: {0} ({1} folders)",
+  "log.revealedFirstTime": "panel revealed (first time)",
+  "log.noProvider": "no agent provider",
+  "log.agent": "agent: {0}",
+  "log.agentNotDetected": "agent: {0} (not detected in this editor)",
+  "log.interval": "interval: {0} min",
+  "log.soundFailed": "notice sound did not play: {0}",
+  "log.soundNoPlayer": "notice sound: no known player on {0}",
+  "log.revealedCommand": "panel revealed (command)",
+  "log.enabled": "activated",
+  "log.revealFailed": "first-time reveal failed: {0}",
+  "log.alertFailed": "the alert could not be shown: {0}",
+  "reader.folderMissing": "the plan folder does not exist: {0}",
+  "reader.oldFormat": "old format ({0}): the extension only reads contract 1, with {1} and English keys; convert the plan to the new format",
+  "reader.unreadable": "{0} unreadable: {1}",
+  "reader.notJson": "{0} is not JSON: {1}",
+  "reader.invalid": "{0} invalid: {1}",
+  "reader.notObject": "{0} is not an object",
+  "reader.notText": "{0} is not text",
+  "reader.notTextNorNull": "{0} is neither text nor null",
+  "reader.notNumber": "{0} is not a number",
+  "reader.notBoolean": "{0} is not a boolean",
+  "reader.notList": "{0} is not a list",
+  "reader.wrongContract": "contract {0}, expected 1",
+  "reader.unknownGroup": "{0} unknown: {1}",
+  "reader.missing": "{0} missing",
+  "reader.notIntegerNorNull": "{0} is neither an integer nor null",
+  "reader.exception": "{0}",
+  "status.noTasks": "No task found in {0}/phase-*/",
+  "status.progress": "PROGRESS: {0} of {1} done ({2}%) \xB7 {3} in progress \xB7 {4} in draft",
+  "status.phaseInProgress": "({0} in progress)",
+  "status.inProgress": "IN PROGRESS ({0})",
+  "status.ago": "{0} ago (since {1})",
+  "status.durationDH": "{0} d {1} h",
+  "status.durationHMin": "{0} h {1} min",
+  "status.durationMin": "{0} min",
+  "status.noStarted": "no Started:",
+  "status.nextStep": "next step: {0}",
+  "status.available": "AVAILABLE FOR A SESSION ({0})",
+  "status.reposUnblocks": "repos {0} \xB7 unblocks {1}",
+  "status.owner": "AVAILABLE, NEED THE OWNER ({0})  \u2014 decision or human",
+  "status.unblocks": "unblocks {0}",
+  "status.parallel": "SUGGESTED PARALLEL SESSIONS \u2014 no repos in common with each other or with those in progress",
+  "status.session": "session {0}: {1}",
+  "status.later": "then:     {0}  (busy repos: {1})",
+  "status.waiting": "WAITING ON BLOCKERS ({0})",
+  "status.waitsOn": "\u2190 waits {0}",
+  "status.noNextStep": 'IN PROGRESS WITHOUT "Next step:" IN THE LOG ({0}) \u2014 the next session does not know where to resume',
+  "status.unknownTier": "UNKNOWN TIER ({0}) \u2014 treated as senior; the values are junior, mid or senior",
+  "status.invalidStatus": "INVALID OR MISSING STATE ({0}) \u2014 the 1st line must be Status: ready|draft|in-progress|done|cancelled|abandoned",
+  "status.duplicateId": "DUPLICATED ID ({0}) \u2014 more than one file with the same ID; rename them until each ID has one file",
+  "status.drafts": "DRAFTS ({0}) \u2014 detailed by the previous phase's closing review",
+  "status.done": "DONE ({0})",
+  "status.cancelled": "CANCELLED ({0})",
+  "status.abandoned": "ABANDONED ({0}) \u2014 the owner gave up; sh task.sh reopen <root> brings the group back",
+  "status.phaseAbandoned": "(abandoned)",
+  "status.legend": "(?) = ID cited in Blocked by that does not exist as a file",
+  "status.unknownOption": "Unknown option: {0}. The options are --all, --options and --json.",
+  "status.usage": "Usage: sh {0}/status.sh [filter] [--all] [--options] [--json]",
+  "status.helpFilter": "  filter     a task ID prefix or a track name; the last one counts",
+  "status.helpAll": "  --all      also lists done, cancelled and abandoned tasks and drafts",
+  "status.helpOptions": "  --options  only the tasks that can start now, as TSV, most recommended first",
+  "status.helpJson": "  --json     the same state as one JSON object, for machines",
+  "task.usage": "Usage: sh {0}/task.sh claim|close|release|reopen <ID> \xB7 cancel <ID> [--replaced-by <ID>] --reason <reason> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <reason> --yes \xB7 trash --yes",
+  "task.helpClaim": "  claim    ready, with every blocker done \u2192 in-progress",
+  "task.helpClose": '  close    in-progress, with no "- [ ]" left in "## Done when" \u2192 done',
+  "task.helpRelease": "  release  in-progress \u2192 ready (a session that gave up before changing anything)",
+  "task.helpCancel": "  cancel   swaps the task for another \u2192 cancelled; refused while a live task depends on it",
+  "task.helpGiveup": "  giveup   the owner takes the task and its dependents out; without --yes it only shows what would fall",
+  "task.helpReopen": "  reopen   undoes a give-up: the root and what fell with it go back to their previous state",
+  "task.helpTrash": "  trash    moves the whole plan to agent_plans/_trash/<plan>-<UTC time>, only with --yes; refused while another session holds the lock of one of its tasks",
+  "task.unknownAction": "Unknown action: {0} (claim|close|release|cancel|giveup|reopen|trash)",
+  "task.notFound": "No task {0} in {1}/phase-*/",
+  "task.ambiguousId": "{0} is the ID of more than one file: {1}. Rename them until one is left, then run again.",
+  "task.lockBusy": "Another session is working on {0} right now (lock {1}/{2}). Try again; if it persists and no session is working on it, delete the folder {1}/{2}.",
+  "task.rewriteFailed": "Rewriting {0} failed; the file was left as it was.",
+  "task.rewriteStuck": "Rewriting {0} failed, and so did undoing the files already written. State of each file:",
+  "task.stateReplaced": "{0}: replaced (the new text stayed)",
+  "task.stateRestored": "{0}: restored",
+  "task.stateUntouched": "{0}: untouched",
+  "task.alreadyInProgress": `{0} is already in progress ({1}). Resume from the log's "Next step:", or confirm with the owner that the other session stopped.`,
+  "task.claimOnlyReady": '{0} is "{1}": only a ready task can be claimed.',
+  "task.stillWaiting": "{0} is still waiting on:{1}",
+  "task.claimDone": "{0} in progress since {1}",
+  "task.closeOnlyInProgress": '{0} is "{1}": only an in-progress task can be closed.',
+  "task.doneWhenUnchecked": '{0} has "## Done when" items still unchecked:',
+  "task.closeDone": "{0} done on {1}",
+  "task.releaseOnlyInProgress": '{0} is "{1}": only an in-progress task can be released.',
+  "task.releaseDone": "{0} is back to ready",
+  "task.logCancel": "Cancelled. Reason: {0}",
+  "task.logCancelReplaced": "Cancelled, replaced by {0}. Reason: {1}",
+  "task.logGiveup": "Given up by the owner. Reason: {0}",
+  "task.logGiveupWith": "Given up with {0}.",
+  "task.logReopen": "Reopened.",
+  "task.logReopenWith": "Reopened with {0}.",
+  "task.invalidReason": "The reason is not valid.",
+  "task.cancelOnlyLive": '{0} is "{1}": only a draft, ready or in-progress task can be cancelled.',
+  "task.invalidReplacement": "{0} cannot be replaced by {1}: the replacement must be another task that exists and is not cancelled or abandoned.",
+  "task.cancelHasDependents": '{0} has live dependents: {1}. Create the replacement, swap the id in the "Blocked by:" of each one, and cancel with --replaced-by.',
+  "task.giveupOnlyReadyOrDraft": '{0} is "{1}": only a ready or draft task can be given up.',
+  "task.giveupStuck": "{0} cannot be given up: tasks that already started or finished would fall with it: {1}.",
+  "task.reopenOnlyAbandoned": '{0} is "{1}": only an abandoned task can be reopened.',
+  "task.reopenAtRoot": "{0} fell with {1}: reopen {1}, the root.",
+  "task.cancelDone": "{0} cancelled",
+  "task.giveupPreview": "Giving up {0} abandons {1} task(s):",
+  "task.giveupAlso": "also depends on {0}",
+  "task.giveupPhases": "Phases that end up abandoned: {0}",
+  "task.giveupNothingChanged": 'Nothing changed. To give up: sh {0}/task.sh giveup {1} --reason "<reason>" --yes',
+  "task.giveupDone": "{0} abandoned, {1} task(s) in all",
+  "task.reopenDone": "{0} reopened, {1} task(s) in all",
+  "task.trashOutside": "{0} is not a plan folder directly inside agent_plans/; nothing was moved.",
+  "task.trashFailed": "Could not move {0} to {1}; the plan stayed where it was.",
+  "map.noTask": "No task found in {0}/phase-*/",
+  "map.title": "Task map",
+  "map.generated": "Generated by `sh {0}/map.sh` from the headers; do not edit by hand. Each task's state lives only in its own file's header \u2014 `sh {0}/status.sh` shows it live, and `README.md` says how a session starts.",
+  "map.criticalPath": "**Critical path** (the longest chain of blockers): {0}",
+  "map.cycle": "**Blocker cycle** through:{0} \u2014 fix the `Blocked by:`.",
+  "map.taskColumn": "Task",
+  "map.typeColumn": "Type",
+  "map.trackColumn": "Track",
+  "map.rewritten": "MAP.md rewritten ({0} tasks)",
+  "map.unknownOption": "Unknown option: {0}. map.sh takes no options.",
+  "map.usage": "Usage: sh {0}/map.sh (rewrites MAP.md from the task headers; it takes no options)",
+  "check.usage": "Usage: sh check.sh [--json]",
+  "check.required": "required",
+  "check.optional": "optional",
+  "check.jqMissing": "jq not found; selftest.sh, summary.sh and the 5-hour window need it. Install: brew install jq (macOS) \xB7 sudo apt install jq (Debian/Ubuntu) \xB7 winget install jqlang.jq (Windows)",
+  "check.gitMissing": "git not found; without it there are no plan commits. Install it with the system package manager or from git-scm.com",
+  "check.unameMudo": "uname did not answer",
+  "check.shellGitBash": "Git Bash (MSYS2) on Windows",
+  "check.shellCygwin": "Cygwin on Windows",
+  "check.shellPosix": "POSIX sh at {0}",
+  "check.systemUnknown": "unknown system",
+  "check.systemUnrecognized": "unrecognized system ({0}); the scripts are only proven on macOS and Linux. On Windows, use Git Bash or WSL",
+  "check.missing": "What is missing or needs attention:",
+  "check.allGood": "All good.",
+  "boundary.usage": "Usage: sh boundary.sh <plan-dir>",
+  "boundary.noTask": "No tasks in {0}/phase-*/",
+  "boundary.inProgress": "(in progress)",
+  "boundary.reaches": "THE AUTOPILOT REACHES ON ITS OWN: {0} tasks ({1} in draft)",
+  "boundary.freeNow": "OWNER, FREE NOW \u2014 settle in the preflight",
+  "boundary.freeDuringRun": "OWNER, FREED DURING THE RUN \u2014 this is where the autopilot stops",
+  "boundary.behindOwner": "OWNER, BEHIND ANOTHER OWNER TASK \u2014 out of reach for this run",
+  "boundary.inProgressTitle": "IN PROGRESS \u2014 another session or an earlier run; the autopilot does not touch them unless the owner says so",
+  "idea.usage": "Usage: sh idea.sh count <file> | sync <file> | status <file> <open|refining|ready|mapped> [plan]",
+  "idea.notFound": "idea.sh: {0} does not exist",
+  "idea.noMarker": "idea.sh: {0} has no <!-- open-questions --> marker",
+  "idea.planSoMapped": "idea.sh: Plan: is only written with mapped",
+  "idea.mappedWithoutPlan": "idea.sh: mapped needs the plan path (agent_plans/<name>)",
+  "idea.invalidState": 'idea.sh: "{0}" is not an idea state (open, refining, ready, mapped)',
+  "idea.alreadyMapped": "idea.sh: {0} is already mapped (Plan: {1}); mapped is final, mapping again creates a new plan",
+  "idea.warnUnknown": "idea.sh: warning: Open questions: unknown; ready anyway",
+  "idea.warnOpen": "idea.sh: warning: Open questions: {0}; ready anyway",
+  "idea.decisionsHeading": "Decisions",
+  "idea.questionsHeading": "Open questions",
+  "idea.emptyTitle": "Idea title cannot be empty.",
+  "idea.invalidSlug": 'Invalid idea slug "{0}": use lowercase ASCII letters, numbers, and hyphens only.',
+  "idea.unslugifiableTitle": "Could not derive a valid slug from the idea title.",
+  "idea.workspaceNotDir": "Workspace path is not a directory: {0}",
+  "idea.alreadyExists": "Idea already exists: {0}",
+  "summary.usage": "Usage: sh summary.sh <plan-dir> (a folder with status.sh)",
+  "summary.noJq": "summary.sh needs jq",
+  "selftest.usage": "Usage: sh selftest.sh <plan-dir> (the folder needs status.sh)",
+  "selftest.fail": "FAIL",
+  "selftest.statusValid": "status.sh without (?), an invalid state or a duplicated ID",
+  "selftest.mapNoCycle": "map.sh without a cycle",
+  "selftest.jsonNoJq": "status.sh --json: jq missing, no way to prove it",
+  "selftest.jsonValid": "status.sh --json valid with contract 1",
+  "selftest.jsonConsistent": "status.sh --json valid and consistent with the text ({0} tasks)",
+  "selftest.jsonInconsistent": 'status.sh --json consistent with the text \u2014 progress "{0}" vs "{1}", tasks {2} vs {3}, parallel "{4}" vs "{5}"',
+  "selftest.profileSame": "profile {0}: --json repeats plan.json",
+  "selftest.profileDiffers": 'profile: --json "{0}", plan.json "{1}"',
+  "selftest.leanClean": "lean profile: no spec/, research/ or prototypes/",
+  "selftest.leanLeftover": "lean profile with {0}",
+  "selftest.claimBlockedAccepted": "claim {0} (blocked) should refuse",
+  "selftest.claimBlockedRefused": "claim {0} refused: the blocked task waits on another",
+  "selftest.claimBlockedUnnamed": "claim {0} refused without naming the blocker: {1}",
+  "selftest.noBlocked": "no blocked task to prove the refusal",
+  "selftest.noFree": "no free task to prove claim/close/release",
+  "selftest.claimOk": "claim {0} writes Started: and status.sh shows the duration",
+  "selftest.closeAccepted": "close {0} with an unchecked criterion should refuse",
+  "selftest.closeRefused": "close {0} refuses with unchecked items",
+  "selftest.releaseOk": "release {0} goes back to ready without Started:",
+  "selftest.giveupUntouched": "giveup {0} without --yes changes nothing",
+  "selftest.giveupChanged": "giveup {0} without --yes changed files",
+  "selftest.allGood": "Selftest: all good (copy deleted; {0} untouched)",
+  "selftest.failures": "Selftest: {0} failure(s)",
+  "copy.usage": "Usage: sh copy.sh [--lang <language>] <plan folder> | sh copy.sh [--lang <language>] <template file> <destination>",
+  "copy.notAName": 'copy.sh: "{0}" is not a file name in the template folder',
+  "copy.missing": "copy.sh: {0} is missing from the template ({1})",
+  "copy.alreadyExists": "copy.sh: {0} already exists; nothing was copied",
+  "profile.usage": "Usage: sh profile.sh <full|lean> <source.md> <destination.md>",
+  "profile.unknown": 'profile.sh: unknown profile "{0}"; the profiles are full and lean',
+  "profile.missing": "profile.sh: {0} is missing",
+  "profile.openInside": "profile.sh: {0}:{1}: block opened inside block {2}",
+  "profile.closeWithoutOpen": "profile.sh: {0}:{1}: close without an opening: {2}",
+  "profile.noClose": "profile.sh: {0}: block {1} is never closed",
+  "channel.ready": "ready",
+  "channel.refresh": "refresh",
+  "channel.install": "install",
+  "channel.uninstall": "uninstall",
+  "channel.open": "open",
+  "channel.delete": "delete",
+  "channel.execute": "execute",
+  "channel.resume": "resume",
+  "channel.give-up": "give-up",
+  "channel.reopen": "reopen",
+  "channel.run": "run",
+  "channel.copy": "copy",
+  "channel.tab": "tab",
+  "channel.refine": "refine",
+  "channel.map": "map",
+  "channel.activation": "activation",
+  "channel.file": "file",
+  "channel.interval": "interval",
+  "channel.command": "command",
+  "channel.button": "button",
+  "channel.active-project": "active-project",
+  "channel.active-user": "active-user",
+  "channel.inactive": "inactive",
+  "channel.not-installed": "not-installed",
+  "channel.error": "error",
+  "channel.checking": "checking",
+  "channel.installing": "installing",
+  "channel.configured": "configured",
+  "channel.known": "known",
+  "channel.default": "default",
+  "channel.setting": "setting",
+  "channel.official-extension": "official-extension",
+  "channel.copied": "copied",
+  "channel.applied": "applied",
+  "channel.cancelled": "cancelled",
+  "channel.refused": "refused",
+  "channel.changed": "changed",
+  "channel.reopened": "reopened",
+  "gate.invalid": "{0} is not valid JSON, or its env is not an object: nothing was changed.",
+  "gate.outside": "{0} is a symbolic link that leads outside the workspace folder: nothing was changed.",
+  "gate.failed": "could not read or write {0}: {1}",
+  "gate.placeholder": "5-hour window gate of the autopilot in this project (now: {0})",
+  "gate.on": "On",
+  "gate.off": "Off",
+  "gate.onDetail": "{0} in {1}: the autopilot probes the subscription quota, and each probe counts against it",
+  "gate.offDetail": "Without the variable: the autopilot runs without the 5-hour window gate",
+  "gate.savedOn": "5-hour window gate on. It applies to {0} sessions opened from now on.",
+  "gate.savedOff": "5-hour window gate off. It applies to {0} sessions opened from now on.",
+  "gate.noFolder": "open a folder to turn the 5-hour window gate on or off.",
+  "log.windowGate": "5-hour window: {0} \u2192 {1}",
+  "mod.command": "Opens the Plan Relay panel",
+  "mod.commandFailed": "The command {0} could not be run: {1}",
+  "mod.notCopied": "The command was not copied: {0}",
+  "mod.scriptNotRun": "The plan script did not run ({0}), and nothing changed. You can ask the agent to do it.",
+  "mod.trash": "Deleting moves the plan folder (agent_plans/{0}/) to agent_plans/_trash/, where it can be recovered.",
+  "mod.deleted": 'The plan "{0}" was moved to {1}.',
+  "mod.workChanged": "Work on the plan started or stopped: ask again to see the new warning.",
+  "mod.trashOldScripts": "This plan's scripts are older than Delete. Move agent_plans/{0}/ into agent_plans/_trash/ by hand, or ask the agent to.",
+  "inbox.empty": "Nothing waiting in the owner inbox.",
+  "inbox.summary": "{0} item(s) waiting on you ({1} decision, {2} checklist)",
+  "inbox.checklistProgress": "{0}/{1} checked",
+  "inbox.readyToClose": "Ready to close",
+  "inbox.noOptions": "No prepared options yet",
+  "inbox.recommended": "recommended",
+  "inbox.wrongType": '{0} is type "{1}", expected "{2}".',
+  "inbox.notActionableStatus": '{0} is "{1}": only ready or in-progress tasks can be resolved in the inbox.',
+  "inbox.invalidChoice": "Choose a prepared option or enter a valid custom decision.",
+  "inbox.invalidReason": "Enter a valid justification (more than a single repeated character).",
+  "inbox.invalidChecklistIndex": "Checklist item index {0} is out of range for {1}.",
+  "inbox.checklistIncomplete": "Cannot close {0}: {1} required checklist item(s) remain unchecked.",
+  "inbox.noChanges": "No checklist updates or note were provided for {0}.",
+  "inbox.decisionsDocTitle": "Decisions \u2014 {0}",
+  "inbox.decisionsHeading": "Decisions",
+  "inbox.decisionChoiceLabel": "Choice",
+  "inbox.decisionReasonLabel": "Reason",
+  "inbox.defaultDecisionReason": "Confirmed by the owner in the panel.",
+  "inbox.logHeader": "{0} \u2014 Owner Inbox",
+  "inbox.logDecisionDone": "Done: Decision recorded in {0} ({1}): {2}",
+  "inbox.logDecisionChoice": "Decisions: {0} \u2014 {1}",
+  "inbox.logHumanDone": "Done: Owner checklist completed ({0}/{1}).",
+  "inbox.logHumanDoneNote": "Done: Owner checklist completed ({0}/{1}). Note: {2}",
+  "inbox.logHumanProgress": "Progress: Checklist updated ({0}/{1}).",
+  "inbox.logHumanProgressNote": "Progress: Checklist updated ({0}/{1}). Note: {2}",
+  "telemetry.noRuns": "No autopilot runs recorded yet.",
+  "telemetry.summary": "{0} run(s) \xB7 {1} execution(s) \xB7 escalation {2} \xB7 avg task {3}",
+  "telemetry.modelOther": "other",
+  "journal.open": "open",
+  "journal.closed": "closed",
+  "journal.pendingDecisions": "{0} decision(s) to review",
+  "journal.conflicts": "{0} share conflict(s)",
+  "journal.pendingPush": "{0} commit(s) waiting for push"
+};
+
+// core/i18n/src/index.ts
+var FALLBACK_LANGUAGE = "en";
+var TABLES = { "pt-BR": pt_BR_default, en: en_default };
+function isLanguage(name) {
+  return Object.hasOwn(TABLES, name);
+}
+function languages() {
+  return Object.keys(TABLES).filter(isLanguage);
+}
+function format(text3, args) {
+  return text3.replace(/\{(\d+)\}/g, (marker, n) => Number(n) < args.length ? String(args[Number(n)]) : marker);
+}
+function createStrings(language, table) {
+  return { language, t: (key, ...args) => format(table[key], args) };
+}
+function availableLanguage(requested) {
+  if (!requested) return FALLBACK_LANGUAGE;
+  const available = languages();
+  const same2 = available.find((l) => l.toLowerCase() === requested.toLowerCase());
+  if (same2) return same2;
+  const base = requested.toLowerCase().split("-")[0];
+  return available.find((l) => l.toLowerCase().split("-")[0] === base) ?? FALLBACK_LANGUAGE;
+}
+function stringsFor(language) {
+  const chosen = availableLanguage(language);
+  return createStrings(chosen, TABLES[chosen]);
+}
+
+// hosts/claude-mod/src/data/fingerprint.ts
+var MISSING = "-";
+async function listed(fs, folder) {
+  try {
+    return await fs.list(folder);
+  } catch {
+    return void 0;
+  }
+}
+function linesOf(folder, entries) {
+  if (!entries) return [`${folder} ${MISSING}`];
+  return entries.map((e) => `${folder}/${e.name} ${e.kind === "file" ? `${e.mtimeMs}:${e.size}` : e.kind}`).sort((a, b) => a < b ? -1 : 1);
+}
+async function planLines(fs, base, name) {
+  const folder = `${base}/${name}`;
+  const entries = await listed(fs, folder);
+  const inner = (entries ?? []).filter((e) => e.kind === "dir" && (e.name.startsWith("phase-") || e.name === "notes"));
+  const nested = await Promise.all(inner.map(async (e) => linesOf(`${folder}/${e.name}`, await listed(fs, `${folder}/${e.name}`))));
+  return [...linesOf(folder, entries), ...nested.flat()];
+}
+async function fingerprint(fs, root) {
+  const base = `${root.replace(/\/+$/, "")}/agent_plans`;
+  const entries = await listed(fs, base);
+  const folders = (entries ?? []).filter(
+    (e) => e.kind === "dir" && !e.name.startsWith(".") && (e.name === "_ideas" || !e.name.startsWith("_"))
+  );
+  const nested = await Promise.all(
+    folders.map(
+      async (e) => e.name === "_ideas" ? linesOf(`${base}/_ideas`, await listed(fs, `${base}/_ideas`)) : planLines(fs, base, e.name)
+    )
+  );
+  return [...linesOf(base, entries), ...nested.flat()].join("\n");
+}
+
+// hosts/claude-mod/src/data/files.ts
+function codeOf(error) {
+  const code = error?.code;
+  return typeof code === "string" ? code : void 0;
+}
+function saysMissing(error) {
+  const code = codeOf(error);
+  if (code === "ENOENT" || code === "ENOTDIR") return true;
+  return error instanceof Error && /\b(?:ENOENT|ENOTDIR)\b/.test(error.message);
+}
+async function orMissing(fs, path, call) {
+  try {
+    return await call();
+  } catch (error) {
+    if (saysMissing(error)) return void 0;
+    let exists = true;
+    try {
+      exists = await fs.exists(path);
+    } catch {
+    }
+    if (!exists) return void 0;
+    throw error;
+  }
+}
+function modFiles(fs) {
+  return {
+    async list(folder) {
+      const entries = await orMissing(fs, folder, () => fs.list(folder));
+      return entries?.map((e) => ({ name: e.name, directory: e.kind === "dir" }));
+    },
+    read: (file) => orMissing(fs, file, () => fs.read(file)),
+    join: (...parts) => parts.filter((p) => p !== "").map((p, i) => i === 0 ? p.replace(/\/+$/, "") : p.replace(/^\/+|\/+$/g, "")).join("/")
+  };
+}
+
+// core/panel/src/duration.ts
+var FORMAT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})Z$/;
+function instant(text3) {
+  const m = FORMAT.exec(text3);
+  if (!m) return void 0;
+  const [year = NaN, month = NaN, day = NaN, hour = NaN, minute = NaN] = m.slice(1).map(Number);
+  const t = Date.UTC(year, month - 1, day, hour, minute);
+  const d = new Date(t);
+  const check = d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day && d.getUTCHours() === hour && d.getUTCMinutes() === minute;
+  return check ? t : void 0;
+}
+function minutesBetween(started, finished) {
+  if (started === null || finished === null) return null;
+  const a = instant(started);
+  const b = typeof finished === "string" ? instant(finished) : finished.getTime();
+  if (a === void 0 || b === void 0 || b < a) return null;
+  return Math.floor((b - a) / 6e4);
+}
+function readableDate(text3) {
+  const m = text3 === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text3);
+  return m ? `${m[1]} ${m[2]} UTC` : "\u2014";
+}
+function shortDuration(minutes, strings2 = stringsFor()) {
+  if (minutes < 60) return strings2.t("duration.shortMin", minutes);
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest ? strings2.t("duration.shortHMin", hours, rest) : strings2.t("duration.shortH", hours);
+  }
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+  return remainingHours ? strings2.t("duration.shortDH", days, remainingHours) : strings2.t("duration.shortD", days);
+}
+function minutesText(minutes, strings2 = stringsFor()) {
+  if (minutes < 60) return strings2.t("duration.min", minutes);
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest ? strings2.t("duration.hMin", hours, rest) : strings2.t("duration.h", hours);
+  }
+  const days = Math.floor(hours / 24);
+  const remainingHours = hours % 24;
+  return remainingHours ? strings2.t("duration.dH", days, remainingHours) : strings2.t("duration.d", days);
+}
+
+// core/panel/src/error.ts
+function errorText(error, strings2 = stringsFor()) {
+  const args = error.cause ? [...error.args, errorText(error.cause, strings2)] : error.args;
+  const key = `reader.${error.code}`;
+  return strings2.t(key, ...args);
+}
+
+// core/panel/src/badge.ts
+function badgeLabel(badge, strings2) {
+  return strings2.t(`badge.${badge}`);
+}
+function decideBadge(status) {
+  const { done, total } = status.progress;
+  if (total > 0 && done === total) return "done";
+  if (status.run?.open) return "run-open";
+  if (status.tasks.some((t) => t.group === "owner")) return "owner";
+  if (status.tasks.some((t) => t.group === "in-progress")) return "in-progress";
+  return "idle";
+}
+
+// core/panel/src/view.ts
+var IDEA_ACTIONS = ["refine", "map", "open", "new", "folder"];
+function ideasView(ideas, actions) {
+  return {
+    actions: [...actions],
+    items: ideas.map((i) => ({
+      id: i.file,
+      title: i.title,
+      status: i.status,
+      questions: i.openQuestions,
+      ...i.status === "mapped" && i.plan ? { plan: i.plan } : {}
+    }))
+  };
+}
+function percentage(done, total) {
+  return total > 0 ? Math.round(done / total * 100) : 0;
+}
+function depthOf(id) {
+  return id.split(".").length - 1;
+}
+function viewTasks(tasks2, now) {
+  const unblocks = /* @__PURE__ */ new Map();
+  for (const t of tasks2) {
+    for (const b of t.blocked_by) {
+      const list = unblocks.get(b);
+      if (list) list.push(t.id);
+      else unblocks.set(b, [t.id]);
+    }
+  }
+  return tasks2.map((t) => ({
+    id: t.id,
+    title: t.title,
+    file: t.file,
+    group: t.group,
+    type: t.type,
+    track: t.track,
+    tier: t.tier,
+    repos: [...t.repos],
+    blockedBy: [...t.blocked_by],
+    waitingOn: [...t.waiting_on],
+    unblocks: unblocks.get(t.id) ?? [],
+    pendingUnblocks: t.unblocks,
+    started: t.started,
+    finished: t.finished,
+    nextStep: t.next_step,
+    phase: t.file.split("/")[0] ?? "",
+    depth: depthOf(t.id),
+    duration: t.finished !== null ? minutesBetween(t.started, t.finished) : t.group === "in-progress" ? minutesBetween(t.started, now) : null,
+    ...t.replaced_by ? { replacement: t.replaced_by } : {},
+    ...t.given_up_with ? { giveUpRoot: t.given_up_with } : {},
+    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {}
+  }));
+}
+function countOf(tasks2) {
+  const c = {};
+  for (const t of tasks2) c[t.group] = (c[t.group] ?? 0) + 1;
+  return c;
+}
+function planView(plan, now, strings2 = stringsFor()) {
+  if ("error" in plan) {
+    return {
+      id: plan.folder,
+      name: plan.name,
+      pct: 0,
+      done: 0,
+      total: 0,
+      phases: [],
+      tasks: [],
+      parallel: [],
+      error: errorText(plan.error, strings2)
+    };
+  }
+  const { status } = plan;
+  const tasks2 = viewTasks(status.tasks, now);
+  const byPhase = /* @__PURE__ */ new Map();
+  for (const t of tasks2) {
+    const list = byPhase.get(t.phase);
+    if (list) list.push(t);
+    else byPhase.set(t.phase, [t]);
+  }
+  return {
+    id: plan.folder,
+    name: plan.name,
+    badge: decideBadge(status),
+    pct: status.progress.pct,
+    done: status.progress.done,
+    total: status.progress.total,
+    phases: status.phases.map((f) => {
+      const phaseTasks = byPhase.get(f.dir) ?? [];
+      return {
+        title: f.title,
+        done: f.done,
+        total: f.total,
+        pct: percentage(f.done, f.total),
+        dir: f.dir,
+        inProgress: f.in_progress,
+        abandoned: f.abandoned === true,
+        counts: countOf(phaseTasks),
+        tasks: phaseTasks
+      };
+    }),
+    tasks: tasks2,
+    parallel: [...status.parallel],
+    ...status.run ? { log: status.run.log, runOpen: status.run.open } : {}
+  };
+}
+function nowView(plans) {
+  const byUnblocks = (a, b) => b.task.pendingUnblocks - a.task.pendingUnblocks;
+  const slices = plans.filter((p) => p.error === void 0).map((p) => {
+    const items = (group) => p.tasks.filter((t) => t.group === group).map((task) => ({ task, parallel: p.parallel.includes(task.id) }));
+    return {
+      plan: p,
+      running: items("in-progress"),
+      owner: items("owner").sort(byUnblocks),
+      available: items("available").sort(byUnblocks),
+      next: items("blocked").sort((a, b) => a.task.waitingOn.length - b.task.waitingOn.length)
+    };
+  });
+  const size = (r) => r.running.length + r.owner.length + r.available.length + r.next.length;
+  const priority = (r) => r.owner.length > 0 ? 0 : r.available.length > 0 ? 1 : 2;
+  const withContent = slices.filter((r) => size(r) > 0).sort((a, b) => priority(a) - priority(b));
+  const action = slices.some((r) => r.running.length + r.owner.length + r.available.length > 0);
+  const empty = action || slices.length === 0 ? null : slices.some((r) => r.next.length > 0) ? "waiting" : "done";
+  return { plans: withContent, empty };
+}
+
+// core/reader/src/util.ts
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function isRecord(x) {
+  return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+function stripEnd(text3, chars) {
+  let end2 = text3.length;
+  while (end2 > 0 && chars.includes(text3[end2 - 1])) end2--;
+  return text3.slice(0, end2);
+}
+
+// core/reader/src/contract.ts
+function tierOf(v) {
+  return v === "junior" || v === "mid" ? v : "senior";
+}
+var PLAN_FILE = "plan.json";
+function readerError(code, ...args) {
+  return { code, args };
+}
+var Invalid = class extends Error {
+  error;
+  constructor(code, ...args) {
+    super(code);
+    this.error = readerError(code, ...args);
+  }
+};
+function object(x, where) {
+  if (typeof x !== "object" || x === null || Array.isArray(x)) {
+    throw new Invalid("notObject", where);
+  }
+  return x;
+}
+function text(o, field, where) {
+  const v = o[field];
+  if (typeof v !== "string") throw new Invalid("notText", `${where}.${field}`);
+  return v;
+}
+function textOrNull(o, field, where) {
+  const v = o[field];
+  if (v !== null && typeof v !== "string") throw new Invalid("notTextNorNull", `${where}.${field}`);
+  return v;
+}
+function contractOne(o) {
+  if (o.contract !== 1) throw new Invalid("wrongContract", String(JSON.stringify(o.contract)));
+  return 1;
+}
+function validate(read) {
+  try {
+    return read();
+  } catch (e) {
+    if (e instanceof Invalid) return { error: e.error };
+    throw e;
+  }
+}
+function validatePlanJson(x) {
+  return validate(() => {
+    const o = object(x, PLAN_FILE);
+    return {
+      contract: contractOne(o),
+      name: text(o, "name", PLAN_FILE),
+      source: textOrNull(o, "source", PLAN_FILE),
+      created: text(o, "created", PLAN_FILE)
+    };
+  });
+}
+
+// core/reader/src/discover.ts
+var OLD_FORMAT_FILE = "plano.json";
+async function readPlan(files, base) {
+  let raw;
+  try {
+    raw = await files.read(files.join(base.folder, PLAN_FILE));
+    if (raw === void 0) {
+      const old = await files.read(files.join(base.folder, OLD_FORMAT_FILE));
+      return old === void 0 ? void 0 : { ...base, error: readerError("oldFormat", OLD_FORMAT_FILE, PLAN_FILE) };
+    }
+  } catch (e) {
+    return { ...base, error: readerError("unreadable", PLAN_FILE, errorMessage(e)) };
+  }
+  let json;
+  try {
+    json = JSON.parse(raw);
+  } catch (e) {
+    return { ...base, error: readerError("notJson", PLAN_FILE, errorMessage(e)) };
+  }
+  const plan = validatePlanJson(json);
+  if ("error" in plan) return { ...base, error: { ...readerError("invalid", PLAN_FILE), cause: plan.error } };
+  return { ...base, plan };
+}
+async function plansOfFolder(files, workspaceFolder) {
+  const root = files.join(workspaceFolder, "agent_plans");
+  let entries;
+  try {
+    entries = await files.list(root) ?? [];
+  } catch {
+    return [];
+  }
+  const names = entries.filter((e) => e.directory && !e.name.startsWith("_") && !e.name.startsWith(".")).map((e) => e.name).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  const read = await Promise.all(names.map((name) => readPlan(files, { workspaceFolder, name, folder: files.join(root, name) })));
+  return read.filter((p) => p !== void 0);
+}
+async function discover(files, folders) {
+  const perFolder = await Promise.all(folders.map((p) => plansOfFolder(files, p)));
+  return perFolder.flat();
+}
+
+// core/reader/src/ideas.ts
+var IDEA_STATES = ["open", "refining", "ready", "mapped"];
+var KEY = /^(Status|Created|Open questions|Plan):[ \t]*/;
+var DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/;
+function readIdea(text3, slug) {
+  const keys = /* @__PURE__ */ new Map();
+  let title = slug;
+  for (const rawLine of text3.split("\n")) {
+    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    if (line.startsWith("# ")) {
+      title = line.slice(2);
+      break;
+    }
+    const m = KEY.exec(line);
+    const key = m?.[1]?.split(" ")[0];
+    if (m && key !== void 0) keys.set(key, line.slice(m[0].length));
+  }
+  const raw = keys.get("Status");
+  const valid = IDEA_STATES.includes(raw ?? "");
+  const status = valid ? raw : "invalid";
+  const created = keys.get("Created");
+  const questions = keys.get("Open");
+  const plan = keys.get("Plan");
+  const idea = {
+    slug,
+    title,
+    status,
+    created: created !== void 0 && DATE.test(created) ? created : null,
+    openQuestions: questions !== void 0 && /^\d+$/.test(questions) ? Number(questions) : null,
+    plan: status === "mapped" && plan ? plan : null
+  };
+  if (status === "invalid") idea.text = text3;
+  return idea;
+}
+async function ideasOfFolder(files, folder) {
+  const root = files.join(folder, "agent_plans", "_ideas");
+  let entries;
+  try {
+    entries = await files.list(root) ?? [];
+  } catch (e) {
+    return [{ folder, file: root, ...readIdea("", "_ideas"), text: errorMessage(e) }];
+  }
+  const slugs = entries.filter((e) => !e.directory && e.name.endsWith(".md") && !e.name.startsWith("_") && !e.name.startsWith(".")).map((e) => e.name.slice(0, -3)).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+  return Promise.all(
+    slugs.map(async (slug) => {
+      const file = files.join(root, `${slug}.md`);
+      try {
+        const text3 = await files.read(file);
+        if (text3 !== void 0) return { folder, file, ...readIdea(text3, slug) };
+        return { folder, file, ...readIdea("", slug), text: "" };
+      } catch (e) {
+        return { folder, file, ...readIdea("", slug), text: errorMessage(e) };
+      }
+    })
+  );
+}
+async function discoverIdeas(files, folders) {
+  const perFolder = await Promise.all(folders.map((p) => ideasOfFolder(files, p)));
+  return perFolder.flat();
+}
+
+// core/reader/src/status.ts
+var ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*/;
+var TITLE_WITHOUT_ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*[ \t]*(—|-)[ \t]*/;
+var NEXT_STEP = /^[ \t]*([-*][ \t]+)?Next step:[ \t]*/;
+var AUTOPILOT_LOG = /^run-([0-9]{4}-[0-9]{2}-[0-9]{2})(?:-([0-9]+))?\.md$/;
+var STAMP = /^# scripts_version: ([0-9]+)$/;
+function headerList(v) {
+  return v.replace(/[ \t]/g, "").split(",").filter((x) => x !== "");
+}
+function readHeader(text3) {
+  const c = {
+    status: "",
+    type: "",
+    track: "",
+    tier: "senior",
+    repos: [],
+    blocked_by: [],
+    started: "",
+    finished: "",
+    title: "",
+    next_step: null,
+    replaced_by: "",
+    given_up_by: "",
+    given_up_with: ""
+  };
+  let inHeader = true;
+  for (const raw of text3.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    if (!inHeader) {
+      if (NEXT_STEP.test(line)) c.next_step = line.replace(NEXT_STEP, "");
+      continue;
+    }
+    const m = /^(Status|Type|Track|Tier|Repos|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(line);
+    if (m) {
+      const v = line.slice(m[0].length);
+      switch (m[1]) {
+        case "Status":
+          c.status = v;
+          break;
+        case "Type":
+          c.type = v;
+          break;
+        case "Track":
+          c.track = v;
+          break;
+        case "Tier":
+          c.tier = tierOf(v);
+          break;
+        case "Repos":
+          c.repos = headerList(v);
+          break;
+        case "Started":
+          c.started = v;
+          break;
+        case "Finished":
+          c.finished = v;
+          break;
+        case "Blocked by":
+          c.blocked_by = headerList(v);
+          break;
+        case "Replaced by":
+          c.replaced_by = v;
+          break;
+        case "Given up by":
+          c.given_up_by = v;
+          break;
+        case "Given up with":
+          c.given_up_with = v;
+          break;
+      }
+      continue;
+    }
+    if (line.startsWith("# ")) {
+      c.title = line.slice(2).replace(TITLE_WITHOUT_ID, "");
+      inHeader = false;
+    }
+  }
+  return c;
+}
+function excluded(status) {
+  return status === "cancelled" || status === "abandoned";
+}
+function padded9(x) {
+  return String(parseInt(x, 10) || 0).padStart(9, "0");
+}
+function orderKey(phase, file) {
+  let k = padded9(phase.replace(/^phase-/, "").split("-")[0] ?? "");
+  const m = ID.exec(file);
+  if (m) for (const part of m[0].slice(1).split(/[-.]/)) k += "." + padded9(part);
+  else k += "~" + file;
+  return `${k}	${phase}/${file}`;
+}
+function byBytes(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function folderName(folder) {
+  const parts = folder.split(/[\\/]/).filter((p) => p !== "");
+  return parts[parts.length - 1] ?? folder;
+}
+function planField(planJson, field, fallback) {
+  if (planJson === void 0) return fallback;
+  let depth = 0;
+  let topIsObject = false;
+  let state = "key";
+  let key = "";
+  let found;
+  for (let i = 0; i < planJson.length; i++) {
+    const c = planJson[i];
+    if (c === '"') {
+      let j = i + 1;
+      let escaped = false;
+      while (j < planJson.length && planJson[j] !== '"') {
+        if (planJson[j] === "\\") {
+          escaped = true;
+          j++;
+        }
+        j++;
+      }
+      const text3 = planJson.slice(i + 1, j);
+      i = j;
+      if (depth !== 1 || !topIsObject) continue;
+      if (state === "key") {
+        key = text3;
+        state = "colon";
+      } else if (state === "value") {
+        if (key === field) found = escaped ? "" : text3;
+        state = "comma";
+      }
+    } else if (c === "{" || c === "[") {
+      if (depth === 1 && state === "value") {
+        if (key === field) found = "";
+        state = "comma";
+      }
+      depth++;
+      if (depth === 1) {
+        topIsObject = c === "{";
+        state = "key";
+      }
+    } else if (c === "}" || c === "]") {
+      depth--;
+    } else if (depth === 1 && topIsObject) {
+      if (c === ":" && state === "colon") state = "value";
+      else if (c === ",") state = "key";
+      else if (state === "value" && !/[ \t\r\n]/.test(c ?? "")) {
+        if (key === field) found = "";
+        state = "comma";
+      }
+    }
+  }
+  return found ? found : fallback;
+}
+function readStamp(statusSh) {
+  if (statusSh === void 0) return null;
+  for (const line of statusSh.split("\n")) {
+    const m = STAMP.exec(line);
+    if (m) return Number(m[1]);
+  }
+  return null;
+}
+async function readRun(files, folder) {
+  const notes = await files.list(files.join(folder, "notes")) ?? [];
+  let best;
+  for (const e of notes) {
+    const m = e.directory ? null : AUTOPILOT_LOG.exec(e.name);
+    if (!m) continue;
+    const key = `${m[1]} ${String(m[2] === void 0 ? 1 : parseInt(m[2], 10)).padStart(9, "0")} ${e.name}`;
+    if (!best || key > best.key) best = { key, name: e.name };
+  }
+  if (!best) return null;
+  const text3 = await files.read(files.join(folder, "notes", best.name)) ?? "";
+  return { log: `notes/${best.name}`, open: !/^## Closing/m.test(text3), handoff: lastHandoff(text3) };
+}
+function lastHandoff(text3) {
+  let rest = null;
+  for (const m of text3.matchAll(/^## Handoff(?![A-Za-z0-9_])(.*)$/gm)) rest = m[1] ?? "";
+  if (rest === null) return null;
+  const h = stripEnd(
+    rest.replace(/^[ \t]+/, "").replace(/^(—|–|-)/, "").replace(/^[ \t]+/, ""),
+    " 	\r"
+  );
+  const stamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?!\d)/.exec(h);
+  return stamp ? stamp[0] : h;
+}
+async function phaseTitle(files, folder, phase) {
+  const text3 = await files.read(files.join(folder, phase, "PHASE.md"));
+  const line = text3?.split("\n").find((l) => l.startsWith("# "));
+  return line === void 0 ? phase : line.slice(2).replace(/\r$/, "");
+}
+async function readStatus(files, folder, filter2) {
+  const entries = await files.list(folder);
+  if (entries === void 0) return { error: readerError("folderMissing", folder) };
+  const [planJson, statusSh, run] = await Promise.all([
+    files.read(files.join(folder, "plan.json")),
+    files.read(files.join(folder, "status.sh")),
+    readRun(files, folder)
+  ]);
+  const phasesOnDisk = entries.filter((e) => e.directory && e.name.startsWith("phase-")).map((e) => e.name);
+  const perPhase = await Promise.all(
+    phasesOnDisk.map(
+      async (phase) => (await files.list(files.join(folder, phase)) ?? []).filter((e) => !e.directory && /^F[0-9].*\.md$/.test(e.name)).map((e) => ({ phase, name: e.name, key: orderKey(phase, e.name) }))
+    )
+  );
+  const ordered = perPhase.flat().sort((a, b) => byBytes(a.key, b.key));
+  const read = await Promise.all(
+    ordered.map(async ({ phase, name }) => {
+      const text3 = await files.read(files.join(folder, phase, name)) ?? "";
+      const m = ID.exec(name);
+      return { ...readHeader(text3), id: m ? m[0] : name, phase, file: `${phase}/${name}` };
+    })
+  );
+  const seen = /* @__PURE__ */ new Set();
+  const duplicated = /* @__PURE__ */ new Set();
+  for (const t of read) (seen.has(t.id) ? duplicated : seen).add(t.id);
+  const state = (t) => duplicated.has(t.id) ? "" : t.status;
+  const byId = /* @__PURE__ */ new Map();
+  for (const t of read) if (!byId.has(t.id)) byId.set(t.id, t);
+  const unblocks = /* @__PURE__ */ new Map();
+  for (const t of read) {
+    const e = state(t);
+    if (e === "done" || e === "cancelled" || e === "abandoned") continue;
+    for (const b of t.blocked_by) unblocks.set(b, (unblocks.get(b) ?? 0) + 1);
+  }
+  const passes2 = (t) => !filter2 || t.id.startsWith(filter2) || t.track === filter2;
+  const owner = (t) => t.type === "decision" || t.type === "human";
+  const filtered = read.filter(passes2);
+  const tasks2 = filtered.map((t) => {
+    let group;
+    let waiting_on = [];
+    const e = state(t);
+    if (["in-progress", "done", "cancelled", "abandoned", "draft"].includes(e)) group = e;
+    else if (e !== "ready") group = "invalid";
+    else {
+      waiting_on = t.blocked_by.flatMap((b) => {
+        const blocker = byId.get(b);
+        if (!blocker) return [`${b}(?)`];
+        return state(blocker) === "done" ? [] : [b];
+      });
+      group = waiting_on.length > 0 ? "blocked" : owner(t) ? "owner" : "available";
+    }
+    return {
+      id: t.id,
+      title: t.title,
+      status: t.status,
+      type: t.type,
+      track: t.track,
+      tier: t.tier,
+      repos: t.repos,
+      blocked_by: t.blocked_by,
+      waiting_on,
+      group,
+      unblocks: unblocks.get(t.id) ?? 0,
+      started: t.started === "" ? null : t.started,
+      finished: t.finished === "" ? null : t.finished,
+      next_step: t.next_step,
+      file: t.file,
+      ...t.replaced_by === "" ? {} : { replaced_by: t.replaced_by },
+      ...t.given_up_by === "" ? {} : { given_up_by: t.given_up_by },
+      ...t.given_up_with === "" ? {} : { given_up_with: t.given_up_with }
+    };
+  });
+  const counts = /* @__PURE__ */ new Map();
+  for (const t of tasks2) {
+    const phase = t.file.slice(0, t.file.indexOf("/"));
+    let f = counts.get(phase);
+    if (!f) counts.set(phase, f = { dir: phase, title: phase, done: 0, total: 0, in_progress: 0 });
+    if (!excluded(t.group)) f.total++;
+    if (t.group === "done") f.done++;
+    if (t.group === "in-progress") f.in_progress++;
+  }
+  const phases = [...counts.values()];
+  for (const f of phases) {
+    const ofPhase = read.filter((t) => t.phase === f.dir);
+    if (ofPhase.every((t) => excluded(state(t))) && ofPhase.some((t) => state(t) === "abandoned")) f.abandoned = true;
+  }
+  await Promise.all(phases.map(async (f) => f.title = await phaseTitle(files, folder, f.dir)));
+  const busy = new Set(tasks2.filter((t) => t.group === "in-progress").flatMap((t) => t.repos));
+  const parallel = [];
+  for (const t of tasks2.filter((x) => x.group === "available").sort((a, b) => b.unblocks - a.unblocks)) {
+    if (t.repos.some((r) => busy.has(r))) continue;
+    for (const r of t.repos) busy.add(r);
+    parallel.push(t.id);
+  }
+  const done = tasks2.filter((t) => t.group === "done").length;
+  const total = tasks2.filter((t) => !excluded(t.group)).length;
+  return {
+    contract: 1,
+    name: folderName(folder),
+    language: planField(planJson, "language", "pt-BR"),
+    profile: planField(planJson, "profile", "full"),
+    scripts_version: readStamp(statusSh),
+    progress: {
+      done,
+      total,
+      pct: total > 0 ? Math.floor(100 * done / total + 0.5) : 0,
+      in_progress: tasks2.filter((t) => t.group === "in-progress").length,
+      draft: tasks2.filter((t) => t.group === "draft").length
+    },
+    phases,
+    tasks: tasks2,
+    parallel,
+    run
+  };
+}
+
+// core/reader/src/give-up.ts
+var OUT = /* @__PURE__ */ new Set(["cancelled", "abandoned"]);
+function isAlive(status) {
+  return !OUT.has(status);
+}
+function phaseOf(t) {
+  const slash = t.file.indexOf("/");
+  return slash < 0 ? "" : t.file.slice(0, slash);
+}
+function ambiguous(tasks2, id) {
+  const files = tasks2.filter((t) => t.id === id).map((t) => t.file);
+  return files.length > 1 ? { key: "task.ambiguousId", args: [id, files.join(", ")] } : void 0;
+}
+function dependents(tasks2, id) {
+  return tasks2.filter((t) => t.blocked_by.includes(id));
+}
+var WHITESPACE = /[ \t\n\r]+/g;
+function normalizeReason(text3) {
+  return text3.replace(WHITESPACE, " ").replace(/^ /, "").replace(/ $/, "");
+}
+function isValidReason(text3) {
+  const m = normalizeReason(text3);
+  return m !== "" && m.split(" ").some((word) => new Set(Array.from(word)).size > 1);
+}
+function abandonedPhases(tasks2, status) {
+  const alive = /* @__PURE__ */ new Set();
+  const withAbandoned = /* @__PURE__ */ new Set();
+  for (const t of tasks2) {
+    const s = status(t);
+    if (isAlive(s)) alive.add(phaseOf(t));
+    else if (s === "abandoned") withAbandoned.add(phaseOf(t));
+  }
+  return new Set([...withAbandoned].filter((f) => !alive.has(f)));
+}
+function giveUpClosure(tasks2, id) {
+  const root = tasks2.find((t) => t.id === id);
+  if (!root) return { refusal: { key: "task.notFound", args: [id] } };
+  const twin = ambiguous(tasks2, id);
+  if (twin) return { refusal: twin };
+  if (root.status !== "ready" && root.status !== "draft")
+    return { refusal: { key: "task.giveupOnlyReadyOrDraft", args: [id, root.status] } };
+  const parent = /* @__PURE__ */ new Map([[root.id, null]]);
+  const children = /* @__PURE__ */ new Map();
+  const queue = [root];
+  for (const current2 of queue) {
+    const its = [];
+    for (const d of dependents(tasks2, current2.id)) {
+      if (parent.has(d.id) || !isAlive(d.status)) continue;
+      parent.set(d.id, current2.id);
+      its.push(d);
+      queue.push(d);
+    }
+    children.set(current2.id, its);
+  }
+  const inOrder = [];
+  const visit = (t, depth) => {
+    inOrder.push({ t, depth });
+    for (const f of children.get(t.id) ?? []) visit(f, depth + 1);
+  };
+  visit(root, 0);
+  for (const { t } of inOrder.slice(1)) {
+    const fallingTwin = ambiguous(tasks2, t.id);
+    if (fallingTwin) return { refusal: fallingTwin };
+  }
+  const blocking = inOrder.filter(({ t }) => t !== root && t.status !== "ready" && t.status !== "draft");
+  if (blocking.length > 0) {
+    return { refusal: { key: "task.giveupStuck", args: [id, blocking.map(({ t }) => `${t.id} (${t.status})`).join(", ")] } };
+  }
+  const byId = new Map(tasks2.map((t) => [t.id, t]));
+  const falls = inOrder.map(({ t, depth }) => ({
+    id: t.id,
+    title: t.title,
+    status: t.status,
+    phase: phaseOf(t),
+    parent: parent.get(t.id) ?? null,
+    depth,
+    also_depends_on: t === root ? [] : t.blocked_by.filter((b) => {
+      const other = byId.get(b);
+      return other !== void 0 && !parent.has(b) && other.status !== "done" && isAlive(other.status);
+    })
+  }));
+  const before = abandonedPhases(tasks2, (t) => t.status);
+  const after = abandonedPhases(tasks2, (t) => parent.has(t.id) ? "abandoned" : t.status);
+  const phases = [];
+  for (const t of tasks2) {
+    const f = phaseOf(t);
+    if (after.has(f) && !before.has(f) && !phases.includes(f)) phases.push(f);
+  }
+  return { root: root.id, falls, abandoned_phases: phases };
+}
+function reopenClosure(tasks2, id) {
+  const root = tasks2.find((t) => t.id === id);
+  if (!root) return { refusal: { key: "task.notFound", args: [id] } };
+  const twin = ambiguous(tasks2, id);
+  if (twin) return { refusal: twin };
+  if (root.status !== "abandoned") return { refusal: { key: "task.reopenOnlyAbandoned", args: [id, root.status] } };
+  if (root.given_up_with) return { refusal: { key: "task.reopenAtRoot", args: [id, root.given_up_with] } };
+  const fellWith = tasks2.filter((t) => t !== root && t.status === "abandoned" && t.given_up_with === id);
+  for (const t of fellWith) {
+    const backTwin = ambiguous(tasks2, t.id);
+    if (backTwin) return { refusal: backTwin };
+  }
+  return [root, ...fellWith];
+}
+
+// core/reader/src/inbox-edit.ts
+var CLEAR_NEXT_STEP = `${["Next", "step:"].join(" ")} \u2014`;
+
+// core/panel/src/util.ts
+function recordOf(x) {
+  return isRecord(x) ? x : {};
+}
+
+// core/panel/src/filter.ts
+var EMPTY_FILTERS = { q: "", groups: [], track: "", tier: "" };
+function termsOf(q) {
+  return [...new Set(q.toLowerCase().split(/\s+/).filter(Boolean))];
+}
+function activeFilters(f) {
+  return termsOf(f.q).length > 0 || f.groups.length > 0 || f.track !== "" || f.tier !== "";
+}
+function haystack(t) {
+  return [t.id, t.title, t.track, t.type, ...t.repos].join("\n").toLowerCase();
+}
+function passesWithoutState(t, f) {
+  if (f.track !== "" && t.track !== f.track) return false;
+  if (f.tier !== "" && t.tier !== f.tier) return false;
+  const terms = termsOf(f.q);
+  if (terms.length === 0) return true;
+  const text3 = haystack(t);
+  return terms.every((p) => text3.includes(p));
+}
+function passes(t, f) {
+  return (f.groups.length === 0 || f.groups.includes(t.group)) && passesWithoutState(t, f);
+}
+function filter(tasks2, f) {
+  return tasks2.filter((t) => passes(t, f));
+}
+function countByState(tasks2, f) {
+  const c = {};
+  for (const t of tasks2) if (passesWithoutState(t, f)) c[t.group] = (c[t.group] ?? 0) + 1;
+  return c;
+}
+var EMPTY_NOW_FILTERS = { q: "", groups: [], plan: "" };
+function activeNowFilters(f) {
+  return termsOf(f.q).length > 0 || f.groups.length > 0 || f.plan !== "";
+}
+var EMPTY_IDEAS_FILTERS = { q: "", states: [] };
+function activeIdeasFilters(f) {
+  return termsOf(f.q).length > 0 || f.states.length > 0;
+}
+function ideaHaystack(i) {
+  const file = i.id.split(/[\\/]/).pop() ?? i.id;
+  return `${file}
+${i.title}`.toLowerCase();
+}
+function ideaMatchesSearch(i, terms) {
+  if (terms.length === 0) return true;
+  const text3 = ideaHaystack(i);
+  return terms.every((p) => text3.includes(p));
+}
+function filterIdeas(ideas, f) {
+  const terms = termsOf(f.q);
+  return ideas.filter((i) => (f.states.length === 0 || f.states.includes(i.status)) && ideaMatchesSearch(i, terms));
+}
+function countIdeasByState(ideas, f) {
+  const terms = termsOf(f.q);
+  const c = {};
+  for (const i of ideas) if (ideaMatchesSearch(i, terms)) c[i.status] = (c[i.status] ?? 0) + 1;
+  return c;
+}
+
+// core/panel/src/layout.ts
+var PER_PAGE = 8;
+var DONE_BLOCK = "@done";
+var ABANDONED_BLOCK = "@abandoned";
+function phaseDone(f) {
+  return f.total > 0 && f.done === f.total;
+}
+function pageKey(plan, dir) {
+  return `${plan}\0${dir}`;
+}
+var GIVE_UP_GROUPS = /* @__PURE__ */ new Set(["available", "owner", "blocked", "draft"]);
+function openPhasesByDefault(p) {
+  const alive = p.phases.filter((f) => !f.abandoned);
+  if (alive.length > 0 && alive.every(phaseDone)) return [DONE_BLOCK];
+  const running = p.phases.filter((f) => f.inProgress > 0 || f.tasks.some((t) => t.group === "in-progress"));
+  if (running.length) return running.map((f) => f.dir);
+  const free = p.phases.find((f) => f.tasks.some((t) => t.group === "available" || t.group === "owner"));
+  return free ? [free.dir] : [];
+}
+var STATE_ORDER = [
+  "in-progress",
+  "owner",
+  "available",
+  "blocked",
+  "draft",
+  "done",
+  "cancelled",
+  "abandoned",
+  "invalid"
+];
+function groupsKey(plan) {
+  return `${plan}\0status`;
+}
+function openGroupsByDefault() {
+  return STATE_ORDER.filter((g) => g !== "done" && g !== "cancelled" && g !== "abandoned");
+}
+function nowKey(plan) {
+  return `${plan}\0now`;
+}
+var NOW_SECTIONS = [
+  { group: "in-progress", key: "running", label: "now.inProgress" },
+  { group: "owner", key: "owner", label: "now.owner" },
+  { group: "available", key: "available", label: "now.free" },
+  { group: "blocked", key: "next", label: "now.next" }
+];
+function nowSectionsByDefault() {
+  return NOW_SECTIONS.map((s) => s.group);
+}
+function normalPath(path) {
+  const slashed = path.replace(/\\/g, "/");
+  let end2 = slashed.length;
+  while (end2 > 0 && slashed[end2 - 1] === "/") end2--;
+  return slashed.slice(0, end2);
+}
+function ideaPlan(plans, plan) {
+  const target = normalPath(plan);
+  if (target === "") return void 0;
+  return plans.find((p) => {
+    const id = normalPath(p.id);
+    return id === target || id.endsWith(`/${target}`);
+  })?.id;
+}
+var IDEA_STATES2 = ["open", "refining", "ready", "mapped", "invalid"];
+var IDEAS_KEY = "\0ideas";
+function ideasSectionsByDefault() {
+  return IDEA_STATES2.filter((e) => e !== "mapped");
+}
+
+// core/panel/src/shape.ts
+var GROUPS = [
+  "in-progress",
+  "available",
+  "owner",
+  "blocked",
+  "draft",
+  "done",
+  "cancelled",
+  "abandoned",
+  "invalid"
+];
+var TIERS = ["junior", "mid", "senior"];
+var BADGES = ["done", "run-open", "owner", "in-progress", "idle"];
+var IDEA_STATES3 = ["open", "refining", "ready", "mapped", "invalid"];
+function isText(x) {
+  return typeof x === "string";
+}
+function isNumber(x) {
+  return typeof x === "number" && Number.isFinite(x);
+}
+function isTexts(x) {
+  return Array.isArray(x) && x.every(isText);
+}
+function isTextOrNull(x) {
+  return x === null || isText(x);
+}
+function isTask(x) {
+  if (!isRecord(x)) return false;
+  return isText(x.id) && isText(x.title) && isText(x.file) && GROUPS.includes(x.group) && isText(x.type) && isText(x.track) && TIERS.includes(x.tier) && isTexts(x.repos) && isTexts(x.blockedBy) && isTexts(x.waitingOn) && isTexts(x.unblocks) && isNumber(x.pendingUnblocks) && isTextOrNull(x.started) && isTextOrNull(x.finished) && isTextOrNull(x.nextStep) && isText(x.phase) && isNumber(x.depth) && (x.duration === null || isNumber(x.duration)) && (x.replacement === void 0 || isText(x.replacement)) && (x.giveUpRoot === void 0 || isText(x.giveUpRoot)) && (x.ownerGiveUp === void 0 || x.ownerGiveUp === true);
+}
+function isCounts(x) {
+  return isRecord(x) && Object.entries(x).every(([group, n]) => GROUPS.includes(group) && isNumber(n));
+}
+function isPhase(x) {
+  if (!isRecord(x)) return false;
+  return isText(x.title) && isNumber(x.done) && isNumber(x.total) && isNumber(x.pct) && isText(x.dir) && isNumber(x.inProgress) && typeof x.abandoned === "boolean" && isCounts(x.counts) && Array.isArray(x.tasks) && x.tasks.every(isTask);
+}
+function isPlanView(x) {
+  if (!isRecord(x)) return false;
+  return isText(x.id) && isText(x.name) && (x.badge === void 0 || BADGES.includes(x.badge)) && isNumber(x.pct) && isNumber(x.done) && isNumber(x.total) && Array.isArray(x.phases) && x.phases.every(isPhase) && Array.isArray(x.tasks) && x.tasks.every(isTask) && isTexts(x.parallel) && (x.log === void 0 || isText(x.log)) && (x.runOpen === void 0 || typeof x.runOpen === "boolean") && (x.error === void 0 || isText(x.error));
+}
+function isIdea(x) {
+  if (!isRecord(x)) return false;
+  return isText(x.id) && isText(x.title) && IDEA_STATES3.includes(x.status) && (x.questions === null || isNumber(x.questions)) && (x.plan === void 0 || isText(x.plan));
+}
+function isIdeasView(x) {
+  if (!isRecord(x)) return false;
+  const actions = IDEA_ACTIONS;
+  return Array.isArray(x.items) && x.items.every(isIdea) && Array.isArray(x.actions) && x.actions.every((a) => actions.includes(a));
+}
+
+// core/panel/src/types.ts
+var TABS = ["now", "plans", "ideas"];
+
+// core/panel/src/messages.ts
+var PLUGIN_STATES = /* @__PURE__ */ new Set(["active-project", "active-user", "inactive", "not-installed", "error", "checking", "installing"]);
+var CHECK_STATUSES = /* @__PURE__ */ new Set(["ok", "missing", "warning", "unknown"]);
+function isCheck(x) {
+  if (!isRecord(x)) return false;
+  return typeof x.id === "string" && typeof x.status === "string" && CHECK_STATUSES.has(x.status) && typeof x.required === "boolean" && typeof x.detail === "string";
+}
+function isEnvironment(x) {
+  return isRecord(x) && typeof x.ok === "boolean" && Array.isArray(x.checks) && x.checks.every(isCheck);
+}
+function isHostMessage(m) {
+  if (!isRecord(m)) return false;
+  switch (m.type) {
+    case "status":
+      return Array.isArray(m.plans) && m.plans.every(isPlanView) && typeof m.updated === "string" && (m.ideas === void 0 || isIdeasView(m.ideas));
+    case "loading":
+      return typeof m.active === "boolean";
+    case "plugin":
+      return isRecord(m.plugin) && typeof m.plugin.state === "string" && PLUGIN_STATES.has(m.plugin.state);
+    case "environment":
+      return isEnvironment(m.environment);
+    case "notices":
+      return Array.isArray(m.notices) && m.notices.every((a) => typeof a === "string");
+    case "collapseAll":
+    case "filter":
+      return true;
+    default:
+      return false;
+  }
+}
+
+// core/panel/src/saved.ts
+var SAVED_VERSION = 3;
+var GROUPS2 = ["in-progress", "available", "owner", "blocked", "draft", "done", "cancelled", "abandoned", "invalid"];
+function isGroup(x) {
+  return typeof x === "string" && GROUPS2.includes(x);
+}
+var IDEA_STATES4 = ["open", "refining", "ready", "mapped", "invalid"];
+function isIdeaState(x) {
+  return typeof x === "string" && IDEA_STATES4.includes(x);
+}
+function isTab(x) {
+  return typeof x === "string" && TABS.includes(x);
+}
+function text2(x) {
+  return typeof x === "string" ? x : "";
+}
+function strings(x) {
+  return Array.isArray(x) ? x.filter((v) => typeof v === "string") : [];
+}
+function readFilters(raw) {
+  const f = recordOf(raw);
+  const fresh = ["now", "plans", "ideas"].some((k) => typeof f[k] === "object" && f[k] !== null);
+  const p = fresh ? recordOf(f.plans) : f;
+  const a = recordOf(f.now);
+  const i = recordOf(f.ideas);
+  return {
+    now: fresh ? { q: text2(a.q), groups: strings(a.groups).filter(isGroup), plan: text2(a.plan) } : { ...EMPTY_NOW_FILTERS, groups: [] },
+    plans: { q: text2(p.q), groups: strings(p.groups).filter(isGroup), track: text2(p.track), tier: text2(p.tier) },
+    ideas: fresh ? { q: text2(i.q), states: strings(i.states).filter(isIdeaState) } : { ...EMPTY_IDEAS_FILTERS, states: [] }
+  };
+}
+function isDrawableStatus(x) {
+  return isHostMessage(x) && x.type === "status";
+}
+function renamedKeys(raw) {
+  if (raw.version === SAVED_VERSION) return raw;
+  const { vista, ultimo, ...rest } = raw;
+  const fields = raw.version === 2 ? raw : { ...rest, view: vista, last: ultimo };
+  return { ...fields, openPhases: renamedBlocks(fields.openPhases), pages: renamedBlocks(fields.pages) };
+}
+var OLD_KEY_SUFFIXES = [
+  ["\0estado", "\0status"],
+  ["\0agora", "\0now"],
+  ["\0ideias", "\0ideas"]
+];
+var OLD_BLOCKS = { "@concluidas": "@done", "@abandonadas": "@abandoned" };
+function renamedBlocks(x) {
+  if (typeof x !== "object" || x === null || Array.isArray(x)) return x;
+  const out = {};
+  for (const [key, value] of Object.entries(x)) {
+    let k = key;
+    for (const [from, to] of OLD_KEY_SUFFIXES) {
+      const at = k.indexOf(from);
+      const rest = at < 0 ? void 0 : k.slice(at + from.length);
+      if (rest !== void 0 && (rest === "" || rest.startsWith(":"))) k = k.slice(0, at) + to + rest;
+    }
+    out[k] = Array.isArray(value) ? value.map((v) => typeof v === "string" ? OLD_BLOCKS[v] ?? v : v) : value;
+  }
+  return out;
+}
+function hostData(g) {
+  return {
+    ...isDrawableStatus(g.last) ? { last: g.last } : {},
+    ...isHostMessage({ type: "plugin", plugin: g.plugin }) ? { plugin: g.plugin } : {},
+    ...isHostMessage({ type: "environment", environment: g.environment }) ? { environment: g.environment } : {},
+    ...Array.isArray(g.notices) ? { notices: strings(g.notices) } : {}
+  };
+}
+function readSaved(x) {
+  const raw = recordOf(x);
+  const known = raw.version === void 0 || raw.version === 1 || raw.version === 2 || raw.version === SAVED_VERSION;
+  const g = known ? renamedKeys(raw) : {};
+  const openPhases = {};
+  for (const [plan, dirs] of Object.entries(recordOf(g.openPhases))) openPhases[plan] = strings(dirs);
+  const pages = {};
+  for (const [list, n] of Object.entries(recordOf(g.pages))) if (typeof n === "number" && Number.isInteger(n) && n > 0) pages[list] = n;
+  return {
+    version: SAVED_VERSION,
+    expanded: strings(g.expanded),
+    tab: isTab(g.tab) ? g.tab : "plans",
+    openPhases,
+    filters: readFilters(g.filters),
+    advanced: g.advanced === true,
+    view: g.view === "status" ? "status" : "phase",
+    pages,
+    ...g.version !== void 0 ? hostData(g) : {}
+  };
+}
+
+// core/panel/src/state.ts
+function fromSaved(saved) {
+  const { expanded, tab, openPhases, filters, advanced, view, pages, last, plugin, environment, notices } = saved;
+  return {
+    expanded,
+    tab,
+    openPhases,
+    filters,
+    advanced,
+    view,
+    pages,
+    last,
+    plugin,
+    environment,
+    notices: notices ?? [],
+    loading: false
+  };
+}
+function toSaved(s) {
+  return {
+    version: SAVED_VERSION,
+    expanded: [...s.expanded],
+    tab: s.tab,
+    openPhases: Object.fromEntries(Object.entries(s.openPhases).map(([k, v]) => [k, [...v]])),
+    filters: s.filters,
+    advanced: s.advanced,
+    view: s.view,
+    pages: { ...s.pages },
+    last: s.last,
+    plugin: s.plugin,
+    environment: s.environment,
+    notices: [...s.notices]
+  };
+}
+function toggled(list, v) {
+  return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+}
+function receiveStatus(s, m) {
+  const ids = new Set(m.plans.map((p) => p.id));
+  const openPhases = Object.fromEntries(
+    Object.entries(s.openPhases).filter(([k]) => k === IDEAS_KEY || ids.has(k.split("\0")[0] ?? k))
+  );
+  const pages = Object.fromEntries(
+    Object.entries(s.pages).filter(([k]) => {
+      const cut = k.indexOf("\0");
+      return cut < 0 || ids.has(k.slice(0, cut));
+    })
+  );
+  const { detail } = s;
+  let detailStays = false;
+  if (detail && "idea" in detail) detailStays = m.ideas?.items.some((i) => i.id === detail.idea) === true;
+  else if (detail) detailStays = m.plans.find((p) => p.id === detail.plan)?.tasks.some((t) => t.id === detail.id) === true;
+  return {
+    ...s,
+    last: m,
+    expanded: s.expanded.filter((id) => ids.has(id)),
+    openPhases,
+    pages,
+    menuOpen: s.menuOpen !== void 0 && ids.has(s.menuOpen) ? s.menuOpen : void 0,
+    detail: detailStays ? detail : void 0
+  };
+}
+function receive(s, m) {
+  switch (m.type) {
+    case "status":
+      return receiveStatus(s, m);
+    case "loading":
+      return { ...s, loading: m.active };
+    case "plugin":
+      return { ...s, plugin: m.plugin };
+    case "environment":
+      return { ...s, environment: m.environment };
+    case "notices":
+      return { ...s, notices: m.notices };
+  }
+}
+function selectTab(s, tab) {
+  return { ...s, tab, advanced: tab === s.tab ? s.advanced : false, menuOpen: void 0 };
+}
+function collapseAll(s) {
+  const openPhases = { ...s.openPhases };
+  for (const plan of s.last?.plans ?? []) openPhases[plan.id] = [];
+  return { ...selectTab(s, "plans"), menuOpen: s.menuOpen, openPhases };
+}
+function toggleCard(s, plan) {
+  return { ...s, expanded: toggled(s.expanded, plan) };
+}
+function toggleOpen(s, key, item, fallback) {
+  return { ...s, openPhases: { ...s.openPhases, [key]: toggled(s.openPhases[key] ?? fallback, item) } };
+}
+function togglePhase(s, plan, phase) {
+  const p = s.last?.plans.find((k) => k.id === plan);
+  return toggleOpen(s, plan, phase, p ? openPhasesByDefault(p) : []);
+}
+function toggleGroup(s, plan, group) {
+  return toggleOpen(s, groupsKey(plan), group, openGroupsByDefault());
+}
+function toggleNowSection(s, plan, group) {
+  return toggleOpen(s, nowKey(plan), group, nowSectionsByDefault());
+}
+function toggleIdeasSection(s, status) {
+  return toggleOpen(s, IDEAS_KEY, status, ideasSectionsByDefault());
+}
+function toggleChip(s, chip) {
+  const f = s.filters;
+  if ("status" in chip)
+    return s.tab === "ideas" ? { ...s, filters: { ...f, ideas: { ...f.ideas, states: toggled(f.ideas.states, chip.status) } } } : s;
+  if (s.tab === "now") return { ...s, filters: { ...f, now: { ...f.now, groups: toggled(f.now.groups, chip.group) } } };
+  if (s.tab === "plans") return { ...s, filters: { ...f, plans: { ...f.plans, groups: toggled(f.plans.groups, chip.group) } } };
+  return s;
+}
+function toggleAdvanced(s) {
+  return { ...s, advanced: !s.advanced };
+}
+function setView(s, view) {
+  return { ...s, view };
+}
+function clearFilters(s) {
+  const f = s.filters;
+  if (s.tab === "now") return { ...s, filters: { ...f, now: { ...EMPTY_NOW_FILTERS, groups: [] } } };
+  if (s.tab === "ideas") return { ...s, filters: { ...f, ideas: { ...EMPTY_IDEAS_FILTERS, states: [] } } };
+  return { ...s, filters: { ...f, plans: { ...EMPTY_FILTERS, groups: [] } } };
+}
+function showMore(s, plan, phase) {
+  const key = pageKey(plan, phase);
+  return { ...s, pages: { ...s.pages, [key]: Math.max(s.pages[key] ?? PER_PAGE, PER_PAGE) + PER_PAGE } };
+}
+function setField(s, name, value) {
+  const f = s.filters;
+  if (name === "q") return { ...s, filters: { ...f, [s.tab]: { ...f[s.tab], q: value } } };
+  if (name === "plan") return { ...s, filters: { ...f, now: { ...f.now, plan: value } } };
+  return { ...s, filters: { ...f, plans: { ...f.plans, [name]: value } } };
+}
+function goToIdeaPlan(s, plan) {
+  const id = ideaPlan(s.last?.plans ?? [], plan);
+  const expanded = id === void 0 || s.expanded.includes(id) ? s.expanded : [...s.expanded, id];
+  return { id, state: selectTab({ ...s, expanded }, "plans") };
+}
+
+// core/panel/src/tabs.ts
+function tabCounters(plans, ideas) {
+  const tasksIn = (group) => plans.reduce((sum, p) => sum + p.tasks.filter((t) => t.group === group).length, 0);
+  const ofOwner = tasksIn("owner");
+  return {
+    ofOwner,
+    counters: {
+      now: tasksIn("in-progress") + ofOwner + tasksIn("available"),
+      plans: plans.length,
+      ideas: ideas?.items.filter((i) => i.status !== "mapped" && i.status !== "invalid").length ?? 0
+    }
+  };
+}
+function tabLabels(x) {
+  return { now: x.t("view.now"), plans: x.t("view.plans"), ideas: x.t("ideas.title") };
+}
+
+// core/panel/src/confirmation-model.ts
+function confirmationTitle(preview, x = stringsFor()) {
+  const n = preview.falls.length;
+  return n === 1 ? x.t("giveup.titleOnly", preview.root) : x.t("giveup.title", preview.root, n);
+}
+
+// core/panel/src/prompts.ts
+function pluginForLanguage(language) {
+  return /^pt(-|$)/i.test(language) ? "plan-relay-pt-br" : "plan-relay";
+}
+function skillPrefix(name) {
+  return `/${name}:`;
+}
+function skillCommand(action, plugin = "plan-relay") {
+  const skill = (name, args = "") => ({ command: `${skillPrefix(plugin).slice(1)}${name}`, args });
+  if ("refine" in action) return skill("refine", action.refine);
+  if ("map" in action) return skill("map", action.map);
+  if ("plan" in action) return skill("plan", `${action.plan} ${action.id}`);
+  if ("idea" in action) return skill("idea");
+  return skill("run", `agent_plans/${action.run}`);
+}
+function skillPrompt(action, plugin = "plan-relay") {
+  const { command, args } = skillCommand(action, plugin);
+  return args ? `/${command} ${args}` : `/${command}`;
+}
+
+// core/panel/src/plan-notice.ts
+function tasks(n, t) {
+  return n === 1 ? t("notice.oneTask") : t("notice.tasks", n);
+}
+function planNotice(name, action, status, strings2 = stringsFor(), trash = strings2.t("notice.trash", name)) {
+  const { t } = strings2;
+  const text3 = action === "map" ? t("notice.alreadyHasPlan", name) : t("notice.deletePlan", name);
+  if (status === void 0) return { strong: true, text: text3, detail: t("notice.statusUnreadable", trash) };
+  const running = [];
+  if (status.running > 0) running.push(tasks(status.running, t));
+  if (status.runOpen) running.push(t("notice.runOpen"));
+  if (running.length === 0) return { strong: false, text: text3, detail: trash };
+  const list = running.length === 1 ? running[0] ?? "" : t("notice.and", running[0] ?? "", running[1] ?? "");
+  return { strong: true, text: text3, detail: t("notice.workRunning", list, trash) };
+}
+
+// hosts/claude-mod/src/data/load.ts
+var IDEA_ACTIONS2 = [];
+async function loadPlans(files, root) {
+  const discovered = await discover(files, [root]);
+  return Promise.all(
+    discovered.map(async (p) => {
+      const base = { workspaceFolder: p.workspaceFolder, name: p.name, folder: p.folder };
+      try {
+        const r = "error" in p ? p : await readStatus(files, p.folder);
+        return "error" in r ? { ...base, error: r.error } : { ...base, status: r };
+      } catch (e) {
+        return { ...base, error: readerError("exception", errorMessage(e)) };
+      }
+    })
+  );
+}
+async function readPlans(files, root) {
+  const [plans, ideas] = await Promise.all([loadPlans(files, root), discoverIdeas(files, [root])]);
+  return { plans, ideas };
+}
+function hourMinute(d) {
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+function statusMessage(reading, when, strings2) {
+  return {
+    type: "status",
+    plans: reading.plans.map((p) => planView(p, when, strings2)),
+    updated: hourMinute(when),
+    ideas: ideasView(reading.ideas, IDEA_ACTIONS2)
+  };
+}
+
+// hosts/claude-mod/src/open.ts
+function shouldOpen({ trigger, surface, hasPlans: hasPlans2 }) {
+  if (trigger === "command") return true;
+  if (!hasPlans2) return false;
+  if (trigger === "session.start") return surface === "terminal";
+  return surface === "desktop";
+}
+function outcomeOf(settled) {
+  if (!settled.ok) return { kind: "refused", reason: settled.error instanceof Error ? settled.error.message : String(settled.error) };
+  return settled.value.isPlaced ? { kind: "placed" } : { kind: "waiting", reason: settled.value.reason };
+}
+
+// hosts/claude-mod/src/pane/confirm.ts
+var pending;
+var returnTo;
+function askConfirmation(c, redraw) {
+  pending = c;
+  redraw();
+}
+function dropConfirmation() {
+  pending = void 0;
+}
+function isAsked(key) {
+  return pending?.key === key;
+}
+function focusReturn() {
+  return returnTo;
+}
+function drawn() {
+  returnTo = void 0;
+}
+function end(c, redraw) {
+  pending = void 0;
+  returnTo = c.origin;
+  redraw();
+}
+function closeConfirmation(key, redraw) {
+  if (pending?.key === key) end(pending, redraw);
+}
+function confirmBody(el, x, redraw) {
+  const c = pending;
+  if (c === void 0) return void 0;
+  const { Box, Button, Text } = el;
+  const ready = c.ready?.() ?? true;
+  return Box({
+    key: `confirm:${c.key}`,
+    flexDirection: "column",
+    children: [
+      Text({ key: "confirm-text", bold: true, wrap: "wrap", children: c.text }),
+      Text({ key: "confirm-detail", wrap: "wrap", children: c.detail }),
+      ...c.rows?.(el) ?? [],
+      Box({
+        key: "confirm-buttons",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        columnGap: 1,
+        children: [
+          Button({ key: `confirm-back:${c.key}`, label: x.t("giveup.back"), autoFocus: true, onPress: () => end(c, redraw) }),
+          ...c.buttons?.(el) ?? [],
+          Button({
+            key: `confirm-ok:${c.key}`,
+            label: c.confirm,
+            variant: "primary",
+            ...ready ? {} : { dimColor: true },
+            onPress: () => {
+              if (!c.keepOpen) end(c, redraw);
+              c.onConfirm();
+            }
+          })
+        ]
+      })
+    ]
+  });
+}
+
+// hosts/claude-mod/src/actions/prompt.ts
+function errorText2(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function promptText(action, strings2) {
+  return skillPrompt(action, pluginForLanguage(strings2.language));
+}
+function runAction(run, action, strings2, notify) {
+  const { command, args } = skillCommand(action, pluginForLanguage(strings2.language));
+  notify(void 0);
+  run(args ? { command, args } : { command }).then(
+    () => void 0,
+    (error) => notify(strings2.t("mod.commandFailed", promptText(action, strings2), errorText2(error)))
+  );
+}
+
+// hosts/claude-mod/src/actions/copy.ts
+function copyAction(copy, action, strings2, surface, notify) {
+  notify(void 0);
+  copy({ text: promptText(action, strings2), surface }).then(
+    (result) => notify(result.isCopied ? strings2.t("notice.commandCopied") : strings2.t("mod.notCopied", result.reason)),
+    (error) => notify(strings2.t("mod.notCopied", errorText2(error)))
+  );
+}
+
+// hosts/claude-mod/src/pane/notice.ts
+var current;
+function notifier(redraw) {
+  return (text3) => {
+    if (text3 === current) return;
+    current = text3;
+    redraw();
+  };
+}
+function clearNotice() {
+  current = void 0;
+}
+function noticeRows(el) {
+  return current === void 0 ? [] : [el.Text({ key: "notice", wrap: "wrap", children: current })];
+}
+
+// hosts/claude-mod/src/actions/write.ts
+var WRITE_TIMEOUT_MS = 2e4;
+function checkPlanName(name) {
+  if (name === "" || /[/\\]/.test(name) || name.startsWith(".") || name.startsWith("_")) {
+    throw new Error(`not a plan name: ${JSON.stringify(name)}`);
+  }
+}
+function argsOf(w) {
+  switch (w.verb) {
+    case "giveup":
+      return ["giveup", w.id, "--reason", w.reason, "--yes"];
+    case "reopen":
+      return ["reopen", w.id];
+    case "trash":
+      return ["trash", "--yes"];
+  }
+}
+function writeArgv(root, plan, w) {
+  checkPlanName(plan);
+  return ["sh", `${root.replace(/\/+$/, "")}/agent_plans/${plan}/task.sh`, ...argsOf(w)];
+}
+async function runWrite(exec, root, plan, w) {
+  try {
+    const r = await exec(writeArgv(root, plan, w), { cwd: root, timeoutMs: WRITE_TIMEOUT_MS });
+    if (r.exitCode === 0) return { kind: "done", stdout: r.stdout };
+    return { kind: "refused", text: r.stderr.trim() || `exit ${r.exitCode}` };
+  } catch (error) {
+    return { kind: "not-run", error: errorText2(error) };
+  }
+}
+
+// hosts/claude-mod/src/pane/glyphs.ts
+var TASK_GLYPHS = {
+  "in-progress": "\u25D0",
+  available: "\u25CB",
+  owner: "\u25C6",
+  blocked: "\u2298",
+  draft: "\u25CC",
+  done: "\u25CF",
+  cancelled: "\u2715",
+  abandoned: "\u2300",
+  invalid: "!"
+};
+var IDEA_GLYPHS = {
+  open: "\u25CB",
+  refining: "\u25D0",
+  ready: "\u25C9",
+  mapped: "\u25CF",
+  invalid: "!"
+};
+var ACTIVE_MARK = "\u25B8";
+var OPEN_MARK = "\u25BE";
+var CLOSED_MARK = "\u25B8";
+var ERROR_GLYPH = "\u26A0";
+
+// hosts/claude-mod/src/pane/write-confirm.ts
+function refusalText(r, folder, x) {
+  return r.key === "task.notFound" ? x.t(r.key, ...r.args, folder) : x.t(r.key, ...r.args);
+}
+function freshCheck(c, p, changed) {
+  return async () => {
+    const fresh = await readPlan2(c, p);
+    if (typeof fresh === "string") return fresh;
+    const now = changed(fresh);
+    return now === void 0 ? void 0 : c.x.t("giveup.changed", now);
+  };
+}
+async function readPlan2(c, p) {
+  try {
+    const r = await readStatus(modFiles(c.agent.fs), p.id);
+    return "error" in r ? c.x.t("edit.failed", errorText(r.error, c.x)) : r;
+  } catch (error) {
+    return c.x.t("edit.failed", errorText2(error));
+  }
+}
+function confirmWrite(c, origin, verb) {
+  const { x, agent } = c;
+  const open = { key: verb.key, reason: "", error: void 0, running: false };
+  const notify = notifier(agent.redraw);
+  const valid = () => !verb.needsReason || isValidReason(open.reason);
+  const stop = (text3) => {
+    open.running = false;
+    if (isAsked(open.key)) {
+      open.error = text3;
+      agent.redraw();
+    } else notify(text3);
+  };
+  const run = async () => {
+    const refused = await verb.check();
+    if (refused !== void 0) return stop(refused);
+    const end2 = await runWrite(agent.exec, await agent.root(), verb.plan, verb.write(open));
+    if (end2.kind === "refused") return stop(verb.explain ? await verb.explain(end2.text) : end2.text);
+    if (end2.kind === "not-run") return stop(x.t("mod.scriptNotRun", end2.error));
+    open.running = false;
+    closeConfirmation(open.key, agent.redraw);
+    notify(verb.done(end2.stdout));
+    agent.reload();
+    verb.after?.();
+  };
+  askConfirmation(
+    {
+      key: verb.key,
+      text: verb.text,
+      detail: verb.detail,
+      confirm: verb.confirm,
+      origin,
+      ...verb.buttons ? { buttons: verb.buttons } : {},
+      keepOpen: true,
+      ready: () => valid() && !open.running,
+      rows: (el) => [
+        ...verb.rows(el, open),
+        ...open.error === void 0 ? [] : [el.Text({ key: "confirm-error", wrap: "wrap", children: open.error })]
+      ],
+      onConfirm: () => {
+        if (open.running) return;
+        if (!valid()) {
+          open.error = x.t("task.invalidReason");
+          agent.redraw();
+          return;
+        }
+        open.running = true;
+        open.error = void 0;
+        agent.redraw();
+        void run();
+      }
+    },
+    agent.redraw
+  );
+}
+function fallRow(el, q, phases, x) {
+  const glyph = TASK_GLYPHS[q.status === "draft" ? "draft" : "available"];
+  const draft = q.status === "draft" ? ` \xB7 ${x.t("detail.status-draft")}` : "";
+  const also = q.also_depends_on.length ? ` \xB7 ${x.t("task.giveupAlso", q.also_depends_on.join(", "))}` : "";
+  const text3 = `${glyph} ${q.id} \u2014 ${q.title} \xB7 ${phases(q.phase)}${draft}${also}`;
+  return el.Box({
+    key: `fall:${q.id}`,
+    paddingLeft: q.depth * 2,
+    children: el.Text({ key: `fall-text:${q.id}`, wrap: "wrap", children: text3 })
+  });
+}
+function phaseTitles(status) {
+  const titles = new Map(status.phases.map((f) => [f.dir, f.title]));
+  return (dir) => titles.get(dir) ?? dir;
+}
+async function askGiveUp(c, p, t, origin) {
+  const { x } = c;
+  const notify = notifier(c.agent.redraw);
+  notify(void 0);
+  const status = await readPlan2(c, p);
+  if (typeof status === "string") return notify(status);
+  const preview = giveUpClosure(status.tasks, t.id);
+  if ("refusal" in preview) return notify(refusalText(preview.refusal, p.id, x));
+  const phases = phaseTitles(status);
+  const shown = JSON.stringify(preview);
+  const n = preview.falls.length;
+  confirmWrite(c, origin, {
+    key: `giveup:${p.id}:${t.id}`,
+    plan: p.name,
+    text: confirmationTitle(preview, x),
+    detail: x.t("giveup.after", t.id),
+    confirm: n === 1 ? x.t("giveup.buttonOnly") : x.t("giveup.button", n),
+    needsReason: true,
+    rows: (el, open) => [
+      ...preview.abandoned_phases.map(
+        (f) => el.Text({ key: `abandoned-phase:${f}`, bold: true, wrap: "wrap", children: x.t("giveup.phase", phases(f)) })
+      ),
+      ...preview.falls.map((q) => fallRow(el, q, phases, x)),
+      el.Input({
+        key: `giveup-reason:${t.id}`,
+        label: x.t("giveup.reasonQuestion", t.id),
+        value: open.reason,
+        onInput: (value) => {
+          const was = isValidReason(open.reason);
+          open.reason = value;
+          if (isValidReason(value) === was && open.error === void 0) return;
+          if (isValidReason(value)) open.error = void 0;
+          c.agent.redraw();
+        },
+        // Enter in the reason does not apply, as in the VS Code panel: applying is only the button.
+        onSubmit: () => void 0
+      })
+    ],
+    check: freshCheck(c, p, (fresh) => {
+      const now = giveUpClosure(fresh.tasks, t.id);
+      if ("refusal" in now) return refusalText(now.refusal, p.id, x);
+      return JSON.stringify(now) === shown ? void 0 : x.t("giveup.graphChanged");
+    }),
+    write: (open) => ({ verb: "giveup", id: t.id, reason: open.reason }),
+    done: () => doneText(x, "giveup", t.id, n)
+  });
+}
+async function askReopen(c, p, t, origin) {
+  const { x } = c;
+  const notify = notifier(c.agent.redraw);
+  notify(void 0);
+  const status = await readPlan2(c, p);
+  if (typeof status === "string") return notify(status);
+  const returning = reopenClosure(status.tasks, t.id);
+  if ("refusal" in returning) return notify(refusalText(returning.refusal, p.id, x));
+  const ids = (list) => list.map((v) => v.id).join(",");
+  const shown = ids(returning);
+  const more = returning.length - 1;
+  confirmWrite(c, origin, {
+    key: `reopen:${p.id}:${t.id}`,
+    plan: p.name,
+    text: more === 0 ? x.t("reopen.titleOnly", t.id) : more === 1 ? x.t("reopen.titleOne", t.id) : x.t("reopen.title", t.id, more),
+    detail: x.t("reopen.detail"),
+    confirm: returning.length === 1 ? x.t("reopen.buttonOnly") : x.t("reopen.button", returning.length),
+    needsReason: false,
+    rows: (el) => returning.map((v) => el.Text({ key: `back-row:${v.id}`, wrap: "wrap", children: `${v.id} \u2014 ${v.title}` })),
+    check: freshCheck(c, p, (fresh) => {
+      const now = reopenClosure(fresh.tasks, t.id);
+      if ("refusal" in now) return refusalText(now.refusal, p.id, x);
+      return ids(now) === shown ? void 0 : x.t("giveup.graphChanged");
+    }),
+    write: () => ({ verb: "reopen", id: t.id }),
+    done: () => doneText(x, "reopen", t.id, returning.length)
+  });
+}
+function doneText(x, verb, id, total) {
+  const more = total - 1;
+  if (verb === "giveup")
+    return more === 0 ? x.t("giveup.doneOnly", id) : more === 1 ? x.t("giveup.doneWithOneMore", id) : x.t("giveup.doneWithMore", id, more);
+  return more === 0 ? x.t("reopen.doneOnly", id) : more === 1 ? x.t("reopen.doneOne", id) : x.t("reopen.done", id, more);
+}
+
+// hosts/claude-mod/src/pane/delete-confirm.ts
+var TRASH_SCRIPTS_VERSION = 24;
+async function existingPlan(c, path) {
+  const plans = await discover(modFiles(c.agent.fs), [await c.agent.root()]);
+  const hit = plans.find((p) => "plan" in p && p.plan.source !== null && normalPath(p.plan.source).replace(/^\.\//, "") === path);
+  return hit && { name: hit.name, folder: hit.folder };
+}
+async function readWork(c, folder) {
+  try {
+    const r = await readStatus(modFiles(c.agent.fs), folder);
+    return "error" in r ? void 0 : { running: r.progress.in_progress, runOpen: r.run?.open ?? false };
+  } catch {
+    return void 0;
+  }
+}
+async function oldScripts(c, folder) {
+  try {
+    const stamp = readStamp(await modFiles(c.agent.fs).read(`${folder}/task.sh`));
+    return stamp === null || stamp < TRASH_SCRIPTS_VERSION;
+  } catch {
+    return false;
+  }
+}
+async function askTrash(c, target, origin, o) {
+  const { x } = c;
+  notifier(c.agent.redraw)(void 0);
+  const work = await readWork(c, target.folder);
+  const shown = JSON.stringify(work ?? null);
+  const notice = planNotice(target.name, o.action, work, x, x.t("mod.trash", target.name));
+  confirmWrite(c, origin, {
+    key: o.key,
+    text: notice.text,
+    detail: notice.detail,
+    confirm: o.confirm,
+    plan: target.name,
+    needsReason: false,
+    rows: (el) => o.rows?.(el) ?? [],
+    ...o.buttons ? { buttons: o.buttons } : {},
+    check: async () => JSON.stringify(await readWork(c, target.folder) ?? null) === shown ? void 0 : x.t("giveup.changed", x.t("mod.workChanged")),
+    write: () => ({ verb: "trash" }),
+    done: (stdout) => x.t("mod.deleted", target.name, stdout.trim()),
+    explain: async (refusal) => await oldScripts(c, target.folder) ? `${refusal}
+${x.t("mod.trashOldScripts", target.name)}` : refusal,
+    ...o.after ? { after: o.after } : {}
+  });
+}
+function askDelete(c, p, origin) {
+  return askTrash(c, { name: p.name, folder: p.id }, origin, { key: `delete:${p.id}`, action: "delete", confirm: c.x.t("option.delete") });
+}
+
+// hosts/claude-mod/src/pane/idea-detail.ts
+function ideaSlug(id) {
+  return id.replace(/^.*[\\/]/, "").replace(/\.md$/i, "");
+}
+function questionsText(n, x) {
+  if (n === null) return x.t("ideas.questionsUnknown");
+  return n === 1 ? x.t("ideas.oneQuestion") : x.t("ideas.questions", n);
+}
+function isWorked(i) {
+  return i.status === "open" || i.status === "refining" || i.status === "ready";
+}
+function planLink(c, i) {
+  if (i.status !== "mapped" || i.plan === void 0) return void 0;
+  const path = normalPath(i.plan);
+  const text3 = c.x.t("ideas.plan", path.slice(path.lastIndexOf("/") + 1));
+  const plan = i.plan;
+  if (ideaPlan(c.plans, plan) === void 0) return c.el.Text({ key: `plan-name:${i.id}`, dimColor: true, children: text3 });
+  return c.el.Button({
+    key: `idea-plan:${i.id}`,
+    label: text3,
+    onPress: () => c.act((st) => goToIdeaPlan({ ...st, detail: void 0 }, plan).state)
+  });
+}
+var focusBack;
+function takeFocusBack() {
+  const id = focusBack;
+  focusBack = void 0;
+  return id;
+}
+function ideaDetailBody(el, plans, i, x, act, footer) {
+  const { Box, Button, Text } = el;
+  const ctx = { el, x, act, plans };
+  const state = x.t(`ideas.state-${i.status}`);
+  const said = isWorked(i) ? Text({ key: "idea-said", wrap: "wrap", children: questionsText(i.questions, x) }) : planLink(ctx, i);
+  return Box({
+    key: "idea-detail",
+    flexDirection: "column",
+    children: [
+      Button({
+        key: "back",
+        label: x.t("giveup.back"),
+        ...focusReturn() === void 0 ? { autoFocus: true } : {},
+        onPress: () => {
+          focusBack = i.id;
+          act((st) => ({ ...st, detail: void 0 }));
+        }
+      }),
+      Text({ key: "idea-head", bold: true, children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} \xB7 ${state}` }),
+      Text({ key: "idea-title", wrap: "wrap", children: i.title }),
+      ...said ? [said] : [],
+      Text({ key: "idea-file", dimColor: true, wrap: "wrap", children: `${x.t("detail.file")}: ${i.id}` }),
+      ...footer
+    ]
+  });
+}
+
+// hosts/claude-mod/src/pane/actions.ts
+var EXECUTABLE = /* @__PURE__ */ new Set(["available", "owner", "in-progress"]);
+function send(c, action) {
+  runAction(c.agent.run, action, c.x, notifier(c.agent.redraw));
+}
+function copyTo(c, action, surface) {
+  copyAction(c.agent.copy, action, c.x, surface, notifier(c.agent.redraw));
+}
+function button(c, key, label, onPress, primary = false) {
+  return c.el.Button({
+    key,
+    label,
+    ...primary ? { variant: "primary" } : {},
+    ...focusReturn() === key ? { autoFocus: true } : {},
+    onPress: (e) => onPress(e.surface)
+  });
+}
+function row(c, key, buttons) {
+  return [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons })];
+}
+function taskActions(c, p, t) {
+  const buttons = [];
+  if (EXECUTABLE.has(t.group)) {
+    const action = { plan: p.name, id: t.id };
+    const run = c.x.t(t.group === "in-progress" ? "panel.resume" : "panel.run");
+    buttons.push(
+      button(c, `run:${t.id}`, run, () => send(c, action), true),
+      button(c, `copy:${t.id}`, c.x.t("detail.copyCommand"), (surface) => copyTo(c, action, surface))
+    );
+  }
+  const giveUpKey = `giveup:${t.id}`;
+  if (GIVE_UP_GROUPS.has(t.group)) buttons.push(button(c, giveUpKey, c.x.t("panel.giveUp"), () => void askGiveUp(c, p, t, giveUpKey)));
+  const reopenKey = `reopen:${t.id}`;
+  if (t.group === "abandoned" && t.ownerGiveUp)
+    buttons.push(button(c, reopenKey, c.x.t("panel.reopen"), () => void askReopen(c, p, t, reopenKey)));
+  return buttons.length === 0 ? [] : row(c, "task-actions", buttons);
+}
+function planActions(c, p) {
+  const deleteKey = `delete-plan:${p.id}`;
+  const deleteButton = button(c, deleteKey, c.x.t("panel.menuDelete"), () => void askDelete(c, p, deleteKey));
+  if (p.error !== void 0) return row(c, `plan-actions:${p.id}`, [deleteButton]);
+  const action = { run: p.name };
+  const key = `run-plan:${p.id}`;
+  const run = () => {
+    if (!p.runOpen) {
+      send(c, action);
+      return;
+    }
+    askConfirmation(
+      {
+        key,
+        text: c.x.t("notice.runOpenResume", p.log ?? ""),
+        detail: c.x.t("notice.runOpenDispute"),
+        confirm: c.x.t("option.run"),
+        origin: key,
+        onConfirm: () => send(c, action)
+      },
+      c.agent.redraw
+    );
+  };
+  return row(c, `plan-actions:${p.id}`, [
+    button(c, key, c.x.t("panel.runPlan"), run, true),
+    button(c, `copy-plan:${p.id}`, c.x.t("panel.menuCopy"), (surface) => copyTo(c, action, surface)),
+    deleteButton
+  ]);
+}
+function questionsNotice(x, i) {
+  return i.questions === null ? x.t("notice.ideaQuestionsUnknown", i.title) : x.t("notice.ideaQuestions", i.title, i.questions);
+}
+function deleteAndMap(c, i, path, existing, origin, act) {
+  const openKey = `open-existing:${i.id}`;
+  return askTrash(c, existing, origin, {
+    key: `delete-and-map:${i.id}`,
+    action: "map",
+    confirm: c.x.t("option.delete-and-map"),
+    rows: (el) => i.questions === 0 ? [] : [el.Text({ key: "confirm-questions", wrap: "wrap", children: questionsNotice(c.x, i) })],
+    buttons: (el) => [
+      el.Button({
+        key: openKey,
+        label: c.x.t("option.open-existing"),
+        onPress: () => {
+          dropConfirmation();
+          act((st) => goToIdeaPlan({ ...st, detail: void 0 }, `agent_plans/${existing.name}`).state);
+        }
+      })
+    ],
+    after: () => send(c, { map: path })
+  });
+}
+function ideaActions(c, i, act) {
+  if (!isWorked(i)) return [];
+  const path = `agent_plans/_ideas/${ideaSlug(i.id)}.md`;
+  const ready = i.status === "ready";
+  const mapKey = `map:${i.id}`;
+  const map = async () => {
+    notifier(c.agent.redraw)(void 0);
+    const existing = await existingPlan(c, path);
+    if (existing) return deleteAndMap(c, i, path, existing, mapKey, act);
+    if (i.questions === 0) {
+      send(c, { map: path });
+      return;
+    }
+    askConfirmation(
+      {
+        key: mapKey,
+        text: questionsNotice(c.x, i),
+        detail: c.x.t("notice.ideaRefine"),
+        confirm: c.x.t("option.map-anyway"),
+        origin: mapKey,
+        onConfirm: () => send(c, { map: path })
+      },
+      c.agent.redraw
+    );
+  };
+  const refineButton = button(c, `refine:${i.id}`, c.x.t("ideas.refine"), () => send(c, { refine: path }), !ready);
+  const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), () => void map(), ready);
+  return row(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
+}
+function newIdeaButton(c) {
+  return button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true }));
+}
+
+// hosts/claude-mod/src/pane/detail.ts
+var same = (a, b) => a.plan === b.plan && a.id === b.id;
+var trail = [];
+var focusBack2;
+function takeTaskFocusBack() {
+  const ref = focusBack2;
+  focusBack2 = void 0;
+  return ref;
+}
+function openedTask(s) {
+  const ref = s.detail;
+  if (ref === void 0 || !("plan" in ref)) return void 0;
+  const plan = s.last?.plans.find((p) => p.id === ref.plan);
+  const task = plan?.tasks.find((t) => t.id === ref.id);
+  return plan && task ? { plan, task } : void 0;
+}
+function dependencies(c, kind, ids, missing) {
+  const { Box, Button, Text } = c.el;
+  if (ids.length === 0) return [Text({ key: `none:${kind}`, dimColor: true, children: c.x.t("detail.none") })];
+  const byId = new Map(c.plan.tasks.map((k) => [k.id, k]));
+  const items = ids.map((id) => {
+    const d = byId.get(id);
+    if (!d) return Text({ key: `gone:${kind}:${id}`, dimColor: true, children: `${id} (${c.x.t("detail.notInPlan")})` });
+    const said = missing.includes(id) ? ` (${c.x.t("detail.missing")})` : "";
+    const to = { plan: c.plan.id, id };
+    return Button({
+      key: `${kind}:${id}`,
+      label: `${TASK_GLYPHS[d.group]} ${id}${said}`,
+      onPress: () => {
+        trail.push({ from: c.ref, to });
+        c.act((st) => ({ ...st, detail: to }));
+      }
+    });
+  });
+  return [Box({ key: `list:${kind}`, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: items })];
+}
+function taskDetailBody(el, p, t, x, act, agent) {
+  const { Box, Button, Text } = el;
+  const ref = { plan: p.id, id: t.id };
+  const last = trail.at(-1);
+  if (last !== void 0 && !same(last.to, ref)) trail.length = 0;
+  const c = { el, x, act, plan: p, ref };
+  const label = (key, text3) => Text({ key, bold: true, children: text3 });
+  const field = (name, text3, value) => Text({ key: `field:${name}`, wrap: "wrap", children: `${text3}: ${value === "" ? "\u2014" : value}` });
+  const step = t.nextStep && t.nextStep !== "\u2014" ? [label("label-next-step", x.t("detail.nextStep")), Text({ key: "task-next-step", wrap: "wrap", children: t.nextStep })] : [];
+  let output = [];
+  if (t.group === "cancelled" && t.replacement)
+    output = [label("label-link", x.t("detail.replacedBy")), ...dependencies(c, "link", [t.replacement], [])];
+  else if (t.group === "abandoned" && t.giveUpRoot)
+    output = [label("label-link", x.t("detail.abandonedWith")), ...dependencies(c, "link", [t.giveUpRoot], [])];
+  else if (t.group === "abandoned" && t.ownerGiveUp)
+    output = [Text({ key: "owner-give-up", wrap: "wrap", children: x.t("panel.ownerGiveUp") })];
+  const waiting = t.waitingOn.length ? x.t("detail.countMissing", t.waitingOn.length) : "";
+  return Box({
+    key: "task-detail",
+    flexDirection: "column",
+    children: [
+      Button({
+        key: `back:${t.id}`,
+        label: x.t("giveup.back"),
+        autoFocus: true,
+        onPress: () => {
+          const prev = trail.at(-1);
+          if (prev !== void 0) {
+            trail.pop();
+            act((st) => ({ ...st, detail: prev.from }));
+            return;
+          }
+          focusBack2 = ref;
+          act((st) => ({ ...st, detail: void 0 }));
+        }
+      }),
+      Text({ key: "task-head", bold: true, children: `${TASK_GLYPHS[t.group]} ${t.id} \xB7 ${x.t(`detail.status-${t.group}`)}` }),
+      Text({ key: "task-title", wrap: "wrap", children: t.title }),
+      ...step,
+      ...output,
+      field("phase", x.t("detail.phase"), p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase),
+      field("type", x.t("detail.type"), t.type),
+      field("track", x.t("detail.track"), t.track),
+      field("tier", x.t("detail.tier"), t.tier),
+      field("repos", x.t("detail.repos"), t.repos.join(", ")),
+      field("started", x.t("detail.started"), readableDate(t.started)),
+      field("finished", x.t("detail.finished"), readableDate(t.finished)),
+      field("duration", x.t("detail.duration"), t.duration === null ? "" : shortDuration(t.duration, x)),
+      field("file", x.t("detail.file"), t.file),
+      label("label-depends", `${x.t("detail.dependsOn", t.blockedBy.length)}${waiting}`),
+      ...dependencies(c, "dep", t.blockedBy, t.waitingOn),
+      label("label-unblocks", x.t("detail.unblocks", t.unblocks.length)),
+      ...dependencies(c, "unblock", t.unblocks, []),
+      ...taskActions({ el, x, agent }, p, t)
+    ]
+  });
+}
+
+// hosts/claude-mod/src/pane/ideas.ts
+function ideaRow(c, i, focus) {
+  const { Box, Button, Text } = c.el;
+  const link = planLink(c, i);
+  const line = isWorked(i) ? [Text({ key: `sub:${i.id}`, dimColor: true, wrap: "wrap", children: questionsText(i.questions, c.x) })] : link ? [link] : [];
+  return Box({
+    key: `row:idea:${i.id}`,
+    flexDirection: "column",
+    children: [
+      Button({
+        key: `idea:${i.id}`,
+        label: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} ${i.title}`,
+        ...focus ? { autoFocus: true } : {},
+        onPress: () => c.act((st) => ({ ...st, detail: { idea: i.id } }))
+      }),
+      ...line
+    ]
+  });
+}
+function bar(el, items, f, active, matching, x, act, layout) {
+  const { Box, Button, Input, Text } = el;
+  const counts = countIdeasByState(items, f);
+  const chips = IDEA_STATES2.filter((e) => (counts[e] ?? 0) > 0 || f.states.includes(e)).map((e) => {
+    const on = f.states.includes(e);
+    return Button({
+      key: `chip-${e}`,
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${x.t(`ideas.state-${e}`)} (${counts[e] ?? 0})`,
+      ...on ? { variant: "primary" } : {},
+      onPress: () => act((st) => toggleChip(st, { status: e }))
+    });
+  });
+  const clear = active ? [
+    Box({
+      key: "filter-state",
+      flexDirection: "row",
+      columnGap: 1,
+      children: [
+        Text({ key: "n-of-m", dimColor: true, children: x.t("filter.nOfM", matching, items.length) }),
+        Button({ key: "clear", label: x.t("filter.clearLabel"), onPress: () => act(clearFilters) })
+      ]
+    })
+  ] : [];
+  return Box({
+    key: "filters",
+    flexDirection: "column",
+    children: [
+      Box({
+        key: "search-row",
+        flexDirection: layout === "wide" ? "row" : "column",
+        columnGap: 2,
+        children: [
+          Input({
+            key: "search",
+            placeholder: x.t("filter.searchIdeas"),
+            value: f.q,
+            onInput: (value) => act((st) => setField(st, "q", value)),
+            onSubmit: () => void 0
+          })
+        ]
+      }),
+      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
+      ...clear
+    ]
+  });
+}
+function ideasBody(el, s, layout, x, act, agent) {
+  const { Box, Text } = el;
+  if (s.last === void 0) return Box({ key: "ideas", flexDirection: "column", children: [] });
+  const view = s.last.ideas;
+  const c = { el, x, act, plans: s.last.plans };
+  const actions = { el, x, agent };
+  if (view === void 0 || view.items.length === 0)
+    return Box({
+      key: "ideas",
+      flexDirection: "column",
+      children: [newIdeaButton(actions), Text({ key: "empty", dimColor: true, children: x.t("ideas.empty", "agent_plans/_ideas/") })]
+    });
+  const open = s.detail !== void 0 && "idea" in s.detail ? s.detail.idea : void 0;
+  const shown = view.items.find((i) => i.id === open);
+  if (shown)
+    return Box({
+      key: "ideas",
+      flexDirection: "column",
+      children: [ideaDetailBody(el, s.last.plans, shown, x, act, ideaActions(actions, shown, act))]
+    });
+  const f = s.filters.ideas;
+  const active = activeIdeasFilters(f);
+  const items = active ? filterIdeas(view.items, f) : view.items;
+  const opened = new Set(s.openPhases[IDEAS_KEY] ?? ideasSectionsByDefault());
+  const back = takeFocusBack();
+  const sections = IDEA_STATES2.flatMap((e) => {
+    const ofState = items.filter((i) => i.status === e);
+    if (ofState.length === 0) return [];
+    const isOpen = active || opened.has(e);
+    const head = el.Button({
+      key: `ideas-section:${e}`,
+      label: `${isOpen ? OPEN_MARK : CLOSED_MARK} ${IDEA_GLYPHS[e]} ${x.t(`ideas.section-${e}`)} (${ofState.length})`,
+      onPress: () => act((st) => toggleIdeasSection(st, e))
+    });
+    return [
+      Box({
+        key: `sec:ideas-section:${e}`,
+        flexDirection: "column",
+        children: [head, ...isOpen ? ofState.map((i) => ideaRow(c, i, i.id === back)) : []]
+      })
+    ];
+  });
+  const none = items.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultIdeas") })] : [];
+  return Box({
+    key: "ideas",
+    flexDirection: "column",
+    children: [newIdeaButton(actions), bar(el, view.items, f, active, items.length, x, act, layout), ...sections, ...none]
+  });
+}
+
+// hosts/claude-mod/src/pane/now.ts
+var NOW_GROUPS = ["in-progress", "available", "owner", "blocked"];
+var ALL_PLANS = "*";
+var SEPARATOR = " \xB7 ";
+function nowSub(p, t, x) {
+  const sub = [];
+  if (t.group === "blocked" && t.waitingOn.length) sub.push(x.t("panel.waits", t.waitingOn.join(", ")));
+  if (t.pendingUnblocks > 0) sub.push(x.t("now.unblocks", String(t.pendingUnblocks)));
+  if (t.group === "in-progress") {
+    if (t.duration !== null) sub.push(minutesText(t.duration, x));
+    if (t.nextStep) sub.push(t.nextStep);
+  }
+  const phase = p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase;
+  if (phase) sub.push(phase);
+  if (p.parallel.includes(t.id)) sub.push(x.t("now.parallel"));
+  return sub;
+}
+function taskRow({ Box, Button, Text }, p, t, x, act, back) {
+  const sub = nowSub(p, t, x);
+  const title = Button({
+    key: `title:${p.id}:${t.id}`,
+    label: `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`,
+    ...back?.plan === p.id && back.id === t.id ? { autoFocus: true } : {},
+    onPress: () => act((st) => ({ ...st, detail: { plan: p.id, id: t.id } }))
+  });
+  const line = sub.length ? [Text({ key: `sub:${p.id}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR) })] : [];
+  return Box({ key: `task:${p.id}:${t.id}`, flexDirection: "column", marginTop: 1, children: [title, ...line] });
+}
+function section(el, r, s, s0, x, act, back) {
+  const items = r[s.key];
+  if (items.length === 0) return void 0;
+  const p = r.plan;
+  const opened = new Set(s0.openPhases[nowKey(p.id)] ?? nowSectionsByDefault());
+  const open = activeNowFilters(s0.filters.now) || opened.has(s.group);
+  const head = el.Button({
+    key: `section:${p.id}:${s.group}`,
+    label: `${open ? OPEN_MARK : CLOSED_MARK} ${TASK_GLYPHS[s.group]} ${x.t(s.label)} (${items.length})`,
+    onPress: () => act((st) => toggleNowSection(st, p.id, s.group))
+  });
+  const rows = [];
+  if (open) {
+    const list = `now:${s.group}`;
+    const shown = Math.max(s0.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
+    rows.push(...items.slice(0, shown).map((i) => taskRow(el, p, i.task, x, act, back)));
+    const rest = items.length - shown;
+    if (rest > 0)
+      rows.push(
+        el.Button({
+          key: `more:${p.id}:${s.group}`,
+          label: x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
+          onPress: () => act((st) => showMore(st, p.id, list))
+        })
+      );
+  }
+  return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head, ...rows] });
+}
+function card(el, r, s, x, act, back) {
+  const p = r.plan;
+  const marks = [];
+  if (p.badge !== void 0) marks.push(el.Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(p.badge, x) }));
+  if (p.runOpen && p.badge !== "run-open") marks.push(el.Text({ key: `run:${p.id}`, dimColor: true, children: x.t("panel.runOpen") }));
+  const head = el.Box({
+    key: `head:${p.id}`,
+    flexDirection: "row",
+    columnGap: 1,
+    children: [el.Text({ key: `name:${p.id}`, bold: true, children: p.name }), ...marks]
+  });
+  const sections = NOW_SECTIONS.map((def) => section(el, r, def, s, x, act, back)).filter((c) => c !== void 0);
+  return el.Box({
+    key: `card:${p.id}`,
+    flexDirection: "column",
+    borderStyle: "round",
+    paddingX: 1,
+    marginTop: 1,
+    children: [head, ...sections]
+  });
+}
+function planSelect(el, plans, chosen, x, act) {
+  const options = [{ value: ALL_PLANS, label: x.t("filter.allPlans") }, ...plans.map((p) => ({ value: p.id, label: p.name }))];
+  if (chosen !== "" && !plans.some((p) => p.id === chosen)) options.push({ value: chosen, label: chosen });
+  return el.Select({
+    key: "plan-filter",
+    label: x.t("filter.plan"),
+    options,
+    value: chosen === "" ? ALL_PLANS : chosen,
+    onSelect: (value) => act((st) => setField(st, "plan", value === ALL_PLANS ? "" : value))
+  });
+}
+function nowBody(el, s, layout, x, act) {
+  const { Box, Text, Button, Input } = el;
+  const plans = s.last?.plans ?? [];
+  if (plans.length === 0) return Box({ key: "now", flexDirection: "column", children: [] });
+  const back = takeTaskFocusBack();
+  const f = s.filters.now;
+  const active = activeNowFilters(f);
+  const ofPlan = f.plan === "" ? plans : plans.filter((p) => p.id === f.plan);
+  const bySearch = { q: f.q, groups: [], track: "", tier: "" };
+  const counts = countByState(
+    ofPlan.flatMap((p) => p.tasks),
+    bySearch
+  );
+  const chips = NOW_GROUPS.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
+    const on = f.groups.includes(g);
+    return Button({
+      key: `chip-${g}`,
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${x.t(`group.${g}`)} (${counts[g] ?? 0})`,
+      ...on ? { variant: "primary" } : {},
+      onPress: () => act((st) => toggleChip(st, { group: g }))
+    });
+  });
+  const withFilter = { ...bySearch, groups: f.groups.length ? f.groups : [...NOW_GROUPS] };
+  const filtered = active ? ofPlan.map((p) => ({ ...p, tasks: filter(p.tasks, withFilter) })) : plans;
+  const ofNow = (ps) => ps.reduce((sum, p) => sum + p.tasks.filter((t) => NOW_GROUPS.includes(t.group)).length, 0);
+  const searchRow = [
+    Input({
+      key: "search",
+      placeholder: x.t("filter.searchNow"),
+      value: f.q,
+      onInput: (value) => act((st) => setField(st, "q", value)),
+      onSubmit: () => void 0
+    }),
+    ...plans.length > 1 ? [planSelect(el, plans, f.plan, x, act)] : []
+  ];
+  const clear = active ? [
+    Box({
+      key: "filter-state",
+      flexDirection: "row",
+      columnGap: 1,
+      children: [
+        Text({ key: "n-of-m", dimColor: true, children: x.t("filter.nOfM", ofNow(filtered), ofNow(plans)) }),
+        Button({ key: "clear", label: x.t("filter.clearLabel"), onPress: () => act(clearFilters) })
+      ]
+    })
+  ] : [];
+  const bar3 = Box({
+    key: "filters",
+    flexDirection: "column",
+    children: [
+      Box({ key: "search-row", flexDirection: layout === "wide" ? "row" : "column", columnGap: 2, children: searchRow }),
+      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
+      ...clear
+    ]
+  });
+  const view = nowView(filtered);
+  if (active && view.plans.length === 0)
+    return Box({
+      key: "now",
+      flexDirection: "column",
+      children: [bar3, Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultNow") })]
+    });
+  let notice = [];
+  if (!active && view.empty !== null)
+    notice = [Text({ key: "notice", dimColor: true, children: x.t(view.empty === "done" ? "now.allDone" : "now.nothingFree") })];
+  return Box({
+    key: "now",
+    flexDirection: "column",
+    children: [bar3, ...notice, ...view.plans.map((r) => card(el, r, s, x, act, back))]
+  });
+}
+
+// hosts/claude-mod/src/pane/plans.ts
+var SEPARATOR2 = " \xB7 ";
+var ALL = ALL_PLANS;
+var COUNTER_STATES = ["in-progress", "owner", "available", "blocked", "draft"];
+var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
+var INDENT = 2;
+function phaseGlyph(f) {
+  if (f.abandoned) return TASK_GLYPHS.abandoned;
+  if (phaseDone(f)) return TASK_GLYPHS.done;
+  if (f.inProgress > 0 || (f.counts["in-progress"] ?? 0) > 0) return TASK_GLYPHS["in-progress"];
+  if (f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft")) return TASK_GLYPHS.draft;
+  return TASK_GLYPHS.available;
+}
+function taskSub(t, x) {
+  const sub = [];
+  if (t.group === "cancelled" && t.replacement) sub.push(`\u2192 ${t.replacement}`);
+  if (t.group === "abandoned") {
+    if (t.giveUpRoot) sub.push(x.t("panel.abandonedWith", t.giveUpRoot));
+    else if (t.ownerGiveUp) sub.push(x.t("panel.ownerGiveUp"));
+  }
+  if (t.group === "in-progress") {
+    if (t.duration !== null) sub.push(minutesText(t.duration, x));
+    if (t.nextStep) sub.push(t.nextStep);
+  }
+  if (t.group === "blocked" && t.waitingOn.length) sub.push(x.t("panel.waits", t.waitingOn.join(", ")));
+  return sub;
+}
+function taskRow2(c, plan, t, flat) {
+  const { Box, Button, Text } = c.el;
+  const sub = taskSub(t, c.x);
+  const label = flat ? `${t.id} ${t.title}` : `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`;
+  const button2 = Button({
+    key: `task:${plan}:${t.id}`,
+    label,
+    ...c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true } : {},
+    onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } }))
+  });
+  const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR2) })] : [];
+  const depth = flat ? 0 : Math.min(t.depth, 2);
+  return Box({
+    key: `row:${plan}:${t.id}`,
+    flexDirection: "column",
+    ...depth > 0 ? { paddingLeft: depth * INDENT } : {},
+    children: [button2, ...line]
+  });
+}
+function taskList(c, plan, list, tasks2, flat) {
+  const shown = Math.max(c.s.pages[pageKey(plan, list)] ?? PER_PAGE, PER_PAGE);
+  const rows = tasks2.slice(0, shown).map((t) => taskRow2(c, plan, t, flat));
+  const rest = tasks2.length - shown;
+  if (rest > 0)
+    rows.push(
+      c.el.Button({
+        key: `more:${plan}:${list}`,
+        label: c.x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
+        onPress: () => c.act((st) => showMore(st, plan, list))
+      })
+    );
+  return rows;
+}
+function section2(c, key, open, text3, toggle, body2) {
+  const head = c.el.Button({ key, label: `${open ? OPEN_MARK : CLOSED_MARK} ${text3}`, onPress: () => c.act(toggle) });
+  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [head, ...open ? body2() : []] });
+}
+function phaseSection(c, p, f, opened, inBlock) {
+  const tasks2 = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
+  if (c.active && tasks2.length === 0) return void 0;
+  const counters = COUNTER_STATES.filter((g) => (f.counts[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]}${f.counts[g]}`).join(" ");
+  const num = f.abandoned ? c.x.t("panel.abandonedPhase") : `${f.done}/${f.total}`;
+  const text3 = [`${inBlock ? "" : `${phaseGlyph(f)} `}${f.title}`, ...counters ? [counters] : [], num].join(SEPARATOR2);
+  return section2(
+    c,
+    `phase:${p.id}:${f.dir}`,
+    c.active || opened.has(f.dir),
+    text3,
+    (st) => togglePhase(st, p.id, f.dir),
+    () => taskList(c, p.id, f.dir, tasks2, false)
+  );
+}
+function phaseBlock(c, p, block, phases, opened) {
+  if (phases.length === 0) return [];
+  const done = block === DONE_BLOCK;
+  const n = phases.reduce((sum, f) => sum + (done ? f.total : f.tasks.length), 0);
+  const title = c.x.t(done ? "panel.completedPhases" : "panel.abandonedPhases");
+  const glyph = TASK_GLYPHS[done ? "done" : "abandoned"];
+  return [
+    section2(
+      c,
+      `phase:${p.id}:${block}`,
+      opened.has(block),
+      `${glyph} ${title}${SEPARATOR2}${c.x.t("panel.nTasks", n)}`,
+      (st) => togglePhase(st, p.id, block),
+      () => phases.map((f) => phaseSection(c, p, f, opened, true)).filter((e) => e !== void 0)
+    )
+  ];
+}
+function planPhases(c, p) {
+  const opened = new Set(c.s.openPhases[p.id] ?? openPhasesByDefault(p));
+  const draw = (fs) => fs.map((f) => phaseSection(c, p, f, opened, false)).filter((e) => e !== void 0);
+  if (c.active) return draw(p.phases);
+  const ongoing = p.phases.filter((f) => !phaseDone(f) && !f.abandoned);
+  const completed = p.phases.filter(phaseDone);
+  const abandoned = p.phases.filter((f) => f.abandoned && !phaseDone(f));
+  return [...draw(ongoing), ...phaseBlock(c, p, DONE_BLOCK, completed, opened), ...phaseBlock(c, p, ABANDONED_BLOCK, abandoned, opened)];
+}
+function planGroups(c, p) {
+  const opened = new Set(c.s.openPhases[groupsKey(p.id)] ?? openGroupsByDefault());
+  const tasks2 = c.active ? filter(p.tasks, c.s.filters.plans) : p.tasks;
+  return STATE_ORDER.flatMap((g) => {
+    const ofGroup = tasks2.filter((t) => t.group === g);
+    if (ofGroup.length === 0) return [];
+    return [
+      section2(
+        c,
+        `group:${p.id}:${g}`,
+        c.active || opened.has(g),
+        `${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)} (${ofGroup.length})`,
+        (st) => toggleGroup(st, p.id, g),
+        () => taskList(c, p.id, `@${g}`, ofGroup, true)
+      )
+    ];
+  });
+}
+function progressText(p, x) {
+  const n = /* @__PURE__ */ new Map();
+  for (const t of p.tasks) n.set(t.group, (n.get(t.group) ?? 0) + 1);
+  const legend = LEGEND_STATES.filter((g) => (n.get(g) ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n.get(g)} ${x.t(`group.${g}`)}`);
+  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR2);
+}
+function card2(c, p) {
+  const { Box, Button, Text } = c.el;
+  const expanded = c.active || c.s.expanded.includes(p.id);
+  const badge = p.error !== void 0 ? "error" : p.badge;
+  const marks = [];
+  if (badge !== void 0) marks.push(Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(badge, c.x) }));
+  if (p.runOpen && badge !== "run-open") marks.push(Text({ key: `run:${p.id}`, dimColor: true, children: c.x.t("panel.runOpen") }));
+  const head = Box({
+    key: `head:${p.id}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    children: [
+      Button({
+        key: `card:${p.id}`,
+        label: `${expanded ? OPEN_MARK : CLOSED_MARK} ${p.name}`,
+        onPress: () => c.act((st) => toggleCard(st, p.id))
+      }),
+      ...marks
+    ]
+  });
+  const summary = p.error === void 0 ? Text({ key: `progress:${p.id}`, dimColor: true, wrap: "wrap", children: progressText(p, c.x) }) : Text({ key: `error-text:${p.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${p.error}` });
+  const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
+  const actions = expanded ? planActions({ el: c.el, x: c.x, agent: c.agent }, p) : [];
+  return Box({
+    key: `plan:${p.id}`,
+    flexDirection: "column",
+    borderStyle: "round",
+    ...p.error === void 0 ? {} : { borderColor: "error" },
+    paddingX: 1,
+    marginTop: 1,
+    children: [head, ...actions, summary, ...tree]
+  });
+}
+function fieldSelect(c, field, values, chosen) {
+  const list = [...values];
+  if (chosen !== "" && !list.includes(chosen)) list.push(chosen);
+  return c.el.Select({
+    key: `filter-${field}`,
+    label: c.x.t(field === "track" ? "filter.track" : "filter.tier"),
+    options: [
+      { value: ALL, label: c.x.t(field === "track" ? "filter.allTracks" : "filter.allTiers") },
+      ...list.map((v) => ({ value: v, label: v }))
+    ],
+    value: chosen === "" ? ALL : chosen,
+    onSelect: (value) => c.act((st) => setField(st, field, value === ALL ? "" : value))
+  });
+}
+function advancedPart(c, all, f) {
+  const { Box, Button } = c.el;
+  const tracks = [...new Set(all.map((t) => t.track).filter(Boolean))].sort();
+  const tiers = [...new Set(all.map((t) => t.tier))].sort();
+  const viewButton = (v) => {
+    const on = c.s.view === v;
+    const name = c.x.t(v === "phase" ? "filter.byPhase" : "filter.byState");
+    return Button({
+      key: `view-${v}`,
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${name}`,
+      ...on ? { variant: "primary" } : {},
+      onPress: () => c.act((st) => setView(st, v))
+    });
+  };
+  return Box({
+    key: "advanced-part",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2,
+    children: [fieldSelect(c, "track", tracks, f.track), fieldSelect(c, "tier", tiers, f.tier), viewButton("phase"), viewButton("status")]
+  });
+}
+function bar2(c, plans, layout) {
+  const { Box, Button, Input, Text } = c.el;
+  const f = c.s.filters.plans;
+  const all = plans.flatMap((p) => p.tasks);
+  const counts = countByState(all, f);
+  const chips = STATE_ORDER.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
+    const on = f.groups.includes(g);
+    return Button({
+      key: `chip-${g}`,
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${c.x.t(`group.${g}`)} (${counts[g] ?? 0})`,
+      ...on ? { variant: "primary" } : {},
+      onPress: () => c.act((st) => toggleChip(st, { group: g }))
+    });
+  });
+  const advancedActive = f.track !== "" || f.tier !== "" || c.s.view === "status";
+  const searchRow = [
+    Input({
+      key: "search",
+      placeholder: c.x.t("filter.search"),
+      value: f.q,
+      onInput: (value) => c.act((st) => setField(st, "q", value)),
+      onSubmit: () => void 0
+    }),
+    Box({
+      key: "bar-actions",
+      flexDirection: "row",
+      columnGap: 1,
+      children: [
+        Button({
+          key: "advanced",
+          label: `${c.s.advanced ? OPEN_MARK : CLOSED_MARK} ${c.x.t(advancedActive ? "filter.moreActive" : "filter.more")}`,
+          onPress: () => c.act(toggleAdvanced)
+        }),
+        Button({ key: "collapse-all", label: c.x.t("panel.collapseAll"), onPress: () => c.act(collapseAll) })
+      ]
+    })
+  ];
+  const clear = c.active ? [
+    Box({
+      key: "filter-state",
+      flexDirection: "row",
+      columnGap: 1,
+      children: [
+        Text({ key: "n-of-m", dimColor: true, children: c.x.t("filter.nOfM", filter(all, f).length, all.length) }),
+        Button({ key: "clear", label: c.x.t("filter.clearLabel"), onPress: () => c.act(clearFilters) })
+      ]
+    })
+  ] : [];
+  return Box({
+    key: "filters",
+    flexDirection: "column",
+    children: [
+      Box({ key: "search-row", flexDirection: layout === "wide" ? "row" : "column", columnGap: 2, children: searchRow }),
+      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
+      ...c.s.advanced ? [advancedPart(c, all, f)] : [],
+      ...clear
+    ]
+  });
+}
+function plansBody(el, s, layout, x, act, agent) {
+  const { Box, Text } = el;
+  if (s.last === void 0) return Box({ key: "plans", flexDirection: "column", children: [] });
+  const plans = s.last.plans;
+  if (plans.length === 0)
+    return Box({
+      key: "plans",
+      flexDirection: "column",
+      children: [Text({ key: "empty", dimColor: true, children: x.t("panel.empty", "agent_plans/") })]
+    });
+  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent };
+  const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
+  const noResult = c.active && visible.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResult") })] : [];
+  return Box({
+    key: "plans",
+    flexDirection: "column",
+    children: [bar2(c, plans, layout), ...visible.map((p) => card2(c, p)), ...noResult]
+  });
+}
+
+// hosts/claude-mod/src/pane/shell.ts
+var TITLE = "Plan Relay";
+function tabText(label, count, ofOwner, active, x) {
+  const owner = ofOwner > 0 ? ` \xB7 ${x.t("tabs.ofOwner", ofOwner)}` : "";
+  return `${active ? `${ACTIVE_MARK} ` : ""}${label} (${count})${owner}`;
+}
+function body(el, s, label, layout, x, actions) {
+  const title = el.Text({ key: "tab-title", bold: true, children: label });
+  const { act, agent } = actions;
+  const asked = confirmBody(el, x, agent.redraw);
+  const opened = s.tab === "ideas" ? void 0 : openedTask(s);
+  let row2;
+  if (asked) row2 = asked;
+  else if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
+  else if (s.tab === "plans") row2 = plansBody(el, s, layout, x, act, agent);
+  else if (s.tab === "now") row2 = nowBody(el, s, layout, x, act);
+  else row2 = ideasBody(el, s, layout, x, act, agent);
+  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row2] });
+}
+function shell(el, s, layout, x, actions) {
+  const { Box, Text, Button } = el;
+  const labels = tabLabels(x);
+  const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
+  const tabs = TABS.map(
+    (tab) => Button({
+      key: `tab-${tab}`,
+      label: tabText(labels[tab], counters[tab], tab === "now" ? ofOwner : 0, tab === s.tab, x),
+      ...tab === s.tab ? { variant: "primary", autoFocus: true } : {},
+      onPress: () => {
+        dropConfirmation();
+        clearNotice();
+        actions.selectTab(tab);
+      }
+    })
+  );
+  const refresh = Button({
+    key: "refresh",
+    label: s.loading ? x.t("panel.refreshing") : x.t("panel.refresh"),
+    ...s.loading ? { dimColor: true } : {},
+    onPress: () => {
+      if (!s.loading) actions.refresh();
+    }
+  });
+  const updated = s.last ? [Text({ key: "updated", dimColor: true, children: x.t("panel.updatedAt", s.last.updated) })] : [];
+  const top = Box({
+    key: "top",
+    flexDirection: layout === "wide" ? "row" : "column",
+    columnGap: 2,
+    children: [
+      Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: tabs }),
+      Box({ key: "actions", flexDirection: "row", columnGap: 1, children: [refresh, ...updated] })
+    ]
+  });
+  const tree = Box({ key: "pane", flexDirection: "column", children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
+  drawn();
+  return tree;
+}
+
+// hosts/claude-mod/src/pane/state.ts
+var STORE_KEY = "panel";
+function savedOf(s) {
+  const { last: _last, ...saved } = toSaved(s);
+  return saved;
+}
+var PaneStates = class {
+  deps;
+  states = /* @__PURE__ */ new Map();
+  saved = readSaved(void 0);
+  last;
+  loading = false;
+  constructor(deps) {
+    this.deps = deps;
+  }
+  /** The state of the pane `id`; a pane not seen yet starts from the saved choices and the last reading. */
+  of(id) {
+    let s = this.states.get(id);
+    if (!s) {
+      s = this.fresh();
+      this.states.set(id, s);
+    }
+    return s;
+  }
+  /** The panes known, by id. */
+  ids() {
+    return [...this.states.keys()];
+  }
+  /** What the store held: the UI choices of every pane come from it, the reading stays. Nothing held, nothing changes. */
+  restore(raw) {
+    if (raw === void 0) return;
+    this.saved = readSaved(raw);
+    for (const id of this.states.keys()) this.states.set(id, this.fresh());
+    if (this.states.size > 0) this.deps.invalidate();
+  }
+  /** A reading arrived: every pane receives it, the read is over, and the panes draw again once. */
+  status(message2) {
+    this.last = message2;
+    this.loading = false;
+    for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message2), { type: "loading", active: false }));
+    this.deps.invalidate();
+  }
+  /** A read started or ended without a reading; draws again only when asked (the button), so a read draws once. */
+  setLoading(active, redraw) {
+    this.loading = active;
+    for (const [id, s] of this.states) this.states.set(id, receive(s, { type: "loading", active }));
+    if (redraw) this.deps.invalidate();
+  }
+  selectTab(id, tab) {
+    this.change(id, (s) => selectTab(s, tab));
+  }
+  /** The pane closed: its state goes; the saved choices stay for the next one. */
+  forget(id) {
+    this.states.delete(id);
+  }
+  /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */
+  change(id, transition) {
+    const next = transition(this.of(id));
+    this.states.set(id, next);
+    this.saved = savedOf(next);
+    this.deps.persist(this.saved);
+    this.deps.invalidate();
+  }
+  fresh() {
+    const s = fromSaved(this.saved);
+    const withLast = this.last ? receive(s, this.last) : s;
+    return { ...withLast, loading: this.loading };
+  }
+};
+
+// hosts/claude-mod/src/pane/width.ts
+var WIDE_FROM = 100;
+function layoutOf(viewport) {
+  return viewport !== void 0 && viewport.columns >= WIDE_FROM ? "wide" : "narrow";
+}
+
+// hosts/claude-mod/src/refresh.ts
+var POLL_MS = 6e4;
+var DEBOUNCE_MS = 500;
+function touchesPlans(call) {
+  return Object.entries(call).some(
+    ([name, value]) => name !== "tool" && name !== "tool_use_id" && typeof value === "string" && value.includes("agent_plans")
+  );
+}
+var Refresh = class {
+  deps;
+  /** Bumped by start and stop: what an older run finishes with is dropped. */
+  epoch = 0;
+  started = false;
+  poll;
+  debounce;
+  loading = false;
+  pending;
+  /** The fingerprint taken with the last read. */
+  baseline;
+  constructor(deps) {
+    this.deps = deps;
+  }
+  get isStarted() {
+    return this.started;
+  }
+  /** The pane opened: reads at once and starts the poll. A second start does nothing. */
+  start() {
+    if (this.started) return;
+    this.started = true;
+    this.epoch++;
+    this.poll = this.deps.clock.every(POLL_MS, () => void this.onPoll());
+    this.run("open");
+  }
+  /** The pane closed: the poll and the debounce stop, and requests do nothing until the next start. */
+  stop() {
+    if (!this.started) return;
+    this.started = false;
+    this.epoch++;
+    this.poll?.cancel();
+    this.poll = void 0;
+    this.debounce?.cancel();
+    this.debounce = void 0;
+    this.loading = false;
+    this.pending = void 0;
+  }
+  /** A session event: reads after the debounce, events close together giving one read. */
+  request(reason) {
+    if (!this.started) return;
+    this.debounce?.cancel();
+    this.debounce = this.deps.clock.after(DEBOUNCE_MS, () => {
+      this.debounce = void 0;
+      this.run(reason);
+    });
+  }
+  /** Reads now (the button), or at the end of the read in progress. */
+  now(reason) {
+    if (!this.started) return;
+    this.debounce?.cancel();
+    this.debounce = void 0;
+    this.run(reason);
+  }
+  async onPoll() {
+    if (!this.started || this.loading) return;
+    const epoch = this.epoch;
+    const print = await this.fingerprint();
+    if (epoch !== this.epoch || this.loading) return;
+    if (print === void 0 || print !== this.baseline) this.run("poll", print);
+  }
+  async fingerprint() {
+    try {
+      return await this.deps.fingerprint();
+    } catch {
+      return void 0;
+    }
+  }
+  run(reason, known) {
+    if (!this.started) return;
+    if (this.loading) {
+      this.pending = reason;
+      return;
+    }
+    this.loading = true;
+    const epoch = this.epoch;
+    void (async () => {
+      const print = known ?? await this.fingerprint();
+      try {
+        await this.deps.read(reason);
+      } catch {
+      }
+      if (epoch !== this.epoch) return;
+      this.baseline = print;
+      this.loading = false;
+      const pending2 = this.pending;
+      this.pending = void 0;
+      if (pending2 !== void 0) this.run(pending2);
+    })();
+  }
+};
+
+// hosts/claude-mod/src/register.ts
+var PANE_ID = "plan-relay";
+var COMMAND = "plan-relay-panel";
+function debug($, text3) {
+  $.ui.log(text3, { to: "debug" });
+}
+function message(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+async function openPane($, trigger) {
+  let settled;
+  try {
+    settled = { ok: true, value: await $.ui.open({ id: PANE_ID, title: TITLE }) };
+  } catch (error) {
+    settled = { ok: false, error };
+  }
+  const outcome = outcomeOf(settled);
+  debug($, `pane (${trigger}): ${outcome.kind}${outcome.kind === "placed" ? "" : `, ${outcome.reason}`}`);
+}
+async function hasPlans($) {
+  try {
+    return await $.fs.exists("agent_plans");
+  } catch (error) {
+    debug($, `agent_plans: not checked, ${message(error)}`);
+    return false;
+  }
+}
+async function openIfDue($, trigger, surface) {
+  if (shouldOpen({ trigger, surface, hasPlans: await hasPlans($) })) await openPane($, trigger);
+}
+async function registerCommand($, strings2) {
+  try {
+    await $.command.register({ name: COMMAND, description: strings2.t("mod.command") });
+  } catch (error) {
+    debug($, `/${COMMAND}: not registered, ${message(error)}`);
+  }
+}
+function hostApi($) {
+  return {
+    fs: {
+      exists: (path) => $.fs.exists(path),
+      read: (path) => $.fs.read(path),
+      list: (path) => $.fs.list(path)
+    },
+    after: (ms, fn) => $.clock.after(ms, fn),
+    every: (ms, fn) => $.clock.every(ms, fn),
+    now: () => $.clock.now(),
+    // The session's root, absolute; the working directory when it cannot be asked.
+    root: async () => {
+      try {
+        return await $.session.root();
+      } catch {
+        return ".";
+      }
+    },
+    invalidate: () => {
+      $.ui.invalidate("ui.render");
+    },
+    load: () => $.store.get(STORE_KEY),
+    save: (value) => $.store.set(STORE_KEY, value),
+    log: (text3) => {
+      $.ui.log(text3, { to: "debug" });
+    },
+    run: (input) => $.command.run(input),
+    exec: (argv, init) => $.process.run(argv, init),
+    copy: (args) => $.ui.copy(args)
+  };
+}
+function paneHost(strings2) {
+  let api;
+  let refresh;
+  const panes = new PaneStates({
+    // One redraw per change; the surface folds sooner calls.
+    invalidate: () => api?.invalidate(),
+    persist: (saved) => {
+      api?.save(saved).catch((error) => api?.log(`pane state: not saved, ${message(error)}`));
+    }
+  });
+  async function read(host, reason) {
+    panes.setLoading(true, reason === "button");
+    try {
+      const reading = await readPlans(modFiles(host.fs), await host.root());
+      panes.status(statusMessage(reading, new Date(await host.now()), strings2));
+    } catch (error) {
+      host.log(`read (${reason}): ${message(error)}`);
+      panes.setLoading(false, true);
+    }
+  }
+  async function restore(host) {
+    try {
+      panes.restore(await host.load());
+    } catch (error) {
+      host.log(`pane state: not restored, ${message(error)}`);
+    }
+  }
+  return {
+    panes,
+    /** The pane drew: the schedule starts, once, with the host calls of that render. */
+    start(host) {
+      if (refresh?.isStarted) return;
+      api = host;
+      refresh = new Refresh({
+        clock: { after: host.after, every: host.every },
+        fingerprint: async () => fingerprint(host.fs, await host.root()),
+        read: (reason) => read(host, reason)
+      });
+      void restore(host);
+      refresh.start();
+    },
+    stop(id) {
+      refresh?.stop();
+      panes.forget(id);
+    },
+    request(reason) {
+      refresh?.request(reason);
+    },
+    refreshNow() {
+      refresh?.now("button");
+    }
+  };
+}
+function registerPane(on, strings2) {
+  const host = paneHost(strings2);
+  on("session.start", async ($, e, next) => {
+    void openIfDue($, "session.start", e.surface);
+    await registerCommand($, strings2);
+    return next(e);
+  });
+  on("session.attach", ($, e, next) => {
+    void openIfDue($, "session.attach", e.surface);
+    return next(e);
+  });
+  on("command.run", { command: "plan-relay-panel" }, async ($) => {
+    await openPane($, "command");
+    return {};
+  }).catch(($) => {
+    debug($, `/${COMMAND}: the pane did not open in time`);
+    return {};
+  });
+  on("ui.render", { component: "Pane" }, ($, e, next) => {
+    if (e.requestId !== PANE_ID) return next(e);
+    const api = hostApi($);
+    host.start(api);
+    const id = e.requestId;
+    return shell($.ui.resolve(e), host.panes.of(id), layoutOf(e.viewport), strings2, {
+      selectTab: (tab) => host.panes.selectTab(id, tab),
+      refresh: () => host.refreshNow(),
+      act: (transition) => host.panes.change(id, transition),
+      // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
+      agent: {
+        run: api.run,
+        copy: api.copy,
+        redraw: api.invalidate,
+        exec: api.exec,
+        root: api.root,
+        fs: api.fs,
+        reload: () => host.refreshNow()
+      }
+    });
+  });
+  on("ui.close", (_$, e, next) => {
+    if (e.id === PANE_ID) host.stop(e.id);
+    return next(e);
+  });
+  on("turn.complete", (_$, e, next) => {
+    host.request("event");
+    return next(e);
+  });
+  on("tool.call", (_$, e, next) => {
+    const result = next(e);
+    if (touchesPlans(e)) {
+      const ask = () => host.request("event");
+      void result.then(ask, ask);
+    }
+    return result;
+  });
+}
+
+// hosts/claude-mod/src/index.ts
+function registerFor(on, language) {
+  registerPane(on, stringsFor(language));
+}
+
+// hosts/claude-mod/entry.ts
+function register(on) {
+  registerFor(on, "pt-BR");
+}
+export {
+  register
+};

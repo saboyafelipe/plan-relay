@@ -1,16 +1,10 @@
 // The task detail popup: the header fields, the dependencies both ways and the footer actions.
 import type { Key, Strings } from '@plan-relay/i18n';
-import { shortDuration } from './duration';
+import { readableDate, shortDuration } from './duration';
 import { icon, statusIcon, type IconName } from './icons';
 import type { PlanView, TaskView } from './view';
 import { GIVE_UP_GROUPS, detailDialog, openButton } from './render-shared';
 import { button, escapeHtml } from './util';
-
-/** `YYYY-MM-DDTHH:MMZ` as «YYYY-MM-DD HH:MM UTC»; empty or out of format, «—». */
-function readableDate(text: string | null): string {
-  const m = text === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text);
-  return m ? `${m[1]} ${m[2]} UTC` : '—';
-}
 
 /**
  * The clickable dependencies of a task, the `missing` ones marked; an ID that is not in the plan is plain text. A

@@ -1,0 +1,159 @@
+// Run by `claude plugin test` through tools/mod-test.sh, never by vitest: `claude-code/testing` only exists inside the
+// Claude Code binary. The kit mounts the pane the plugin's bundle draws under each surface's rules; it never paints.
+import { test, expect, mock } from 'claude-code/testing';
+
+const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const;
+
+const ROOT = '/home/dev/project';
+const PLAN = `${ROOT}/agent_plans/recipes`;
+const OTHER = `${ROOT}/agent_plans/garden`;
+
+// A small plan, as `$.fs` would find it: plan.json and one task.
+const FILES: Record<string, string> = {
+  [`${PLAN}/plan.json`]: '{"contract":1,"name":"recipes","source":null,"created":"2026-11-13T15:00Z"}',
+  [`${PLAN}/phase-0-base/F0-01-setup.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Setup\n',
+  [`${OTHER}/plan.json`]: '{"contract":1,"name":"garden","source":null,"created":"2026-11-13T15:00Z"}',
+  [`${OTHER}/phase-0-base/F0-01-dig.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Dig\n',
+};
+
+const DIRS: Record<string, string[]> = {
+  [`${ROOT}/agent_plans`]: ['recipes', 'garden'],
+  [PLAN]: ['phase-0-base'],
+  [OTHER]: ['phase-0-base'],
+  [`${PLAN}/phase-0-base`]: [],
+  [`${OTHER}/phase-0-base`]: [],
+};
+
+function entries(path: string) {
+  const dirs = (DIRS[path] ?? []).map((name) => ({ name, kind: 'dir', size: 0, mtimeMs: 0, isLink: false }));
+  const files = Object.keys(FILES)
+    .filter((f) => f.startsWith(`${path}/`) && !f.slice(path.length + 1).includes('/'))
+    .map((f) => ({ name: f.slice(path.length + 1), kind: 'file', size: 1, mtimeMs: 1, isLink: false }));
+  return [...dirs, ...files];
+}
+
+function missing(path: string): Error {
+  return Object.assign(new Error(`ENOENT: no such file or directory, '${path}'`), { code: 'ENOENT' });
+}
+
+// A stub of the host API answers with `{ value }`; a bare value makes the engine skip the stub.
+// `processes` keeps the argv of each `$.process.run`; the script it would run is not there, so every run exits 0, with
+// the line the trash verb prints (the other verbs' stdout is not read).
+function stubHost(on: Parameters<Parameters<typeof test>[1]>[1], processes: unknown[] = []): void {
+  mock.clock(on);
+  mock.store(on);
+  on('session.root', async () => ({ value: ROOT }));
+  on('fs.exists', async (_$, e: { path: string }) => ({ value: e.path in FILES || e.path in DIRS }));
+  on('fs.read', async (_$, e: { path: string }) => {
+    const text = FILES[e.path];
+    if (text === undefined) throw missing(e.path);
+    return { value: text };
+  });
+  on('fs.list', async (_$, e: { path: string }) => {
+    if (!(e.path in DIRS)) throw missing(e.path);
+    return { value: entries(e.path) };
+  });
+  on('process.run', async (_$, e: { argv?: unknown }) => {
+    processes.push(e.argv);
+    return { value: { exitCode: 0, stdout: 'agent_plans/_trash/recipes-20261117T130200Z\n', stderr: '' } };
+  });
+  on('ui.log', async () => ({ value: undefined }));
+}
+
+test('the pane reads a small plan, shows its card and opens its tree on every surface', async ($, on) => {
+  stubHost(on);
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    expect(await ui.find({ type: 'Button', text: /Plans/ })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /recipes/ })).toBeDefined();
+    await ui.press({ key: `card:${PLAN}` });
+    expect(await ui.find({ type: 'Button', text: /F0-01 Setup/ })).toBeDefined();
+    // The open cards are saved: closing it again leaves the next surface as this one started.
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
+});
+
+test('Run in a task detail runs the plan skill by name on every surface', async ($, on) => {
+  stubHost(on);
+  const sent: { command: string; args: string; origin?: string }[] = [];
+  // `command.run` is an event: the hook sees the command apart from its arguments, and the plugin as its origin, and
+  // answers in place of the skill.
+  on('command.run', async (_$, e: { command: string; args: string; origin?: { kind?: string } }) => {
+    sent.push({ command: e.command, args: e.args, origin: e.origin?.kind });
+    return { text: '' };
+  });
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.press({ key: `task:${PLAN}:F0-01` });
+    expect(await ui.find({ type: 'Button', text: /^Run$/ })).toBeDefined();
+    await ui.press({ key: 'run:F0-01' });
+    // The click does not wait for the command; let it reach the hook.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent.at(-1)).toEqual({ command: 'plan-relay:plan', args: 'recipes F0-01', origin: 'plugin' });
+    await ui.press({ key: 'back:F0-01' });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
+  expect(sent.length).toBe(SURFACES.length);
+});
+
+test('the Now tab draws its search Input, plan Select and group chips on every surface', async ($, on) => {
+  stubHost(on);
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: 'tab-now' });
+    expect(await ui.find({ type: 'Input' })).toBeDefined();
+    expect(await ui.find({ type: 'Select' })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /free/ })).toBeDefined();
+    await ui.unmount();
+  }
+});
+
+test('Give up in a task detail confirms inline with the reason, then runs the plan script on every surface', async ($, on) => {
+  const processes: unknown[] = [];
+  stubHost(on, processes);
+  const confirm = `confirm-ok:giveup:${PLAN}:F0-01`;
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.press({ key: `task:${PLAN}:F0-01` });
+    await ui.press({ key: 'giveup:F0-01' });
+    expect(await ui.find({ type: 'Button', text: /Abandon the task/ })).toBeDefined();
+    await ui.input({ key: 'giveup-reason:F0-01', text: 'not needed', kind: 'change' });
+    await ui.press({ key: confirm });
+    // The press does not wait for the script; let the plan's read and the run settle.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await ui.find({ type: 'Text', text: /F0-01 abandoned/ })).toBeDefined();
+    await ui.press({ key: 'back:F0-01' });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
+  // The argv's shape is checked in vitest; here, one run per surface.
+  expect(processes.length).toBe(SURFACES.length);
+});
+
+test('Delete plan on the open card confirms inline with the warning, then runs the plan script on every surface', async ($, on) => {
+  const processes: unknown[] = [];
+  stubHost(on, processes);
+  const confirm = `confirm-ok:delete:${PLAN}`;
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.press({ key: `delete-plan:${PLAN}` });
+    expect(await ui.find({ type: 'Text', text: /agent_plans\/_trash\// })).toBeDefined();
+    await ui.press({ key: confirm });
+    // The press does not wait for the script; let the plan's read and the run settle.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await ui.find({ type: 'Text', text: /was moved to agent_plans\/_trash\/recipes-/ })).toBeDefined();
+    // The stub moves nothing: the card is still there to close for the next surface.
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
+  expect(processes.length).toBe(SURFACES.length);
+});

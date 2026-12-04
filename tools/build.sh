@@ -23,6 +23,10 @@
 #   template/                        from core/template/
 #   scripts/                         from core/scripts/ and from the adapter agents/claude-code/agent-scripts/
 #                                    (a name in both places is refused)
+#   hooks/plan-relay-mod.js          the Claude Code mod bundle of the package's language, from
+#                                    hosts/claude-mod/dist/plan-relay-mod.<language>.js (versioned; npm run build
+#                                    --workspace=hosts/claude-mod writes it)
+#   hooks/plan-relay-mod.min-version engines["claude-code"] of hosts/claude-mod/package.json, one line
 # The tests/ and testes/ folders stay out (suites and skill validation scenarios), and so does
 # the awk files of core/template/ (header.awk, plan-field.awk): tools/script-strings.sh already embeds them in the scripts.
 # Placeholders: each {{AGENT_<KEY>}} in any package file becomes the value of the key in
@@ -140,6 +144,23 @@ plan_variants() {
   done
 }
 
+# The Claude Code minimum version: engines["claude-code"] of the mod's package.json (">=2.1.325" gives 2.1.325).
+mod_minimum() {
+  sed -n 's/^ *"claude-code": *">=\([0-9][0-9.]*\)".*/\1/p' "$root/hosts/claude-mod/package.json" | sed -n 1p
+}
+
+# mod_bundle <target> <language>: the mod's bundle of that language (hosts/claude-mod/dist/, from esbuild.mjs; versioned,
+# so the build needs no Node) next to hooks.json as hooks/plan-relay-mod.js, and the minimum version in a one-line text
+# file beside it, which core/scripts/check.sh reads with plain sh. Added last: the placeholder passes never touch it.
+mod_bundle() {
+  bundle="$root/hosts/claude-mod/dist/plan-relay-mod.$2.js"
+  [ -f "$bundle" ] || { printf '%s\n' "build.sh: hosts/claude-mod/dist/plan-relay-mod.$2.js is missing; run npm run build --workspace=hosts/claude-mod" >&2; return 1; }
+  minimum=$(mod_minimum)
+  [ -n "$minimum" ] || { printf '%s\n' "build.sh: hosts/claude-mod/package.json has no engines \"claude-code\" of the form \">=<version>\"" >&2; return 1; }
+  cp "$bundle" "$1/hooks/plan-relay-mod.js" && chmod 644 "$1/hooks/plan-relay-mod.js" &&
+    printf '%s\n' "$minimum" > "$1/hooks/plan-relay-mod.min-version" && chmod 644 "$1/hooks/plan-relay-mod.min-version"
+}
+
 # assemble <target> <skills language: pt-BR|en> <plugin name>
 assemble() {
   mkdir -p "$1" &&
@@ -155,7 +176,8 @@ assemble() {
   if [ "$2" != pt-BR ]; then overlay "$2" "$1" || return 1; fi
   package_mark "$1" PACKAGE_LANGUAGE "$2" || return 1
   fill_marks "$1" || return 1
-  package_mark "$1" PLUGIN_NAME "$3"
+  package_mark "$1" PLUGIN_NAME "$3" || return 1
+  mod_bundle "$1" "$2"
 }
 
 # The packages: folder in dist/, skills language and plugin name. English is plan-relay, the name
@@ -236,4 +258,21 @@ for p in $packages; do
     printf '%s\n' "build.sh: dist/$name/ up to date"
   fi
 done
+
+# The bundles are built from hosts/claude-mod/src/ and the core/ packages, which this script does not read: esbuild.mjs
+# --check rebuilds them in memory and fails when a versioned bundle differs. It needs Node and the workspace's
+# node_modules (npm ci); without them the freshness of the bundle is not checked and the script says so.
+mod_script="$root/hosts/claude-mod/esbuild.mjs"
+if [ -f "$mod_script" ]; then
+  if command -v node >/dev/null 2>&1 && [ -x "$root/node_modules/.bin/esbuild" ]; then
+    if node "$mod_script" --check; then
+      printf '%s\n' "build.sh: hosts/claude-mod/dist/ up to date with its sources"
+    else
+      printf '%s\n' "build.sh: hosts/claude-mod/dist/ is out of date; run npm run build --workspace=hosts/claude-mod and then sh tools/build.sh" >&2
+      rc=1
+    fi
+  else
+    printf '%s\n' "build.sh: hosts/claude-mod/dist/ not compared with its sources (needs node and npm ci)" >&2
+  fi
+fi
 exit "$rc"

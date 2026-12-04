@@ -2,7 +2,7 @@
 // What changes the state lives in `state.ts`; what only touches the DOM, in `page-dom.ts`; the wiring, in `page.ts`.
 import type { Strings } from '@plan-relay/i18n';
 import { isHostMessage, type WebviewMessage } from './messages';
-import { render, type Tab } from './render';
+import { render, renderInput, type Tab } from './render';
 import { readSaved } from './saved';
 import { clickOf, type Click, type LocalClick } from './click';
 import * as S from './state';
@@ -171,7 +171,7 @@ export class PanelController {
   }
 
   private draw(): void {
-    const input = S.renderInput(this.state, this.strings, this.actionsInRow);
+    const input = renderInput(this.state, this.strings, this.actionsInRow);
     if (!input) return;
     const { root } = this;
     const focus = this.ignoreFocus ? undefined : focusSelector(root);

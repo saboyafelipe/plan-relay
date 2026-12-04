@@ -4,6 +4,15 @@ The changes of each plan-relay version are listed here, per package. The format 
 
 ## [Unreleased]
 
+Claude Code plugin.
+
+### Added
+
+- A "Plan Relay" pane inside Claude Code, in the terminal and in the Code tab of the Desktop app, with the Now, Plans and Ideas tabs of the VS Code panel. It opens by itself when the project has `agent_plans/` (in the terminal, from 144 columns), and the `/plan-relay-panel` command reopens it on any surface. Its documentation is in `docs/claude-code-pane.md`.
+- Actions in the pane: the buttons run the skills in the current session; giving up a task, reopening it and deleting a plan are done by the pane after a confirmation, with the plan's own `task.sh`.
+- `task.sh trash --yes` (scripts version 24): moves a plan to `agent_plans/_trash/<plan>-<UTC stamp>` and puts a `.gitignore` with `*` in `_trash/`.
+- `/plan-relay:check` warns when the installed Claude Code is older than the one the pane needs (2.1.325), and says that only the pane is left out.
+
 ## [claude-code-v0.1.0] - 2026-11-16
 
 First public release of the Claude Code plugin.

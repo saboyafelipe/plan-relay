@@ -169,6 +169,14 @@ jobs:
           command -v jq && exit 0
           if [ "$RUNNER_OS" = macOS ]; then brew install jq
           else sudo apt-get update && sudo apt-get install -y jq; fi
+      # Node and the npm workspaces come first: tools/build.sh --check only compares the mod bundles with their
+      # sources when esbuild is installed (without it, it prints "not compared" and exits 0).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: ${{ !inputs.release && 'npm' || '' }}
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
       - run: sh core/scripts/tests/run.sh
       - run: sh agents/claude-code/agent-scripts/tests/run.sh
       - run: sh core/template/tests/run.sh
@@ -179,6 +187,9 @@ jobs:
       # Each package has a single version across all manifests; the suite proves the red on a copy.
       - name: Versions per package
         run: sh tools/tests/versions.sh
+      # The Claude Code pinned for CI is not older than the minimum the mod declares (engines in hosts/claude-mod).
+      - name: Pinned Claude Code version
+        run: sh tools/tests/claude-cli-version.sh
       # The release.yml logic: info, CHANGELOG notes and the GitHub Release with a fake gh.
       - name: Tag release
         run: sh tools/tests/release.sh
@@ -218,13 +229,7 @@ jobs:
       # with the same self-test on broken copies.
       - name: Contract edit cases
         run: sh core/contract/conformance/edit.sh --self-test core/template/task.sh
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: ${{ !inputs.release && 'npm' || '' }}
-          cache-dependency-path: package-lock.json
       - run: sh agents/antigravity/agent-scripts/tests/antigravity.sh
-      - run: npm ci --ignore-scripts
       - name: JSON Schema (status.sh --json, check.sh --json, plan.json)
         run: sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh
 
@@ -301,3 +306,6 @@ jobs:
         run: claude plugin validate --strict dist/claude-code
       - name: English plugin
         run: claude plugin validate --strict dist/claude-code-en
+      # The mod against the real API: the kit tests of hosts/claude-mod/kit/ on a copy of the English plugin. Needs no login.
+      - name: Mod kit tests
+        run: sh tools/mod-test.sh

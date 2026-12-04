@@ -4,7 +4,7 @@ import { deleteFromCard, mapIdea, type FlowDeps } from './flow';
 import type { PlanNotice, PlanWithOrigin } from './map';
 import type { ModalOption } from './modal';
 import { stringsFor } from '@plan-relay/i18n';
-import { claudeCodePrompt } from '../agents/claude-code/prompts';
+import { skillPrompt } from '@plan-relay/panel';
 
 const PT = stringsFor('pt-BR');
 
@@ -52,7 +52,7 @@ function fake(o: Options = {}): FlowDeps & { steps: string[]; notices: PlanNotic
     openExisting: async (p) => {
       steps.push(`existente ${p.name}`);
     },
-    prompt: claudeCodePrompt,
+    prompt: skillPrompt,
     openAgent: async (prompt, folder) => {
       steps.push(`agente ${prompt}`);
       agentFolders.push(folder);

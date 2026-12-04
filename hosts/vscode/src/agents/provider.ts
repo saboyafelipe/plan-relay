@@ -6,15 +6,10 @@
 import { basename } from 'node:path';
 import { stringsFor, type Strings } from '@plan-relay/i18n';
 import type { Check } from '@plan-relay/reader';
-import type { PluginScope, PluginState, PluginView } from '@plan-relay/panel';
+import type { AgentAction, PluginScope, PluginState, PluginView } from '@plan-relay/panel';
 
-/**
- * What the panel asks of the agent. `map`: the `.md` to map (a general plan or an idea), relative to the workspace
- * folder (with `/`). `refine`: the idea file to refine, with the same relative path. `plan`: the plan folder under
- * `agent_plans/` and the task ID. `run`: the plan folder under `agent_plans/`. `idea`: create a new idea, with no
- * argument; the agent asks for the subject.
- */
-export type AgentAction = { map: string } | { refine: string } | { plan: string; id: string } | { run: string } | { idea: true };
+/** What the panel asks of the agent (core/panel, shared with the Claude Code pane). */
+export type { AgentAction } from '@plan-relay/panel';
 
 /** How the prompt reached the agent: through a provider path, or copied to the clipboard. */
 export type OpenPath = string;

@@ -1,0 +1,15 @@
+{
+  // Runs inside Claude Code's hooks module environment: no DOM and no Node types.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "out/src",
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"],
+  "references": [{ "path": "../../core/i18n" }, { "path": "../../core/reader" }, { "path": "../../core/panel" }]
+}

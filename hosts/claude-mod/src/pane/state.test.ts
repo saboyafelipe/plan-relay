@@ -1,0 +1,76 @@
+import type { Saved, StatusMessage } from '@plan-relay/panel/model';
+import { PaneStates } from './state';
+
+function setUp() {
+  let redraws = 0;
+  const saved: Saved[] = [];
+  const panes = new PaneStates({ invalidate: () => redraws++, persist: (s) => saved.push(s) });
+  return { panes, saved, redraws: () => redraws };
+}
+
+const STATUS: StatusMessage = { type: 'status', plans: [], updated: '09:05', ideas: { items: [], actions: [] } };
+
+describe('PaneStates', () => {
+  it('a new pane opens on Plans, not reading, with no reading yet', () => {
+    const { panes } = setUp();
+    const s = panes.of('plan-relay');
+    expect([s.tab, s.loading, s.last]).toEqual(['plans', false, undefined]);
+  });
+
+  it('a reading reaches every pane, ends the read, and draws once', () => {
+    const s = setUp();
+    s.panes.of('a');
+    s.panes.of('b');
+    s.panes.setLoading(true, false);
+    expect(s.redraws()).toBe(0);
+    expect(s.panes.of('a').loading).toBe(true);
+    s.panes.status(STATUS);
+    expect(s.redraws()).toBe(1);
+    expect([s.panes.of('a').last, s.panes.of('b').last, s.panes.of('a').loading]).toEqual([STATUS, STATUS, false]);
+    // A pane opened later starts with the last reading.
+    expect(s.panes.of('c').last).toEqual(STATUS);
+  });
+
+  it('the button marks the read in progress with a redraw', () => {
+    const s = setUp();
+    s.panes.of('a');
+    s.panes.setLoading(true, true);
+    expect(s.redraws()).toBe(1);
+  });
+
+  it('a tab chosen is saved without the reading, and draws again', () => {
+    const s = setUp();
+    s.panes.status(STATUS);
+    s.panes.selectTab('a', 'ideas');
+    expect(s.panes.of('a').tab).toBe('ideas');
+    expect(s.saved).toHaveLength(1);
+    expect(s.saved[0]?.tab).toBe('ideas');
+    expect(s.saved[0] && 'last' in s.saved[0]).toBe(false);
+    expect(s.redraws()).toBe(2);
+  });
+
+  it('what the store held restores the choices of the open panes, keeping the reading; junk gives the defaults', () => {
+    const s = setUp();
+    s.panes.status(STATUS);
+    s.panes.of('a');
+    s.panes.restore({ version: 3, tab: 'now' });
+    expect([s.panes.of('a').tab, s.panes.of('a').last]).toEqual(['now', STATUS]);
+    s.panes.restore('junk');
+    expect(s.panes.of('a').tab).toBe('plans');
+  });
+
+  it('what the store held with no pane open waits for the first pane, and draws nothing', () => {
+    const s = setUp();
+    s.panes.restore({ version: 3, tab: 'now' });
+    expect(s.redraws()).toBe(0);
+    expect(s.panes.of('a').tab).toBe('now');
+  });
+
+  it('a pane forgotten starts again from the saved choices', () => {
+    const s = setUp();
+    s.panes.selectTab('a', 'now');
+    s.panes.forget('a');
+    expect(s.panes.ids()).toEqual([]);
+    expect(s.panes.of('a').tab).toBe('now');
+  });
+});

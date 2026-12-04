@@ -1,0 +1,26 @@
+{
+  "name": "@plan-relay/claude-mod",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The plan-relay pane inside Claude Code: a hooks module (register(on)) that draws the plans with the surface's elements; no DOM and no Node API.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "claude-code": ">=2.1.325"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "build:check": "node esbuild.mjs --check"
+  },
+  "dependencies": {
+    "@plan-relay/i18n": "0.0.0",
+    "@plan-relay/panel": "0.0.0",
+    "@plan-relay/reader": "0.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

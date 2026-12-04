@@ -1,33 +1,18 @@
 // The Ideas tab: the agent_plans/_ideas/ card, one section per idea status and the idea rows.
 import type { Key, Strings } from '@plan-relay/i18n';
-import { countIdeasByState, highlight, filterIdeas, activeIdeasFilters, termsOf, type IdeaState, type IdeasFilters } from './filter';
+import { countIdeasByState, highlight, filterIdeas, activeIdeasFilters, termsOf, type IdeasFilters } from './filter';
 import { icon, type IconName } from './icons';
-import type { IdeaView, IdeasView, PlanView } from './view';
+import type { IdeaView, IdeasView } from './view';
 import { row, chip, detailDialog, filterBar, type Section, sections } from './render-shared';
 import { button, escapeHtml } from './util';
+import { IDEA_STATES, ideasSectionsByDefault, normalPath } from './layout';
+
+export { ideaPlan, IDEAS_KEY, ideasSectionsByDefault } from './layout';
 
 /** The idea file name without the folders and without `.md`: the slug, which takes the place of the ID on the row. */
 function ideaSlug(id: string): string {
   const file = id.split(/[\\/]/).pop() ?? id;
   return file.replace(/\.md$/i, '');
-}
-
-/** The path without trailing slashes and with `/`: the idea `Plan:` and the plan `id` are compared this way. */
-function normalPath(path: string): string {
-  return path.replace(/\\/g, '/').replace(/\/+$/, '');
-}
-
-/**
- * The `id` of the plan an idea produced when mapped: its `Plan:` is relative to the workspace folder
- * (`agent_plans/<plan>`), and the plan `id` is the whole folder; the plan whose path ends with the idea's wins.
- */
-export function ideaPlan(plans: readonly Pick<PlanView, 'id'>[], plan: string): string | undefined {
-  const target = normalPath(plan);
-  if (target === '') return undefined;
-  return plans.find((p) => {
-    const id = normalPath(p.id);
-    return id === target || id.endsWith(`/${target}`);
-  })?.id;
 }
 
 /** The text of the open questions of an idea (the subline of those that have not become a plan yet). */
@@ -128,17 +113,6 @@ export function ideaDetail(ideas: IdeasView | undefined, file: string, x: String
   };
   const body = `<div class="db">${said}<dl class="grid"><dt>${escapeHtml(x.t('detail.file'))}</dt><dd class="file">${id}</dd></dl></div>`;
   return detailDialog(head, body, buttons, x);
-}
-
-/** The idea states in the order of the chips and sections: from what asks for work to what already became a plan. */
-const IDEA_STATES: readonly IdeaState[] = ['open', 'refining', 'ready', 'mapped', 'invalid'];
-
-/** The `Saved.openPhases` key of the open Ideas sections; it cites no plan. */
-export const IDEAS_KEY = '\u0000ideas';
-
-/** The Ideas sections that open by themselves: all but mapped, which already became a plan. */
-export function ideasSectionsByDefault(): IdeaState[] {
-  return IDEA_STATES.filter((e) => e !== 'mapped');
 }
 
 /**

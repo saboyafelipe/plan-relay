@@ -1,7 +1,7 @@
 {
   "name": "plan-relay-workspace",
   "private": true,
-  "description": "The npm workspaces of plan-relay: the host-free core packages and the VS Code extension.",
+  "description": "The npm workspaces of plan-relay: the host-free core packages, the VS Code extension and the Claude Code mod.",
   "license": "MIT",
   "engines": {
     "node": "^24"
@@ -10,16 +10,18 @@
     "core/i18n",
     "core/reader",
     "core/panel",
-    "hosts/vscode"
+    "hosts/vscode",
+    "hosts/claude-mod"
   ],
   "scripts": {
     "typecheck": "node node_modules/typescript-7/bin/tsc -b",
-    "lint": "eslint hosts/vscode/src hosts/antigravity/src core/reader core/panel core/i18n",
-    "format": "prettier --write hosts/vscode/src hosts/vscode/media \"hosts/vscode/*.mjs\" hosts/antigravity/src hosts/antigravity/media \"hosts/antigravity/*.mjs\" \"hosts/antigravity/*.mts\" core/reader core/panel core/i18n \"*.mjs\" \"*.mts\"",
-    "format:check": "prettier --check hosts/vscode/src hosts/vscode/media \"hosts/vscode/*.mjs\" hosts/antigravity/src hosts/antigravity/media \"hosts/antigravity/*.mjs\" \"hosts/antigravity/*.mts\" core/reader core/panel core/i18n \"*.mjs\" \"*.mts\"",
+    "lint": "eslint hosts/vscode/src hosts/claude-mod/src hosts/antigravity/src core/reader core/panel core/i18n",
+    "format": "prettier --write hosts/vscode/src hosts/vscode/media \"hosts/vscode/*.mjs\" hosts/claude-mod/src \"hosts/claude-mod/*.mjs\" hosts/antigravity/src hosts/antigravity/media \"hosts/antigravity/*.mjs\" \"hosts/antigravity/*.mts\" core/reader core/panel core/i18n \"*.mjs\" \"*.mts\"",
+    "format:check": "prettier --check hosts/vscode/src hosts/vscode/media \"hosts/vscode/*.mjs\" hosts/claude-mod/src \"hosts/claude-mod/*.mjs\" hosts/antigravity/src hosts/antigravity/media \"hosts/antigravity/*.mjs\" \"hosts/antigravity/*.mts\" core/reader core/panel core/i18n \"*.mjs\" \"*.mts\"",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "build": "npm run build --workspace=hosts/vscode",
+    "build:mod": "npm run build --workspace=hosts/claude-mod",
     "test:integration": "npm run test:integration --workspace=hosts/vscode",
     "package": "npm run package --workspace=hosts/vscode"
   },

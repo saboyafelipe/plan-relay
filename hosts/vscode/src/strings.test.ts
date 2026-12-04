@@ -31,8 +31,7 @@ const EXCEPTIONS: Record<string, string[]> = {
   'hosts/vscode/src/agents/claude-code/open.ts': ['Claude Code'],
   // Ellipsis for truncating a long text, with no word.
   'hosts/vscode/src/process.ts': [`${M}…`],
-  // Commands: the prompt is the skill with arguments, and the install text quotes the CLI (a core/i18n argument).
-  'hosts/vscode/src/agents/claude-code/prompts.ts': [`${M}run agent_plans/${M}`],
+  // Commands: the install text quotes the CLI (a core/i18n argument).
   'hosts/vscode/src/agents/claude-code/index.ts': [
     `claude plugin marketplace add ${M}`,
     `claude plugin install ${M}`,

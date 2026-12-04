@@ -70,7 +70,7 @@ fi
 # Public documents: X.md in English and X.pt-BR.md in pt-BR, side by side. The first line of each
 # is the language selector and is not counted. Checked: ## headings, code fences, images (with
 # ".pt-BR" before .png ignored) and relative links (with .pt-BR.md read as .md, without internal #… anchors).
-docs="README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md ARCHITECTURE.md docs/autopilot.md hosts/vscode/README.md hosts/antigravity/README.md"
+docs="README.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md ARCHITECTURE.md docs/autopilot.md docs/claude-code-pane.md hosts/vscode/README.md hosts/antigravity/README.md"
 h2() { sed 1d "$1" | grep -c '^## '; }
 fences() { sed 1d "$1" | grep -c '^```'; }
 images() { sed 1d "$1" | grep -o '!\[[^]]*\]([^)]*)' | sed 's/^[^(]*(//; s/)$//; s/\.pt-BR\.png$/.png/' | tr '\n' ' '; }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# scripts_version: 23
+# scripts_version: 24
 # (the stamp above is the same in status.sh, task.sh and map.sh and goes up when any of them changes)
 # Live state of the plan's tasks, read from each file's header. The text output follows the
 # plan.json language (strings from core/i18n embedded below); --json and --options do not change.

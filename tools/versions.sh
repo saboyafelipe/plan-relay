@@ -14,7 +14,8 @@
 # The single place for packages and manifests: "package<TAB>file<TAB>jq filter of the version".
 # The first line of each package is the reference for the messages. A new package enters here
 # with its lines and gets the tag <package>-v<version>. The claude-code package is two marketplace
-# entries (plan-relay in English, plan-relay-pt-br) with one version and one tag.
+# entries (plan-relay in English, plan-relay-pt-br) with one version and one tag; its hooks module
+# (hosts/claude-mod, a workspace) ships inside it and carries the same version.
 manifests() {
   printf '%s\t%s\t%s\n' \
     vscode hosts/vscode/package.json .version \
@@ -25,6 +26,8 @@ manifests() {
     claude-code dist/claude-code-en/.claude-plugin/plugin.json .version \
     claude-code .claude-plugin/marketplace.json '.plugins[]|select(.name=="plan-relay")|.version' \
     claude-code .claude-plugin/marketplace.json '.plugins[]|select(.name=="plan-relay-pt-br")|.version' \
+    claude-code hosts/claude-mod/package.json .version \
+    claude-code package-lock.json '.packages["hosts/claude-mod"].version' \
     antigravity hosts/antigravity/package.json .version \
     antigravity hosts/antigravity/package-lock.json .version \
     antigravity hosts/antigravity/package-lock.json '.packages[""].version'

@@ -1,5 +1,5 @@
 #!/bin/sh
-# scripts_version: 23
+# scripts_version: 24
 # (the stamp above is the same in status.sh, task.sh and map.sh and goes up when any of them changes)
 # Rewrites MAP.md from the task headers and from each phase's PHASE.md.
 # Usage: sh <plan-dir>/map.sh

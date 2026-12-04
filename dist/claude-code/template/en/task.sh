@@ -1,11 +1,12 @@
 #!/bin/sh
-# scripts_version: 23
+# scripts_version: 24
 # (the stamp above is the same in status.sh, task.sh and map.sh and goes up when any of them changes)
 # Changes a task's state in its header, with the protocol's checks.
 # Usage: sh <plan-dir>/task.sh claim|close|release|reopen <ID>
 #        sh <plan-dir>/task.sh cancel <ID> [--replaced-by <ID>] --reason <reason>
 #        sh <plan-dir>/task.sh giveup <ID> [--json]
 #        sh <plan-dir>/task.sh giveup <ID> --reason <reason> --yes
+#        sh <plan-dir>/task.sh trash --yes
 #        sh <plan-dir>/task.sh --help   (or -h: this usage, from the strings below, exit 0)
 #   claim    ready with no unfinished blockers → in-progress, writes "Started:" (UTC)
 #   close    in-progress with no "- [ ]" in the "## Done when" section → done, writes "Finished:"
@@ -15,7 +16,10 @@
 #   giveup   without --yes, the preview (the graph that falls; --json gives the contract object) and nothing
 #            changes; with --reason and --yes, the root and the closure of its dependents → abandoned
 #   reopen   the root of a give-up and what fell with it → their previous state
-# The contract of these three verbs is in core/contract/contract.md, "Cancel, give up and reopen".
+#   trash    a plan verb, with no id: moves the whole plan folder to agent_plans/_trash/<plan>-<UTC stamp>
+#            under the lock of every task, and prints the destination from the project root
+# The contract of these verbs is in core/contract/contract.md, "Cancel, give up and reopen" and, for
+# trash, "task.sh and map.sh".
 # Exits 0 when it changed the file (and on an accepted preview); 1 with the reason when it refused.
 # Messages follow the plan.json language (strings from core/i18n embedded below).
 
@@ -96,6 +100,7 @@ task.helpRelease	x-test:task.helpRelease
 task.helpCancel	x-test:task.helpCancel
 task.helpGiveup	x-test:task.helpGiveup
 task.helpReopen	x-test:task.helpReopen
+task.helpTrash	x-test:task.helpTrash
 task.unknownAction	x-test:task.unknownAction {0}
 task.notFound	x-test:task.notFound {0} {1}
 task.ambiguousId	x-test:task.ambiguousId {0} {1}
@@ -135,15 +140,18 @@ task.giveupPhases	x-test:task.giveupPhases {0}
 task.giveupNothingChanged	x-test:task.giveupNothingChanged {0} {1}
 task.giveupDone	x-test:task.giveupDone {0} {1}
 task.reopenDone	x-test:task.reopenDone {0} {1}
+task.trashOutside	x-test:task.trashOutside {0}
+task.trashFailed	x-test:task.trashFailed {0} {1}
 ' ;;
-  *) MSG_TABLE='task.usage	Usage: sh {0}/task.sh claim|close|release|reopen <ID> · cancel <ID> [--replaced-by <ID>] --reason <reason> · giveup <ID> [--json] · giveup <ID> --reason <reason> --yes
+  *) MSG_TABLE='task.usage	Usage: sh {0}/task.sh claim|close|release|reopen <ID> · cancel <ID> [--replaced-by <ID>] --reason <reason> · giveup <ID> [--json] · giveup <ID> --reason <reason> --yes · trash --yes
 task.helpClaim	  claim    ready, with every blocker done → in-progress
 task.helpClose	  close    in-progress, with no "- [ ]" left in "## Done when" → done
 task.helpRelease	  release  in-progress → ready (a session that gave up before changing anything)
 task.helpCancel	  cancel   swaps the task for another → cancelled; refused while a live task depends on it
 task.helpGiveup	  giveup   the owner takes the task and its dependents out; without --yes it only shows what would fall
 task.helpReopen	  reopen   undoes a give-up: the root and what fell with it go back to their previous state
-task.unknownAction	Unknown action: {0} (claim|close|release|cancel|giveup|reopen)
+task.helpTrash	  trash    moves the whole plan to agent_plans/_trash/<plan>-<UTC time>, only with --yes; refused while another session holds the lock of one of its tasks
+task.unknownAction	Unknown action: {0} (claim|close|release|cancel|giveup|reopen|trash)
 task.notFound	No task {0} in {1}/phase-*/
 task.ambiguousId	{0} is the ID of more than one file: {1}. Rename them until one is left, then run again.
 task.lockBusy	Another session is working on {0} right now (lock {1}/{2}). Try again; if it persists and no session is working on it, delete the folder {1}/{2}.
@@ -182,6 +190,8 @@ task.giveupPhases	Phases that end up abandoned: {0}
 task.giveupNothingChanged	Nothing changed. To give up: sh {0}/task.sh giveup {1} --reason "<reason>" --yes
 task.giveupDone	{0} abandoned, {1} task(s) in all
 task.reopenDone	{0} reopened, {1} task(s) in all
+task.trashOutside	{0} is not a plan folder directly inside agent_plans/; nothing was moved.
+task.trashFailed	Could not move {0} to {1}; the plan stayed where it was.
 ' ;;
 esac
 # shellcheck disable=SC2090 # a table read by awk from the environment, never split by the shell
@@ -343,20 +353,26 @@ id=${2-}
 # --help (or -h) as the first argument: the usage and one line per verb on stdout, exit 0.
 case "$action" in
   --help|-h)
-    for key in task.usage task.helpClaim task.helpClose task.helpRelease task.helpCancel task.helpGiveup task.helpReopen; do
+    for key in task.usage task.helpClaim task.helpClose task.helpRelease task.helpCancel task.helpGiveup task.helpReopen task.helpTrash; do
       msg "$key" "$cmd_path"
     done
     exit 0 ;;
 esac
-if [ -z "$action" ] || [ -z "$id" ]; then
-  msg task.usage "$cmd_path" >&2
-  exit 1
+# trash acts on the whole plan and takes no id: its arguments are all options.
+if [ "$action" = trash ]; then
+  id=""
+  shift 1
+else
+  if [ -z "$action" ] || [ -z "$id" ]; then
+    msg task.usage "$cmd_path" >&2
+    exit 1
+  fi
+  case "$action" in
+    claim|close|release|reopen|cancel|giveup) ;;
+    *) msg task.unknownAction "$action" >&2; exit 1 ;;
+  esac
+  shift 2
 fi
-case "$action" in
-  claim|close|release|reopen|cancel|giveup) ;;
-  *) msg task.unknownAction "$action" >&2; exit 1 ;;
-esac
-shift 2
 
 # Options. The value of --reason is the next argument, whatever it starts with (contract, "The reason");
 # --reason at the end, with no value, is an empty reason, refused later like any invalid reason.
@@ -382,6 +398,7 @@ case "$action" in
   claim|close|release|reopen) if [ "$has_reason$has_repl$yes$as_json" != 0000 ]; then usage_error=1; fi ;;
   cancel) if [ "$yes$as_json" != 00 ]; then usage_error=1; fi ;;
   giveup) if [ "$has_repl" != 0 ] || [ "$yes$as_json" = 11 ]; then usage_error=1; fi ;;
+  trash) if [ "$has_reason$has_repl$yes$as_json" != 0010 ]; then usage_error=1; fi ;;
 esac
 if [ "$usage_error" = 1 ]; then
   msg task.usage "$cmd_path" >&2
@@ -417,18 +434,21 @@ task_file() { # $1 id; prints the files whose id it is, in plan order (more than
   fi
   return 0
 }
-f=$(task_file "$id")
-if [ -z "$f" ]; then
-  msg task.notFound "$id" "$cmd_path" >&2
-  exit 1
-fi
-# An id that more than one file has: no verb changes it until the files are renamed.
-case "$f" in
-  *"
+f=""
+if [ "$action" != trash ]; then
+  f=$(task_file "$id")
+  if [ -z "$f" ]; then
+    msg task.notFound "$id" "$cmd_path" >&2
+    exit 1
+  fi
+  # An id that more than one file has: no verb changes it until the files are renamed.
+  case "$f" in
+    *"
 "*)
-    msg task.ambiguousId "$id" "$(printf '%s\n' "$f" | awk '{ r = r (NR > 1 ? ", " : "") $0 } END { print r }')" >&2
-    exit 1 ;;
-esac
+      msg task.ambiguousId "$id" "$(printf '%s\n' "$f" | awk '{ r = r (NR > 1 ? ", " : "") $0 } END { print r }')" >&2
+      exit 1 ;;
+  esac
+fi
 
 # Locks (contract, "Writers"). A writer takes the lock of each task it changes, the directory
 # .lock-<ID>: mkdir is atomic, so two sessions touching the same task pass one at a time, and the
@@ -858,9 +878,16 @@ case "$action" in
       ids=$(edit_plan dry 2>/dev/null) || ids=""
       for t in ${ids:-$id}; do take "$t"; done
     fi ;;
+  trash)
+    # trash takes the lock of every task in plan order (a duplicated id once), so a session that is
+    # writing any task holds it back, and refuses with task.lockBusy naming that task.
+    case "$cmd_path" in agent_plans/*) ;; *) msg task.trashOutside "$cmd_path" >&2; exit 1 ;; esac
+    ids=$(plan_files | awk -F/ 'match($NF, /^F[0-9]+-[0-9]+(\.[0-9]+)*/) { k = substr($NF, RSTART, RLENGTH); if (!(k in seen)) { seen[k] = 1; print k } }')
+    for t in $ids; do take "$t"; done ;;
   *) take "$id" ;;
 esac
-state=$(header "$f" state)
+state=""
+if [ -n "$f" ]; then state=$(header "$f" state); fi
 
 case "$action" in
   claim)
@@ -925,6 +952,36 @@ case "$action" in
   reopen)
     edit_plan
     msg task.reopenDone "$id" "$changed"
+    ;;
+  trash)
+    # The folder is read again under the locks: a plan another trash moved while this one waited is no
+    # longer directly in agent_plans/. A task in progress or an open autopilot does not refuse: the host
+    # warns about them before it asks for the --yes.
+    here_dir=$(pwd -P)
+    parent=$(dirname "$here_dir")
+    plan=$(basename "$here_dir")
+    if [ "$(basename "$parent")" != agent_plans ]; then
+      msg task.trashOutside "$plan" >&2
+      exit 1
+    fi
+    if [ -n "${TASK_TEST_NOW:-}" ]; then stamp=$(printf '%s' "$TASK_TEST_NOW" | tr -d ':-'); else stamp=$(date -u +%Y%m%dT%H%M%SZ); fi
+    case "$stamp" in ????????T????Z) stamp="${stamp%Z}00Z" ;; esac
+    base="_trash/$plan-$stamp"
+    dest=$base
+    n=1
+    while [ -e "$parent/$dest" ]; do n=$((n + 1)); dest="$base-$n"; done
+    # _trash/ ignores itself in git: a repository that versions agent_plans/ does not pick up a deleted plan.
+    if [ ! -e "$parent/_trash/.gitignore" ]; then
+      mkdir -p "$parent/_trash" 2>/dev/null && printf '*\n' > "$parent/_trash/.gitignore" 2>/dev/null
+    fi
+    # TASK_TEST_FAIL_RENAME=1 makes the move fail, as the first rename of the other verbs.
+    if [ "${TASK_TEST_FAIL_RENAME:-}" != 1 ] && [ -d "$parent/_trash" ] && mv "$here_dir" "$parent/$dest" 2>/dev/null; then
+      # The locks moved with the folder, and the working directory with them: the EXIT trap releases them there.
+      printf 'agent_plans/%s\n' "$dest"
+    else
+      msg task.trashFailed "agent_plans/$plan" "agent_plans/$dest" >&2
+      exit 1
+    fi
     ;;
 esac
 exit 0

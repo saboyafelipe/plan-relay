@@ -800,7 +800,8 @@ x-test:task.helpClose
 x-test:task.helpRelease
 x-test:task.helpCancel
 x-test:task.helpGiveup
-x-test:task.helpReopen"
+x-test:task.helpReopen
+x-test:task.helpTrash"
 check "task.sh -h: the same usage" "$(sh "$rr/task.sh" -h 2>&1)" "$out_rr"
 check "task.sh with no arguments: still the usage on stderr, exit 1" "$(sh "$rr/task.sh" 2>&1 >/dev/null; echo "rc=$?")" "x-test:task.usage agent_plans/rr
 rc=1"
@@ -819,6 +820,70 @@ out_rr=$(sh "$rr/task.sh" claim F1-01 2>&1); rc_rr=$?
 check "duplicated id: claim refuses naming both files, and nothing changes" "$rc_rr|$out_rr|$(sed -n 1p "$rr/phase-1-a/F1-01 first draft.md")" "1|x-test:task.ambiguousId F1-01 phase-1-a/F1-01 first draft.md, phase-2-b/F1-01-again.md|Status: ready"
 out_rr=$(sh "$xm/selftest.sh" "$rr" 2>&1)
 check "duplicated id: selftest.sh fails the check without an invalid state" "$(printf '%s\n' "$out_rr" | grep -c 'selftest.statusValid') $(printf '%s\n' "$out_rr" | grep -c '^  ok .*selftest.statusValid')" "1 0"
+
+# trash: the plan verb that moves the whole plan folder to agent_plans/_trash/<plan>-<UTC stamp>, only
+# with --yes, under the lock of every task; a task in progress does not hold it back, a live lock does.
+tr_root="$tmp/trash"
+tp="$tr_root/agent_plans/tp"
+trashed="$tr_root/agent_plans/_trash"
+tr_new() {
+  rm -rf "$tp"
+  mkdir -p "$tp/phase-1-a" && cp "$template/status.sh" "$template/task.sh" "$template/map.sh" "$tp/" || exit 2
+  printf '{"contract": 1, "name": "tp", "language": "x-test"}\n' > "$tp/plan.json"
+  printf 'Status: ready\nType: code\n\n# F1-01 - One\n' > "$tp/phase-1-a/F1-01-one.md"
+  printf 'Status: in-progress\nStarted: 2026-11-17T09:00Z\nType: code\n\n# F1-02 - Two\n' > "$tp/phase-1-a/F1-02-two.md"
+}
+tr_new
+usage_tp() { sh "$tp/task.sh" "$@" 2>&1; echo "rc=$?"; }
+check "trash: without --yes, with --json, --reason or an id, the usage and exit 1" \
+  "$(usage_tp trash; usage_tp trash --yes --json; usage_tp trash --yes --reason ok; usage_tp trash F1-01 --yes)" \
+  "$(printf 'x-test:task.usage agent_plans/tp\nrc=1\nx-test:task.usage agent_plans/tp\nrc=1\nx-test:task.usage agent_plans/tp\nrc=1\nx-test:task.usage agent_plans/tp\nrc=1')"
+check "trash: a refused usage moves nothing" "$(test -d "$tp" && echo kept)|$(test -e "$trashed" && echo trash)" "kept|"
+out_tr=$(TASK_TEST_NOW=2026-11-17T09:31Z sh "$tp/task.sh" trash --yes 2>"$tmp/tr-err"); rc_tr=$?
+check "trash --yes: exit 0, the destination from the project root on stdout, nothing on stderr" "$rc_tr|$out_tr|$(cat "$tmp/tr-err")" "0|agent_plans/_trash/tp-20261117T093100Z|"
+check "trash: the plan left agent_plans/ and is whole in _trash/, a task in progress included" \
+  "$(test -e "$tp" && echo left)|$(find "$trashed/tp-20261117T093100Z/phase-1-a" -type f | sed 's|.*/||' | sort | tr '\n' ' ')$(sed -n 1p "$trashed/tp-20261117T093100Z/phase-1-a/F1-02-two.md")" \
+  "|F1-01-one.md F1-02-two.md Status: in-progress"
+check "trash: no lock nor temporary left in the moved plan" "$(find "$trashed" -name '.lock-*' -o -name '*.tmp.*' | wc -l | tr -d ' ')" "0"
+check "trash: _trash/ created with a .gitignore that ignores everything in it" "$(cat "$trashed/.gitignore" 2>/dev/null)" "*"
+if git -C "$tr_root" init -q 2>/dev/null; then
+  check "trash: in a repository that versions agent_plans/, git sees nothing in _trash/" "$(git -C "$tr_root" status --porcelain --untracked-files=all)" ""
+else ko "trash: git init for the .gitignore case"; fi
+check "trash: the moved plan's own scripts still read it from _trash/" "$(sh "$trashed/tp-20261117T093100Z/status.sh" --json | jq -r '.tasks | length')" "2"
+tr_new
+printf 'kept\n' > "$trashed/.gitignore"
+check "trash: the same stamp gets -2, and an existing .gitignore is not rewritten" \
+  "$(TASK_TEST_NOW=2026-11-17T09:31Z sh "$tp/task.sh" trash --yes 2>&1)|$(cat "$trashed/.gitignore")" "agent_plans/_trash/tp-20261117T093100Z-2|kept"
+tr_new
+check "trash: then -3, never overwriting" "$(TASK_TEST_NOW=2026-11-17T09:31Z sh "$tp/task.sh" trash --yes 2>&1)|$(find "$trashed" -mindepth 1 -maxdepth 1 -name 'tp-*' | sed 's|.*/||' | sort | tr '\n' ' ')" \
+  "agent_plans/_trash/tp-20261117T093100Z-3|tp-20261117T093100Z tp-20261117T093100Z-2 tp-20261117T093100Z-3 "
+tr_new
+check "trash: without TASK_TEST_NOW the stamp is the current UTC time to the second" \
+  "$(sh "$tp/task.sh" trash --yes 2>&1 | sed 's/[0-9]\{8\}T[0-9]\{6\}Z$/<stamp>/')" "agent_plans/_trash/tp-<stamp>"
+tr_new
+mkdir "$tp/.lock-F1-02"
+# A fresh time: $now_s is from the start of the suite, and a lock older than TASK_LOCK_STALE_MIN is an orphan.
+now_tr=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+printf '%s %s %s\n' "$host" "$$" "$now_tr" > "$tp/.lock-F1-02/owner"
+out_tr=$(TASK_LOCK_WAIT=1 sh "$tp/task.sh" trash --yes 2>&1); rc_tr=$?
+check "trash: a live lock refuses naming the task, exit 1, and nothing moves" \
+  "$rc_tr|$out_tr|$(test -d "$tp/phase-1-a" && echo kept)|$(cat "$tp/.lock-F1-02/owner")|$(find "$tp" -name '.lock-F1-01' | wc -l | tr -d ' ')" \
+  "1|x-test:task.lockBusy F1-02 agent_plans/tp .lock-F1-02 agent_plans/tp .lock-F1-02|kept|$host $$ $now_tr|0"
+printf '%s %s %s\n' "$host" "$dead" "$now_s" > "$tp/.lock-F1-02/owner"
+out_tr=$(TASK_TEST_NOW=2026-11-17T10:00Z TASK_LOCK_WAIT=2 sh "$tp/task.sh" trash --yes 2>&1); rc_tr=$?
+check "trash: an orphan lock is stolen and the plan moves, with no lock left" \
+  "$rc_tr|$out_tr|$(find "$trashed/tp-20261117T100000Z" -name '.lock-*' | wc -l | tr -d ' ')" "0|agent_plans/_trash/tp-20261117T100000Z|0"
+tr_new
+out_tr=$(TASK_TEST_FAIL_RENAME=1 TASK_TEST_NOW=2026-11-17T11:00Z sh "$tp/task.sh" trash --yes 2>&1); rc_tr=$?
+check "trash: a move that fails exits 1 with task.trashFailed, the plan stays and no lock is left" \
+  "$rc_tr|$out_tr|$(test -d "$tp/phase-1-a" && echo kept)|$(find "$tp" -name '.lock-*' | wc -l | tr -d ' ')" \
+  "1|x-test:task.trashFailed agent_plans/tp agent_plans/_trash/tp-20261117T110000Z|kept|0"
+mkdir -p "$tmp/outside-tp" && cp -R "$tp" "$tmp/outside-tp/" || exit 2
+out_tr=$(sh "$tmp/outside-tp/tp/task.sh" trash --yes 2>&1); rc_tr=$?
+check "trash: a plan outside agent_plans/ is refused with task.trashOutside, nothing moves" \
+  "$rc_tr|$out_tr|$(test -d "$tmp/outside-tp/tp" && echo kept)|$(test -e "$tmp/outside-tp/_trash" && echo trash)" "1|x-test:task.trashOutside tp|kept|"
+out_tr=$(sh "$trashed/tp-20261117T093100Z/task.sh" trash --yes 2>&1); rc_tr=$?
+check "trash: a plan already in _trash/ is refused the same way" "$rc_tr|$out_tr" "1|x-test:task.trashOutside tp-20261117T093100Z"
 
 # text and --options equal to the old status.sh's
 if [ -n "$old" ]; then

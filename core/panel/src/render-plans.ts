@@ -1,7 +1,7 @@
 // The Plans tab: one card per plan, its phases (or its status groups) in an accordion, the progress bar and the path to a task row.
 import type { Key, Strings } from '@plan-relay/i18n';
 import type { TaskGroup } from './input';
-import { countByState, filter, activeFilters, type Filters } from './filter';
+import { countByState, filter } from './filter';
 import { ring, stackedBar, statusIcon, type SegmentColor } from './icons';
 import type { PhaseView, TaskView, PlanView } from './view';
 import { escapeHtml } from './util';
@@ -13,24 +13,15 @@ import {
   type Slice,
   ABANDONED_BLOCK,
   sections,
-  pageKey,
   planMarks,
   planActions,
   chip,
   options,
   filterBar,
 } from './render-shared';
+import { STATE_ORDER, groupsKey, openGroupsByDefault, openPhasesByDefault } from './layout';
 
-/** The phases that open by themselves: the ones with an in-progress task or, with none, the first with an available or owner task. */
-export function openPhasesByDefault(p: Pick<PlanView, 'phases'>): string[] {
-  // A fully completed plan (abandoned phases do not count): the completed block is what matters and opens by itself.
-  const alive = p.phases.filter((f) => !f.abandoned);
-  if (alive.length > 0 && alive.every(phaseDone)) return [DONE_BLOCK];
-  const running = p.phases.filter((f) => f.inProgress > 0 || f.tasks.some((t) => t.group === 'in-progress'));
-  if (running.length) return running.map((f) => f.dir);
-  const free = p.phases.find((f) => f.tasks.some((t) => t.group === 'available' || t.group === 'owner'));
-  return free ? [free.dir] : [];
-}
+export { openPhasesByDefault, STATE_ORDER, groupsKey, openGroupsByDefault, type TaskPath, pathToTask } from './layout';
 
 /** The colored counters of a phase, only for the statuses that ask for attention or have not started yet. */
 const COUNTER_STATES: readonly Exclude<TaskGroup, 'done' | 'cancelled' | 'abandoned' | 'invalid'>[] = [
@@ -58,29 +49,6 @@ function phaseIcon(f: PhaseView): string {
   if (color === 'done' || color === 'abandoned') return statusIcon(color);
   if (color === 'draft') return statusIcon('draft');
   return ring(f.total > 0 ? f.done / f.total : 0);
-}
-
-/** The statuses of the «By status» view, in work-queue order. */
-export const STATE_ORDER: readonly TaskGroup[] = [
-  'in-progress',
-  'owner',
-  'available',
-  'blocked',
-  'draft',
-  'done',
-  'cancelled',
-  'abandoned',
-  'invalid',
-];
-
-/** The `Saved.openPhases` key of the open groups of the by-status view of a plan (the phases use only the plan `id`). */
-export function groupsKey(plan: string): string {
-  return `${plan}\u0000status`;
-}
-
-/** The groups that open by themselves: all but done, cancelled and abandoned, which ask for no action. */
-export function openGroupsByDefault(): TaskGroup[] {
-  return STATE_ORDER.filter((g) => g !== 'done' && g !== 'cancelled' && g !== 'abandoned');
 }
 
 /** A group of the by-status view, in the same accordion as the phases; the `data-phase` of the pages carry `@` so they do not collide. */
@@ -208,42 +176,6 @@ function planPhases(
     body: () => sections(completedPhases.map((f) => draw(f, true))),
   };
   return [...ongoing, block, abandonedBlock];
-}
-
-/** What to open for a task row to appear on the card: sections, under which key, and its list page. */
-export interface TaskPath {
-  /** The `Saved.openPhases` key: the plan `id` (by phase) or `groupsKey` (by status). */
-  openKeys: string;
-  /** The sections to open: the phase and the block it is in, or the group. */
-  openItem: string[];
-  /** The `Saved.pages` key of the task list. */
-  pageKey: string;
-  /** The position of the task in the list (0 is the first), with the filters in effect. */
-  position: number;
-}
-
-/**
- * The path to the row of a task of the plan, in the view and with the given filters (the «→ <replacement ID>» link of the cancelled one and the root
- * of the abandoned one). `undefined` when the task does not exist or does not pass the filters: the row would have nowhere to appear.
- */
-export function pathToTask(p: PlanView, id: string, view: 'phase' | 'status', filters: Filters): TaskPath | undefined {
-  const t = p.tasks.find((k) => k.id === id);
-  const active = activeFilters(filters);
-  if (!t || (active && !filter([t], filters).length)) return undefined;
-  const ofList = (tasks: readonly TaskView[]): number => (active ? filter(tasks, filters) : tasks).indexOf(t);
-  if (view === 'status') {
-    return {
-      openKeys: groupsKey(p.id),
-      openItem: [t.group],
-      pageKey: pageKey(p.id, `@${t.group}`),
-      position: ofList(p.tasks.filter((k) => k.group === t.group)),
-    };
-  }
-  const f = p.phases.find((k) => k.dir === t.phase);
-  const openItem = [t.phase];
-  if (f && !active && phaseDone(f)) openItem.push(DONE_BLOCK);
-  else if (f && !active && f.abandoned) openItem.push(ABANDONED_BLOCK);
-  return { openKeys: p.id, openItem, pageKey: pageKey(p.id, t.phase), position: f ? ofList(f.tasks) : 0 };
 }
 
 /** The «By status» view: one group per status with a task, in work-queue order. */

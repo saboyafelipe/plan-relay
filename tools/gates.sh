@@ -64,6 +64,7 @@ tool() {
   case $1 in
     "sh tools/tests/shellcheck.sh"*) echo shellcheck ;;
     "sh tools/tests/links.sh"*) echo lychee ;;
+    "sh tools/mod-test.sh"*) echo claude ;;
     "sh "*) ;;
     *) echo "${1%% *}" ;;
   esac

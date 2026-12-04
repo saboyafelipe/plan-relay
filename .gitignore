@@ -6,9 +6,15 @@ hosts/antigravity/node_modules/
 hosts/antigravity/dist/
 hosts/antigravity/out/
 hosts/antigravity/*.tar.gz
-# Declarations that `tsc -b` emits for the core packages (project references)
+# Declarations that `tsc -b` emits for the core packages and the Claude Code mod (project references)
 core/*/out/
+hosts/claude-mod/out/
 *.vsix
+
+# The mod API types Claude Code writes for the editor (`--plugin-dir`), with the tsconfig.json that points
+# to them in a plugin folder that has none; third-party, never versioned
+.claude-plugin/types/
+/dist/*/tsconfig.json
 
 # Test leftovers and the development host
 .vscode-test/
