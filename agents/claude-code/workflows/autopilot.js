@@ -7,7 +7,9 @@ export const meta = {
     { title: 'Claim', detail: 'an agent claims the tasks of the wave (task.sh claim)' },
     { title: 'Worktree', detail: 'share mode: an agent creates one worktree per task from the plan branch' },
     { title: 'Work', detail: 'one worker per task, in parallel' },
-    { title: 'Integrate', detail: 'share mode: an agent cherry-picks the commits back, in the order the tasks closed' }
+    { title: 'Review', detail: 'a senior reviewer per task or per finished phase; fix workers for its findings, within the round limit' },
+    { title: 'Integrate', detail: 'share mode: an agent cherry-picks the commits back, in the order the tasks closed' },
+    { title: 'Smoke', detail: 'share mode: a cheap agent runs the smoke command after each integration; a fix worker on a regression' }
   ]
 }
 
@@ -24,11 +26,28 @@ export const meta = {
 //   of skills/run/WORKER.md, with the build markers already filled), and optionally window (the
 //   threshold of window.sh --read, or nothing for no gate), git (false outside a git project),
 //   maxWaves (50), workspace (inherit | share; inherit by default), root (the absolute repository
-//   root, needed by share) and worktrees (the folder of the worktrees; <root>-worktrees/<plan>).
+//   root, needed by share) and worktrees (the folder of the worktrees; <root>-worktrees/<plan>),
+//   reviewMode (off | phase | task; without it, off in a lean plan and phase otherwise), profile
+//   (full | lean, the profile of plan.json), maxReviewRounds (fix rounds per review and per smoke
+//   regression, 0 to 2, 1 by default) and smokeCommand (one command line, run as written in the
+//   session directory after each integration of share mode; absolute paths when it needs others).
 // The result: stop (idle | window | max-waves | bad-args | reader-failed | claim-failed |
-// integrate-failed), the journal entries (objects and text in the plan language), the launches,
-// what waits for the owner, the refused commands, the notes for the journal, the workspace the
-// run used and, in share, the worktrees with their state for the cleanup by the conductor.
+// integrate-failed | smoke-regression), the journal entries (objects), the journal (text in the
+// plan language: the entries and the review and smoke notes, in order), the launches, what waits
+// for the owner, the refused commands, the notes for the journal, the reviews and the smoke
+// regressions, the workspace the run used and, in share, the worktrees with their state for the
+// cleanup by the conductor.
+//
+// review: a senior reviewer (the plugin worker agent, with a schema) reads what the workers
+// delivered and gives each finding a destination: relaunch (a fix worker gets the finding, up to
+// maxReviewRounds rounds, and the reviewer looks again), subtask (the reviewer creates it by the
+// plan README) or journal (only recorded). phase: once a phase has nothing left to run in this
+// run (and no task held by a conflict), the reviewer reads the commits of the phase by itself;
+// the note goes to the journal. task: each completed task is reviewed before its cherry-pick (in
+// share, on the worker branch); a rejection left open blocks the task and holds its dependents.
+// smoke (share only): after each integration that picked commits, a cheap agent runs
+// smokeCommand; a failure is a journal note, a fix worker in the root gets it (same round limit),
+// and if it still fails the run stops before the next wave.
 //
 // share: before the first wave an agent checks that the root is on plan/<plan> with no change
 // outside agent_plans/ (if not, the run falls back to inherit and says why in the notes; it never
@@ -59,14 +78,31 @@ const JOURNAL = {
   'pt-BR': {
     tier: 'Nível', done: 'Feito', decisions: 'Decisões [autopilot]', waiting: 'Espera do dono', commits: 'Commits',
     cancelled: 'Canceladas', surprises: 'Imprevistos', escalation: 'Escalada', escalated: 'escalou de',
-    conflict: 'resolver conflito e integrar'
+    conflict: 'resolver conflito e integrar',
+    review: 'Revisão', findings: 'Achados', fixes: 'Correções', round: 'rodada',
+    phaseReview: 'Revisão de fase', smoke: 'Regressão nos testes de fumaça',
+    approved: 'aprovado', approvedAfter: 'aprovado após {n} rodada(s) de correção', rejected: 'rejeitado após {n} rodada(s)',
+    reviewError: 'erro do revisor', waitingReview: 'revisar pendências apontadas pelo revisor em',
+    waitingPhase: 'revisar pendências da fase {dir}', waitingRegression: 'investigar regressão após integrar',
+    smokeFixed: 'corrigida na rodada', noAnswer: 'sem resposta',
+    dest: { relaunch: 'relançar', subtask: 'subtask', journal: 'diário' }
   },
   en: {
     tier: 'Tier', done: 'Done', decisions: 'Decisions [autopilot]', waiting: 'Waiting on owner', commits: 'Commits',
     cancelled: 'Cancelled', surprises: 'Surprises', escalation: 'Escalation', escalated: 'escalated from',
-    conflict: 'resolve conflict and integrate'
+    conflict: 'resolve conflict and integrate',
+    review: 'Review', findings: 'Findings', fixes: 'Fixes', round: 'round',
+    phaseReview: 'Phase review', smoke: 'Smoke test regression',
+    approved: 'approved', approvedAfter: 'approved after {n} fix round(s)', rejected: 'rejected after {n} round(s)',
+    reviewError: 'reviewer error', waitingReview: 'resolve reviewer findings on',
+    waitingPhase: 'resolve phase {dir} review findings', waitingRegression: 'investigate regression after integrating',
+    smokeFixed: 'fixed in round', noAnswer: 'no answer',
+    dest: { relaunch: 'relaunch', subtask: 'subtask', journal: 'journal' }
   }
 }
+
+const REVIEW_MODES = ['off', 'phase', 'task']
+const DESTINATIONS = ['relaunch', 'subtask', 'journal']
 
 const REPORT_SCHEMA = {
   type: 'object',
@@ -169,6 +205,53 @@ const INTEGRATE_SCHEMA = {
   required: ['tasks', 'rootStatus', 'refusedCommands']
 }
 
+const REVIEW_SCHEMA = {
+  type: 'object',
+  properties: {
+    approved: { type: 'boolean' },
+    summary: { type: 'string' },
+    findings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          task: { type: 'string' },
+          text: { type: 'string' },
+          destination: { type: 'string', enum: DESTINATIONS },
+          subtask: { type: 'string' }
+        },
+        required: ['task', 'text', 'destination', 'subtask']
+      }
+    },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['approved', 'summary', 'findings', 'refusedCommands']
+}
+
+const FIX_SCHEMA = {
+  type: 'object',
+  properties: {
+    result: { type: 'string', enum: ['FIXED', 'NOT-FIXED'] },
+    done: { type: 'string' },
+    commits: { type: 'array', items: { type: 'string' } },
+    surprises: { type: 'string' },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['result', 'done', 'commits', 'surprises', 'refusedCommands']
+}
+
+const SHARE_FIX_SCHEMA = {
+  type: 'object',
+  properties: { ...FIX_SCHEMA.properties, branch: { type: 'string' } },
+  required: [...FIX_SCHEMA.required, 'branch']
+}
+
+const SMOKE_SCHEMA = {
+  type: 'object',
+  properties: { passed: { type: 'boolean' }, output: { type: 'string' }, refusedCommands: { type: 'array', items: { type: 'string' } } },
+  required: ['passed', 'output', 'refusedCommands']
+}
+
 function isText(v) { return typeof v === 'string' && v.trim() !== '' }
 function hasValue(v) { return typeof v === 'string' && !EMPTY.includes(v.trim().toLowerCase()) }
 function oneLine(v) { return String(v === undefined || v === null ? '' : v).split('\n').map((s) => s.trim()).filter((s) => s !== '').join(' ') }
@@ -198,6 +281,11 @@ function checkArgs(a) {
   if (x.workspace !== undefined && x.workspace !== null && x.workspace !== 'inherit' && x.workspace !== 'share') {
     problems.push('args.workspace must be inherit or share')
   }
+  const given = (v) => v !== undefined && v !== null
+  if (given(x.reviewMode) && !REVIEW_MODES.includes(x.reviewMode)) problems.push('args.reviewMode must be off, phase or task, or left out')
+  if (given(x.profile) && x.profile !== 'full' && x.profile !== 'lean') problems.push('args.profile must be full or lean, or left out')
+  if (given(x.maxReviewRounds) && !Number.isInteger(x.maxReviewRounds)) problems.push('args.maxReviewRounds must be a whole number (0 to 2), or left out')
+  if (given(x.smokeCommand) && typeof x.smokeCommand !== 'string') problems.push('args.smokeCommand must be one command line, or left out')
   const share = x.workspace === 'share'
   if (share && !isText(x.root)) problems.push('args.root is missing: share needs the absolute repository root')
   if (share && x.git === false) problems.push('args.workspace share needs a git project')
@@ -214,7 +302,11 @@ function checkArgs(a) {
     maxWaves: Number.isInteger(x.maxWaves) && x.maxWaves > 0 ? x.maxWaves : 50,
     workspace: share ? 'share' : 'inherit',
     root,
-    worktrees: isText(x.worktrees) ? trimSlashes(x.worktrees) : (root ? `${root}-worktrees/${x.plan}` : null)
+    worktrees: isText(x.worktrees) ? trimSlashes(x.worktrees) : (root ? `${root}-worktrees/${x.plan}` : null),
+    // The default of the Antigravity workflow: phase in a full plan, off in a lean one.
+    reviewMode: REVIEW_MODES.includes(x.reviewMode) ? x.reviewMode : (x.profile === 'lean' ? 'off' : 'phase'),
+    maxReviewRounds: Number.isInteger(x.maxReviewRounds) ? Math.max(0, Math.min(2, x.maxReviewRounds)) : 1,
+    smokeCommand: isText(x.smokeCommand) ? x.smokeCommand.trim() : null
   }
   return { problems, cfg }
 }
@@ -276,8 +368,12 @@ function selectWave(summary, opts) {
 }
 
 // A phase still has work for this run: a pending relaunch, a task in progress or free, or a
-// decision the run launches. The phase reviewer runs when this turns false.
+// decision the run launches, or a task held by a conflict (done in its header, so not in the
+// summary, but not in the plan branch). The phase reviewer runs when this turns false.
 function isPhaseRunnable(summary, phaseDir, opts) {
+  if (opts.held instanceof Map) {
+    for (const dir of opts.held.values()) if (dir === phaseDir) return true
+  }
   for (const t of Array.isArray(summary && summary.tasks) ? summary.tasks : []) {
     if (!t || taskPhaseDir(t) !== phaseDir) continue
     if (opts.relaunch.has(t.id)) return true
@@ -591,9 +687,18 @@ function renderEntry(e, lang) {
     `- ${s.commits}: ${list(e.commits)}`,
     `- ${s.cancelled}: ${list(e.cancelled)}`,
     `- ${s.surprises}: ${or(e.surprises)}`,
-    `- ${s.escalation}: ${or(e.escalation)}`
+    `- ${s.escalation}: ${or(e.escalation)}`,
+    // Only with a task review: the line is free text, as Tier and Escalation are.
+    ...(hasValue(oneLine(e.review)) ? [`- ${s.review}: ${oneLine(e.review)}`] : [])
   ].join('\n')
 }
+
+// A review or smoke note of the journal: a #### heading (never a task entry) and its lines.
+function renderNote(n, lang) {
+  return [`#### ${n.time} ${n.heading}`, ...n.lines.map((l) => `- ${l}`)].join('\n')
+}
+
+function renderBlock(b, lang) { return b.kind === 'note' ? renderNote(b, lang) : renderEntry(b, lang) }
 
 function addSurprise(e, text) { e.surprises = hasValue(e.surprises) ? `${oneLine(e.surprises)}; ${text}` : text }
 
@@ -603,6 +708,7 @@ function addSurprise(e, text) { e.surprises = hasValue(e.surprises) ? `${oneLine
 function verifyEntries(entries, summary) {
   const live = new Map((Array.isArray(summary && summary.tasks) ? summary.tasks : []).filter((t) => t && t.id).map((t) => [t.id, t]))
   for (const e of entries) {
+    if (e.kind === 'note') continue
     if (e.result === 'COMPLETED') {
       const t = live.get(e.id)
       e.verified = !t
@@ -614,6 +720,213 @@ function verifyEntries(entries, summary) {
       if (t) addSurprise(e, `${id} reported cancelled but it is still ${t.status}`)
     }
   }
+}
+
+// ---- review and smoke ----
+
+function isHash(t) {
+  if (t.length < 7 || t.length > 40) return false
+  for (const ch of t.toLowerCase()) if (!'0123456789abcdef'.includes(ch)) return false
+  return true
+}
+
+// The commit hashes of journal lines ("<repo> <hash> — <subject>" or "<hash> <subject>"): the
+// first hex token of each line, once.
+function hashesOf(lines) {
+  const out = []
+  for (const l of Array.isArray(lines) ? lines : []) {
+    const h = oneLine(l).split(' ').find(isHash)
+    if (h && !out.includes(h)) out.push(h)
+  }
+  return out
+}
+
+// The lines picked by the integration are "<hash> <subject>", from git log -1 --format=%h%x20%s.
+function pickedHashes(lines) {
+  return (Array.isArray(lines) ? lines : []).map((l) => oneLine(l).split(' ')[0]).filter(isText)
+}
+
+// The reviewer answer, checked: a known destination (else journal), a relaunch only for a task
+// under review, a subtask only with the ID created. Approved means no finding left to relaunch.
+function judgeReview(answer, ids) {
+  if (!answer || typeof answer !== 'object' || typeof answer.approved !== 'boolean' || !Array.isArray(answer.findings)) {
+    return { ok: false, approved: false, summary: '', findings: [], relaunch: [], error: 'the reviewer gave no answer' }
+  }
+  const findings = []
+  for (const f of answer.findings) {
+    if (!f || typeof f !== 'object' || !isText(f.text)) continue
+    const task = oneLine(f.task).split(' ')[0]
+    const subtask = oneLine(f.subtask).split(' ')[0]
+    let destination = DESTINATIONS.includes(f.destination) ? f.destination : 'journal'
+    let text = oneLine(f.text)
+    if (destination === 'relaunch' && !ids.includes(task)) {
+      destination = 'journal'
+      text = `${text} (not relaunched: ${task || 'no task'} is not under review)`
+    }
+    if (destination === 'subtask' && !hasValue(subtask)) {
+      destination = 'journal'
+      text = `${text} (no subtask was created)`
+    }
+    findings.push({ task, text, destination, subtask: destination === 'subtask' ? subtask : '' })
+  }
+  const relaunch = findings.filter((f) => f.destination === 'relaunch')
+  return { ok: true, approved: answer.approved === true && relaunch.length === 0, summary: oneLine(answer.summary), findings, relaunch, error: '' }
+}
+
+function verdictText(lang, v, rounds) {
+  const s = JOURNAL[lang] || JOURNAL.en
+  if (!v.ok) return `${s.reviewError}: ${v.error}`
+  const summary = v.summary || '—'
+  const n = { '{n}': String(rounds) }
+  if (v.approved) return rounds > 0 ? `${fill(s.approvedAfter, n)} (${summary})` : `${s.approved} (${summary})`
+  return `${fill(s.rejected, n)}: ${summary}`
+}
+
+function findingText(lang, f) {
+  const s = JOURNAL[lang] || JOURNAL.en
+  const round = f.round > 0 ? `(${s.round} ${f.round}) ` : ''
+  return `${round}${f.task || '—'} → ${s.dest[f.destination]}${f.subtask ? ` ${f.subtask}` : ''}: ${f.text}`
+}
+
+function fixText(lang, fx) {
+  const s = JOURNAL[lang] || JOURNAL.en
+  const what = fx.answer ? `${oneLine(fx.answer.result)} — ${oneLine(fx.answer.done) || '—'}` : s.noAnswer
+  return `${s.round} ${fx.round} ${fx.id}: ${what}`
+}
+
+function gitAt(cfg) { return cfg.root ? `git -C ${cfg.root}` : 'git' }
+
+// scope: kind (phase | task), dir and title (phase), items ({ id, file, done, commits }), spot
+// (task in share: the worker branch, not integrated yet), round, roundsLeft, previous (the
+// findings and fixes of the round before). The reviewer reads the changes by itself, starting
+// from the stat: the prompt carries no diff, so a large phase still fits.
+function buildReviewerPrompt(cfg, scope) {
+  const g = gitAt(cfg)
+  const lines = [
+    `You are the reviewer of the autopilot workflow of the plan ${cfg.plan} (folder ${cfg.folder}). You are not a task of the plan, and not its \`review\` task: you review what the workers of this run delivered and give each finding a destination. Nobody answers questions during the run.`,
+    '',
+    '## What you review',
+    ''
+  ]
+  const itemLine = (it) => `- ${it.id} (${cfg.folder}/${it.file}): ${oneLine(it.done) || '—'} — commits: ${it.commits.length > 0 ? it.commits.join(', ') : 'none'}`
+  if (scope.kind === 'phase') {
+    lines.push(`The phase ${scope.dir} (${scope.title || scope.dir}): every task of it that this run completed.`, ...scope.items.map(itemLine))
+  } else {
+    lines.push(`The task ${scope.items[0].id}, just completed.`, itemLine(scope.items[0]))
+    if (scope.spot) lines.push(`Its commits are on the branch ${scope.spot.branch} (worktree ${scope.spot.path}) and are not integrated into plan/${cfg.plan} yet.`)
+  }
+  lines.push(
+    '',
+    '## How',
+    '',
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call.`,
+    `2. Read ${cfg.folder}/README.md (the conventions of the plan) and each task file above: its deliverables, its \`## Done when\` and its \`## Log\`.`,
+    '3. Read the changes yourself, with read-only commands, one per Bash call:'
+  )
+  if (scope.spot) {
+    lines.push(
+      `   - \`${g} log --reverse --format=%h%x20%s plan/${cfg.plan}..${scope.spot.branch}\``,
+      `   - \`${g} diff --stat plan/${cfg.plan}...${scope.spot.branch}\``,
+      `   - then \`${g} diff plan/${cfg.plan}...${scope.spot.branch} -- <file>\` only for the files you need, or Read them in ${scope.spot.path}.`
+    )
+  } else {
+    for (const it of scope.items) for (const h of it.commits) lines.push(`   - \`${g} show --stat ${h}\``)
+    lines.push(`   - then \`${g} show <hash> -- <file>\` only for the files you need, or Read them. A task without commits: read the files it names.`)
+  }
+  lines.push(
+    '4. Check that each `## Done when` item is really met by what was delivered (not only ticked), that the conventions of the README hold, and that the tests the task asks for exist and were run.'
+  )
+  if (scope.previous) {
+    lines.push('', `## Round ${scope.round}: what was fixed`, '', 'The previous review found:')
+    for (const f of scope.previous.findings) lines.push(`- ${f.task} → ${f.destination}: ${f.text}`)
+    lines.push('Then a fix worker ran:')
+    for (const fx of scope.previous.fixes) lines.push(`- ${fx.id}: ${fx.answer ? `${oneLine(fx.answer.result)} — ${oneLine(fx.answer.done)}` : 'no answer'}`)
+    lines.push('Check again: return only the findings still open and the new ones.')
+  }
+  lines.push(
+    '',
+    '## Destinations of a finding',
+    '',
+    `- relaunch: the task gets a fix worker with your finding in its prompt (${scope.roundsLeft} round(s) left${scope.roundsLeft > 0 ? '' : ': a relaunch now goes to the owner'}). For a gap inside the scope of the task: a \`## Done when\` item not met, a broken or missing test, a convention broken.`,
+    `- subtask: work outside the scope of the task and larger than an adjustment. Create it yourself, as the "Subtasks" section of ${cfg.folder}/README.md says (a new file from _template.md with \`Status: ready\`, full content, its edges, then map.sh), and give its ID.`,
+    '- journal: only recorded in the run journal (a remark, a risk, a detail that needs no work now).',
+    '',
+    '## You may not',
+    '',
+    '- edit code or any file other than the new subtask and what map.sh writes, nor commit;',
+    '- cancel a task, except by replacement exactly as the plan README says; give up or reopen a task (`task.sh giveup`, `task.sh reopen`); change a `Status:` line other than through task.sh; claim or close a task;',
+    '- run `git push`, switch branches, or any git command that writes.',
+    '',
+    '## Answer',
+    '',
+    'approved: true when no finding needs a relaunch, false otherwise. summary: one sentence. findings: one item per finding, with task (the task ID it is about), text (what is wrong and what to do), destination (relaunch, subtask or journal) and subtask (the ID you created, or an empty string). refusedCommands: each command the permission system refused (an empty list if none).'
+  )
+  return lines.join('\n')
+}
+
+// fx: id, file, findings (texts), round, max, spot (share: the worktree to work in, or null).
+function buildFixPrompt(cfg, fx) {
+  const lines = [
+    `You fix findings of the workflow reviewer on the task ${fx.id} of the plan ${cfg.plan} (${cfg.folder}/${fx.file}), round ${fx.round} of ${fx.max}. The task is already done: do not claim, close or reopen it, and do not touch its \`Status:\` line. Nobody answers questions during the run.`,
+    '',
+    '## Findings',
+    '',
+    ...fx.findings.map((t) => `- ${oneLine(t)}`),
+    '',
+    '## Rules',
+    '',
+    `- Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call; read ${cfg.folder}/README.md (the conventions) and the task file.`,
+    '- Fix only these findings, and run the tests the task names for what you changed.',
+    '- Add a session entry to the `## Log` of the task, in the format of the plan README: what you fixed and the commits.',
+    '- Commit what you changed, naming each file in `git add`, with a message by the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when it says no Co-Authored-By trailer or tool attribution, write none.',
+    '- Never run `git push` or `git add -A`, never switch branches, never run `task.sh giveup`, `task.sh reopen` or `task.sh cancel`.'
+  ]
+  if (fx.spot) {
+    lines.push(
+      `- The code lives in the git worktree ${fx.spot.path}, on the branch ${fx.spot.branch}: edit there by absolute path and run git with \`git -C ${fx.spot.path}\`. The plan folder is ${cfg.root}/${cfg.folder}: write the task \`## Log\` there only. Your commits never carry files of ${planTop(cfg)}/. Return branch: ${fx.spot.branch}.`
+    )
+  }
+  lines.push(
+    '',
+    '## Answer',
+    '',
+    `result: FIXED when every finding is fixed and committed, NOT-FIXED otherwise; done: what you did; commits: one "<repo> <hash> — <first line>" per commit, oldest first; surprises; refusedCommands: each command the permission system refused (an empty list if none)${fx.spot ? '; branch' : ''}.`
+  )
+  return lines.join('\n')
+}
+
+function buildSmokePrompt(cfg) {
+  return [
+    `Run this command exactly as written, in one Bash call, and nothing else: \`${cfg.smokeCommand}\``,
+    '',
+    'Return: passed (true when it exited 0), output (the last 40 lines it printed, unchanged), refusedCommands (each command the permission system refused, an empty list if none).'
+  ].join('\n')
+}
+
+// s: output, commits (the hashes the integration picked), round, max.
+function buildSmokeFixPrompt(cfg, s) {
+  return [
+    `The smoke test of the project failed after the autopilot workflow of the plan ${cfg.plan} integrated these commits into plan/${cfg.plan}, which is checked out in ${cfg.root}: ${s.commits.length > 0 ? s.commits.join(', ') : '(none listed)'}. You fix it, round ${s.round} of ${s.max}. No other worker runs now. Nobody answers questions during the run.`,
+    '',
+    `Command: \`${cfg.smokeCommand}\``,
+    '',
+    'Output (end):',
+    '```',
+    String(s.output || '').trim(),
+    '```',
+    '',
+    '## Rules',
+    '',
+    `- Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call; read ${cfg.folder}/README.md (the conventions).`,
+    `- Find the cause in the commits above and fix it in ${cfg.root}, by absolute path, with \`git -C ${cfg.root}\`. When the fix is not clear, revert the commit that caused it: \`git -C ${cfg.root} revert --no-edit <hash>\`.`,
+    '- Run the command again to confirm.',
+    '- Commit what you changed, naming each file in `git add`, with a message by the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when it says no Co-Authored-By trailer or tool attribution, write none.',
+    '- Never run `git push`, `git add -A`, `git reset` or a branch switch; never edit a task of the plan nor its `Status:` (the workflow writes the journal).',
+    '',
+    '## Answer',
+    '',
+    'result: FIXED when the command passes after your commits, NOT-FIXED otherwise; done: what you did; commits: one "<repo> <hash> — <first line>" per commit, oldest first; surprises; refusedCommands: each command the permission system refused (an empty list if none).'
+  ].join('\n')
 }
 
 // ---- the loop: everything above is pure ----
@@ -632,6 +945,13 @@ const launches = []
 const waitingOnOwner = []
 const refusedCommands = []
 const notes = []
+const reviews = []
+const regressions = []
+// The journal in order: the task entries and the review and smoke notes.
+const blocks = []
+// phase review: the completed tasks of each phase waiting for its review (phase dir → items).
+const pendingPhase = new Map()
+let fixCount = 0
 let pending = []
 let windowOn = cfg.window !== null
 let language = 'en'
@@ -645,15 +965,18 @@ const refused = (from, cmds) => {
 
 const flush = () => {
   if (pending.length === 0) return
-  log(pending.map((e) => renderEntry(e, language)).join('\n\n'))
+  log(pending.map((b) => renderBlock(b, language)).join('\n\n'))
   pending = []
 }
 
+const addBlock = (b) => { blocks.push(b); pending.push(b) }
+const strings = () => JOURNAL[language] || JOURNAL.en
+
 // share: the worktree of each task (created once, reused by its relaunch), the tasks held by a
-// conflict, and the stop the integration asks for after the next read.
+// conflict or by an open review (task ID → phase dir), and the stop asked for after the next read.
 let workspace = cfg.workspace
 const spots = new Map()
-const held = new Set()
+const held = new Map()
 let halt = null
 
 if (workspace === 'share') {
@@ -671,12 +994,14 @@ if (workspace === 'share') {
     notes.push(`workspace share refused, the run works in the root (inherit): ${verdict.reason}`)
   }
 }
+if (workspace === 'share' && !cfg.smokeCommand) notes.push('smoke test skipped: no smokeCommand in args')
 
-async function readState(wave) {
-  const opts = { window: windowOn }
+async function readState(wave, after) {
+  const opts = { window: windowOn && !after }
+  const tag = after ? `wave ${wave}, after review` : `wave ${wave}`
   for (const attempt of [1, 2]) {
     const r = await agent(buildReaderPrompt(cfg, opts), {
-      label: attempt === 1 ? `read state (wave ${wave})` : `read state (wave ${wave}, again)`,
+      label: attempt === 1 ? `read state (${tag})` : `read state (${tag}, again)`,
       phase: 'Read',
       model: MODELS.junior,
       schema: READER_SCHEMA
@@ -689,16 +1014,253 @@ async function readState(wave) {
   return null
 }
 
-for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
-  phase('Read')
-  const state = await readState(wave)
-  if (!state) { stop = 'reader-failed'; break }
+// A read stamps the time of what is pending, checks the entries against the headers and logs them.
+function absorb(state) {
   const time = isText(state.time) ? state.time.trim() : '??:??'
   language = languageOf(state.summary)
   progress = state.summary.progress || progress
   for (const e of pending) e.time = time
   verifyEntries(pending, state.summary)
   flush()
+  return time
+}
+
+// share: one agent creates the worktrees; the answer per spot ID.
+async function makeWorktrees(wanted, where) {
+  phase('Worktree')
+  const w = await agent(buildWorktreePrompt(cfg, wanted), {
+    label: `worktrees (${where})`,
+    phase: 'Worktree',
+    model: MODELS.junior,
+    schema: WORKTREE_SCHEMA
+  })
+  if (w) refused('worktrees', w.refusedCommands)
+  const out = new Map()
+  for (const s of wanted) {
+    const item = w && Array.isArray(w.worktrees) ? w.worktrees.find((x) => x && x.id === s.id) : null
+    const created = !!(item && item.created === true)
+    if (created) spots.set(s.id, { ...s, state: 'kept', uncommitted: false, integrated: [], removable: false })
+    out.set(s.id, { created, why: oneLine(item ? item.output : 'no answer from the worktree agent') })
+  }
+  return out
+}
+
+// share: one agent cherry-picks the items (spot, integrate, reported, entry, taskId, phaseDir), in
+// the order given, and reads the status of every worktree. A conflict holds the task.
+async function integrateItems(items, where) {
+  phase('Integrate')
+  const g = await agent(buildIntegratePrompt(cfg, items), {
+    label: `integrate (${where})`,
+    phase: 'Integrate',
+    model: MODELS.junior,
+    schema: INTEGRATE_SCHEMA
+  })
+  const answered = !!(g && Array.isArray(g.tasks))
+  if (g) refused('integrate', g.refusedCommands)
+  const picked = []
+  const surprises = []
+  for (const it of items) {
+    const got = answered ? g.tasks.find((x) => x && x.id === it.id) : undefined
+    const o = integrationOutcome(it, got, cfg, language, it.reported)
+    const rec = spots.get(it.id)
+    rec.state = o.state
+    rec.uncommitted = o.uncommitted
+    rec.integrated = rec.integrated.concat(o.picked)
+    rec.removable = o.removable
+    if (it.integrate) picked.push(...o.picked)
+    if (o.surprise) {
+      if (it.entry) addSurprise(it.entry, o.surprise)
+      else surprises.push(`${it.id}: ${o.surprise}`)
+    }
+    if (o.picked.length > 0 && it.entry) it.entry.commits = o.picked
+    if (o.hold) {
+      const id = it.taskId || it.id
+      held.set(id, it.phaseDir || 'default')
+      if (it.entry) { it.entry.result = 'BLOCKED'; it.entry.waiting = o.waiting }
+      waitingOnOwner.push({ id, action: o.waiting })
+    }
+  }
+  if (!answered) {
+    halt = 'integrate-failed'
+    notes.push(`the integration agent gave no answer in ${where}: check plan/${cfg.plan} in ${cfg.root} before another run`)
+  } else if (hasUnmerged(g.rootStatus)) {
+    halt = 'integrate-failed'
+    notes.push(`the root was left with unmerged paths after ${where} (${statusLines(g.rootStatus).map((l) => l.trim()).join(', ')}): finish or abort the cherry-pick in ${cfg.root}`)
+  }
+  return { answered, picked, surprises }
+}
+
+async function runSmoke(where) {
+  phase('Smoke')
+  const a = await agent(buildSmokePrompt(cfg), { label: `smoke (${where})`, phase: 'Smoke', model: MODELS.junior, schema: SMOKE_SCHEMA })
+  if (a) refused('smoke', a.refusedCommands)
+  if (!a || typeof a.passed !== 'boolean') return { passed: false, output: 'no answer from the smoke agent' }
+  return { passed: a.passed, output: String(a.output || '') }
+}
+
+// share: after an integration that picked commits. A failure is a journal note; a fix worker in
+// the root gets it, within the round limit; still failing, the run stops after the next read.
+async function smokeAfter(picked, ids, where) {
+  if (!cfg.smokeCommand || picked.length === 0) return
+  let s = await runSmoke(where)
+  if (s.passed) return
+  const S = strings()
+  const commits = pickedHashes(picked)
+  const first = s.output
+  const lines = [`${S.commits}: ${commits.length > 0 ? commits.join(', ') : '—'}`, `${S.surprises}: \`${cfg.smokeCommand}\` — ${oneLine(first.split('\n').slice(-5).join(' ')) || '—'}`]
+  let round = 0
+  while (!s.passed && round < cfg.maxReviewRounds) {
+    round += 1
+    const a = await agent(buildSmokeFixPrompt(cfg, { output: s.output, commits, round, max: cfg.maxReviewRounds }), {
+      label: `fix smoke (${where}, round ${round})`,
+      phase: 'Smoke',
+      agentType: WORKER_AGENT,
+      model: MODELS.senior,
+      schema: FIX_SCHEMA
+    })
+    if (a) refused('fix smoke', a.refusedCommands)
+    lines.push(`${S.fixes}: ${fixText(language, { round, id: 'smoke', answer: a })}${a && a.commits ? ` (${list(a.commits)})` : ''}`)
+    s = await runSmoke(`${where}, round ${round}`)
+  }
+  const reg = { where, tasks: ids, commits, output: first, rounds: round, fixed: s.passed }
+  regressions.push(reg)
+  if (s.passed) {
+    lines.push(`${S.waiting}: — (${S.smokeFixed} ${round})`)
+  } else {
+    const action = `${S.waitingRegression} ${commits.length > 0 ? commits.join(', ') : ids.join(', ')}`
+    lines.push(`${S.waiting}: ${action}`)
+    waitingOnOwner.push({ id: ids.join(','), action })
+    halt = halt || 'smoke-regression'
+  }
+  addBlock({ kind: 'note', time: '', heading: S.smoke, lines })
+}
+
+async function askReviewer(scope, label) {
+  phase('Review')
+  const a = await agent(buildReviewerPrompt(cfg, scope), {
+    label,
+    phase: 'Review',
+    agentType: WORKER_AGENT,
+    model: MODELS.senior,
+    schema: REVIEW_SCHEMA
+  })
+  if (a) refused(label, a.refusedCommands)
+  return judgeReview(a, scope.items.map((it) => it.id))
+}
+
+async function askFix(item, findings, round, spot) {
+  const a = await agent(buildFixPrompt(cfg, { id: item.id, file: item.file, findings, round, max: cfg.maxReviewRounds, spot }), {
+    label: `fix ${item.id} (round ${round})`,
+    phase: 'Review',
+    agentType: WORKER_AGENT,
+    model: MODELS.senior,
+    schema: spot ? SHARE_FIX_SCHEMA : FIX_SCHEMA
+  })
+  if (a) refused(`fix ${item.id}`, a.refusedCommands)
+  return a || null
+}
+
+// The review rounds: review, fix what is to relaunch, review again, up to maxReviewRounds.
+// fixWork(byTask, round) runs the fixes and returns [{ id, answer, commits }].
+async function reviewCycle(scope, label, fixWork) {
+  let v = await askReviewer({ ...scope, round: 0, previous: null, roundsLeft: cfg.maxReviewRounds }, label)
+  const findings = v.findings.map((f) => ({ ...f, round: 0 }))
+  const fixes = []
+  let round = 0
+  while (v.ok && !v.approved && v.relaunch.length > 0 && round < cfg.maxReviewRounds) {
+    round += 1
+    const byTask = new Map()
+    for (const f of v.relaunch) byTask.set(f.task, [...(byTask.get(f.task) || []), f.text])
+    const done = await fixWork(byTask, round)
+    for (const d of done) fixes.push({ round, ...d })
+    if (halt) break
+    v = await askReviewer({ ...scope, round, previous: { findings: v.findings, fixes: done }, roundsLeft: cfg.maxReviewRounds - round }, `${label} (round ${round})`)
+    for (const f of v.findings) findings.push({ ...f, round })
+  }
+  return { verdict: v, rounds: round, findings, fixes }
+}
+
+const openFindings = (r) => (r.verdict.relaunch.length > 0 ? r.verdict.relaunch.map((f) => f.text) : [r.verdict.summary || r.verdict.error || '—'])
+
+// Fixes in the root (inherit) or in the task worktree (task review in share).
+function fixInPlace(items, spotOf) {
+  return async (byTask, round) => {
+    const ids = [...byTask.keys()]
+    const answers = await parallel(ids.map((id) => () => askFix(items.find((it) => it.id === id), byTask.get(id), round, spotOf(id))))
+    return ids.map((id, i) => ({ id, answer: answers[i] || null, commits: answers[i] && Array.isArray(answers[i].commits) ? answers[i].commits : [] }))
+  }
+}
+
+// Fixes of a phase review in share: the phase is already integrated, so each fix gets a new
+// worktree from plan/<plan>, and its commits are integrated (and smoke-tested) after it.
+function fixInNewWorktrees(items, dir) {
+  return async (byTask, round) => {
+    const wanted = [...byTask.keys()].map((id) => { fixCount += 1; return { ...shareSpot(cfg, `${id}-fix${fixCount}`), taskId: id } })
+    const made = await makeWorktrees(wanted, `phase ${dir} fix round ${round}`)
+    const ready = wanted.filter((s) => made.get(s.id).created)
+    const out = wanted.filter((s) => !made.get(s.id).created).map((s) => ({ id: s.taskId, answer: null, commits: [], why: `worktree not created: ${made.get(s.id).why}` }))
+    const answers = await parallel(ready.map((s) => () => askFix(items.find((it) => it.id === s.taskId), byTask.get(s.taskId), round, spots.get(s.id))))
+    if (ready.length === 0) return out
+    const g = await integrateItems(ready.map((s, i) => ({ ...spots.get(s.id), integrate: !!answers[i], reported: !!(answers[i] && answers[i].commits && answers[i].commits.some(hasValue)), taskId: s.taskId, phaseDir: dir })), `phase ${dir} fix round ${round}`)
+    ready.forEach((s, i) => out.push({ id: s.taskId, answer: answers[i] || null, commits: spots.get(s.id).integrated, why: g.surprises.filter((x) => x.startsWith(`${s.id}:`)).join('; ') }))
+    await smokeAfter(g.picked, ready.map((s) => s.taskId), `phase ${dir} fix round ${round}`)
+    return out
+  }
+}
+
+async function reviewPhase(dir, items, summary) {
+  const ph = (Array.isArray(summary.phases) ? summary.phases : []).find((p) => p && p.dir === dir)
+  const scope = { kind: 'phase', dir, title: ph && isText(ph.title) ? ph.title : dir, items }
+  const fixWork = workspace === 'share' ? fixInNewWorktrees(items, dir) : fixInPlace(items, () => null)
+  const r = await reviewCycle(scope, `review ${dir}`, fixWork)
+  const S = strings()
+  const approved = r.verdict.ok && r.verdict.approved
+  const fixCommits = r.fixes.flatMap((fx) => fx.commits)
+  const lines = [
+    `${S.review}: ${verdictText(language, r.verdict, r.rounds)}`,
+    `${S.findings}: ${r.findings.length > 0 ? r.findings.map((f) => findingText(language, f)).join('; ') : '—'}`,
+    `${S.fixes}: ${r.fixes.length > 0 ? r.fixes.map((fx) => fixText(language, fx) + (fx.why ? ` (${fx.why})` : '')).join('; ') : '—'}`,
+    `${S.commits}: ${list(fixCommits)}`
+  ]
+  let action = ''
+  if (!approved) {
+    action = `${fill(S.waitingPhase, { '{dir}': dir })}: ${openFindings(r).join('; ')}`
+    waitingOnOwner.push({ id: dir, action })
+  }
+  lines.push(`${S.waiting}: ${action || '—'}`)
+  reviews.push({ scope: 'phase', phase: dir, tasks: items.map((it) => it.id), approved, rounds: r.rounds, summary: r.verdict.summary || r.verdict.error, findings: r.findings, fixes: r.fixes.map((fx) => ({ round: fx.round, id: fx.id, result: fx.answer ? fx.answer.result : null, commits: fx.commits })) })
+  addBlock({ kind: 'note', time: '', heading: `${S.phaseReview} (${dir})`, lines })
+}
+
+// task review: before the cherry-pick in share (the fix works in the same worktree), right after
+// the worker in inherit. Returns the line of the entry and, when left open, the owner action.
+async function reviewTask(run, we) {
+  const item = { id: run.task.id, file: run.task.file, done: we.entry.done, commits: hashesOf(we.entry.commits) }
+  const spot = run.spot || null
+  const r = await reviewCycle({ kind: 'task', items: [item], spot }, `review ${item.id}`, fixInPlace([item], () => spot))
+  const S = strings()
+  const approved = r.verdict.ok && r.verdict.approved
+  const parts = [verdictText(language, r.verdict, r.rounds)]
+  if (r.findings.length > 0) parts.push(`${S.findings}: ${r.findings.map((f) => findingText(language, f)).join('; ')}`)
+  if (r.fixes.length > 0) parts.push(`${S.fixes}: ${r.fixes.map((fx) => fixText(language, fx)).join('; ')}`)
+  const action = approved ? '' : `${S.waitingReview} ${item.id}: ${openFindings(r).join('; ')}`
+  reviews.push({ scope: 'task', phase: taskPhaseDir(run.task), tasks: [item.id], approved, rounds: r.rounds, summary: r.verdict.summary || r.verdict.error, findings: r.findings, fixes: r.fixes.map((fx) => ({ round: fx.round, id: fx.id, result: fx.answer ? fx.answer.result : null, commits: fx.commits })) })
+  return { approved, text: parts.join(' · '), action, fixCommits: r.fixes.flatMap((fx) => fx.commits) }
+}
+
+// The phases whose review is due: nothing left to run there (or nothing launched at all), and no
+// task of the phase held by a conflict.
+function phasesDue(summary, waveEmpty) {
+  if (cfg.reviewMode !== 'phase') return []
+  const heldDirs = new Set(held.values())
+  return [...pendingPhase.keys()].filter((dir) => !heldDirs.has(dir) && (waveEmpty || !isPhaseRunnable(summary, dir, { relaunch, skipped, held })))
+}
+
+for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
+  phase('Read')
+  let state = await readState(wave)
+  if (!state) { stop = 'reader-failed'; break }
+  const time = absorb(state)
   if (halt) { stop = halt; break }
 
   if (state.usedWindow && wave <= cfg.maxWaves) {
@@ -708,7 +1270,27 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
     if (!gate.launch) { stop = 'window'; notes.push(`5-hour window at stop at ${time}: ${oneLine(state.window)}`); break }
   }
 
-  const picked = selectWave(state.summary, { parallel: cfg.parallel, skipped, relaunch, held })
+  let picked = selectWave(state.summary, { parallel: cfg.parallel, skipped, relaunch, held })
+  // phase review: before the next wave, for every phase with nothing left to run; the state is
+  // read again after it (a fix, a subtask or a held task changes what the wave can take).
+  // Each pass takes phases out of pendingPhase, so this ends.
+  let due = phasesDue(state.summary, picked.length === 0)
+  while (due.length > 0 && !halt) {
+    for (const dir of due) {
+      const items = pendingPhase.get(dir)
+      pendingPhase.delete(dir)
+      await reviewPhase(dir, items, state.summary)
+      if (halt) break
+    }
+    phase('Read')
+    state = await readState(wave, true)
+    if (!state) break
+    absorb(state)
+    picked = selectWave(state.summary, { parallel: cfg.parallel, skipped, relaunch, held })
+    due = phasesDue(state.summary, picked.length === 0)
+  }
+  if (!state) { stop = 'reader-failed'; break }
+  if (halt) { stop = halt; break }
   if (picked.length === 0) { stop = 'idle'; break }
   // The read after the last wave only checks it: past maxWaves, nothing more is launched.
   if (wave > cfg.maxWaves) { stop = 'max-waves'; break }
@@ -745,22 +1327,11 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
   if (workspace === 'share') {
     const wanted = chosen.filter((p) => !spots.has(p.task.id)).map((p) => shareSpot(cfg, p.task.id))
     if (wanted.length > 0) {
-      phase('Worktree')
-      const w = await agent(buildWorktreePrompt(cfg, wanted), {
-        label: `worktrees (wave ${wave})`,
-        phase: 'Worktree',
-        model: MODELS.junior,
-        schema: WORKTREE_SCHEMA
-      })
-      if (w) refused('worktrees', w.refusedCommands)
+      const made = await makeWorktrees(wanted, `wave ${wave}`)
       for (const s of wanted) {
-        const item = w && Array.isArray(w.worktrees) ? w.worktrees.find((x) => x && x.id === s.id) : null
-        if (item && item.created === true) {
-          spots.set(s.id, { ...s, state: 'kept', uncommitted: false, integrated: [], removable: false })
-          continue
-        }
+        if (made.get(s.id).created) continue
         skipped.add(s.id)
-        const why = oneLine(item ? item.output : 'no answer from the worktree agent')
+        const why = made.get(s.id).why
         waitingOnOwner.push({
           id: s.id,
           action: `the worktree ${s.path} was not created (${why}): create it from plan/${cfg.plan}, or release the task with sh ${cfg.folder}/task.sh release ${s.id}`
@@ -834,8 +1405,8 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
       addSurprise(entry, `the worker reported the branch ${oneLine(report.branch) || '(none)'}, not ${r.spot.branch}`)
     }
     entries.push(entry)
-    pending.push(entry)
-    waveEntries.push({ entry, integrate: out.action === 'done', reported: entry.commits.some(hasValue) })
+    addBlock(entry)
+    waveEntries.push({ entry, integrate: out.action === 'done', reported: entry.commits.some(hasValue), rejected: '' })
     if (out.action === 'relaunch') {
       relaunch.set(r.task.id, { reason: out.reason })
     } else {
@@ -844,47 +1415,57 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
     }
   })
 
+  // task review: each completed task, before its cherry-pick. Left open, the task is not
+  // integrated, waits for the owner and holds its dependents.
+  if (cfg.reviewMode === 'task') {
+    const toReview = runs.map((_, i) => i).filter((i) => waveEntries[i].integrate)
+    const verdicts = await parallel(toReview.map((i) => () => reviewTask(runs[i], waveEntries[i])))
+    toReview.forEach((i, k) => {
+      const rv = verdicts[k]
+      const we = waveEntries[i]
+      we.entry.review = rv.text
+      if (rv.fixCommits.length > 0) {
+        we.entry.commits = we.entry.commits.concat(rv.fixCommits)
+        we.reported = true
+      }
+      if (!rv.approved) { we.integrate = false; we.rejected = rv.action }
+    })
+  }
+
   // share: one agent integrates the completed tasks, in the order they closed, and reads the
   // status of every worktree of the wave. A conflict holds the task (and its dependents).
   if (workspace === 'share') {
     const order = [...finished, ...runs.map((_, i) => i).filter((i) => !finished.includes(i))]
-    const items = order.map((i) => ({ ...runs[i].spot, integrate: waveEntries[i].integrate, reported: waveEntries[i].reported, entry: waveEntries[i].entry }))
-    phase('Integrate')
-    const g = await agent(buildIntegratePrompt(cfg, items), {
-      label: `integrate (wave ${wave})`,
-      phase: 'Integrate',
-      model: MODELS.junior,
-      schema: INTEGRATE_SCHEMA
-    })
-    const answered = !!(g && Array.isArray(g.tasks))
-    if (g) refused('integrate', g.refusedCommands)
-    for (const it of items) {
-      const got = answered ? g.tasks.find((x) => x && x.id === it.id) : undefined
-      const o = integrationOutcome(it, got, cfg, language, it.reported)
-      const rec = spots.get(it.id)
-      rec.state = o.state
-      rec.uncommitted = o.uncommitted
-      rec.integrated = rec.integrated.concat(o.picked)
-      rec.removable = o.removable
-      if (o.surprise) addSurprise(it.entry, o.surprise)
-      if (o.picked.length > 0) it.entry.commits = o.picked
-      if (o.hold) {
-        held.add(it.id)
-        it.entry.result = 'BLOCKED'
-        it.entry.waiting = o.waiting
-        waitingOnOwner.push({ id: it.id, action: o.waiting })
-      }
-    }
-    if (!answered) {
-      halt = 'integrate-failed'
-      notes.push(`the integration agent gave no answer in wave ${wave}: check plan/${cfg.plan} in ${cfg.root} before another run`)
-    } else if (hasUnmerged(g.rootStatus)) {
-      halt = 'integrate-failed'
-      notes.push(`the root was left with unmerged paths after wave ${wave} (${statusLines(g.rootStatus).map((l) => l.trim()).join(', ')}): finish or abort the cherry-pick in ${cfg.root}`)
-    }
+    const items = order.map((i) => ({ ...runs[i].spot, integrate: waveEntries[i].integrate, reported: waveEntries[i].reported, entry: waveEntries[i].entry, phaseDir: taskPhaseDir(runs[i].task) }))
+    const g = await integrateItems(items, `wave ${wave}`)
+    const integratedIds = items.filter((it) => it.integrate && spots.get(it.id).integrated.length > 0).map((it) => it.id)
+    if (!halt) await smokeAfter(g.picked, integratedIds, `wave ${wave}`)
   }
+
+  runs.forEach((r, i) => {
+    const we = waveEntries[i]
+    if (we.rejected) {
+      held.set(r.task.id, taskPhaseDir(r.task))
+      we.entry.result = 'BLOCKED'
+      we.entry.waiting = we.rejected
+      waitingOnOwner.push({ id: r.task.id, action: we.rejected })
+      return
+    }
+    // phase review: the completed tasks wait for the review of their phase.
+    if (cfg.reviewMode !== 'phase' || !we.integrate || held.has(r.task.id)) return
+    const dir = taskPhaseDir(r.task)
+    const item = { id: r.task.id, file: r.task.file, done: we.entry.done, commits: hashesOf(we.entry.commits) }
+    pendingPhase.set(dir, [...(pendingPhase.get(dir) || []), item])
+  })
 }
 flush()
+
+// What the run leaves without review: a phase with a held task, or a run that stopped first.
+for (const [dir, items] of pendingPhase) {
+  const ids = [...held.keys()].filter((id) => held.get(id) === dir)
+  const why = ids.length > 0 ? `${ids.join(', ')} wait for the owner (conflict or open review)` : `the run stopped (${stop}) first`
+  notes.push(`phase review of ${dir} not run: ${why}; tasks completed there: ${items.map((it) => it.id).join(', ')}`)
+}
 
 return {
   stop,
@@ -892,11 +1473,14 @@ return {
   language,
   progress,
   entries,
-  journal: entries.map((e) => renderEntry(e, language)),
+  journal: blocks.map((b) => renderBlock(b, language)),
   launches,
   waitingOnOwner,
   refusedCommands,
   notes,
+  reviewMode: cfg.reviewMode,
+  reviews,
+  regressions,
   workspace,
   worktrees: [...spots.values()].map((w) => ({
     id: w.id, path: w.path, branch: w.branch, state: w.state, uncommitted: w.uncommitted, integrated: w.integrated, removable: w.removable

@@ -53,6 +53,14 @@ const PURE = [
   'buildIntegratePrompt',
   'hasUnmerged',
   'integrationOutcome',
+  'hashesOf',
+  'judgeReview',
+  'verdictText',
+  'buildReviewerPrompt',
+  'buildFixPrompt',
+  'buildSmokePrompt',
+  'buildSmokeFixPrompt',
+  'renderNote',
 ];
 
 function loadPure() {
@@ -147,8 +155,31 @@ function fakes(plan, script, opts = {}) {
   const launches = {};
   const times = opts.times || [];
   let reads = 0;
+  let reviews = 0;
+  let smokes = 0;
   const agent = async (prompt, o) => {
     calls.push({ prompt, ...o });
+    if (o.label.startsWith('review')) {
+      reviews += 1;
+      if (opts.review) {
+        const r = await opts.review(prompt, o, reviews);
+        if (r !== undefined) return r;
+      }
+      return { approved: true, summary: 'all good', findings: [], refusedCommands: [] };
+    }
+    if (o.label.startsWith('fix')) {
+      if (opts.fix) {
+        const r = await opts.fix(prompt, o);
+        if (r !== undefined) return r;
+      }
+      const r = { result: 'FIXED', done: 'fixed it', commits: ['repo 1234567 — Fix it'], surprises: '—', refusedCommands: [] };
+      return o.schema.required.includes('branch') ? { ...r, branch: 'wf/demo/x' } : r;
+    }
+    if (o.label.startsWith('smoke')) {
+      smokes += 1;
+      if (opts.smoke) return opts.smoke(prompt, smokes);
+      return { passed: true, output: 'ok', refusedCommands: [] };
+    }
     if (o.label.startsWith('read')) {
       reads += 1;
       if (opts.reader) {
@@ -178,7 +209,7 @@ function fakes(plan, script, opts = {}) {
     }
     if (o.label.startsWith('worktrees')) {
       if (opts.worktree) return opts.worktree(prompt);
-      const ids = [...prompt.matchAll(/worktree add \S+\/([A-Z0-9.-]+) -b/g)].map((m) => m[1]);
+      const ids = [...prompt.matchAll(/worktree add \S+\/([A-Za-z0-9.-]+) -b/g)].map((m) => m[1]);
       return { worktrees: ids.map((id) => ({ id, created: true, output: `Preparing worktree (new branch 'wf/demo/${id}')` })), refusedCommands: [] };
     }
     if (o.label.startsWith('integrate')) {
@@ -226,7 +257,7 @@ function fakes(plan, script, opts = {}) {
     logs,
     phases,
     launches,
-    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate'].some((w) => c.label.startsWith(w))),
+    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate', 'review', 'fix', 'smoke'].some((w) => c.label.startsWith(w))),
     by: (w) => calls.filter((c) => c.label.startsWith(w)),
   };
 }
@@ -242,6 +273,7 @@ function baseArgs(extra = {}) {
     decisionMode: 'prepare',
     parallel: 2,
     workerTemplate: TEMPLATE,
+    reviewMode: 'off',
     ...extra,
   };
 }
@@ -260,9 +292,9 @@ const P = await loadPure();
 console.log('autopilot.js: loading and the meta literal');
 check('the script declares the workflow name autopilot', P.meta.name, 'autopilot');
 check(
-  'meta.phases are Prepare, Read, Claim, Worktree, Work, Integrate',
+  'meta.phases are Prepare, Read, Claim, Worktree, Work, Review, Integrate, Smoke',
   P.meta.phases.map((p) => p.title),
-  ['Prepare', 'Read', 'Claim', 'Worktree', 'Work', 'Integrate'],
+  ['Prepare', 'Read', 'Claim', 'Worktree', 'Work', 'Review', 'Integrate', 'Smoke'],
 );
 check('no clock nor dynamic module load in the script', ['Date.now', 'new Date()', 'import('].filter((w) => source.includes(w)), []);
 check('the worker agent comes from the package name', source.includes("'{{PLUGIN_NAME}}:worker'"), true);
@@ -847,6 +879,307 @@ console.log('share mode: the loop with fake agents');
   const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
   const { f } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { branch: 'wf/demo/F1-01' })] }, SHARE);
   check('the share worker returns its branch in the report schema', f.workers()[0].schema.required.includes('branch'), true);
+}
+
+// ---------------------------------------------------------------------------------------------
+// The reviewer (per phase or per task) and the smoke test of share mode.
+
+const SENIOR = P.modelFor('senior');
+const FINDING = { task: 'F1-01', text: 'b.txt is missing', destination: 'relaunch', subtask: '' };
+const reject = (findings = [FINDING]) => ({ approved: false, summary: 'Done when not met', findings, refusedCommands: [] });
+const approve = (findings = []) => ({ approved: true, summary: 'all good', findings, refusedCommands: [] });
+const noteOf = (result, heading) => result.journal.find((j) => j.startsWith('#### ') && j.split('\n')[0].includes(heading));
+
+console.log('reviewer: arguments, verdicts and prompts');
+{
+  const without = (extra) => {
+    const a = baseArgs(extra);
+    delete a.reviewMode;
+    return P.checkArgs(a).cfg.reviewMode;
+  };
+  check('reviewMode defaults to phase (profile full, or none given)', [without({}), without({ profile: 'full' })], ['phase', 'phase']);
+  check('… and to off in a lean plan', without({ profile: 'lean' }), 'off');
+  check('an explicit reviewMode wins over the profile', P.checkArgs(baseArgs({ reviewMode: 'task', profile: 'lean' })).cfg.reviewMode, 'task');
+  check('another reviewMode or profile → one problem each', [P.checkArgs(baseArgs({ reviewMode: 'all' })).problems.length, P.checkArgs(baseArgs({ profile: 'big' })).problems.length], [1, 1]);
+  check(
+    'review rounds: 1 by default, capped at 2, never below 0',
+    [P.checkArgs(baseArgs()).cfg.maxReviewRounds, P.checkArgs(baseArgs({ maxReviewRounds: 5 })).cfg.maxReviewRounds, P.checkArgs(baseArgs({ maxReviewRounds: -3 })).cfg.maxReviewRounds],
+    [1, 2, 0],
+  );
+  check('review rounds that are not a whole number → problem', P.checkArgs(baseArgs({ maxReviewRounds: '2' })).problems.length, 1);
+  check(
+    'smokeCommand: text kept, empty → none, another type → problem',
+    [P.checkArgs(baseArgs({ smokeCommand: ' npm test ' })).cfg.smokeCommand, P.checkArgs(baseArgs({ smokeCommand: '' })).cfg.smokeCommand, P.checkArgs(baseArgs({ smokeCommand: ['npm', 'test'] })).problems.length],
+    ['npm test', null, 1],
+  );
+}
+check('commit hashes from journal lines: the first hex token of each', P.hashesOf(['plan-relay 1a2b3c4 — Add x', 'abcdef0 Do y', 'no hash here', 'repo 1a2b3c4 — again']), ['1a2b3c4', 'abcdef0']);
+{
+  const ids = ['F1-01', 'F1-02'];
+  check('approved with no finding → approved', P.judgeReview(approve(), ids), { ok: true, approved: true, summary: 'all good', findings: [], relaunch: [], error: '' });
+  const r = P.judgeReview(reject(), ids);
+  check('a relaunch finding → not approved, the finding to relaunch', [r.ok, r.approved, r.relaunch.map((f) => f.task)], [true, false, ['F1-01']]);
+  check('approved but with a relaunch finding → not approved', P.judgeReview(approve([FINDING]), ids).approved, false);
+  const odd = P.judgeReview(approve([{ task: 'F1-01', text: 'x', destination: 'later', subtask: '' }]), ids);
+  check('an unknown destination → journal', [odd.findings[0].destination, odd.approved], ['journal', true]);
+  const outside = P.judgeReview(reject([{ ...FINDING, task: 'F9-09' }]), ids);
+  check('a relaunch of a task not under review → journal, said in the text', [outside.findings[0].destination, outside.findings[0].text.includes('F9-09 is not under review'), outside.relaunch.length], ['journal', true, 0]);
+  const noId = P.judgeReview(approve([{ task: 'F1-01', text: 'docs', destination: 'subtask', subtask: '' }]), ids);
+  check('a subtask finding without the ID created → journal', [noId.findings[0].destination, noId.findings[0].text.includes('no subtask was created')], ['journal', true]);
+  check('no answer → not ok, with the error', [P.judgeReview(null, ids).ok, P.judgeReview(null, ids).error], [false, 'the reviewer gave no answer']);
+  const v = (o) => P.judgeReview(o, ids);
+  check(
+    'verdict text: approved, after fixes, rejected, error (en)',
+    [P.verdictText('en', v(approve()), 0), P.verdictText('en', v(approve()), 1), P.verdictText('en', v(reject()), 2), P.verdictText('en', v(null), 0)],
+    ['approved (all good)', 'approved after 1 fix round(s) (all good)', 'rejected after 2 round(s): Done when not met', 'reviewer error: the reviewer gave no answer'],
+  );
+  check('… and in pt-BR', P.verdictText('pt-BR', v(reject()), 1), 'rejeitado após 1 rodada(s): Done when not met');
+}
+{
+  const cfg = P.checkArgs(baseArgs({ root: '/home/dev/projeto' })).cfg;
+  const items = [
+    { id: 'F1-01', file: 'phase-1-a/F1-01-x.md', done: 'did F1-01', commits: ['1a2b3c4'] },
+    { id: 'F1-02', file: 'phase-1-a/F1-02-x.md', done: 'did F1-02', commits: [] },
+  ];
+  const p = P.buildReviewerPrompt(cfg, { kind: 'phase', dir: 'phase-1-a', title: 'Phase 1', items, round: 0, previous: null, roundsLeft: 1 });
+  check(
+    'the phase reviewer may relaunch, create a subtask or record',
+    ['relaunch:', 'subtask:', 'journal:', 'Subtasks', '1 round(s) left'].map((w) => p.includes(w)),
+    [true, true, true, true, true],
+  );
+  check(
+    '… and may not cancel outside replacement, give up, reopen, touch Status:, push',
+    ['except by replacement', 'task.sh giveup', 'task.sh reopen', '`Status:`', 'git push'].map((w) => p.includes(w)),
+    [true, true, true, true, true],
+  );
+  check('… it is not the review task of the plan', p.includes('not its `review` task'), true);
+  check('… it reads the diff itself: the commit list and a stat command, no diff body', [p.includes('`git -C /home/dev/projeto show --stat 1a2b3c4`'), p.includes('diff --git')], [true, false]);
+  check('… each task with its file and what the worker said', [p.includes('agent_plans/demo/phase-1-a/F1-01-x.md'), p.includes('did F1-02')], [true, true]);
+  const zero = P.buildReviewerPrompt(cfg, { kind: 'phase', dir: 'phase-1-a', title: 'Phase 1', items, round: 0, previous: null, roundsLeft: 0 });
+  check('… with no round left, relaunch is not offered', zero.includes('0 round(s) left'), true);
+  const again = P.buildReviewerPrompt(cfg, {
+    kind: 'phase', dir: 'phase-1-a', title: 'Phase 1', items, round: 1, roundsLeft: 0,
+    previous: { findings: [{ ...FINDING }], fixes: [{ id: 'F1-01', answer: { result: 'FIXED', done: 'added b.txt' } }] },
+  });
+  check('the follow-up review gets the previous findings and the fixes', [again.includes('b.txt is missing'), again.includes('added b.txt')], [true, true]);
+  const share = P.checkArgs(baseArgs(SHARE)).cfg;
+  const tp = P.buildReviewerPrompt(share, { kind: 'task', items: [items[0]], spot: P.shareSpot(share, 'F1-01'), round: 0, previous: null, roundsLeft: 1 });
+  check(
+    'the task reviewer in share reads the worker commits before the cherry-pick',
+    [tp.includes('`git -C /home/dev/projeto log --reverse --format=%h%x20%s plan/demo..wf/demo/F1-01`'), tp.includes('`git -C /home/dev/projeto diff --stat plan/demo...wf/demo/F1-01`'), tp.includes('not integrated')],
+    [true, true, true],
+  );
+  const fx = P.buildFixPrompt(cfg, { id: 'F1-01', file: 'phase-1-a/F1-01-x.md', findings: ['b.txt is missing'], round: 1, max: 2, spot: null });
+  check(
+    'the fix prompt: the finding, the round, the task stays done, the log entry, no push',
+    ['b.txt is missing', 'round 1 of 2', 'already done', '## Log', 'git push', 'Co-Authored-By'].map((w) => fx.includes(w)),
+    [true, true, true, true, true, true],
+  );
+  const fxs = P.buildFixPrompt(share, { id: 'F1-01', file: 'phase-1-a/F1-01-x.md', findings: ['x'], round: 1, max: 1, spot: P.shareSpot(share, 'F1-01-fix1') });
+  check('… in share it works in the given worktree and returns its branch', [fxs.includes('/home/dev/projeto-worktrees/demo/F1-01-fix1'), fxs.includes('wf/demo/F1-01-fix1')], [true, true]);
+  const sp = P.buildSmokePrompt({ ...share, smokeCommand: 'npm test' });
+  check('the smoke prompt runs the command as written, nothing else', [sp.includes('`npm test`'), sp.includes('nothing else')], [true, true]);
+  const sf = P.buildSmokeFixPrompt({ ...share, smokeCommand: 'npm test' }, { output: 'FAIL x.test', commits: ['abc1234'], round: 1, max: 1 });
+  check('the smoke fix prompt: command, output, commits, the root', ['`npm test`', 'FAIL x.test', 'abc1234', '/home/dev/projeto'].map((w) => sf.includes(w)), [true, true, true, true]);
+  check(
+    'a journal note: #### time heading, then its lines',
+    P.renderNote({ kind: 'note', time: '10:05', heading: 'Phase review (phase-1-a)', lines: ['Review: approved (ok)', 'Commits: —'] }, 'en'),
+    '#### 10:05 Phase review (phase-1-a)\n- Review: approved (ok)\n- Commits: —',
+  );
+}
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  plan.byId('F1-01').status = 'done';
+  const s = plan.summary();
+  check('a held task keeps its phase runnable (no phase review yet)', P.isPhaseRunnable(s, 'phase-1-a', { relaunch: new Map(), skipped: new Set(), held: new Map([['F1-01', 'phase-1-a']]) }), true);
+  check('… a held task of another phase does not', P.isPhaseRunnable(s, 'phase-1-a', { relaunch: new Map(), skipped: new Set(), held: new Map([['F2-01', 'phase-2-b']]) }), false);
+}
+
+console.log('reviewer: the loop with fake agents');
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-02': [report('F1-02', 'COMPLETED')] }, { reviewMode: 'phase' });
+  const idx = (l) => f.calls.findIndex((c) => c.label.startsWith(l));
+  check('phase: one reviewer, after the phase has nothing left to run', [f.by('review').length, idx('review') > idx('F1-02')], [1, true]);
+  check('… on the senior model, as a plugin worker, with the review schema', [f.by('review')[0].model, f.by('review')[0].agentType, f.by('review')[0].schema.required.includes('findings')], [SENIOR, "{{PLUGIN_NAME}}:worker", true]);
+  check('… the state is read again after the review', f.calls[f.calls.length - 1].label.startsWith('read'), true);
+  const note = noteOf(result, 'Phase review (phase-1-a)');
+  check('… its note goes to the journal, approved', [!!note, note && note.includes('- Review: approved (all good)')], [true, true]);
+  check('… and to the result', result.reviews.map((r) => [r.scope, r.phase, r.approved, r.rounds, r.tasks]), [['phase', 'phase-1-a', true, 0, ['F1-01', 'F1-02']]]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { reviewMode: 'phase' }, { review: (p, o, n) => (n === 1 ? reject() : approve()) });
+  check('phase rejected with a relaunch finding → one fix of the task, then the reviewer again', [f.by('fix').length, f.by('review').length], [1, 2]);
+  const fix = f.by('fix')[0];
+  check('… the fix carries the finding, on the senior model, as a plugin worker', [fix.label.includes('F1-01'), fix.prompt.includes('b.txt is missing'), fix.model, fix.agentType], [true, true, SENIOR, '{{PLUGIN_NAME}}:worker']);
+  check('… the second review sees the previous finding and the fix', [f.by('review')[1].prompt.includes('b.txt is missing'), f.by('review')[1].prompt.includes('fixed it')], [true, true]);
+  const note = noteOf(result, 'Phase review');
+  check(
+    '… the note shows the rejection, the relaunch and the final verdict',
+    ['- Review: approved after 1 fix round(s) (all good)', 'F1-01 → relaunch: b.txt is missing', 'round 1 F1-01: FIXED — fixed it', '- Commits: repo 1234567 — Fix it'].map((w) => note.includes(w)),
+    [true, true, true, true],
+  );
+  check('… nothing waits for the owner', result.waitingOnOwner, []);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { reviewMode: 'phase' }, { review: () => reject() });
+  check('rounds limit (1 by default): one fix, two reviews, then the owner', [f.by('fix').length, f.by('review').length], [1, 2]);
+  check('… the phase waits for the owner with the open findings', result.waitingOnOwner, [{ id: 'phase-1-a', action: 'resolve phase phase-1-a review findings: b.txt is missing' }]);
+  check('… the note says rejected', noteOf(result, 'Phase review').includes('- Review: rejected after 1 round(s): Done when not met'), true);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { reviewMode: 'phase', maxReviewRounds: 0 }, { review: () => reject() });
+  check('rounds 0: no fix, one review, the owner', [f.by('fix').length, f.by('review').length, result.waitingOnOwner.length], [0, 1, 1]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const review = (p, o, n) => {
+    if (n > 1) return approve();
+    plan.tasks.push({ id: 'F1-01.1', type: 'code', tier: 'mid', status: 'ready', blockedBy: [], phase: 'phase-1-a' });
+    return approve([{ task: 'F1-01', text: 'needs a usage note', destination: 'subtask', subtask: 'F1-01.1' }]);
+  };
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-01.1': [report('F1-01.1', 'COMPLETED')] }, { reviewMode: 'phase' }, { review });
+  check('a subtask finding: no fix, the subtask the reviewer created runs next', [f.by('fix').length, f.workers().map((c) => c.label.split(' ')[0])], [0, ['F1-01', 'F1-01.1']]);
+  check('… the phase is reviewed again once the subtask is done', f.by('review').length, 2);
+  check('… the note names the subtask', noteOf(result, 'Phase review').includes('F1-01 → subtask F1-01.1: needs a usage note'), true);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { reviewMode: 'phase' }, {
+    review: () => approve([{ task: 'F1-01', text: 'a long function', destination: 'journal', subtask: '' }]),
+  });
+  check('a journal finding: only recorded, approved, no fix, no owner', [f.by('fix').length, result.waitingOnOwner.length, noteOf(result, 'Phase review').includes('F1-01 → journal: a long function')], [0, 0, true]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { reviewMode: 'phase' }, { review: () => null });
+  check('a reviewer with no answer → error in the note, the phase waits for the owner', [noteOf(result, 'Phase review').includes('reviewer error: the reviewer gave no answer'), result.waitingOnOwner.length], [true, 1]);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid' },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-02': [report('F1-02', 'COMPLETED')] }, { ...SHARE, reviewMode: 'phase' }, { conflict: ['F1-01'] });
+  check('a held (conflicted) task in the phase → no phase reviewer', f.by('review').length, 0);
+  check('… and a note says why', result.notes.some((n) => n.includes('phase review of phase-1-a not run') && n.includes('F1-01')), true);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { ...SHARE, reviewMode: 'phase' }, { review: (p, o, n) => (n === 1 ? reject() : approve()) });
+  const wts = f.by('worktrees');
+  check('phase fix in share: a fix worktree from plan/<name>', [wts.length, wts[1] && wts[1].prompt.includes('worktree add /home/dev/projeto-worktrees/demo/F1-01-fix1 -b wf/demo/F1-01-fix1 plan/demo')], [2, true]);
+  check('… the fix works there and returns its branch', [f.by('fix')[0].prompt.includes('/home/dev/projeto-worktrees/demo/F1-01-fix1'), f.by('fix')[0].schema.required.includes('branch')], [true, true]);
+  check('… and its commits are integrated', [f.by('integrate').length, f.by('integrate')[1].prompt.includes('### F1-01-fix1')], [2, true]);
+  check('… the fix worktree is listed for the cleanup', result.worktrees.map((w) => w.id), ['F1-01', 'F1-01-fix1']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { reviewMode: 'task' }, { review: (p, o, n) => (n === 1 ? reject() : approve()) });
+  check('task: a reviewer per completed task, no phase reviewer', f.by('review').map((c) => c.label), ['review F1-01', 'review F1-01 (round 1)']);
+  check('… rejected then fixed → approved, in a Review line of the entry', result.journal[0].includes('- Review: approved after 1 fix round(s) (all good)'), true);
+  check('… the fix commits join the entry', result.entries[0].commits, ['repo abcF1-01 — Do F1-01', 'repo 1234567 — Fix it']);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-02': [report('F1-02', 'COMPLETED')] }, { reviewMode: 'task', maxReviewRounds: 0 }, { review: () => reject() });
+  const e = result.entries[0];
+  check('task rejected with no round left → BLOCKED, waits for the owner', [e.result, e.waiting], ['BLOCKED', 'resolve reviewer findings on F1-01: b.txt is missing']);
+  check('… and its dependent is not launched', f.workers().map((c) => c.label.split(' ')[0]), ['F1-01']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { branch: 'wf/demo/F1-01' })] }, { ...SHARE, reviewMode: 'task' }, { review: (p, o, n) => (n === 1 ? reject() : approve()) });
+  const idx = (l) => f.calls.findIndex((c) => c.label.startsWith(l));
+  check('task in share: the reviewer runs before the cherry-pick, on the worker branch', [idx('review') < idx('integrate'), f.by('review')[0].prompt.includes('plan/demo..wf/demo/F1-01')], [true, true]);
+  check('… the fix works in the same worktree', [f.by('fix')[0].prompt.includes('/home/dev/projeto-worktrees/demo/F1-01'), f.by('worktrees').length], [true, 1]);
+  check('… then it is integrated', result.worktrees.map((w) => w.state), ['integrated']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { branch: 'wf/demo/F1-01' })] }, { ...SHARE, reviewMode: 'task', maxReviewRounds: 0 }, { review: () => reject() });
+  check('task rejected in share → not integrated, the worktree kept, BLOCKED', [f.by('integrate')[0].prompt.includes('plan/demo..wf/demo/F1-01'), result.worktrees[0].state, result.entries[0].result], [false, 'kept', 'BLOCKED']);
+}
+
+console.log('smoke test: the loop with fake agents');
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { ...SHARE, smokeCommand: 'npm test' });
+  const idx = (l) => f.calls.findIndex((c) => c.label.startsWith(l));
+  check('share with smokeCommand: a cheap agent runs it after the integration', [f.by('smoke').length, idx('smoke') > idx('integrate'), f.by('smoke')[0].model], [1, true, P.modelFor('junior')]);
+  check('… the command as written, a schema with passed', [f.by('smoke')[0].prompt.includes('`npm test`'), f.by('smoke')[0].schema.required.includes('passed')], [true, true]);
+  check('… passed: no regression, the run goes on', [result.regressions, result.stop], [[], 'idle']);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-02': [report('F1-02', 'COMPLETED')] }, { ...SHARE, smokeCommand: 'npm test', maxReviewRounds: 0 }, {
+    smoke: () => ({ passed: false, output: 'FAIL notes.test', refusedCommands: [] }),
+  });
+  check('smoke failed, no fix round → stop smoke-regression, the next wave never starts', [result.stop, f.workers().map((c) => c.label.split(' ')[0])], ['smoke-regression', ['F1-01']]);
+  const note = noteOf(result, 'Smoke test regression');
+  check(
+    '… a regression note in the journal, stamped by the next read',
+    [!!note, note && note.startsWith('#### 10:02 '), note && note.includes('- Commits: bbbF1-01'), note && note.includes('FAIL notes.test'), note && note.includes('- Waiting on owner: investigate regression after integrating bbbF1-01')],
+    [true, true, true, true, true],
+  );
+  check('… the owner waits on it, and the result lists it', [result.waitingOnOwner.map((w) => w.id), result.regressions.map((r) => [r.fixed, r.commits])], [['F1-01'], [[false, ['bbbF1-01']]]]);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-02': [report('F1-02', 'COMPLETED')] }, { ...SHARE, smokeCommand: 'npm test' }, {
+    smoke: (p, n) => (n === 1 ? { passed: false, output: 'FAIL notes.test', refusedCommands: [] } : { passed: true, output: 'ok', refusedCommands: [] }),
+  });
+  const fix = f.by('fix')[0];
+  check('smoke failed → a fix worker in the root before the next wave', [!!fix, fix && fix.prompt.includes('FAIL notes.test'), fix && fix.prompt.includes('`npm test`'), fix && fix.model], [true, true, true, SENIOR]);
+  check('… the smoke runs again, passes, and the next wave starts', [f.by('smoke').length, f.workers().map((c) => c.label.split(' ')[0]), result.stop], [3, ['F1-01', 'F1-02'], 'idle']);
+  check('… the note says it was fixed', [noteOf(result, 'Smoke test regression').includes('fixed in round 1'), result.regressions[0].fixed, result.waitingOnOwner], [true, true, []]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, SHARE);
+  check('share without smokeCommand: no smoke agent, one line for the journal', [f.by('smoke').length, result.notes.filter((n) => n.includes('smoke test skipped')).length], [0, 1]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { smokeCommand: 'npm test' });
+  check('inherit with smokeCommand: no smoke (only after an integration)', f.by('smoke').length, 0);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'senior' }]);
+  const { f } = await run(plan, { 'F1-01': [report('F1-01', 'BLOCKED', { waitingOnOwner: 'grant access' })] }, { ...SHARE, smokeCommand: 'npm test' });
+  check('nothing integrated in the wave → no smoke', f.by('smoke').length, 0);
 }
 
 if (failures > 0) {
