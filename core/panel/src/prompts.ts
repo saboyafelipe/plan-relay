@@ -88,8 +88,8 @@ function oneLine(text: string): string {
 
 /**
  * The plan skill with the plan folder, the task ID and the owner's answer after it, in the package of `language`: the
- * agent records the answer by the plan's rules and closes the task. The words around the answer are the package's
- * (`answer:`/`resposta:`), which the skill reads in either language; quotes stay as typed.
+ * agent records the answer by the plan's rules and closes the task. The words around the answer come from the package's
+ * string table, and the skill reads them in either language; quotes stay as typed.
  */
 export function inboxAnswerCommand(plan: string, id: string, answer: InboxAnswer, language: string): SlashCommand {
   const x = stringsFor(language);
