@@ -79,11 +79,12 @@ Where the app has session tools (the Code tab of Claude Desktop), a task chosen 
 
 1. Do not claim the task here: the new session claims it, in its branch 2, because the lock belongs to whoever works.
 2. Call `start_session` with:
-   - a brief that is only the task's command, `/plan-relay:plan <plan> <ID>`, with no summary or context from this conversation: the task is self-contained, and the new session reads the plan's `README.md` and the task, like any session;
-   - no worktree of its own, so the task runs on the plan's branch in this folder; `task.sh claim` keeps two sessions off the same task;
-   - the default model;
-   - in the initiative field, the owner's, who chose "New session".
-3. Title `<plan> <ID> — <task title>`: in `start_session`, if the schema has the field; otherwise, with `mcp__ccd_session_mgmt__set_session_title` and the session ID it returned.
+   - a brief (today the `prompt` field) that is only the task's command, `/plan-relay:plan <plan> <ID>`, with no summary or context from this conversation: the task is self-contained, and the new session reads the plan's `README.md` and the task, like any session;
+   - a fresh context, with no copy of this conversation (today `context: "fresh"`); when the schema asks for a background text with it (today `background`, 80 characters or more), one fixed sentence, with nothing from this conversation: "Run task <ID> of plan <plan> in this repository; the plan's README.md and the task file say everything needed.";
+   - no worktree of its own (today `use_worktree` left out), so the task runs on the plan's branch in this folder; `task.sh claim` keeps two sessions off the same task;
+   - the default model (the model field left out);
+   - in the initiative field, the one for a request already made (today `initiation: "user_asked"`), because the owner chose "New session" on the card; never the one that draws its own accept card (today `offer`), which would ask again.
+3. Title `<plan> <ID> — <task title>`, under 60 characters (the task title cut when it runs over): in `start_session`, if the schema has the field (today `title`); otherwise, with `mcp__ccd_session_mgmt__set_session_title` and the session ID it returned.
 4. The plan's group, named `<plan>`, through the sidebar tools (`mcp__ccd_sidebar__*`, deferred, loaded with `ToolSearch`): reuse the group if it already exists, otherwise `create_group`; then `move_sessions` with the new session. The title and the group are extras: a failure becomes one line in the answer, with no new attempt, and the session stays open.
 5. Tell the owner the title of the opened session and that the task is claimed and run there, and end. This session does not run the task nor wait for the other one.
 

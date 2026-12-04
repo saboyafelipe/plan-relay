@@ -79,11 +79,12 @@ Onde o app tem ferramentas de sessão (a aba Code do Claude Desktop), uma task e
 
 1. Não reclamar a task aqui: quem reclama é a sessão nova, no ramo 2 dela, porque a trava é de quem trabalha.
 2. Chamar `start_session` com:
-   - brief só o comando da task, `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plano> <ID>`, sem resumo nem contexto desta conversa: a task é autossuficiente, e a sessão nova lê o `README.md` do plano e a task, como qualquer sessão;
-   - sem worktree própria, para a task rodar na branch do plano desta pasta; o `task.sh claim` impede duas sessões na mesma task;
-   - o modelo padrão;
-   - no campo de iniciativa, a do dono, que escolheu «Nova sessão».
-3. Título `<plano> <ID> — <título da task>`: no `start_session`, se o esquema tem o campo; senão, por `mcp__ccd_session_mgmt__set_session_title` com o ID da sessão devolvido.
+   - brief (hoje o campo `prompt`) só o comando da task, `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plano> <ID>`, sem resumo nem contexto desta conversa: a task é autossuficiente, e a sessão nova lê o `README.md` do plano e a task, como qualquer sessão;
+   - contexto novo, sem cópia desta conversa (hoje `context: "fresh"`); quando o esquema pede um texto de fundo com ele (hoje `background`, com 80 caracteres ou mais), uma frase fixa, sem nada desta conversa: «Executar a task <ID> do plano <plano> neste repositório; o README.md do plano e o arquivo da task dizem tudo o que é preciso.»;
+   - sem worktree própria (hoje `use_worktree` omitido), para a task rodar na branch do plano desta pasta; o `task.sh claim` impede duas sessões na mesma task;
+   - o modelo padrão (o campo do modelo omitido);
+   - no campo de iniciativa, a de quem já pediu (hoje `initiation: "user_asked"`), porque o dono escolheu «Nova sessão» no cartão; nunca a que desenha um cartão próprio de aceitar (hoje `offer`), que repetiria a pergunta.
+3. Título `<plano> <ID> — <título da task>`, com menos de 60 caracteres (o título da task cortado quando passar): no `start_session`, se o esquema tem o campo (hoje `title`); senão, por `mcp__ccd_session_mgmt__set_session_title` com o ID da sessão devolvido.
 4. Grupo do plano, com o nome `<plano>`, pelas ferramentas da barra lateral (`mcp__ccd_sidebar__*`, adiadas, carregadas por `ToolSearch`): reaproveitar o grupo se ele já existe, senão `create_group`; depois `move_sessions` com a sessão nova. O título e o grupo são acessórios: uma falha vira uma linha na resposta, sem nova tentativa, e a sessão fica aberta.
 5. Dizer ao dono o título da sessão aberta e que a task se reclama e executa lá, e terminar. Esta sessão não executa a task nem espera a outra.
 
