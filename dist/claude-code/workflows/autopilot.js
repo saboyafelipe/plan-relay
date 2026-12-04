@@ -160,8 +160,13 @@ const SHARE_REPORT_SCHEMA = {
 
 const PRECONDITION_SCHEMA = {
   type: 'object',
-  properties: { head: { type: 'string' }, status: { type: 'string' }, refusedCommands: { type: 'array', items: { type: 'string' } } },
-  required: ['head', 'status', 'refusedCommands']
+  properties: {
+    head: { type: 'string' },
+    status: { type: 'string' },
+    printedNothing: { type: 'boolean' },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['head', 'status', 'printedNothing', 'refusedCommands']
 }
 
 const WORKTREE_SCHEMA = {
@@ -515,7 +520,9 @@ function buildPreconditionPrompt(cfg) {
     `- \`git -C ${cfg.root} rev-parse --abbrev-ref HEAD\``,
     `- \`git -C ${cfg.root} status --porcelain\``,
     '',
-    'Return: head, the output of the first command; status, the output of the second, unchanged (an empty string when it printed nothing); ' +
+    'Return: head, the output of the first command; status, the output of the second, copied line by line and unchanged — ' +
+      'an empty string when it printed nothing, never a description of the output; ' +
+      'printedNothing, true when the second command printed nothing; ' +
       'refusedCommands, each command the permission system refused (an empty list if none).'
   ].join('\n')
 }
@@ -533,7 +540,16 @@ function statusLines(text) {
   return String(text || '').split('\n').filter((l) => l.trim() !== '')
 }
 
+// A git status --porcelain line: two status letters (or spaces), a space, then the path.
+const PORCELAIN_CODES = ' MTADRCU?!'
+function isPorcelainLine(line) {
+  return line.length > 3 && PORCELAIN_CODES.includes(line[0]) && PORCELAIN_CODES.includes(line[1]) && line[2] === ' '
+}
+
 // _check_share_preconditions: the root on plan/<plan>, no change outside the plan top folder.
+// The agent may describe an empty output in words (it follows the user's language rules): a line
+// that is not porcelain counts only when printedNothing is false, and then as unreadable, never as
+// a change. A porcelain line always counts, whatever printedNothing says.
 function judgePreconditions(answer, cfg) {
   if (!answer || !isText(answer.head) || typeof answer.status !== 'string') {
     return { ok: false, reason: 'the precondition check gave no answer' }
@@ -541,8 +557,13 @@ function judgePreconditions(answer, cfg) {
   const head = answer.head.trim()
   const want = `plan/${cfg.plan}`
   if (head !== want) return { ok: false, reason: `the root is on ${head}, not on ${want}` }
+  const lines = statusLines(answer.status)
+  const unreadable = lines.filter((l) => !isPorcelainLine(l))
+  if (unreadable.length > 0 && answer.printedNothing !== true) {
+    return { ok: false, reason: `the precondition check gave an unreadable status: ${unreadable[0].trim()}` }
+  }
   const top = `${planTop(cfg)}/`
-  const dirty = statusLines(answer.status).map(porcelainPath).filter((p) => p !== '' && !p.startsWith(top))
+  const dirty = lines.filter(isPorcelainLine).map(porcelainPath).filter((p) => p !== '' && !p.startsWith(top))
   if (dirty.length > 0) {
     return { ok: false, reason: `the root has uncommitted changes outside ${top}: ${dirty.slice(0, 5).join(', ')}` }
   }
@@ -878,7 +899,7 @@ function buildFixPrompt(cfg, fx) {
     `- Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call; read ${cfg.folder}/README.md (the conventions) and the task file.`,
     '- Fix only these findings, and run the tests the task names for what you changed.',
     '- Add a session entry to the `## Log` of the task, in the format of the plan README: what you fixed and the commits.',
-    '- Commit what you changed, naming each file in `git add`, with a message by the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when it says no Co-Authored-By trailer or tool attribution, write none.',
+    '- Commit what you changed with the files named in the commit itself, `git commit -m "<message>" -- <file>…` (other workers may share the git index), with a message by the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when it says no Co-Authored-By trailer or tool attribution, write none.',
     '- Never run `git push` or `git add -A`, never switch branches, never run `task.sh giveup`, `task.sh reopen` or `task.sh cancel`.'
   ]
   if (fx.spot) {
@@ -920,7 +941,7 @@ function buildSmokeFixPrompt(cfg, s) {
     `- Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call; read ${cfg.folder}/README.md (the conventions).`,
     `- Find the cause in the commits above and fix it in ${cfg.root}, by absolute path, with \`git -C ${cfg.root}\`. When the fix is not clear, revert the commit that caused it: \`git -C ${cfg.root} revert --no-edit <hash>\`.`,
     '- Run the command again to confirm.',
-    '- Commit what you changed, naming each file in `git add`, with a message by the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when it says no Co-Authored-By trailer or tool attribution, write none.',
+    '- Commit what you changed with the files named in the commit itself, `git commit -m "<message>" -- <file>…` (other workers may share the git index), with a message by the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when it says no Co-Authored-By trailer or tool attribution, write none.',
     '- Never run `git push`, `git add -A`, `git reset` or a branch switch; never edit a task of the plan nor its `Status:` (the workflow writes the journal).',
     '',
     '## Answer',

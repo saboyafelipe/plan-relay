@@ -459,6 +459,8 @@ check_skills() {
   check "$l: run/WORKFLOW.md checks Replaced by: of each cancelled task" "$(has "$wf" '`Replaced by:`')" "yes"
   check "$l: run/WORKER.md: the request of agent() prevails over the main session" "$(has "$tr_" '`agent()`')" "yes"
   check "$l: run/WORKER.md: the two paths of a worktree (git -C and the plan folder of the root)" "$(has "$tr_" '`git -C <worktree>`')$(has "$tr_" '`<root>/{{FOLDER}}`')" "yesyes"
+  # Workers in the same root share one git index: a bare git commit takes what another worker staged.
+  check "$l: run/WORKER.md: the commit names its files in git commit itself (shared index)" "$(grep -c -e '`git commit -m "<message>" -- <file>…`' -e '`git commit -m "<mensagem>" -- <arquivo>…`' "$tr_")" "1"
   check "$l: run/JOURNAL.md: the workspace in the preflight line (Workspace: inherit|share)" "$(grep -c '· Workspace: inherit|share' "$sk/run/JOURNAL.md")" "1"
   check "$l: run/JOURNAL.md: the review and smoke notes (#### <HH:MM>) and the - Review: line" "$(grep -c '^#### <HH:MM> ' "$sk/run/JOURNAL.md")$(grep -c -e '^- Review: <[^>]*> · ' -e '^- Revisão: <[^>]*> · ' "$sk/run/JOURNAL.md")" "21"
   # The closing lists under the headings the reader looks for (core/reader parseClosingLines), in either language: a

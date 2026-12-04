@@ -61,6 +61,7 @@ const PURE = [
   'buildSmokePrompt',
   'buildSmokeFixPrompt',
   'renderNote',
+  'PRECONDITION_SCHEMA',
 ];
 
 function loadPure() {
@@ -205,7 +206,7 @@ function fakes(plan, script, opts = {}) {
     }
     if (o.label.startsWith('preconditions')) {
       if (opts.precond) return opts.precond(prompt);
-      return { head: 'plan/demo', status: '', refusedCommands: [] };
+      return { head: 'plan/demo', status: '', printedNothing: true, refusedCommands: [] };
     }
     if (o.label.startsWith('worktrees')) {
       if (opts.worktree) return opts.worktree(prompt);
@@ -719,6 +720,26 @@ check('worktrees folder from args', P.checkArgs(baseArgs({ ...SHARE, worktrees: 
     { ok: false, reason: 'the root has uncommitted changes outside agent_plans/: src/app.ts' },
   );
   check('no answer → refused', P.judgePreconditions(null, cfg).ok, false);
+  const prose = 'status vazio (saída vazia do git status --porcelain); nenhum comando foi recusado';
+  check(
+    'a description of an empty status, with printedNothing → share',
+    P.judgePreconditions({ head: 'plan/demo', status: prose, printedNothing: true, refusedCommands: [] }, cfg),
+    { ok: true, reason: '' },
+  );
+  check(
+    'a description of the status without printedNothing → refused as unreadable, not as a change',
+    P.judgePreconditions({ head: 'plan/demo', status: prose, printedNothing: false, refusedCommands: [] }, cfg),
+    { ok: false, reason: `the precondition check gave an unreadable status: ${prose}` },
+  );
+  check(
+    'printedNothing with a porcelain line outside agent_plans/ → still refused, names it',
+    P.judgePreconditions({ head: 'plan/demo', status: ' M src/app.ts', printedNothing: true, refusedCommands: [] }, cfg),
+    { ok: false, reason: 'the root has uncommitted changes outside agent_plans/: src/app.ts' },
+  );
+  check('the precondition prompt asks for printedNothing and forbids describing the output', [pre.includes('printedNothing'), pre.includes('never a description')], [true, true]);
+  check('the precondition schema requires printedNothing', P.PRECONDITION_SCHEMA.required.includes('printedNothing'), true);
+  check('no commit text tells a fix or review worker to commit without naming the files in git commit', source.includes('naming each file in `git add`'), false);
+  check('the fix and review workers commit with the files named in git commit', (source.match(/`git commit -m "<message>" -- <file>…`/g) || []).length, 2);
   const wt = P.buildWorktreePrompt(cfg, [P.shareSpot(cfg, 'F1-01')]);
   check('the worktree is created from plan/<name>', wt.includes('`git -C /home/dev/projeto worktree add /home/dev/projeto-worktrees/demo/F1-01 -b wf/demo/F1-01 plan/demo`'), true);
   const items = [
