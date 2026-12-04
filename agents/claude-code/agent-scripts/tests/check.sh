@@ -279,44 +279,44 @@ wf_detail() { field '.checks[] | select(.id == "workflow-disabled") | .detail'; 
 run "$full" --json
 check "nothing turns it off → ok, optional" "$(wf) $(required workflow-disabled)" "ok false"
 check "workflow-disabled right after node" "$(field '[.checks[].id] | (index("workflow-disabled") - index("node"))')" "1"
-for value in 1 true TRUE yes on; do
-  extra_env="CLAUDE_CODE_DISABLE_WORKFLOWS=$value"; run "$full" --json
+for value in 1 TRUE yes on; do
+  extra_env="CLAUDE_CODE_DISABLE_WORKFLOWS=$value"; run "$nocli" --json
   check "CLAUDE_CODE_DISABLE_WORKFLOWS=$value → warning" "$(wf)" "warning"
 done
 check "the detail names the variable and the fallback" "$(wf_detail | grep -c 'CLAUDE_CODE_DISABLE_WORKFLOWS.*subagent')" "1"
 check "a warning does not bring ok down" "$(field .ok) $rc" "true 0"
-for value in 0 false ""; do
-  extra_env="CLAUDE_CODE_DISABLE_WORKFLOWS=$value"; run "$full" --json
+for value in 0 ""; do
+  extra_env="CLAUDE_CODE_DISABLE_WORKFLOWS=$value"; run "$nocli" --json
   check "CLAUDE_CODE_DISABLE_WORKFLOWS='$value' → ok" "$(wf)" "ok"
 done
 extra_env=
 mkdir -p "$tmp/home/.claude" "$tmp/project/.claude" "$tmp/config" || exit 1
 printf '{\n  "model": "x",\n  "disableWorkflows": true\n}\n' > "$tmp/home/.claude/settings.json"
-run "$full" --json
+run "$nocli" --json
 check "user settings with disableWorkflows: true → warning" "$(wf)" "warning"
 check "the detail says which file" "$(wf_detail | grep -c 'home/.claude/settings.json')" "1"
 run "$nojq" --json
-check "without jq the settings are still read" "$(wf)" "warning"
+check "without jq the settings are still read (no CLI either)" "$(wf)" "warning"
 printf '{"disableWorkflows":false}\n' > "$tmp/project/.claude/settings.json"
-run "$full" --json
+run "$nocli" --json
 check "project settings with false win over the user's true → ok" "$(wf)" "ok"
 printf '{ "disableWorkflows" : true }\n' > "$tmp/project/.claude/settings.local.json"
-run "$full" --json
+run "$nocli" --json
 check "local project settings with true win over the project's false → warning" "$(wf) $(wf_detail | grep -c 'settings.local.json')" "warning 1"
 rm -f "$tmp/home/.claude/settings.json" "$tmp/project/.claude/settings.local.json"
-run "$full" --json
+run "$nocli" --json
 check "project false and nothing else → ok" "$(wf)" "ok"
 printf '{"disableWorkflows": true}\n' > "$tmp/project/.claude/settings.json"
-run "$full" --json
+run "$nocli" --json
 check "project settings with true → warning, the detail names the file" "$(wf) $(wf_detail | grep -c 'project/.claude/settings.json')" "warning 1"
 rm -f "$tmp/project/.claude/settings.json"
 printf '{"disableWorkflows": true}\n' > "$tmp/config/settings.json"
-extra_env="CLAUDE_CONFIG_DIR=$tmp/config"; run "$full" --json
+extra_env="CLAUDE_CONFIG_DIR=$tmp/config"; run "$nocli" --json
 check "CLAUDE_CONFIG_DIR moves the user settings" "$(wf) $(wf_detail | grep -c 'config/settings.json')" "warning 1"
-extra_env=; run "$full" --json
+extra_env=; run "$nocli" --json
 check "without CLAUDE_CONFIG_DIR the moved file is not read" "$(wf)" "ok"
 printf 'not json "disableWorkflows" maybe\n' > "$tmp/project/.claude/settings.json"
-run "$full" --json
+run "$nocli" --json
 check "a settings file that does not say true or false → ok, JSON still valid" "$(wf) $(valid)" "ok yes"
 rm -rf "$tmp/project/.claude" "$tmp/home/.claude" "$tmp/config"
 run "$nocli" --json

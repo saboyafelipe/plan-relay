@@ -77,8 +77,8 @@ agentcheck.panelNoVersion	claude --version não imprimiu uma versão, então nã
 agentcheck.noCliPanel	sem o CLI claude, não há como comparar a versão dele com o mínimo do painel
 agentcheck.noNode	node não está no PATH; o servidor MCP do plugin (as telas do grafo do plano e do resumo do run) não sobe, e o agente responde em texto; o resto do plugin funciona. Instale o Node.js: https://nodejs.org
 agentcheck.workflowOn	não desligado (sem CLAUDE_CODE_DISABLE_WORKFLOWS, sem disableWorkflows nas configurações do usuário ou do projeto)
-agentcheck.workflowOffEnv	desligado por CLAUDE_CODE_DISABLE_WORKFLOWS={0}; o /plan-relay:run usa o modo de subagentes. Para religar: remova a variável
-agentcheck.workflowOffSettings	desligado por "disableWorkflows": true em {0}; o /plan-relay:run usa o modo de subagentes. Para religar: remova a chave ou mude para false
+agentcheck.workflowOffEnv	desligado por CLAUDE_CODE_DISABLE_WORKFLOWS={0}; a skill run usa o modo de subagentes. Para religar: remova a variável
+agentcheck.workflowOffSettings	desligado por "disableWorkflows": true em {0}; a skill run usa o modo de subagentes. Para religar: remova a chave ou mude para false
 ' ;;
   *) msg_joined_table='agentcheck.loginOk	logged in
 agentcheck.loginOkMethod	logged in ({0})
@@ -108,8 +108,8 @@ agentcheck.panelNoVersion	claude --version did not print a version, so it cannot
 agentcheck.noCliPanel	without the claude CLI, there is no way to compare its version with the panel minimum
 agentcheck.noNode	node is not on the PATH; the plugin'\''s MCP server (the plan graph and run summary screens) does not start, so the agent answers in text; the rest of the plugin works. Install Node.js: https://nodejs.org
 agentcheck.workflowOn	not turned off (no CLAUDE_CODE_DISABLE_WORKFLOWS, no disableWorkflows in the user or project settings)
-agentcheck.workflowOffEnv	turned off by CLAUDE_CODE_DISABLE_WORKFLOWS={0}; /plan-relay:run uses subagent mode. To turn it back on: unset the variable
-agentcheck.workflowOffSettings	turned off by "disableWorkflows": true in {0}; /plan-relay:run uses subagent mode. To turn it back on: remove the key or set it to false
+agentcheck.workflowOffEnv	turned off by CLAUDE_CODE_DISABLE_WORKFLOWS={0}; the run skill uses subagent mode. To turn it back on: unset the variable
+agentcheck.workflowOffSettings	turned off by "disableWorkflows": true in {0}; the run skill uses subagent mode. To turn it back on: remove the key or set it to false
 ' ;;
 esac
 MSG_TABLE="$MSG_TABLE
@@ -179,7 +179,7 @@ check_node() {
 # in Claude Code's order of precedence: the project's .claude/settings.local.json, then
 # .claude/settings.json (the project is the current folder, where the skills run this script),
 # then the user's settings.json in $CLAUDE_CONFIG_DIR or ~/.claude. The first file that says
-# true or false decides. Managed settings are not read. Turned off, /plan-relay:run uses
+# true or false decides. Managed settings are not read. Turned off, the run skill uses
 # subagent mode, so it is a warning, never required. Without jq: the value is read with sed.
 check_workflows() {
   case "${CLAUDE_CODE_DISABLE_WORKFLOWS-}" in
