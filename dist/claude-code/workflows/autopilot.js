@@ -2,9 +2,12 @@ export const meta = {
   name: 'autopilot',
   description: 'Runs a plan-relay plan in autopilot: each free task in a worker at the model of its tier, the report checked, one relaunch on senior when a lower tier fails. Started by the run skill, which passes the preflight answers in args.',
   phases: [
+    { title: 'Prepare', detail: 'share mode: an agent checks the plan branch and the root before the first wave' },
     { title: 'Read', detail: 'an agent reads the plan state (summary.sh) and the time' },
     { title: 'Claim', detail: 'an agent claims the tasks of the wave (task.sh claim)' },
-    { title: 'Work', detail: 'one worker per task, in parallel' }
+    { title: 'Worktree', detail: 'share mode: an agent creates one worktree per task from the plan branch' },
+    { title: 'Work', detail: 'one worker per task, in parallel' },
+    { title: 'Integrate', detail: 'share mode: an agent cherry-picks the commits back, in the order the tasks closed' }
   ]
 }
 
@@ -19,11 +22,22 @@ export const meta = {
 //   plan, folder (agent_plans/<name>), plugin (the absolute plugin root), decisionMode
 //   (prepare | decide, never a default), parallel (1..n), workerTemplate (the text below the line
 //   of skills/run/WORKER.md, with the build markers already filled), and optionally window (the
-//   threshold of window.sh --read, or nothing for no gate), git (false outside a git project) and
-//   maxWaves (50).
-// The result: stop (idle | window | max-waves | bad-args | reader-failed | claim-failed), the
-// journal entries (objects and text in the plan language), the launches, what waits for the
-// owner, the refused commands and the notes for the journal.
+//   threshold of window.sh --read, or nothing for no gate), git (false outside a git project),
+//   maxWaves (50), workspace (inherit | share; inherit by default), root (the absolute repository
+//   root, needed by share) and worktrees (the folder of the worktrees; <root>-worktrees/<plan>).
+// The result: stop (idle | window | max-waves | bad-args | reader-failed | claim-failed |
+// integrate-failed), the journal entries (objects and text in the plan language), the launches,
+// what waits for the owner, the refused commands, the notes for the journal, the workspace the
+// run used and, in share, the worktrees with their state for the cleanup by the conductor.
+//
+// share: before the first wave an agent checks that the root is on plan/<plan> with no change
+// outside agent_plans/ (if not, the run falls back to inherit and says why in the notes; it never
+// creates the branch nor stashes). Each task gets a worktree <worktrees>/<ID> on the branch
+// wf/<plan>/<ID>, cut from plan/<plan> by an agent; the worker writes code and commits there, and
+// reads and writes the plan only in the plan folder of the root. After the wave, one agent
+// cherry-picks the commits of each completed task into the root, in the order the tasks closed;
+// a conflict is aborted, the task waits for the owner with its branch kept, and its dependents
+// stay out of the waves. Nothing in the workflow removes a worktree or a branch.
 //
 // Everything above the loop marker is pure (no agent call), so the tests run it alone.
 
@@ -44,11 +58,13 @@ const RESUME_TEXT = {
 const JOURNAL = {
   'pt-BR': {
     tier: 'Nível', done: 'Feito', decisions: 'Decisões [autopilot]', waiting: 'Espera do dono', commits: 'Commits',
-    cancelled: 'Canceladas', surprises: 'Imprevistos', escalation: 'Escalada', escalated: 'escalou de'
+    cancelled: 'Canceladas', surprises: 'Imprevistos', escalation: 'Escalada', escalated: 'escalou de',
+    conflict: 'resolver conflito e integrar'
   },
   en: {
     tier: 'Tier', done: 'Done', decisions: 'Decisions [autopilot]', waiting: 'Waiting on owner', commits: 'Commits',
-    cancelled: 'Cancelled', surprises: 'Surprises', escalation: 'Escalation', escalated: 'escalated from'
+    cancelled: 'Cancelled', surprises: 'Surprises', escalation: 'Escalation', escalated: 'escalated from',
+    conflict: 'resolve conflict and integrate'
   }
 }
 
@@ -99,6 +115,60 @@ const CLAIM_SCHEMA = {
   required: ['claims', 'refusedCommands']
 }
 
+// share: the worker also returns the branch it committed on.
+const SHARE_REPORT_SCHEMA = {
+  type: 'object',
+  properties: { ...REPORT_SCHEMA.properties, branch: { type: 'string' } },
+  required: [...REPORT_SCHEMA.required, 'branch']
+}
+
+const PRECONDITION_SCHEMA = {
+  type: 'object',
+  properties: { head: { type: 'string' }, status: { type: 'string' }, refusedCommands: { type: 'array', items: { type: 'string' } } },
+  required: ['head', 'status', 'refusedCommands']
+}
+
+const WORKTREE_SCHEMA = {
+  type: 'object',
+  properties: {
+    worktrees: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'string' }, created: { type: 'boolean' }, output: { type: 'string' } },
+        required: ['id', 'created', 'output']
+      }
+    },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['worktrees', 'refusedCommands']
+}
+
+const INTEGRATE_SCHEMA = {
+  type: 'object',
+  properties: {
+    tasks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          uncommitted: { type: 'string' },
+          hashes: { type: 'array', items: { type: 'string' } },
+          picked: { type: 'array', items: { type: 'string' } },
+          conflict: { type: 'boolean' },
+          conflictFiles: { type: 'array', items: { type: 'string' } },
+          error: { type: 'string' }
+        },
+        required: ['id', 'uncommitted', 'hashes', 'picked', 'conflict', 'conflictFiles', 'error']
+      }
+    },
+    rootStatus: { type: 'string' },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['tasks', 'rootStatus', 'refusedCommands']
+}
+
 function isText(v) { return typeof v === 'string' && v.trim() !== '' }
 function hasValue(v) { return typeof v === 'string' && !EMPTY.includes(v.trim().toLowerCase()) }
 function oneLine(v) { return String(v === undefined || v === null ? '' : v).split('\n').map((s) => s.trim()).filter((s) => s !== '').join(' ') }
@@ -125,6 +195,13 @@ function checkArgs(a) {
   if (x.window !== undefined && x.window !== null && !(Number.isInteger(x.window) && x.window > 0 && x.window <= 100)) {
     problems.push('args.window must be a threshold from 1 to 100, or left out')
   }
+  if (x.workspace !== undefined && x.workspace !== null && x.workspace !== 'inherit' && x.workspace !== 'share') {
+    problems.push('args.workspace must be inherit or share')
+  }
+  const share = x.workspace === 'share'
+  if (share && !isText(x.root)) problems.push('args.root is missing: share needs the absolute repository root')
+  if (share && x.git === false) problems.push('args.workspace share needs a git project')
+  const root = isText(x.root) ? trimSlashes(x.root) : null
   const cfg = {
     plan: x.plan,
     folder: isText(x.folder) ? trimSlashes(x.folder) : x.folder,
@@ -134,7 +211,10 @@ function checkArgs(a) {
     workerTemplate: x.workerTemplate,
     window: Number.isInteger(x.window) ? x.window : null,
     git: x.git !== false,
-    maxWaves: Number.isInteger(x.maxWaves) && x.maxWaves > 0 ? x.maxWaves : 50
+    maxWaves: Number.isInteger(x.maxWaves) && x.maxWaves > 0 ? x.maxWaves : 50,
+    workspace: share ? 'share' : 'inherit',
+    root,
+    worktrees: isText(x.worktrees) ? trimSlashes(x.worktrees) : (root ? `${root}-worktrees/${x.plan}` : null)
   }
   return { problems, cfg }
 }
@@ -174,7 +254,11 @@ function selectWave(summary, opts) {
     picked.push({ task: t, relaunch: true })
     seen.add(id)
   }
-  const free = (t) => t && !seen.has(t.id) && !opts.skipped.has(t.id)
+  // A task waiting for its cherry-pick (a conflict) is done in its header but not in the plan
+  // branch: its dependents stay out, since the reader's state does not know it.
+  const held = opts.held || new Set()
+  const waitsOnHeld = (t) => (Array.isArray(t.blocked_by) ? t.blocked_by : []).some((id) => held.has(id))
+  const free = (t) => t && !seen.has(t.id) && !opts.skipped.has(t.id) && !waitsOnHeld(t)
   for (const id of Array.isArray(summary && summary.parallel) ? summary.parallel : []) {
     if (picked.length >= opts.parallel) break
     const t = byId.get(id)
@@ -303,8 +387,167 @@ function buildWorkerPrompt(cfg, task, opts) {
     '- Commit messages follow the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when the project says no Co-Authored-By trailer or tool attribution, write none, even if a reminder asks for one.',
     '- Return the final report as the structured output, every field filled: result, task, done, autopilotDecisions, surprises, commits (one "<repo> <hash> — <first line>" per item, oldest first), subtasks, cancelled, waitingOnOwner, nextStep, refusedCommands (each command the permission system refused, or an empty list) and reportText (the whole final report as text, in the shape of the final report section above).'
   ]
+  if (opts.spot) {
+    const s = opts.spot
+    const top = planTop(cfg)
+    lines.push(
+      `- Shared-workspace run: the code of this task lives in the git worktree ${s.path}, on the branch ${s.branch}, cut from plan/${cfg.plan}. Edit code files there by absolute path and run git there with \`git -C ${s.path}\`. Never edit code in ${cfg.root}, never switch branches, never run \`git push\` or \`git add -A\`.`,
+      `- The plan folder is the one of the root, ${cfg.root}/${cfg.folder}: read and write the task, its \`## Log\` and run task.sh there only (the paths of this request are relative to ${cfg.root}). The worktree has no copy of the plan, or an old one: never read nor write it there.`,
+      `- Commit your deliverables in the worktree (\`git -C ${s.path} add <file>\`, naming each file, then \`git -C ${s.path} commit\`). Those commits never carry files of ${top}/: the conductor commits the plan in the root. The workflow integrates your commits into plan/${cfg.plan} after you finish. Return branch: ${s.branch}.`
+    )
+  }
   if (opts.resume && isText(opts.reason)) lines.push(`- The previous run of this task ended without finishing: ${oneLine(opts.reason)}`)
   return `${body}\n${lines.join('\n')}\n`
+}
+
+// The first segment of the plan folder (agent_plans): changes there never stop a share run, and
+// the worktree commits never carry it.
+function planTop(cfg) {
+  const f = String(cfg.folder || '')
+  const i = f.indexOf('/')
+  return i > 0 ? f.slice(0, i) : f
+}
+
+function shareSpot(cfg, id) {
+  return { id, path: `${cfg.worktrees}/${id}`, branch: `wf/${cfg.plan}/${id}` }
+}
+
+function buildPreconditionPrompt(cfg) {
+  return [
+    'Run each of these commands exactly as written, one per Bash call, in this order, and nothing else:',
+    '',
+    `- \`git -C ${cfg.root} rev-parse --abbrev-ref HEAD\``,
+    `- \`git -C ${cfg.root} status --porcelain\``,
+    '',
+    'Return: head, the output of the first command; status, the output of the second, unchanged (an empty string when it printed nothing); ' +
+      'refusedCommands, each command the permission system refused (an empty list if none).'
+  ].join('\n')
+}
+
+// The path of a git status --porcelain line ("XY path", or "XY old -> new").
+function porcelainPath(line) {
+  let p = line.length > 3 ? line.slice(3).trim() : ''
+  const arrow = p.indexOf(' -> ')
+  if (arrow >= 0) p = p.slice(arrow + 4).trim()
+  if (p.startsWith('"') && p.endsWith('"') && p.length > 1) p = p.slice(1, -1)
+  return p
+}
+
+function statusLines(text) {
+  return String(text || '').split('\n').filter((l) => l.trim() !== '')
+}
+
+// _check_share_preconditions: the root on plan/<plan>, no change outside the plan top folder.
+function judgePreconditions(answer, cfg) {
+  if (!answer || !isText(answer.head) || typeof answer.status !== 'string') {
+    return { ok: false, reason: 'the precondition check gave no answer' }
+  }
+  const head = answer.head.trim()
+  const want = `plan/${cfg.plan}`
+  if (head !== want) return { ok: false, reason: `the root is on ${head}, not on ${want}` }
+  const top = `${planTop(cfg)}/`
+  const dirty = statusLines(answer.status).map(porcelainPath).filter((p) => p !== '' && !p.startsWith(top))
+  if (dirty.length > 0) {
+    return { ok: false, reason: `the root has uncommitted changes outside ${top}: ${dirty.slice(0, 5).join(', ')}` }
+  }
+  return { ok: true, reason: '' }
+}
+
+function buildWorktreePrompt(cfg, spots) {
+  return [
+    'Run each of these commands exactly as written, one per Bash call, and nothing else:',
+    '',
+    ...spots.map((s) => `- \`git -C ${cfg.root} worktree add ${s.path} -b ${s.branch} plan/${cfg.plan}\``),
+    '',
+    'Return worktrees, one item per command: id (the last segment of the worktree path, the task ID), created (true when the command exited 0) and output (what it printed); ' +
+      'and refusedCommands, each command the permission system refused (an empty list if none).'
+  ].join('\n')
+}
+
+// items: { id, path, branch, integrate }, in the order the tasks closed.
+function buildIntegratePrompt(cfg, items) {
+  const r = cfg.root
+  const lines = [
+    `You integrate the work of the tasks below into the branch plan/${cfg.plan}, which is checked out in ${r}. ` +
+      'Run only the commands written here, one per Bash call, with <hash> replaced by each hash. Go through the tasks in this order, finishing one before starting the next.',
+    ''
+  ]
+  for (const it of items) {
+    lines.push(`### ${it.id}`, '', `- \`git -C ${it.path} status --porcelain\` — its output is uncommitted (an empty string when it printed nothing).`)
+    if (it.integrate) {
+      lines.push(
+        `- \`git -C ${r} log --reverse --format=%H plan/${cfg.plan}..${it.branch}\` — its lines are hashes, oldest first.`,
+        `- For each hash, in that order: \`git -C ${r} cherry-pick <hash>\`.`,
+        `  - When it exits 0: \`git -C ${r} log -1 --format=%h%x20%s\`, and add its output to picked.`,
+        `  - When it fails: \`git -C ${r} diff --name-only --diff-filter=U\` (its lines are conflictFiles), then \`git -C ${r} cherry-pick --abort\`; set conflict to true and error to the message of the failed cherry-pick, skip the remaining hashes of this task and go on to the next task.`
+      )
+    } else {
+      lines.push('- Nothing else for this task: hashes and picked are empty lists.')
+    }
+    lines.push('')
+  }
+  lines.push(
+    `At the end: \`git -C ${r} status --porcelain\` — its output is rootStatus.`,
+    '',
+    'Return tasks, one item per task in the same order: id, uncommitted, hashes, picked, conflict (false unless a cherry-pick failed), conflictFiles and error (empty when none); ' +
+      'rootStatus; and refusedCommands, each command the permission system refused (an empty list if none).'
+  )
+  return lines.join('\n')
+}
+
+// Unmerged paths in a git status --porcelain: the root was left in the middle of a cherry-pick.
+function hasUnmerged(status) {
+  const codes = ['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU']
+  return statusLines(status).some((l) => codes.includes(l.slice(0, 2)))
+}
+
+// What the integration agent said about one task. state: integrated | nothing (no commit to
+// integrate) | conflict | partial | unknown | empty (commits reported, none on the branch) |
+// uncommitted (integrated, but the worktree has changes) | kept (not integrated: the task stopped
+// or waits for a relaunch). hold keeps the dependents out of the waves; removable tells the
+// conductor it may remove the worktree and the branch; anything else is recorded.
+function integrationOutcome(item, got, cfg, lang, reported) {
+  const s = JOURNAL[lang] || JOURNAL.en
+  const out = { state: 'kept', removable: false, hold: false, uncommitted: false, picked: [], conflictFiles: [], waiting: '', surprise: '' }
+  const notes = []
+  if (!got || typeof got !== 'object') {
+    out.state = item.integrate ? 'unknown' : 'kept'
+    out.hold = item.integrate
+    out.waiting = item.integrate ? `integrate ${item.branch} into plan/${cfg.plan} by hand: the integration gave no answer for it` : ''
+    out.surprise = item.integrate ? `not integrated: no answer from the integration (pending: ${item.branch})` : ''
+    return out
+  }
+  const dirty = statusLines(got.uncommitted)
+  out.uncommitted = dirty.length > 0
+  out.picked = (Array.isArray(got.picked) ? got.picked : []).map(oneLine).filter(isText)
+  const hashes = (Array.isArray(got.hashes) ? got.hashes : []).filter(isText)
+  if (item.integrate) {
+    if (got.conflict === true) {
+      out.state = 'conflict'
+      out.hold = true
+      out.conflictFiles = (Array.isArray(got.conflictFiles) ? got.conflictFiles : []).map(oneLine).filter(isText)
+      const what = out.conflictFiles.length > 0 ? out.conflictFiles.join(', ') : oneLine(got.error) || 'cherry-pick failed'
+      out.waiting = `${s.conflict} ${item.branch}`
+      notes.push(`merge conflict in ${what} (pending: ${item.branch})`)
+    } else if (hashes.length === 0) {
+      out.state = reported ? 'empty' : 'nothing'
+      if (reported) notes.push(`commits reported but none on ${item.branch} beyond plan/${cfg.plan}: nothing integrated`)
+    } else if (out.picked.length < hashes.length) {
+      out.state = 'partial'
+      out.hold = true
+      out.waiting = `integrate the rest of ${item.branch} into plan/${cfg.plan} by hand`
+      notes.push(`only ${out.picked.length} of ${hashes.length} commits integrated (pending: ${item.branch})`)
+    } else {
+      out.state = 'integrated'
+    }
+  }
+  if (out.uncommitted) {
+    if (out.state === 'integrated' || out.state === 'nothing') out.state = 'uncommitted'
+    notes.push(`uncommitted changes left in ${item.path}: ${dirty.map((l) => l.trim()).slice(0, 5).join(', ')}`)
+  }
+  out.removable = out.state === 'integrated' || out.state === 'nothing'
+  out.surprise = notes.join('; ')
+  return out
 }
 
 function buildReaderPrompt(cfg, opts) {
@@ -406,6 +649,29 @@ const flush = () => {
   pending = []
 }
 
+// share: the worktree of each task (created once, reused by its relaunch), the tasks held by a
+// conflict, and the stop the integration asks for after the next read.
+let workspace = cfg.workspace
+const spots = new Map()
+const held = new Set()
+let halt = null
+
+if (workspace === 'share') {
+  phase('Prepare')
+  const pre = await agent(buildPreconditionPrompt(cfg), {
+    label: 'preconditions',
+    phase: 'Prepare',
+    model: MODELS.junior,
+    schema: PRECONDITION_SCHEMA
+  })
+  if (pre) refused('preconditions', pre.refusedCommands)
+  const verdict = judgePreconditions(pre, cfg)
+  if (!verdict.ok) {
+    workspace = 'inherit'
+    notes.push(`workspace share refused, the run works in the root (inherit): ${verdict.reason}`)
+  }
+}
+
 async function readState(wave) {
   const opts = { window: windowOn }
   for (const attempt of [1, 2]) {
@@ -433,6 +699,7 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
   for (const e of pending) e.time = time
   verifyEntries(pending, state.summary)
   flush()
+  if (halt) { stop = halt; break }
 
   if (state.usedWindow && wave <= cfg.maxWaves) {
     const gate = windowGate(state.window)
@@ -441,7 +708,7 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
     if (!gate.launch) { stop = 'window'; notes.push(`5-hour window at stop at ${time}: ${oneLine(state.window)}`); break }
   }
 
-  const picked = selectWave(state.summary, { parallel: cfg.parallel, skipped, relaunch })
+  const picked = selectWave(state.summary, { parallel: cfg.parallel, skipped, relaunch, held })
   if (picked.length === 0) { stop = 'idle'; break }
   // The read after the last wave only checks it: past maxWaves, nothing more is launched.
   if (wave > cfg.maxWaves) { stop = 'max-waves'; break }
@@ -471,8 +738,40 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
     if (claimedIds.size === 0 && picked.every((p) => !p.relaunch)) continue
   }
 
-  const runs = picked
-    .filter((p) => p.relaunch || claimedIds.has(p.task.id))
+  const chosen = picked.filter((p) => p.relaunch || claimedIds.has(p.task.id))
+
+  // share: one agent creates the worktrees the wave still lacks. A claimed task without its
+  // worktree is not launched and waits for the owner (it stays in progress).
+  if (workspace === 'share') {
+    const wanted = chosen.filter((p) => !spots.has(p.task.id)).map((p) => shareSpot(cfg, p.task.id))
+    if (wanted.length > 0) {
+      phase('Worktree')
+      const w = await agent(buildWorktreePrompt(cfg, wanted), {
+        label: `worktrees (wave ${wave})`,
+        phase: 'Worktree',
+        model: MODELS.junior,
+        schema: WORKTREE_SCHEMA
+      })
+      if (w) refused('worktrees', w.refusedCommands)
+      for (const s of wanted) {
+        const item = w && Array.isArray(w.worktrees) ? w.worktrees.find((x) => x && x.id === s.id) : null
+        if (item && item.created === true) {
+          spots.set(s.id, { ...s, state: 'kept', uncommitted: false, integrated: [], removable: false })
+          continue
+        }
+        skipped.add(s.id)
+        const why = oneLine(item ? item.output : 'no answer from the worktree agent')
+        waitingOnOwner.push({
+          id: s.id,
+          action: `the worktree ${s.path} was not created (${why}): create it from plan/${cfg.plan}, or release the task with sh ${cfg.folder}/task.sh release ${s.id}`
+        })
+        notes.push(`worktree not created for ${s.id}: ${why}`)
+      }
+    }
+  }
+
+  const runs = chosen
+    .filter((p) => workspace !== 'share' || spots.has(p.task.id))
     .map((p) => {
       const task = p.task
       const tier = tierOf(task)
@@ -480,21 +779,29 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
       if (p.relaunch) { relaunch.delete(task.id); relaunched.add(task.id) }
       const model = p.relaunch ? MODELS.senior : modelFor(tier)
       launches.push({ time, id: task.id, model, relaunch: p.relaunch })
-      return { task, tier, model, info, isRelaunch: p.relaunch }
+      return { task, tier, model, info, isRelaunch: p.relaunch, spot: workspace === 'share' ? spots.get(task.id) : null }
     })
+  if (runs.length === 0) continue
 
+  // The order in which the workers end is the order of the cherry-picks.
   phase('Work')
-  const outcomes = await parallel(runs.map((r) => () => agent(
-    buildWorkerPrompt(cfg, r.task, { resume: r.isRelaunch, reason: r.info ? r.info.reason : '' }),
-    {
-      label: r.isRelaunch ? `${r.task.id} worker (relaunch)` : `${r.task.id} worker`,
-      phase: 'Work',
-      agentType: r.task.type === 'research' ? 'general-purpose' : WORKER_AGENT,
-      model: r.model,
-      schema: REPORT_SCHEMA
-    }
-  )))
+  const finished = []
+  const outcomes = await parallel(runs.map((r, i) => async () => {
+    const answer = await agent(
+      buildWorkerPrompt(cfg, r.task, { resume: r.isRelaunch, reason: r.info ? r.info.reason : '', spot: r.spot }),
+      {
+        label: r.isRelaunch ? `${r.task.id} worker (relaunch)` : `${r.task.id} worker`,
+        phase: 'Work',
+        agentType: r.task.type === 'research' ? 'general-purpose' : WORKER_AGENT,
+        model: r.model,
+        schema: r.spot ? SHARE_REPORT_SCHEMA : REPORT_SCHEMA
+      }
+    )
+    finished.push(i)
+    return answer
+  }))
 
+  const waveEntries = []
   runs.forEach((r, i) => {
     const report = outcomes[i] || null
     const problems = checkReport(report, { id: r.task.id, type: r.task.type, git: cfg.git })
@@ -523,8 +830,12 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
       verified: null
     }
     if (valid && out.action === 'relaunch') addSurprise(entry, `relaunched: ${out.reason}`)
+    if (valid && r.spot && oneLine(report.branch) !== r.spot.branch) {
+      addSurprise(entry, `the worker reported the branch ${oneLine(report.branch) || '(none)'}, not ${r.spot.branch}`)
+    }
     entries.push(entry)
     pending.push(entry)
+    waveEntries.push({ entry, integrate: out.action === 'done', reported: entry.commits.some(hasValue) })
     if (out.action === 'relaunch') {
       relaunch.set(r.task.id, { reason: out.reason })
     } else {
@@ -532,6 +843,46 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
       if (out.action === 'stop') waitingOnOwner.push({ id: r.task.id, action: out.waiting })
     }
   })
+
+  // share: one agent integrates the completed tasks, in the order they closed, and reads the
+  // status of every worktree of the wave. A conflict holds the task (and its dependents).
+  if (workspace === 'share') {
+    const order = [...finished, ...runs.map((_, i) => i).filter((i) => !finished.includes(i))]
+    const items = order.map((i) => ({ ...runs[i].spot, integrate: waveEntries[i].integrate, reported: waveEntries[i].reported, entry: waveEntries[i].entry }))
+    phase('Integrate')
+    const g = await agent(buildIntegratePrompt(cfg, items), {
+      label: `integrate (wave ${wave})`,
+      phase: 'Integrate',
+      model: MODELS.junior,
+      schema: INTEGRATE_SCHEMA
+    })
+    const answered = !!(g && Array.isArray(g.tasks))
+    if (g) refused('integrate', g.refusedCommands)
+    for (const it of items) {
+      const got = answered ? g.tasks.find((x) => x && x.id === it.id) : undefined
+      const o = integrationOutcome(it, got, cfg, language, it.reported)
+      const rec = spots.get(it.id)
+      rec.state = o.state
+      rec.uncommitted = o.uncommitted
+      rec.integrated = rec.integrated.concat(o.picked)
+      rec.removable = o.removable
+      if (o.surprise) addSurprise(it.entry, o.surprise)
+      if (o.picked.length > 0) it.entry.commits = o.picked
+      if (o.hold) {
+        held.add(it.id)
+        it.entry.result = 'BLOCKED'
+        it.entry.waiting = o.waiting
+        waitingOnOwner.push({ id: it.id, action: o.waiting })
+      }
+    }
+    if (!answered) {
+      halt = 'integrate-failed'
+      notes.push(`the integration agent gave no answer in wave ${wave}: check plan/${cfg.plan} in ${cfg.root} before another run`)
+    } else if (hasUnmerged(g.rootStatus)) {
+      halt = 'integrate-failed'
+      notes.push(`the root was left with unmerged paths after wave ${wave} (${statusLines(g.rootStatus).map((l) => l.trim()).join(', ')}): finish or abort the cherry-pick in ${cfg.root}`)
+    }
+  }
 }
 flush()
 
@@ -545,5 +896,9 @@ return {
   launches,
   waitingOnOwner,
   refusedCommands,
-  notes
+  notes,
+  workspace,
+  worktrees: [...spots.values()].map((w) => ({
+    id: w.id, path: w.path, branch: w.branch, state: w.state, uncommitted: w.uncommitted, integrated: w.integrated, removable: w.removable
+  }))
 }

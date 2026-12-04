@@ -303,6 +303,38 @@ describe('parseRunJournal', () => {
     expect(parsed.decisions[1]?.reviewNote).toBe('check backward compat');
   });
 
+  it('reads the share conflict entry the workflow script of an adapter writes', () => {
+    // The entry as workflows/autopilot.js renders it after an aborted cherry-pick.
+    const journal = [
+      '# Autopilot — agent_plans/demo — 2026-12-04',
+      '',
+      '## Preflight',
+      '- Parallel: 3 · Workspace: share · Decisions: prepare',
+      '',
+      '## Tasks',
+      '### 11:18 F1-01 - BLOCKED',
+      '- Tier: junior (haiku)',
+      '- Done: Changed line 2 of notes.txt in the worktree and committed it.',
+      '- Decisions [autopilot]: —',
+      '- Waiting on owner: resolve conflict and integrate wf/demo/F1-01',
+      '- Commits: code 5529749 — Fill notes with alpha',
+      '- Cancelled: —',
+      '- Surprises: merge conflict in notes.txt (pending: wf/demo/F1-01)',
+      '- Escalation: —',
+      '',
+    ].join('\n');
+    const parsed = parseRunJournal(journal, 'notes/run-2026-12-04.md');
+    expect(parsed.preflight.workspaceMode).toBe('share');
+    expect(parsed.entries[0]).toMatchObject({
+      taskId: 'F1-01',
+      result: 'BLOCKED',
+      waitingOnOwner: 'resolve conflict and integrate wf/demo/F1-01',
+    });
+    expect(parsed.conflicts).toHaveLength(1);
+    expect(parsed.conflicts[0]).toMatchObject({ taskId: 'F1-01', branch: 'wf/demo/F1-01', files: ['notes.txt'], timestamp: '11:18' });
+    expect(parsed.conflicts[0]?.commits).toContain('5529749');
+  });
+
   it('tolerates empty, CRLF, partial, and in-progress entries without throwing', () => {
     expect(() => parseRunJournal('')).not.toThrow();
     const empty = parseRunJournal('');

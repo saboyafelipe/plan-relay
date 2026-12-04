@@ -46,6 +46,13 @@ const PURE = [
   'renderEntry',
   'verifyEntries',
   'languageOf',
+  'shareSpot',
+  'judgePreconditions',
+  'buildPreconditionPrompt',
+  'buildWorktreePrompt',
+  'buildIntegratePrompt',
+  'hasUnmerged',
+  'integrationOutcome',
 ];
 
 function loadPure() {
@@ -76,7 +83,7 @@ function makePlan(language, tasks) {
       if (t.status === 'in-progress') group = 'in-progress';
       else if (t.status === 'ready' && t.blockedBy.every(done)) group = t.type === 'decision' || t.type === 'human' ? 'owner' : 'available';
       if (!group) continue;
-      const row = { id: t.id, title: t.id, status: t.status, type: t.type, group, repos: [], file: `${t.phase}/${t.id}-x.md`, unblocks: 0 };
+      const row = { id: t.id, title: t.id, status: t.status, type: t.type, group, repos: [], blocked_by: t.blockedBy, file: `${t.phase}/${t.id}-x.md`, unblocks: 0 };
       if (t.tier !== undefined) row.tier = t.tier;
       rows.push(row);
     }
@@ -165,11 +172,42 @@ function fakes(plan, script, opts = {}) {
       }
       return { claims, refusedCommands: [] };
     }
+    if (o.label.startsWith('preconditions')) {
+      if (opts.precond) return opts.precond(prompt);
+      return { head: 'plan/demo', status: '', refusedCommands: [] };
+    }
+    if (o.label.startsWith('worktrees')) {
+      if (opts.worktree) return opts.worktree(prompt);
+      const ids = [...prompt.matchAll(/worktree add \S+\/([A-Z0-9.-]+) -b/g)].map((m) => m[1]);
+      return { worktrees: ids.map((id) => ({ id, created: true, output: `Preparing worktree (new branch 'wf/demo/${id}')` })), refusedCommands: [] };
+    }
+    if (o.label.startsWith('integrate')) {
+      const ids = [...prompt.matchAll(/^### (\S+)$/gm)].map((m) => m[1]);
+      if (opts.integrate) return opts.integrate(prompt, ids);
+      return {
+        tasks: ids.map((id) => {
+          const conflict = (opts.conflict || []).includes(id);
+          const dirty = (opts.dirty || []).includes(id);
+          const hashes = [`aaa${id}`];
+          return {
+            id,
+            uncommitted: dirty ? '?? scratch.txt' : '',
+            hashes,
+            picked: conflict ? [] : [`bbb${id} Do ${id}`],
+            conflict,
+            conflictFiles: conflict ? ['notes.txt'] : [],
+            error: conflict ? 'error: could not apply' : '',
+          };
+        }),
+        rootStatus: '',
+        refusedCommands: [],
+      };
+    }
     const id = o.label.split(' ')[0];
     launches[id] = (launches[id] || 0) + 1;
     const answers = script[id] || [];
     let answer = answers[launches[id] - 1];
-    if (typeof answer === 'function') answer = answer(prompt, o);
+    if (typeof answer === 'function') answer = await answer(prompt, o);
     if (answer === undefined) answer = null;
     if (answer && answer.result === 'COMPLETED' && !answer.keepStatus) plan.byId(id).status = 'done';
     if (answer && answer.keepStatus) {
@@ -188,7 +226,8 @@ function fakes(plan, script, opts = {}) {
     logs,
     phases,
     launches,
-    workers: () => calls.filter((c) => !c.label.startsWith('read') && !c.label.startsWith('claim')),
+    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate'].some((w) => c.label.startsWith(w))),
+    by: (w) => calls.filter((c) => c.label.startsWith(w)),
   };
 }
 
@@ -220,7 +259,11 @@ const P = await loadPure();
 
 console.log('autopilot.js: loading and the meta literal');
 check('the script declares the workflow name autopilot', P.meta.name, 'autopilot');
-check('meta.phases are Read, Claim, Work', P.meta.phases.map((p) => p.title), ['Read', 'Claim', 'Work']);
+check(
+  'meta.phases are Prepare, Read, Claim, Worktree, Work, Integrate',
+  P.meta.phases.map((p) => p.title),
+  ['Prepare', 'Read', 'Claim', 'Worktree', 'Work', 'Integrate'],
+);
 check('no clock nor dynamic module load in the script', ['Date.now', 'new Date()', 'import('].filter((w) => source.includes(w)), []);
 check('the worker agent comes from the package name', source.includes("'{{PLUGIN_NAME}}:worker'"), true);
 
@@ -610,6 +653,200 @@ console.log('the loop, with fake agents');
   const plan = makePlan('en', [{ id: 'F1-01', type: 'research', tier: 'mid' }]);
   const { f } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { commits: [] })] });
   check('a research task goes to general-purpose (it needs the web)', f.workers()[0].agentType, 'general-purpose');
+}
+
+// ---------------------------------------------------------------------------------------------
+// share mode: one worktree per task from plan/<name>, the commits cherry-picked back.
+
+const SHARE = { workspace: 'share', root: '/home/dev/projeto' };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+console.log('share mode: arguments, paths and preconditions');
+check('workspace defaults to inherit', P.checkArgs(baseArgs()).cfg.workspace, 'inherit');
+check('share with a root → no problem', P.checkArgs(baseArgs(SHARE)).problems, []);
+check('share without root → problem', P.checkArgs(baseArgs({ workspace: 'share' })).problems.length, 1);
+check('another workspace value → problem', P.checkArgs(baseArgs({ workspace: 'copy' })).problems.length, 1);
+check('share outside a git project → problem', P.checkArgs(baseArgs({ ...SHARE, git: false })).problems.length, 1);
+check('worktrees folder defaults beside the root, per plan', P.checkArgs(baseArgs(SHARE)).cfg.worktrees, '/home/dev/projeto-worktrees/demo');
+check('worktrees folder from args', P.checkArgs(baseArgs({ ...SHARE, worktrees: '/tmp/wt/' })).cfg.worktrees, '/tmp/wt');
+{
+  const cfg = P.checkArgs(baseArgs(SHARE)).cfg;
+  check('the spot of a task: its worktree and its branch', P.shareSpot(cfg, 'F1-02'), { id: 'F1-02', path: '/home/dev/projeto-worktrees/demo/F1-02', branch: 'wf/demo/F1-02' });
+  const pre = P.buildPreconditionPrompt(cfg);
+  check(
+    'the precondition agent reads the current branch and the status of the root',
+    [pre.includes('`git -C /home/dev/projeto rev-parse --abbrev-ref HEAD`'), pre.includes('`git -C /home/dev/projeto status --porcelain`')],
+    [true, true],
+  );
+  check('on plan/<name> and clean → share', P.judgePreconditions({ head: 'plan/demo\n', status: '', refusedCommands: [] }, cfg), { ok: true, reason: '' });
+  check('changes only under agent_plans/ → still share', P.judgePreconditions({ head: 'plan/demo', status: '?? agent_plans/\n M agent_plans/demo/MAP.md', refusedCommands: [] }, cfg).ok, true);
+  check('another branch → refused, says which', P.judgePreconditions({ head: 'main', status: '', refusedCommands: [] }, cfg), { ok: false, reason: 'the root is on main, not on plan/demo' });
+  check(
+    'a change outside agent_plans/ → refused, names it',
+    P.judgePreconditions({ head: 'plan/demo', status: ' M src/app.ts\n?? agent_plans/x', refusedCommands: [] }, cfg),
+    { ok: false, reason: 'the root has uncommitted changes outside agent_plans/: src/app.ts' },
+  );
+  check('no answer → refused', P.judgePreconditions(null, cfg).ok, false);
+  const wt = P.buildWorktreePrompt(cfg, [P.shareSpot(cfg, 'F1-01')]);
+  check('the worktree is created from plan/<name>', wt.includes('`git -C /home/dev/projeto worktree add /home/dev/projeto-worktrees/demo/F1-01 -b wf/demo/F1-01 plan/demo`'), true);
+  const items = [
+    { ...P.shareSpot(cfg, 'F1-02'), integrate: true },
+    { ...P.shareSpot(cfg, 'F1-01'), integrate: false },
+  ];
+  const ip = P.buildIntegratePrompt(cfg, items);
+  check('the integration lists the branch commits oldest first', ip.includes('`git -C /home/dev/projeto log --reverse --format=%H plan/demo..wf/demo/F1-02`'), true);
+  check(
+    'a failed cherry-pick is aborted',
+    [ip.includes('`git -C /home/dev/projeto cherry-pick <hash>`'), ip.includes('`git -C /home/dev/projeto cherry-pick --abort`'), ip.includes('--diff-filter=U')],
+    [true, true, true],
+  );
+  check('the tasks come in the order given (close order)', ip.indexOf('### F1-02') < ip.indexOf('### F1-01'), true);
+  check('a task not to integrate only has its status read', ip.includes('plan/demo..wf/demo/F1-01'), false);
+  check('every worktree has its status read', ip.includes('`git -C /home/dev/projeto-worktrees/demo/F1-01 status --porcelain`'), true);
+  check('the integration never removes nor forces', ['worktree remove', 'branch -d', 'branch -D', '--force', 'reset'].filter((w) => ip.includes(w)), []);
+  check('unmerged paths in the root status', [P.hasUnmerged('UU notes.txt'), P.hasUnmerged('AA x'), P.hasUnmerged(' M x\n?? y'), P.hasUnmerged('')], [true, true, false, false]);
+
+  const spot = { ...P.shareSpot(cfg, 'F1-03'), integrate: true };
+  const clean = P.integrationOutcome(spot, { id: 'F1-03', uncommitted: '', hashes: ['a1'], picked: ['b1 Do it'], conflict: false, conflictFiles: [], error: '' }, cfg, 'en', true);
+  check('all picked, clean → integrated and removable', [clean.state, clean.removable, clean.hold], ['integrated', true, false]);
+  const conf = P.integrationOutcome(spot, { id: 'F1-03', uncommitted: '', hashes: ['a1'], picked: [], conflict: true, conflictFiles: ['notes.txt'], error: 'x' }, cfg, 'en', true);
+  check(
+    'a conflict → held, kept, the waiting and the surprise the reader parses',
+    [conf.state, conf.removable, conf.hold, conf.waiting, conf.surprise],
+    ['conflict', false, true, 'resolve conflict and integrate wf/demo/F1-03', 'merge conflict in notes.txt (pending: wf/demo/F1-03)'],
+  );
+  const confPt = P.integrationOutcome(spot, { id: 'F1-03', uncommitted: '', hashes: ['a1'], picked: [], conflict: true, conflictFiles: [], error: 'boom' }, cfg, 'pt-BR', true);
+  check('… in pt-BR, with the error when git named no file', [confPt.waiting, confPt.surprise], ['resolver conflito e integrar wf/demo/F1-03', 'merge conflict in boom (pending: wf/demo/F1-03)']);
+  const dirty = P.integrationOutcome(spot, { id: 'F1-03', uncommitted: '?? scratch.txt', hashes: ['a1'], picked: ['b1 Do it'], conflict: false, conflictFiles: [], error: '' }, cfg, 'en', true);
+  check('integrated but with uncommitted changes → never removable, recorded', [dirty.state, dirty.removable, dirty.surprise.includes('scratch.txt')], ['uncommitted', false, true]);
+  const partial = P.integrationOutcome(spot, { id: 'F1-03', uncommitted: '', hashes: ['a1', 'a2'], picked: ['b1 x'], conflict: false, conflictFiles: [], error: '' }, cfg, 'en', true);
+  check('fewer picked than listed, no conflict → partial, held', [partial.state, partial.hold, partial.removable], ['partial', true, false]);
+  const none = P.integrationOutcome(spot, undefined, cfg, 'en', true);
+  check('no answer for a task → unknown, held, waits for the owner', [none.state, none.hold, none.waiting !== ''], ['unknown', true, true]);
+  const empty = P.integrationOutcome(spot, { id: 'F1-03', uncommitted: '', hashes: [], picked: [], conflict: false, conflictFiles: [], error: '' }, cfg, 'en', true);
+  check('commits reported but none on the branch → empty, recorded, not removable', [empty.state, empty.removable, empty.surprise.includes('wf/demo/F1-03')], ['empty', false, true]);
+  const nothing = P.integrationOutcome(spot, { id: 'F1-03', uncommitted: '', hashes: [], picked: [], conflict: false, conflictFiles: [], error: '' }, cfg, 'en', false);
+  check('no commit reported and none on the branch → nothing to integrate, removable', [nothing.state, nothing.removable], ['nothing', true]);
+  const kept = P.integrationOutcome({ ...spot, integrate: false }, { id: 'F1-03', uncommitted: ' M a.txt', hashes: [], picked: [], conflict: false, conflictFiles: [], error: '' }, cfg, 'en', false);
+  check('a task not integrated → kept, its uncommitted change recorded', [kept.state, kept.removable, kept.uncommitted], ['kept', false, true]);
+
+  const wp = P.buildWorkerPrompt(cfg, { id: 'F1-01' }, { resume: false, spot: P.shareSpot(cfg, 'F1-01') });
+  check(
+    'the share worker gets the worktree, its branch and the root plan folder',
+    [wp.includes('/home/dev/projeto-worktrees/demo/F1-01'), wp.includes('wf/demo/F1-01'), wp.includes('/home/dev/projeto/agent_plans/demo')],
+    [true, true, true],
+  );
+  check('… and its commits never carry the plan folder', wp.includes('never carry files of agent_plans/'), true);
+  check('the inherit worker gets no worktree text', P.buildWorkerPrompt(cfg, { id: 'F1-01' }, { resume: false }).includes('worktree'), false);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+    { id: 'F1-03', type: 'code', tier: 'mid' },
+  ]);
+  const s = plan.summary();
+  const ids = (w) => w.map((x) => x.task.id);
+  plan.byId('F1-01').status = 'done';
+  check(
+    'a held (conflicted) task keeps its dependents out of the wave',
+    ids(P.selectWave(plan.summary(), { parallel: 9, skipped: new Set(['F1-01']), relaunch: new Map(), held: new Set(['F1-01']) })),
+    ['F1-03'],
+  );
+  check('without held the dependent is free', ids(P.selectWave(plan.summary(), { parallel: 9, skipped: new Set(), relaunch: new Map() })), ['F1-02', 'F1-03']);
+  check('(the first summary had F1-01 and F1-03)', ids(P.selectWave(s, { parallel: 9, skipped: new Set(), relaunch: new Map() })), ['F1-01', 'F1-03']);
+}
+
+console.log('share mode: the loop with fake agents');
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid' },
+    { id: 'F1-03', type: 'code', tier: 'mid' },
+    { id: 'F1-04', type: 'code', tier: 'mid', blockedBy: ['F1-03'] },
+  ]);
+  const late = (id, ms) => async () => { await sleep(ms); return report(id, 'COMPLETED', { branch: `wf/demo/${id}` }); };
+  const { f, result } = await run(
+    plan,
+    { 'F1-01': [late('F1-01', 30)], 'F1-02': [late('F1-02', 5)], 'F1-03': [late('F1-03', 15)], 'F1-04': [late('F1-04', 1)] },
+    { ...SHARE, parallel: 3 },
+    { conflict: ['F1-03'] },
+  );
+  const order = (c) => c.label.split(' ')[0];
+  check('the preconditions run once, before the first read', [f.by('preconditions').length, f.calls[0].label.startsWith('preconditions')], [1, true]);
+  check('one worktree agent for the wave, after the claim', f.calls.findIndex((c) => c.label.startsWith('worktrees')) > f.calls.findIndex((c) => c.label.startsWith('claim')), true);
+  check('each worker gets its worktree', f.workers().map((c) => [order(c), c.prompt.includes(`/home/dev/projeto-worktrees/demo/${order(c)}`)]), [['F1-01', true], ['F1-02', true], ['F1-03', true]]);
+  const ip = f.by('integrate')[0].prompt;
+  check('the cherry-picks follow the close order', [ip.indexOf('### F1-02') < ip.indexOf('### F1-03'), ip.indexOf('### F1-03') < ip.indexOf('### F1-01')], [true, true]);
+  check('the conflicted task is not launched again, nor its dependent', f.workers().map(order).sort(), ['F1-01', 'F1-02', 'F1-03']);
+  const e3 = result.entries.find((e) => e.id === 'F1-03');
+  check(
+    'the conflict becomes a BLOCKED journal entry with the branch kept',
+    [e3.result, e3.waiting, e3.surprises],
+    ['BLOCKED', 'resolve conflict and integrate wf/demo/F1-03', 'merge conflict in notes.txt (pending: wf/demo/F1-03)'],
+  );
+  check('… and waits for the owner', result.waitingOnOwner, [{ id: 'F1-03', action: 'resolve conflict and integrate wf/demo/F1-03' }]);
+  check('an integrated entry shows the commits on the plan branch', result.entries.find((e) => e.id === 'F1-02').commits, ['bbbF1-02 Do F1-02']);
+  check(
+    'the result lists every worktree with its state',
+    result.worktrees.map((w) => [w.id, w.branch, w.state, w.removable]),
+    [['F1-01', 'wf/demo/F1-01', 'integrated', true], ['F1-02', 'wf/demo/F1-02', 'integrated', true], ['F1-03', 'wf/demo/F1-03', 'conflict', false]],
+  );
+  check('the run says it shared', [result.workspace, result.stop], ['share', 'idle']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, SHARE, { dirty: ['F1-01'] });
+  const w = result.worktrees[0];
+  check('a worktree with uncommitted changes is never marked for removal', [w.state, w.removable, w.uncommitted], ['uncommitted', false, true]);
+  check('… and it is recorded in the entry', result.entries[0].surprises.includes('scratch.txt'), true);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, SHARE, { precond: () => ({ head: 'main', status: '', refusedCommands: [] }) });
+  check('preconditions refused → inherit, no worktree, before the first wave', [result.workspace, f.by('worktrees').length, f.by('integrate').length], ['inherit', 0, 0]);
+  check('… the worker works in the root', f.workers()[0].prompt.includes('worktree'), false);
+  check('… and the reason goes to the notes', result.notes.some((n) => n.includes('the root is on main, not on plan/demo')), true);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'INTERRUPTED'), report('F1-01', 'COMPLETED')] }, SHARE);
+  check('a relaunch reuses the worktree (created once)', f.by('worktrees').length, 1);
+  check('… the relaunch works in the same worktree', f.workers().map((c) => c.prompt.includes('/home/dev/projeto-worktrees/demo/F1-01')), [true, true]);
+  check('… and is integrated once it completes', result.worktrees.map((w) => w.state), ['integrated']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, {}, SHARE, { worktree: () => ({ worktrees: [{ id: 'F1-01', created: false, output: 'fatal: already exists' }], refusedCommands: [] }) });
+  check('a worktree not created → no worker, waits for the owner', [f.workers().length, result.waitingOnOwner.length, result.waitingOnOwner[0].action.includes('task.sh release F1-01')], [0, 1, true]);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid' },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-02': [report('F1-02', 'COMPLETED')] }, SHARE, {
+    integrate: (prompt, ids) => ({ tasks: ids.map((id) => ({ id, uncommitted: '', hashes: ['a'], picked: ['b x'], conflict: false, conflictFiles: [], error: '' })), rootStatus: 'UU notes.txt', refusedCommands: [] }),
+  });
+  check('a root left with unmerged paths → stop integrate-failed, after the read that stamps the entries', [result.stop, f.by('read').length, result.journal.every((j) => !j.startsWith('###  '))], ['integrate-failed', 2, true]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, SHARE, { integrate: () => null });
+  check('no answer from the integration → stop integrate-failed, the task waits', [result.stop, result.worktrees[0].state, result.waitingOnOwner.length], ['integrate-failed', 'unknown', 1]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { branch: 'wf/demo/F1-01' })] }, SHARE);
+  check('the share worker returns its branch in the report schema', f.workers()[0].schema.required.includes('branch'), true);
 }
 
 if (failures > 0) {
