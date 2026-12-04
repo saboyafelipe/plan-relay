@@ -335,6 +335,50 @@ describe('parseRunJournal', () => {
     expect(parsed.conflicts[0]?.commits).toContain('5529749');
   });
 
+  it('keeps the review and smoke notes of the workflow script out of the task entries', () => {
+    // The notes as workflows/autopilot.js renders them: a #### heading, never a task entry.
+    const journal = [
+      '# Autopilot — agent_plans/demo — 2026-12-04',
+      '',
+      '## Tasks',
+      '### 10:02 F1-01 - COMPLETED',
+      '- Tier: junior (haiku)',
+      '- Done: Created a.txt.',
+      '- Decisions [autopilot]: —',
+      '- Waiting on owner: —',
+      '- Commits: code 1a2b3c4 — Add a.txt',
+      '- Cancelled: —',
+      '- Surprises: —',
+      '- Escalation: —',
+      '- Review: approved after 1 fix round(s) (both files present)',
+      '',
+      '#### 10:04 Phase review (phase-1-base)',
+      '- Review: approved after 1 fix round(s) (both files present)',
+      '- Findings: F1-01 → relaunch: b.txt is missing',
+      '- Fixes: round 1 F1-01: FIXED — added b.txt',
+      '- Commits: code 9f8e7d6 — Add b.txt',
+      '- Waiting on owner: —',
+      '',
+      '#### 10:06 Smoke test regression',
+      '- Commits: 5d4c3b2',
+      '- Surprises: `sh check.sh` — bad.txt must not exist',
+      '- Waiting on owner: investigate regression after integrating 5d4c3b2',
+      '',
+      '### 10:06 F1-02 - COMPLETED',
+      '- Tier: junior (haiku)',
+      '- Done: Created bad.txt.',
+      '- Commits: code 5d4c3b2 — Add bad.txt',
+      '- Surprises: —',
+      '',
+    ].join('\n');
+    const parsed = parseRunJournal(journal, 'notes/run-2026-12-04.md');
+    expect(parsed.entries.map((e) => e.taskId)).toEqual(['F1-01', 'F1-02']);
+    expect(parsed.entries[0]?.commits.map((c) => c.hash)).toEqual(['1a2b3c4']);
+    expect(parsed.entries[0]?.waitingOnOwner).toBe(null);
+    expect(parsed.entries[0]?.surprises).toBe(null);
+    expect(parsed.entries[1]?.commits.map((c) => c.hash)).toEqual(['5d4c3b2']);
+  });
+
   it('tolerates empty, CRLF, partial, and in-progress entries without throwing', () => {
     expect(() => parseRunJournal('')).not.toThrow();
     const empty = parseRunJournal('');

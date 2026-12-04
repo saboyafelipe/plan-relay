@@ -1188,6 +1188,12 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
       continue;
     }
 
+    // Any other heading (a `####` review or smoke note) ends the entry: its lines are not the task's.
+    if (line.startsWith('#')) {
+      finalizeEntry();
+      continue;
+    }
+
     if (!currentEntry) {
       // `- HH:MM [UTC] <text naming tasks>`: the time, a space or tab, and a line that names a task.
       const launchLine = line.trim();

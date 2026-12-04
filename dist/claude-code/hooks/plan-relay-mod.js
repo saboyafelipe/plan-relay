@@ -3122,6 +3122,10 @@ function parseRunJournal(text3, file = "") {
       };
       continue;
     }
+    if (line.startsWith("#")) {
+      finalizeEntry();
+      continue;
+    }
     if (!currentEntry) {
       const launchLine = line.trim();
       const lm = LAUNCH_HEAD_RE.exec(launchLine);
