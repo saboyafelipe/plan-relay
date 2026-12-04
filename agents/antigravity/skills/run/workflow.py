@@ -55,6 +55,20 @@ WORKER_RESULT_SCHEMA: Dict[str, Any] = {
     "required": ["result", "task", "done", "next_step"],
 }
 
+REVIEWER_RESULT_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "approved": {"type": "boolean"},
+        "summary": {"type": "string"},
+        "issues": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
+        "fix_instructions": {"type": "string"},
+    },
+    "required": ["approved", "summary"],
+}
+
 JOURNAL_STRINGS = {
     "pt-BR": {
         "title": "Piloto",
@@ -63,6 +77,7 @@ JOURNAL_STRINGS = {
         "parallel": "Paralelo",
         "workspace": "Workspace",
         "decisions_mode": "Decisões",
+        "review_mode": "Revisão",
         "progress_start": "Progresso no início",
         "progress_fmt": "{done} de {total} ({pct} %)",
         "owner_boundary": "Fronteira do dono",
@@ -75,6 +90,8 @@ JOURNAL_STRINGS = {
         "cancelled": "Canceladas",
         "surprises": "Imprevistos",
         "escalation": "Escalada",
+        "review": "Revisão",
+        "visual": "Verificação visual",
         "escalated_from": "escalou de {tier}: {reason}",
         "session_heading": "### {date} — sessão {num} (piloto)",
         "session_started": "Iniciada pelo piloto determinístico (`run_workflow`).",
@@ -85,6 +102,15 @@ JOURNAL_STRINGS = {
         ),
         "waiting_conflict": "resolver conflito e integrar {ref}",
         "waiting_regression": "investigar regressão após integrar {shas}",
+        "waiting_review": "revisar pendências apontadas pelo revisor em {tid}: {issues}",
+        "waiting_phase_review": "revisar pendências da fase {phase}: {issues}",
+        "review_approved": "aprovado ({summary})",
+        "review_approved_after_fix": "aprovado após {rounds} rodada(s) de correção ({summary})",
+        "review_rejected": "rejeitado após {rounds} rodada(s): {summary}",
+        "review_error": "erro do revisor: {error}",
+        "phase_review_heading": "#### {hhmm} Revisão de fase ({phase})",
+        "smoke_note_heading": "#### {hhmm} Regressão nos testes de fumaça",
+        "failure_heading": "## Contexto cirúrgico de falhas anteriores",
     },
     "en": {
         "title": "Autopilot",
@@ -93,6 +119,7 @@ JOURNAL_STRINGS = {
         "parallel": "Parallel",
         "workspace": "Workspace",
         "decisions_mode": "Decisions",
+        "review_mode": "Review",
         "progress_start": "Starting progress",
         "progress_fmt": "{done} of {total} ({pct} %)",
         "owner_boundary": "Owner boundary",
@@ -105,6 +132,8 @@ JOURNAL_STRINGS = {
         "cancelled": "Cancelled",
         "surprises": "Surprises",
         "escalation": "Escalation",
+        "review": "Review",
+        "visual": "Visual verification",
         "escalated_from": "escalated from {tier}: {reason}",
         "session_heading": "### {date} — session {num} (autopilot)",
         "session_started": "Started by deterministic autopilot (`run_workflow`).",
@@ -115,10 +144,43 @@ JOURNAL_STRINGS = {
         ),
         "waiting_conflict": "resolve conflict and integrate {ref}",
         "waiting_regression": "investigate regression after integrating {shas}",
+        "waiting_review": "resolve reviewer findings on {tid}: {issues}",
+        "waiting_phase_review": "resolve phase {phase} review findings: {issues}",
+        "review_approved": "approved ({summary})",
+        "review_approved_after_fix": "approved after {rounds} fix round(s) ({summary})",
+        "review_rejected": "rejected after {rounds} round(s): {summary}",
+        "review_error": "reviewer error: {error}",
+        "phase_review_heading": "#### {hhmm} Phase review ({phase})",
+        "smoke_note_heading": "#### {hhmm} Smoke test regression",
+        "failure_heading": "## Surgical failure context",
     },
 }
 
 HEX_SHA_RE = re.compile(r"\b([0-9a-fA-F]{7,40})\b")
+NON_ZERO_EXIT_RE = re.compile(r"Command exited with code ([1-9]\d*)")
+VISUAL_URL_RE = re.compile(r"https?://[^\s`\"'<>)\]]+", re.IGNORECASE)
+VISUAL_LOCAL_HOST_RE = re.compile(
+    r"^https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+)?(?:/|\?|#|$)",
+    re.IGNORECASE,
+)
+VISUAL_MARKER_RE = re.compile(r"(?:\[browser\]|\bbrowser\s*:)", re.IGNORECASE)
+VISUAL_HINT_RE = re.compile(r"\b(?:browser|navegador|visual|screenshot|captura)\b", re.IGNORECASE)
+SCREENSHOT_PATH_RE = re.compile(r"[^\s`\"'<>()\[\]]+\.(?:png|jpe?g|webp)", re.IGNORECASE)
+REVIEW_MODE_ALIASES = {
+    "off": "off",
+    "none": "off",
+    "disabled": "off",
+    "phase": "phase",
+    "por fase": "phase",
+    "por_fase": "phase",
+    "per-phase": "phase",
+    "per phase": "phase",
+    "task": "task",
+    "por task": "task",
+    "por_task": "task",
+    "per-task": "task",
+    "per task": "task",
+}
 
 
 def _resolve_placeholder(value: str, fallback: str) -> str:
@@ -127,13 +189,29 @@ def _resolve_placeholder(value: str, fallback: str) -> str:
     return value
 
 
-def _normalize_lang(lang: Optional[str]) -> str:
-    raw = (lang or "").strip().lower()
-    if raw == "pt-br" or raw == "pt" or raw.startswith("pt-"):
+def _normalize_locale_candidate(value: Optional[str]) -> Optional[str]:
+    raw = (value or "").strip().lower()
+    if not raw or raw in {"c", "posix"} or raw.startswith("c."):
+        return None
+    if raw == "pt" or raw.startswith("pt-") or raw.startswith("pt_"):
         return "pt-BR"
+    return "en"
+
+
+def _normalize_lang(lang: Optional[str], env: Optional[Dict[str, str]] = None) -> str:
+    raw = (lang or "").strip().lower()
     if raw:
+        if raw == "pt" or raw.startswith("pt-") or raw.startswith("pt_"):
+            return "pt-BR"
         return "en"
-    pkg_lang = _resolve_placeholder(PACKAGE_LANGUAGE, "pt-BR").lower()
+    pkg_lang = _resolve_placeholder(PACKAGE_LANGUAGE, "pt-BR").strip().lower()
+    if pkg_lang == "auto":
+        source_env = os.environ if env is None else env
+        for key in ("PLAN_RELAY_LANG", "LC_ALL", "LC_MESSAGES", "LANG"):
+            detected = _normalize_locale_candidate(source_env.get(key))
+            if detected is not None:
+                return detected
+        return "en"
     return "pt-BR" if pkg_lang.startswith("pt") else "en"
 
 
@@ -199,18 +277,555 @@ def _read_summary(summary_script: str, plan_dir: str) -> Dict[str, Any]:
     return json.loads(out)
 
 
-def _read_task_header(task_path: str) -> Dict[str, str]:
+def _resolve_review_mode(raw_mode: Any, profile: Any) -> str:
+    """Resolve review_mode ('off' | 'phase' | 'task') with profile-based default."""
+    raw = str(raw_mode or "").strip().lower()
+    if not raw:
+        prof = str(profile or "full").strip().lower()
+        return "off" if prof == "lean" else "phase"
+    normalized = REVIEW_MODE_ALIASES.get(raw)
+    if normalized:
+        return normalized
+    raise ValueError(f"Unsupported review_mode: {raw_mode}")
+
+
+def _resolve_max_review_rounds(raw_rounds: Any) -> int:
+    """Resolve bounded Fix rounds per review (default 1, capped at 2)."""
+    if raw_rounds is None or str(raw_rounds).strip() == "":
+        return 1
+    try:
+        val = int(raw_rounds)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid max_review_rounds: {raw_rounds}") from exc
+    return max(0, min(2, val))
+
+
+def _parse_workflow_args(
+    wf_args: Dict[str, Any],
+    plan_meta: Dict[str, Any],
+    summary: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Parse and validate pure workflow arguments without runtime dependencies."""
+    parallel_limit = max(1, int(wf_args.get("parallel_limit", 2)))
+    workspace_mode = str(wf_args.get("workspace_mode", "inherit")).strip() or "inherit"
+    if workspace_mode not in ("inherit", "share"):
+        raise ValueError(f"Unsupported workspace_mode: {workspace_mode}")
+    decision_mode = str(wf_args.get("decision_mode", "prepare")).strip() or "prepare"
+    if decision_mode not in ("prepare", "decide"):
+        raise ValueError(f"Unsupported decision_mode: {decision_mode}")
+    profile = str(summary.get("profile") or plan_meta.get("profile") or "full").strip().lower() or "full"
+    review_mode = _resolve_review_mode(wf_args.get("review_mode"), profile)
+    max_review_rounds = _resolve_max_review_rounds(wf_args.get("max_review_rounds"))
+    max_waves = max(1, int(wf_args.get("max_waves", 50)))
+    max_empty_waves = max(1, int(wf_args.get("max_empty_waves", 1)))
+    explicit_journal = wf_args.get("journal_path")
+    transcript_path = str(wf_args.get("transcript_path") or "").strip()
+    return {
+        "parallel_limit": parallel_limit,
+        "workspace_mode": workspace_mode,
+        "decision_mode": decision_mode,
+        "profile": profile,
+        "review_mode": review_mode,
+        "max_review_rounds": max_review_rounds,
+        "max_waves": max_waves,
+        "max_empty_waves": max_empty_waves,
+        "smoke_command": wf_args.get("smoke_command"),
+        "explicit_journal": str(explicit_journal) if explicit_journal else None,
+        "transcript_path": transcript_path,
+    }
+
+
+def _read_task_header_from_text(text: str) -> Dict[str, str]:
     header: Dict[str, str] = {}
-    with open(task_path, "r", encoding="utf-8") as fh:
-        for raw_line in fh:
-            line = raw_line.rstrip("\r\n")
-            if line.startswith("# "):
-                break
-            if ":" not in line:
-                continue
-            key, val = line.split(":", 1)
-            header[key.strip()] = val.strip()
+    for raw_line in text.splitlines():
+        line = raw_line.rstrip("\r\n")
+        if line.startswith("# "):
+            break
+        if ":" not in line:
+            continue
+        key, val = line.split(":", 1)
+        header[key.strip()] = val.strip()
     return header
+
+
+def _read_task_header(task_path: str) -> Dict[str, str]:
+    with open(task_path, "r", encoding="utf-8") as fh:
+        return _read_task_header_from_text(fh.read())
+
+
+def _read_task_text_at_rev(repo_root: str, rev: str, rel_path: str) -> str:
+    if not repo_root or not rev or not rel_path:
+        return ""
+    git_rel = rel_path.replace(os.sep, "/")
+    rc, out, _ = _run_cmd(["git", "-C", repo_root, "show", f"{rev}:{git_rel}"])
+    return out if rc == 0 else ""
+
+
+def _extract_done_when_section(task_text: str, max_lines: int = 25) -> str:
+    lines: List[str] = []
+    in_section = False
+    for raw in task_text.splitlines():
+        line = raw.rstrip("\r")
+        if line.strip() == "## Done when":
+            in_section = True
+            continue
+        if in_section and line.startswith("## "):
+            break
+        if in_section and line.strip():
+            lines.append(line)
+            if len(lines) >= max_lines:
+                break
+    return "\n".join(lines)
+
+
+def _extract_visual_verification_items(done_when_text: str) -> List[Dict[str, str]]:
+    """Detect optional browser visual verification items from a task's ## Done when section."""
+    items: List[Dict[str, str]] = []
+    for raw in done_when_text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        m_chk = re.match(r"^(?:[-*]\s+\[[ xX]\]|[-*])\s+(.*)$", line)
+        body = m_chk.group(1).strip() if m_chk else line
+        if not body:
+            continue
+        url_match = VISUAL_URL_RE.search(body)
+        url = url_match.group(0).rstrip(".,;:") if url_match else ""
+        has_marker = bool(VISUAL_MARKER_RE.search(body))
+        has_local_url = bool(url and VISUAL_LOCAL_HOST_RE.match(url))
+        has_hinted_url = bool(url and VISUAL_HINT_RE.search(body))
+        if has_marker or has_local_url or has_hinted_url:
+            items.append({"item": body, "url": url})
+    return items
+
+
+def _extract_log_section(task_text: str) -> str:
+    lines: List[str] = []
+    in_section = False
+    for raw in task_text.splitlines():
+        line = raw.rstrip("\r")
+        if line.strip() == "## Log":
+            in_section = True
+            continue
+        if in_section and line.startswith("## "):
+            break
+        if in_section:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def _extract_visual_evidence(
+    task_text: str,
+    worker_payload: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Extract browser verification notes and screenshot paths from ## Log and worker payload."""
+    log_text = _extract_log_section(task_text)
+    extra_texts: List[str] = []
+    if isinstance(worker_payload, dict):
+        for key in ("done", "report"):
+            val = str(worker_payload.get(key) or "").strip()
+            if val and val != "—":
+                extra_texts.append(val)
+
+    screenshots: List[str] = []
+    seen_shots: Set[str] = set()
+    for source in [log_text] + extra_texts:
+        for match in SCREENSHOT_PATH_RE.findall(source):
+            cleaned = match.rstrip(".,;:")
+            if cleaned and cleaned not in seen_shots:
+                seen_shots.add(cleaned)
+                screenshots.append(cleaned)
+
+    notes: List[str] = []
+    seen_notes: Set[str] = set()
+    for raw in log_text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("<!--") or line.startswith("### "):
+            continue
+        if (
+            SCREENSHOT_PATH_RE.search(line)
+            or "BROWSER_HOST_FACTS" in line
+            or VISUAL_HINT_RE.search(line)
+        ):
+            if line not in seen_notes:
+                seen_notes.add(line)
+                notes.append(line)
+                if len(notes) >= 5:
+                    break
+
+    return {
+        "screenshots": screenshots,
+        "notes": notes,
+        "has_evidence": bool(screenshots or notes),
+    }
+
+
+def _build_visual_checklist_block(
+    visual_items: List[Dict[str, str]],
+    evidence: Optional[Dict[str, Any]] = None,
+    *,
+    lang: str = "pt-BR",
+    for_worker: bool = False,
+) -> str:
+    """Render visual verification instructions for workers or evidence checklist for reviewers."""
+    if not visual_items:
+        return ""
+    if for_worker:
+        if lang == "pt-BR":
+            lines = [
+                "## Verificação visual obrigatória (subagente browser)",
+                "Os itens abaixo em `## Done when` exigem validação visual no navegador:",
+            ]
+            for it in visual_items:
+                suffix = f" (URL: {it['url']})" if it.get("url") else ""
+                lines.append(f"- {it['item']}{suffix}")
+            lines.extend(
+                [
+                    "- Se necessário, inicie o servidor local (`IsDaemon: true`, comando literal único), execute `invoke_subagent` com `TypeName: \"browser\"` e `Model: \"flash\"`, confirme URL e screenshot em `BROWSER_HOST_FACTS`, pare o daemon após validar e registre resultado + caminho do screenshot no `## Log` antes de marcar `- [x]`.",
+                ]
+            )
+            return "\n".join(lines)
+        lines = [
+            "## Required visual verification (browser subagent)",
+            "The following `## Done when` items require browser visual validation:",
+        ]
+        for it in visual_items:
+            suffix = f" (URL: {it['url']})" if it.get("url") else ""
+            lines.append(f"- {it['item']}{suffix}")
+        lines.extend(
+            [
+                "- If needed, start the local server (`IsDaemon: true`, single literal command), run `invoke_subagent` with `TypeName: \"browser\"` and `Model: \"flash\"`, verify URL and screenshot in `BROWSER_HOST_FACTS`, stop the daemon afterwards, and record result + screenshot path in `## Log` before checking `- [x]`.",
+            ]
+        )
+        return "\n".join(lines)
+
+    ev = evidence or {"screenshots": [], "notes": [], "has_evidence": False}
+    shots = ev.get("screenshots") or []
+    notes = ev.get("notes") or []
+    if lang == "pt-BR":
+        lines = ["## Checklist de verificação visual (browser)"]
+        for it in visual_items:
+            suffix = f" [URL: {it['url']}]" if it.get("url") else ""
+            lines.append(f"- Item: {it['item']}{suffix}")
+        lines.append(
+            f"- Screenshots registrados: {', '.join(shots)}"
+            if shots
+            else "- Screenshots registrados: — (nenhum caminho de screenshot encontrado no `## Log`)"
+        )
+        if notes:
+            lines.append(f"- Evidências no `## Log`: {' | '.join(notes)}")
+        else:
+            lines.append("- Evidências no `## Log`: — (nenhuma nota de validação `browser`/`BROWSER_HOST_FACTS` encontrada)")
+        return "\n".join(lines)
+
+    lines = ["## Visual verification checklist (browser)"]
+    for it in visual_items:
+        suffix = f" [URL: {it['url']}]" if it.get("url") else ""
+        lines.append(f"- Item: {it['item']}{suffix}")
+    lines.append(
+        f"- Recorded screenshots: {', '.join(shots)}"
+        if shots
+        else "- Recorded screenshots: — (no screenshot path found in `## Log`)"
+    )
+    if notes:
+        lines.append(f"- Evidence in `## Log`: {' | '.join(notes)}")
+    else:
+        lines.append("- Evidence in `## Log`: — (no `browser`/`BROWSER_HOST_FACTS` validation note found)")
+    return "\n".join(lines)
+
+
+def _format_visual_journal_note(
+    visual_items: List[Dict[str, str]],
+    evidence: Dict[str, Any],
+    lang: str,
+) -> str:
+    if not visual_items:
+        return "—"
+    shots = evidence.get("screenshots") or []
+    notes = evidence.get("notes") or []
+    count = len(visual_items)
+    if lang == "pt-BR":
+        if shots:
+            return f"{count} item(ns); screenshots: {', '.join(shots)}"
+        if notes:
+            return f"{count} item(ns); log: {notes[0]}"
+        return f"{count} item(ns); sem evidência registrada no ## Log"
+    if shots:
+        return f"{count} item(s); screenshots: {', '.join(shots)}"
+    if notes:
+        return f"{count} item(s); log: {notes[0]}"
+    return f"{count} item(s); no evidence recorded in ## Log"
+
+
+def _task_phase_dir(task_obj: Dict[str, Any]) -> str:
+    rel_file = str(task_obj.get("file") or "").replace("\\", "/")
+    if "/" in rel_file:
+        return rel_file.split("/", 1)[0]
+    return "default"
+
+
+def _phase_title(summary: Dict[str, Any], phase_dir: str) -> str:
+    for ph in summary.get("phases", []):
+        if isinstance(ph, dict) and ph.get("dir") == phase_dir:
+            return str(ph.get("title") or phase_dir)
+    return phase_dir
+
+
+def _is_phase_runnable(
+    summary: Dict[str, Any],
+    phase_dir: str,
+    *,
+    decision_mode: str,
+    skipped_ids: Set[str],
+    pending_escalations: Dict[str, Dict[str, Any]],
+) -> bool:
+    for task in summary.get("tasks", []):
+        if not isinstance(task, dict) or _task_phase_dir(task) != phase_dir:
+            continue
+        tid = str(task.get("id") or "")
+        if tid in pending_escalations:
+            return True
+        if tid in skipped_ids:
+            continue
+        grp = task.get("group")
+        if grp in ("available", "in-progress"):
+            return True
+        if decision_mode == "decide" and grp == "owner" and task.get("type") == "decision":
+            return True
+    return False
+
+
+def _step_get(step: Any, key: str, default: Any = None) -> Any:
+    if isinstance(step, dict):
+        return step.get(key, default)
+    return getattr(step, key, default)
+
+
+def _tail_lines(text: str, max_lines: int = 12, max_chars: int = 800) -> str:
+    cleaned = [ln.rstrip() for ln in text.strip().splitlines() if ln.strip()]
+    if not cleaned:
+        return ""
+    snippet = "\n".join(cleaned[-max_lines:])
+    if len(snippet) > max_chars:
+        snippet = "...\n" + snippet[-(max_chars - 4) :]
+    return snippet
+
+
+def _extract_trajectory_errors(
+    steps: Any,
+    max_items: int = 3,
+    max_lines: int = 12,
+) -> Dict[str, Any]:
+    """Extract failed run_command steps and cleared indicators from trajectory()."""
+    errors: List[Dict[str, Any]] = []
+    cleared_indices: List[Any] = []
+    if not isinstance(steps, (list, tuple)):
+        return {"errors": [], "has_cleared": False, "cleared_indices": []}
+
+    for step in steps:
+        tool_name = str(_step_get(step, "tool") or "").strip()
+        if tool_name and tool_name != "run_command":
+            continue
+        status = str(_step_get(step, "status") or "").strip().upper()
+        idx = _step_get(step, "index")
+        args_obj = _step_get(step, "args")
+        cmd = ""
+        if isinstance(args_obj, dict):
+            cmd = str(args_obj.get("CommandLine") or args_obj.get("command") or "").strip()
+        output = str(_step_get(step, "output") or "").strip()
+
+        if status == "CLEARED" and not output:
+            cleared_indices.append(idx)
+            continue
+
+        is_nonzero = bool(output and NON_ZERO_EXIT_RE.search(output))
+        if status == "ERROR" or is_nonzero:
+            snippet = _tail_lines(output, max_lines=max_lines)
+            if not snippet and not cmd:
+                continue
+            errors.append(
+                {
+                    "index": idx,
+                    "command": cmd,
+                    "status": status or "ERROR",
+                    "snippet": snippet,
+                }
+            )
+
+    if max_items > 0 and len(errors) > max_items:
+        errors = errors[-max_items:]
+    return {
+        "errors": errors,
+        "has_cleared": bool(cleared_indices),
+        "cleared_indices": cleared_indices,
+    }
+
+
+def _resolve_transcript_candidates(explicit_path: str, conv_id: str) -> List[str]:
+    candidates: List[str] = []
+    if explicit_path:
+        candidates.append(explicit_path)
+    env_path = os.environ.get("ANTIGRAVITY_TRANSCRIPT_PATH", "").strip()
+    if env_path:
+        candidates.append(env_path)
+    if conv_id:
+        logs_dir = os.path.join(
+            os.path.expanduser("~"),
+            ".gemini",
+            "antigravity",
+            "brain",
+            conv_id,
+            ".system_generated",
+            "logs",
+        )
+        candidates.append(os.path.join(logs_dir, "transcript.jsonl"))
+        candidates.append(os.path.join(logs_dir, "transcript_full.jsonl"))
+    seen: Set[str] = set()
+    existing: List[str] = []
+    for path in candidates:
+        norm = os.path.abspath(path)
+        if norm not in seen and os.path.isfile(norm):
+            seen.add(norm)
+            existing.append(norm)
+    return existing
+
+
+def _extract_transcript_errors(
+    transcript_path: str,
+    max_items: int = 3,
+    max_lines: int = 12,
+) -> List[Dict[str, Any]]:
+    """Extract failed run_command records from a transcript JSONL file defensively."""
+    if not transcript_path or not os.path.isfile(transcript_path):
+        return []
+    errors: List[Dict[str, Any]] = []
+    try:
+        with open(transcript_path, "r", encoding="utf-8", errors="replace") as fh:
+            for raw_line in fh:
+                line = raw_line.strip()
+                if not line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except Exception:
+                    continue
+                if not isinstance(entry, dict):
+                    continue
+                tool = str(
+                    entry.get("tool")
+                    or entry.get("toolName")
+                    or entry.get("name")
+                    or ""
+                ).strip()
+                if tool and tool != "run_command":
+                    continue
+                status = str(entry.get("status") or "").strip().upper()
+                err_field = str(entry.get("error") or "").strip()
+                out_raw = entry.get("output")
+                if out_raw is None:
+                    out_raw = entry.get("result")
+                if out_raw is None and isinstance(entry.get("content"), str):
+                    out_raw = entry.get("content")
+                output = str(out_raw or err_field or "").strip()
+                if not tool and status != "ERROR" and not err_field and not NON_ZERO_EXIT_RE.search(output):
+                    continue
+                is_err = (
+                    status == "ERROR"
+                    or bool(err_field)
+                    or bool(output and NON_ZERO_EXIT_RE.search(output))
+                )
+                if not is_err:
+                    continue
+                args_obj = entry.get("args")
+                cmd = ""
+                if isinstance(args_obj, dict):
+                    cmd = str(args_obj.get("CommandLine") or args_obj.get("command") or "").strip()
+                snippet = _tail_lines(output, max_lines=max_lines)
+                if not snippet and not cmd:
+                    continue
+                errors.append(
+                    {
+                        "index": entry.get("step_index", entry.get("index")),
+                        "command": cmd,
+                        "status": status or "ERROR",
+                        "snippet": snippet,
+                    }
+                )
+    except OSError:
+        return []
+    if max_items > 0 and len(errors) > max_items:
+        errors = errors[-max_items:]
+    return errors
+
+
+def _format_failure_context(
+    *,
+    trajectory_errors: List[Dict[str, Any]],
+    transcript_errors: List[Dict[str, Any]],
+    runtime_error: str = "",
+    smoke_error: str = "",
+    lang: str = "pt-BR",
+    max_chars: int = 2400,
+) -> str:
+    """Format mined errors into a bounded prompt block for escalation or smoke diagnosis."""
+    heading = JOURNAL_STRINGS.get(lang, JOURNAL_STRINGS["en"])["failure_heading"]
+    sections: List[str] = []
+    if runtime_error.strip():
+        label = "Erro do agente/execução:" if lang == "pt-BR" else "Runtime/worker error:"
+        sections.append(f"{label}\n{_tail_lines(runtime_error, max_lines=10, max_chars=700)}")
+    if smoke_error.strip() and smoke_error.strip() != runtime_error.strip():
+        label = "Saída do teste de fumaça:" if lang == "pt-BR" else "Smoke test output:"
+        sections.append(f"{label}\n{_tail_lines(smoke_error, max_lines=10, max_chars=700)}")
+
+    def _fmt_items(title: str, items: List[Dict[str, Any]]) -> None:
+        if not items:
+            return
+        lines = [title]
+        for item in items:
+            cmd = item.get("command") or "(run_command)"
+            idx = item.get("index")
+            prefix = f"[step {idx}] " if idx is not None else ""
+            lines.append(f"- {prefix}`{cmd}`")
+            if item.get("snippet"):
+                lines.append(item["snippet"])
+        sections.append("\n".join(lines))
+
+    _fmt_items(
+        "Falhas prévias de `run_command` via `trajectory()`:"
+        if lang == "pt-BR"
+        else "Prior `run_command` failures from `trajectory()`:",
+        trajectory_errors,
+    )
+    _fmt_items(
+        "Falhas registradas em `transcript.jsonl`:"
+        if lang == "pt-BR"
+        else "Failures recorded in `transcript.jsonl`:",
+        transcript_errors,
+    )
+    if not sections:
+        return ""
+    body = heading + "\n" + "\n\n".join(sections)
+    if len(body) > max_chars:
+        body = body[: max_chars - 16].rstrip() + "\n... (truncated)"
+    return body
+
+
+def _summarize_failure_for_journal(
+    *,
+    trajectory_errors: List[Dict[str, Any]],
+    transcript_errors: List[Dict[str, Any]],
+    runtime_error: str = "",
+) -> str:
+    parts: List[str] = []
+    if runtime_error.strip():
+        parts.append(" ".join(runtime_error.strip().splitlines()[:2])[:180])
+    if trajectory_errors:
+        cmds = [item.get("command") or "run_command" for item in trajectory_errors]
+        parts.append(f"trajectory({len(trajectory_errors)}): {', '.join(cmds[:2])}")
+    if transcript_errors:
+        cmds = [item.get("command") or "run_command" for item in transcript_errors]
+        parts.append(f"transcript({len(transcript_errors)}): {', '.join(cmds[:2])}")
+    return "; ".join(parts)
 
 
 def _read_last_next_step(task_path: str) -> Optional[str]:
@@ -357,14 +972,20 @@ def _append_waiting_on_owner(task_path: str, lang: str, reason: str) -> None:
         fh.write(updated)
 
 
-def _load_worker_template(plugin_root: str) -> str:
-    worker_md = os.path.join(plugin_root, "skills", "run", "WORKER.md") if plugin_root else ""
-    if worker_md and os.path.isfile(worker_md):
-        raw = open(worker_md, "r", encoding="utf-8").read()
-        parts = raw.split("\n---\n", 1)
-        if len(parts) == 2:
-            return parts[1].strip()
-        return raw.strip()
+def _load_worker_template(plugin_root: str, lang: str = "en") -> str:
+    candidates: List[str] = []
+    if plugin_root:
+        if lang == "pt-BR":
+            candidates.append(os.path.join(plugin_root, "locales", "pt-BR", "skills", "run", "WORKER.md"))
+        candidates.append(os.path.join(plugin_root, "skills", "run", "WORKER.md"))
+    for worker_md in candidates:
+        if os.path.isfile(worker_md):
+            with open(worker_md, "r", encoding="utf-8") as fh:
+                raw = fh.read()
+            parts = raw.split("\n---\n", 1)
+            if len(parts) == 2:
+                return parts[1].strip()
+            return raw.strip()
     return (
         "You are an autopilot worker for plan `{{PLAN}}` (folder `{{FOLDER}}`, relative to repo root).\n"
         "Execute task `{{ID}}` (`Status: in-progress`). Do NOT run `task.sh claim` or `release`. {{RESUME}}\n"
@@ -387,6 +1008,8 @@ def _build_worker_prompt(
     workspace_mode: str,
     resume: bool,
     lang: str,
+    failure_context: str = "",
+    visual_items: Optional[List[Dict[str, str]]] = None,
 ) -> str:
     resume_text = JOURNAL_STRINGS[lang]["resume_text"] if resume else ""
     rendered = template
@@ -413,7 +1036,378 @@ def _build_worker_prompt(
         extra_lines.append(
             "- In `share` mode, commit your deliverables and plan files (without `MAP.md`, `notes/run-*.md`, `git add -A`, or `git push`), include `branch` (`git rev-parse --abbrev-ref HEAD`) and chronological commit hashes in `commits`."
         )
+    visual_blk = _build_visual_checklist_block(visual_items or [], lang=lang, for_worker=True)
+    if visual_blk:
+        extra_lines.extend(["", visual_blk])
+    if failure_context.strip():
+        extra_lines.extend(["", failure_context.strip()])
     return rendered + "\n" + "\n".join(extra_lines) + "\n"
+
+
+def _collect_git_diff_summary(
+    repo_root: str,
+    *,
+    workspace_mode: str,
+    commit_shas: List[str],
+    base_rev: str,
+    max_chars: int = 5000,
+) -> str:
+    if not repo_root:
+        return ""
+    if workspace_mode == "share":
+        if not commit_shas:
+            return ""
+        chunks: List[str] = []
+        for sha in commit_shas:
+            rc_s, out_s, _ = _run_cmd(["git", "-C", repo_root, "show", "--stat", "--oneline", sha])
+            if rc_s == 0 and out_s.strip():
+                chunks.append(out_s.strip())
+        if base_rev:
+            rc_d, out_d, _ = _run_cmd(["git", "-C", repo_root, "diff", f"{base_rev}..{commit_shas[-1]}"])
+        else:
+            rc_d, out_d, _ = _run_cmd(["git", "-C", repo_root, "show", "--format=medium", commit_shas[-1]])
+        if rc_d == 0 and out_d.strip():
+            chunks.append(out_d.strip())
+        combined = "\n\n".join(chunks)
+    else:
+        rc_git, out_git, _ = _run_cmd(["git", "-C", repo_root, "rev-parse", "--is-inside-work-tree"])
+        if rc_git != 0 or out_git.strip() != "true":
+            return ""
+        chunks = []
+        rc_st, out_st, _ = _run_cmd(["git", "-C", repo_root, "status", "--short"])
+        if rc_st == 0 and out_st.strip():
+            chunks.append("git status --short:\n" + out_st.strip())
+        rc_ds, out_ds, _ = _run_cmd(["git", "-C", repo_root, "diff", "--stat"])
+        if rc_ds == 0 and out_ds.strip():
+            chunks.append("git diff --stat:\n" + out_ds.strip())
+        rc_df, out_df, _ = _run_cmd(["git", "-C", repo_root, "diff"])
+        if rc_df == 0 and out_df.strip():
+            chunks.append(out_df.strip())
+        combined = "\n\n".join(chunks)
+
+    if len(combined) > max_chars:
+        combined = combined[: max_chars - 16].rstrip() + "\n... (truncated)"
+    return combined
+
+
+def _merge_worker_and_fix_commits(
+    commit_shas: List[str],
+    fix_shas: List[str],
+    repo_root: str,
+    base_rev: str,
+) -> List[str]:
+    """Combine worker and fix commits chronologically without duplicate replays."""
+    if not fix_shas:
+        return list(commit_shas)
+    if not commit_shas:
+        return list(fix_shas)
+    last_worker = commit_shas[-1]
+    if last_worker in fix_shas:
+        merged = list(commit_shas)
+        for sha in fix_shas:
+            if sha not in merged:
+                merged.append(sha)
+        return merged
+
+    if repo_root:
+        rc_anc, _, _ = _run_cmd(
+            ["git", "-C", repo_root, "merge-base", "--is-ancestor", last_worker, fix_shas[0]]
+        )
+        if rc_anc == 0:
+            merged = list(commit_shas)
+            for sha in fix_shas:
+                if sha not in merged:
+                    merged.append(sha)
+            return merged
+        if base_rev:
+            rc_rev, out_rev, _ = _run_cmd(
+                ["git", "-C", repo_root, "rev-list", "--reverse", f"{base_rev}..{fix_shas[-1]}"]
+            )
+            if rc_rev == 0:
+                chain = [ln.strip() for ln in out_rev.splitlines() if ln.strip()]
+                if len(chain) > len(fix_shas):
+                    return chain
+
+    merged = list(commit_shas)
+    for sha in fix_shas:
+        if sha not in merged:
+            merged.append(sha)
+    return merged
+
+
+def _build_reviewer_system_prompt(
+    *,
+    plan_name: str,
+    folder_for_worker: str,
+    phase_dir: str,
+    phase_title: str,
+    lang: str,
+) -> str:
+    if lang == "pt-BR":
+        return (
+            f"Você é o revisor persistente da fase `{phase_dir}` ({phase_title}) do plano `{plan_name}` "
+            f"(pasta `{folder_for_worker}`).\n"
+            "Seu papel é revisar código, testes e aderência à especificação sem editar arquivos nem fazer commit.\n"
+            "Em cada rodada de revisão:\n"
+            f"1. Leia `{folder_for_worker}/README.md` (convenções e arquitetura) e confira os critérios `## Done when`.\n"
+            "2. Verifique qualidade de código, isolamento entre camadas, casos de borda, ausência de regressões e provas de testes rodados.\n"
+            "3. Quando a task possuir itens de verificação visual no navegador (`browser`), confira o checklist de evidências (resultado e caminho de screenshot no `## Log`).\n"
+            "4. No modo `share`, inspecione os commits citados com comandos somente-leitura (`git show <sha>`).\n"
+            "5. Retorne via ferramenta `finish` o JSON do schema: `approved` (boolean), `summary` (resumo curto), "
+            "`issues` (lista objetiva de problemas encontrados quando `approved: false`) e `fix_instructions` (instruções diretas de correção)."
+        )
+    return (
+        f"You are the persistent reviewer for phase `{phase_dir}` ({phase_title}) of plan `{plan_name}` "
+        f"(folder `{folder_for_worker}`).\n"
+        "Your role is to review code, tests, and spec adherence in read-only mode without editing files or committing.\n"
+        "On each review turn:\n"
+        f"1. Read `{folder_for_worker}/README.md` (conventions and architecture) and check the `## Done when` criteria.\n"
+        "2. Verify code quality, layer boundaries, edge cases, absence of regressions, and evidence of executed tests.\n"
+        "3. When a task includes browser visual verification items, check the evidence checklist (result and screenshot path in `## Log`).\n"
+        "4. In `share` mode, inspect cited commits with read-only git commands (`git show <sha>`).\n"
+        "5. Return via `finish` matching the schema: `approved` (boolean), `summary` (concise summary), "
+        "`issues` (actionable list when `approved: false`), and `fix_instructions` (targeted fix guidance)."
+    )
+
+
+def _build_task_review_prompt(
+    *,
+    task_id: str,
+    task_title: str,
+    task_file_rel: str,
+    folder_for_worker: str,
+    done_when: str,
+    worker_payload: Dict[str, Any],
+    workspace_mode: str,
+    commit_shas: List[str],
+    branch_name: str,
+    diff_summary: str,
+    lang: str,
+    visual_checklist: str = "",
+) -> str:
+    done_txt = str(worker_payload.get("done") or "—").strip()
+    surprises_txt = str(worker_payload.get("surprises") or "—").strip()
+    decisions = worker_payload.get("autopilot_decisions") or []
+    dec_txt = "; ".join(str(x) for x in decisions if str(x).strip()) or "—"
+    commits_txt = ", ".join(commit_shas) if commit_shas else "—"
+    if lang == "pt-BR":
+        lines = [
+            f"Revise a task `{task_id}` — {task_title} (`{folder_for_worker}/{task_file_rel}`).",
+            f"- Modo de workspace: `{workspace_mode}`"
+            + (" (commits ainda NÃO integrados ao branch principal)" if workspace_mode == "share" else ""),
+            f"- Resumo do worker (`done`): {done_txt}",
+            f"- Decisões `[autopilot]`: {dec_txt}",
+            f"- Imprevistos: {surprises_txt}",
+            f"- Commits: {commits_txt}" + (f" (branch `{branch_name}`)" if branch_name else ""),
+        ]
+        if done_when.strip():
+            lines.extend(["", "## Done when da task", done_when.strip()])
+        if visual_checklist.strip():
+            lines.extend(["", visual_checklist.strip()])
+        if diff_summary.strip():
+            lines.extend(["", "## Diff / Estatísticas", diff_summary.strip()])
+        lines.append("\nAprove apenas se os critérios e as convenções do plano estiverem atendidos.")
+        return "\n".join(lines)
+    lines = [
+        f"Review task `{task_id}` — {task_title} (`{folder_for_worker}/{task_file_rel}`).",
+        f"- Workspace mode: `{workspace_mode}`"
+        + (" (commits are NOT integrated into the main branch yet)" if workspace_mode == "share" else ""),
+        f"- Worker summary (`done`): {done_txt}",
+        f"- `[autopilot]` decisions: {dec_txt}",
+        f"- Surprises: {surprises_txt}",
+        f"- Commits: {commits_txt}" + (f" (branch `{branch_name}`)" if branch_name else ""),
+    ]
+    if done_when.strip():
+        lines.extend(["", "## Task Done when", done_when.strip()])
+    if visual_checklist.strip():
+        lines.extend(["", visual_checklist.strip()])
+    if diff_summary.strip():
+        lines.extend(["", "## Diff / Stats", diff_summary.strip()])
+    lines.append("\nApprove only if the task criteria and plan conventions are met.")
+    return "\n".join(lines)
+
+
+def _build_followup_review_prompt(
+    *,
+    scope_label: str,
+    round_num: int,
+    fix_payload: Dict[str, Any],
+    commit_shas: List[str],
+    diff_summary: str,
+    lang: str,
+    visual_checklist: str = "",
+) -> str:
+    done_txt = str(fix_payload.get("done") or "—").strip()
+    surprises_txt = str(fix_payload.get("surprises") or "—").strip()
+    commits_txt = ", ".join(commit_shas) if commit_shas else "—"
+    if lang == "pt-BR":
+        lines = [
+            f"Rodada {round_num} de correção concluída para {scope_label}.",
+            f"- O que foi corrigido: {done_txt}",
+            f"- Imprevistos: {surprises_txt}",
+            f"- Commits atuais: {commits_txt}",
+        ]
+        if visual_checklist.strip():
+            lines.extend(["", visual_checklist.strip()])
+        if diff_summary.strip():
+            lines.extend(["", "## Diff atualizado", diff_summary.strip()])
+        lines.append("\nTodas as pendências que você apontou anteriormente foram resolvidas? Responda via `finish`.")
+        return "\n".join(lines)
+    lines = [
+        f"Fix round {round_num} completed for {scope_label}.",
+        f"- Changes made: {done_txt}",
+        f"- Surprises: {surprises_txt}",
+        f"- Current commits: {commits_txt}",
+    ]
+    if visual_checklist.strip():
+        lines.extend(["", visual_checklist.strip()])
+    if diff_summary.strip():
+        lines.extend(["", "## Updated diff", diff_summary.strip()])
+    lines.append("\nAre all your previously reported issues resolved? Return your verdict via `finish`.")
+    return "\n".join(lines)
+
+
+def _build_phase_review_prompt(
+    *,
+    phase_dir: str,
+    phase_title: str,
+    completed_items: List[Dict[str, Any]],
+    workspace_mode: str,
+    diff_summary: str,
+    lang: str,
+) -> str:
+    if lang == "pt-BR":
+        lines = [
+            f"Revise o conjunto da fase `{phase_dir}` ({phase_title}) antes de avançar.",
+            f"- Modo de workspace: `{workspace_mode}`",
+            "- Tasks concluídas nesta fase:",
+        ]
+        for item in completed_items:
+            shas = ", ".join(item.get("commits") or []) or "—"
+            lines.append(f"  - `{item['id']}` ({item.get('title', '')}): {item.get('done', '—')} [commits: {shas}]")
+        visual_blocks = [
+            f"### {it['id']}\n{it['visual_checklist']}"
+            for it in completed_items
+            if str(it.get("visual_checklist") or "").strip()
+        ]
+        if visual_blocks:
+            lines.extend(["", "## Checklist de verificação visual (browser)", *visual_blocks])
+        if diff_summary.strip():
+            lines.extend(["", "## Resumo de alterações da fase", diff_summary.strip()])
+        lines.append("\nVerifique coerência entre as tasks, testes/gates e aderência às convenções do plano.")
+        return "\n".join(lines)
+    lines = [
+        f"Review the completed work for phase `{phase_dir}` ({phase_title}) before advancing.",
+        f"- Workspace mode: `{workspace_mode}`",
+        "- Completed tasks in this phase:",
+    ]
+    for item in completed_items:
+        shas = ", ".join(item.get("commits") or []) or "—"
+        lines.append(f"  - `{item['id']}` ({item.get('title', '')}): {item.get('done', '—')} [commits: {shas}]")
+    visual_blocks = [
+        f"### {it['id']}\n{it['visual_checklist']}"
+        for it in completed_items
+        if str(it.get("visual_checklist") or "").strip()
+    ]
+    if visual_blocks:
+        lines.extend(["", "## Visual verification checklist (browser)", *visual_blocks])
+    if diff_summary.strip():
+        lines.extend(["", "## Phase diff summary", diff_summary.strip()])
+    lines.append("\nCheck cross-task coherence, tests/gates, and adherence to plan conventions.")
+    return "\n".join(lines)
+
+
+def _build_fix_prompt(
+    *,
+    plan_name: str,
+    folder_for_worker: str,
+    plugin_root: str,
+    scope_label: str,
+    task_id: str,
+    task_file_rel: str,
+    workspace_mode: str,
+    round_num: int,
+    max_rounds: int,
+    issues: List[str],
+    fix_instructions: str,
+    unintegrated_commits: List[str],
+    lang: str,
+) -> str:
+    issue_lines = "\n".join(f"- {it}" for it in issues) if issues else "- (see summary)"
+    if lang == "pt-BR":
+        pt_commands = os.path.join(plugin_root, "locales", "pt-BR", "COMMANDS.md") if plugin_root else ""
+        commands_doc = pt_commands if pt_commands and os.path.isfile(pt_commands) else f"{plugin_root}/COMMANDS.md"
+        lines = [
+            f"Você está executando uma correção direcionada (rodada {round_num} de {max_rounds}) no plano `{plan_name}` (`{folder_for_worker}`).",
+            f"Alvo: {scope_label}" + (f" (`{folder_for_worker}/{task_file_rel}`)" if task_file_rel else ""),
+            "",
+            "## Pendências apontadas pelo revisor",
+            issue_lines,
+        ]
+        if fix_instructions.strip():
+            lines.extend(["", "## Instruções do revisor", fix_instructions.strip()])
+        lines.extend(
+            [
+                "",
+                "## Regras de execução",
+                f"- Leia `{folder_for_worker}/README.md` e `{commands_doc}` antes de rodar comandos literais.",
+                "- Aplique apenas as correções necessárias, rode os testes/gates afetados e atualize o `## Log` da task.",
+                "- Nunca execute `git push`, `git add -A`, `task.sh giveup` ou `task.sh reopen`.",
+            ]
+        )
+        if workspace_mode == "share":
+            if unintegrated_commits:
+                lines.append(
+                    f"- Em modo `share` (commits ainda não integrados no principal: {', '.join(unintegrated_commits)}), "
+                    f"aplique primeiro esses commits no seu worktree (`git merge --ff-only {unintegrated_commits[-1]}` ou `git cherry-pick`), "
+                    "faça a correção, faça commit com caminhos explícitos (`git add <arquivo>` e `git commit`), "
+                    "e devolva `branch` e todos os hashes em `commits` (sem editar `MAP.md` nem `notes/run-*.md`)."
+                )
+            else:
+                lines.append(
+                    "- Em modo `share`, faça commit da correção com caminhos explícitos (`git add <arquivo>` e `git commit`), "
+                    "sem `MAP.md` nem `notes/run-*.md`, devolvendo `branch` e os novos hashes em `commits`."
+                )
+        lines.append(
+            f"- Retorne o resultado via ferramenta `finish` (schema `WORKER_RESULT_SCHEMA`, `task`: `{task_id}`)."
+        )
+        return "\n".join(lines) + "\n"
+
+    lines = [
+        f"You are executing a targeted fix pass (round {round_num} of {max_rounds}) on plan `{plan_name}` (`{folder_for_worker}`).",
+        f"Target: {scope_label}" + (f" (`{folder_for_worker}/{task_file_rel}`)" if task_file_rel else ""),
+        "",
+        "## Reviewer issues",
+        issue_lines,
+    ]
+    if fix_instructions.strip():
+        lines.extend(["", "## Reviewer instructions", fix_instructions.strip()])
+    lines.extend(
+        [
+            "",
+            "## Execution rules",
+            f"- Read `{folder_for_worker}/README.md` and `{plugin_root}/COMMANDS.md` before running literal commands.",
+            "- Apply only the required fixes, run the affected tests/gates, and update the task `## Log`.",
+            "- Never run `git push`, `git add -A`, `task.sh giveup`, or `task.sh reopen`.",
+        ]
+    )
+    if workspace_mode == "share":
+        if unintegrated_commits:
+            lines.append(
+                f"- In `share` mode (unintegrated commits: {', '.join(unintegrated_commits)}), "
+                f"bring those commits into your worktree first (`git merge --ff-only {unintegrated_commits[-1]}` or `git cherry-pick`), "
+                "apply the fix, commit with explicit paths (`git add <file>` and `git commit`), "
+                "and return `branch` and chronological hashes in `commits` (do not touch `MAP.md` or `notes/run-*.md`)."
+            )
+        else:
+            lines.append(
+                "- In `share` mode, commit the fix using explicit paths (`git add <file>` and `git commit`), "
+                "excluding `MAP.md` and `notes/run-*.md`, and return `branch` and the new hashes in `commits`."
+            )
+    lines.append(
+        f"- Return your result via the `finish` tool (`WORKER_RESULT_SCHEMA`, `task`: `{task_id}`)."
+    )
+    return "\n".join(lines) + "\n"
 
 
 def _resolve_journal_path(
@@ -425,6 +1419,7 @@ def _resolve_journal_path(
     workspace_mode: str,
     decision_mode: str,
     explicit_journal: Optional[str],
+    review_mode: str = "phase",
 ) -> str:
     if explicit_journal:
         path = explicit_journal if os.path.isabs(explicit_journal) else os.path.join(plan_dir, explicit_journal)
@@ -438,7 +1433,8 @@ def _resolve_journal_path(
         candidate = os.path.join(notes_dir, f"run-{today}.md")
         suffix = 2
         while os.path.exists(candidate):
-            existing = open(candidate, "r", encoding="utf-8").read()
+            with open(candidate, "r", encoding="utf-8") as fh:
+                existing = fh.read()
             if "## Closing" not in existing:
                 return candidate
             candidate = os.path.join(notes_dir, f"run-{today}-{suffix}.md")
@@ -470,7 +1466,7 @@ def _resolve_journal_path(
                 f"# {s['title']} — {plan_rel} — {today}",
                 "",
                 s["preflight"],
-                f"- {s['parallel']}: {parallel_limit} · {s['workspace']}: {workspace_mode} · {s['decisions_mode']}: {decision_mode}",
+                f"- {s['parallel']}: {parallel_limit} · {s['workspace']}: {workspace_mode} · {s['decisions_mode']}: {decision_mode} · {s['review_mode']}: {review_mode}",
                 f"- {s['progress_start']}: {prog_str}",
                 owner_line,
                 f"- {s['resolved_preflight']}: —",
@@ -482,6 +1478,18 @@ def _resolve_journal_path(
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(header)
     return path
+
+
+def _append_journal_block(journal_path: str, lang: str, block: str) -> None:
+    s = JOURNAL_STRINGS[lang]
+    with open(journal_path, "r", encoding="utf-8") as fh:
+        content = fh.read()
+    if s["tasks"] not in content:
+        content = content.rstrip("\n") + "\n\n" + s["tasks"]
+    else:
+        content = content.rstrip("\n")
+    with open(journal_path, "w", encoding="utf-8") as fh:
+        fh.write(content + "\n" + block.strip("\n") + "\n")
 
 
 def _append_journal_entry(
@@ -499,6 +1507,8 @@ def _append_journal_entry(
     cancelled: List[str],
     surprises: str,
     escalation: str,
+    review: str = "—",
+    visual_note: str = "—",
 ) -> None:
     s = JOURNAL_STRINGS[lang]
     hhmm = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M")
@@ -506,28 +1516,22 @@ def _append_journal_entry(
     dec_text = "; ".join(d for d in cleaned_decisions if d) if cleaned_decisions else "—"
     commits_text = ", ".join(commits) if commits else "—"
     canc_text = "; ".join(cancelled) if cancelled else "—"
-    entry = "\n".join(
-        [
-            "",
-            f"### {hhmm} {task_id} - {result_code}",
-            f"- {s['tier']}: {tier} ({model})",
-            f"- {s['done']}: {done or '—'}",
-            f"- {s['decisions']}: {dec_text}",
-            f"- {s['waiting']}: {waiting or '—'}",
-            f"- {s['commits']}: {commits_text}",
-            f"- {s['cancelled']}: {canc_text}",
-            f"- {s['surprises']}: {surprises or '—'}",
-            f"- {s['escalation']}: {escalation or '—'}",
-            "",
-        ]
-    )
-    content = open(journal_path, "r", encoding="utf-8").read()
-    if s["tasks"] not in content:
-        content = content.rstrip("\n") + "\n\n" + s["tasks"]
-    else:
-        content = content.rstrip("\n")
-    with open(journal_path, "w", encoding="utf-8") as fh:
-        fh.write(content + entry)
+    lines = [
+        f"### {hhmm} {task_id} - {result_code}",
+        f"- {s['tier']}: {tier} ({model})",
+        f"- {s['done']}: {done or '—'}",
+        f"- {s['decisions']}: {dec_text}",
+        f"- {s['waiting']}: {waiting or '—'}",
+        f"- {s['commits']}: {commits_text}",
+        f"- {s['cancelled']}: {canc_text}",
+        f"- {s['surprises']}: {surprises or '—'}",
+        f"- {s['escalation']}: {escalation or '—'}",
+    ]
+    if review and review != "—":
+        lines.append(f"- {s['review']}: {review}")
+    if visual_note and visual_note != "—":
+        lines.append(f"- {s['visual']}: {visual_note}")
+    _append_journal_block(journal_path, lang, "\n".join(lines))
 
 
 def _check_share_preconditions(
@@ -765,18 +1769,7 @@ async def main() -> Dict[str, Any]:
         if os.path.commonpath([repo_root, plan_dir]) == repo_root
         else plan_dir
     )
-
-    parallel_limit = max(1, int(wf_args.get("parallel_limit", 2)))
-    workspace_mode = str(wf_args.get("workspace_mode", "inherit")).strip() or "inherit"
-    if workspace_mode not in ("inherit", "share"):
-        raise ValueError(f"Unsupported workspace_mode: {workspace_mode}")
-    decision_mode = str(wf_args.get("decision_mode", "prepare")).strip() or "prepare"
-    if decision_mode not in ("prepare", "decide"):
-        raise ValueError(f"Unsupported decision_mode: {decision_mode}")
-    max_waves = max(1, int(wf_args.get("max_waves", 50)))
-    max_empty_waves = max(1, int(wf_args.get("max_empty_waves", 1)))
-    smoke_command = wf_args.get("smoke_command")
-    explicit_journal = wf_args.get("journal_path")
+    folder_for_worker = plan_dir if os.path.isabs(plan_folder_arg) else plan_rel
 
     plan_meta = _read_plan_meta(plan_dir)
     plan_name = str(plan_meta.get("name") or os.path.basename(plan_dir))
@@ -784,9 +1777,21 @@ async def main() -> Dict[str, Any]:
     summary_script = _find_summary_script(plugin_root, repo_root)
     task_sh = os.path.join(plan_dir, "task.sh")
     map_sh = os.path.join(plan_dir, "map.sh")
-    worker_template = _load_worker_template(plugin_root)
+    worker_template = _load_worker_template(plugin_root, lang)
 
     summary = _read_summary(summary_script, plan_dir)
+    cfg = _parse_workflow_args(wf_args, plan_meta, summary)
+    parallel_limit = cfg["parallel_limit"]
+    workspace_mode = cfg["workspace_mode"]
+    decision_mode = cfg["decision_mode"]
+    review_mode = cfg["review_mode"]
+    max_review_rounds = cfg["max_review_rounds"]
+    max_waves = cfg["max_waves"]
+    max_empty_waves = cfg["max_empty_waves"]
+    smoke_command = cfg["smoke_command"]
+    explicit_journal = cfg["explicit_journal"]
+    transcript_path = cfg["transcript_path"]
+
     if workspace_mode == "share":
         ok_git, err_msg, dirty_files = _check_share_preconditions(repo_root, plan_rel)
         if not ok_git:
@@ -807,8 +1812,279 @@ async def main() -> Dict[str, Any]:
         parallel_limit,
         workspace_mode,
         decision_mode,
-        str(explicit_journal) if explicit_journal else None,
+        explicit_journal,
+        review_mode=review_mode,
     )
+
+    conv_id = str(globals().get("CONVERSATION_ID") or "")
+    trajectory_cache: Optional[Dict[str, Any]] = None
+
+    async def mine_failure_context(
+        runtime_error: str = "",
+        smoke_error: str = "",
+    ) -> Tuple[str, str, Dict[str, Any]]:
+        nonlocal trajectory_cache
+        if trajectory_cache is None:
+            traj_fn = globals().get("trajectory")
+            if callable(traj_fn):
+                try:
+                    steps = await traj_fn(tools=["run_command"], last=20)
+                    trajectory_cache = _extract_trajectory_errors(steps)
+                except Exception as exc:
+                    log(f"trajectory() mining failed: {exc}")
+                    trajectory_cache = {"errors": [], "has_cleared": False, "cleared_indices": []}
+            else:
+                trajectory_cache = {"errors": [], "has_cleared": False, "cleared_indices": []}
+
+        traj_errors = list(trajectory_cache.get("errors") or [])
+        transcript_errors: List[Dict[str, Any]] = []
+        if trajectory_cache.get("has_cleared") or not traj_errors or transcript_path:
+            for t_path in _resolve_transcript_candidates(transcript_path, conv_id):
+                found = _extract_transcript_errors(t_path)
+                if found:
+                    transcript_errors.extend(found)
+                    break
+
+        ctx = _format_failure_context(
+            trajectory_errors=traj_errors,
+            transcript_errors=transcript_errors,
+            runtime_error=runtime_error,
+            smoke_error=smoke_error,
+            lang=lang,
+        )
+        note = _summarize_failure_for_journal(
+            trajectory_errors=traj_errors,
+            transcript_errors=transcript_errors,
+            runtime_error=runtime_error,
+        )
+        return ctx, note, {
+            "trajectory_errors": traj_errors,
+            "transcript_errors": transcript_errors,
+            "has_cleared": bool(trajectory_cache.get("has_cleared")),
+        }
+
+    phase_reviewers: Dict[str, Any] = {}
+    phase_base_rev: Dict[str, str] = {}
+    pending_phase_reviews: Dict[str, List[Dict[str, Any]]] = {}
+    review_records: List[Dict[str, Any]] = []
+
+    def get_phase_reviewer(phase_dir: str, active_summary: Dict[str, Any]) -> Any:
+        if phase_dir not in phase_reviewers:
+            ph_title = _phase_title(active_summary, phase_dir)
+            phase_reviewers[phase_dir] = agent(
+                prompt=_build_reviewer_system_prompt(
+                    plan_name=plan_name,
+                    folder_for_worker=folder_for_worker,
+                    phase_dir=phase_dir,
+                    phase_title=ph_title,
+                    lang=lang,
+                ),
+                schema=REVIEWER_RESULT_SCHEMA,
+                role=f"Reviewer {phase_dir}",
+                type_name="self",
+                workspace="inherit",
+                model=_tier_model("senior"),
+            )
+        return phase_reviewers[phase_dir]
+
+    def close_phase_reviewer(phase_dir: str) -> None:
+        rv = phase_reviewers.pop(phase_dir, None)
+        if rv is not None:
+            del rv
+
+    def _normalize_review_result(raw: Any) -> Dict[str, Any]:
+        if not isinstance(raw, dict):
+            msg = str(raw or "invalid reviewer response")
+            return {"approved": False, "summary": msg, "issues": [msg], "fix_instructions": ""}
+        issues = [str(x).strip() for x in (raw.get("issues") or []) if str(x).strip()]
+        summary_txt = str(raw.get("summary") or "").strip() or ("ok" if raw.get("approved") else "issues found")
+        return {
+            "approved": bool(raw.get("approved")),
+            "summary": summary_txt,
+            "issues": issues,
+            "fix_instructions": str(raw.get("fix_instructions") or "").strip(),
+        }
+
+    async def run_task_review_cycle(
+        *,
+        task_obj: Dict[str, Any],
+        worker_payload: Dict[str, Any],
+        commit_shas: List[str],
+        branch_name: str,
+        model_used: str,
+        base_rev: str,
+        active_summary: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        tid = task_obj["id"]
+        task_rel = task_obj["file"]
+        task_abs = os.path.join(plan_dir, task_rel)
+        phase_dir = _task_phase_dir(task_obj)
+        reviewer = get_phase_reviewer(phase_dir, active_summary)
+
+        task_text = ""
+        if workspace_mode == "share" and commit_shas:
+            task_text = _read_task_text_at_rev(repo_root, commit_shas[-1], os.path.join(plan_rel, task_rel))
+        if not task_text and os.path.isfile(task_abs):
+            with open(task_abs, "r", encoding="utf-8") as fh:
+                task_text = fh.read()
+        done_when = _extract_done_when_section(task_text, max_lines=100)
+        visual_items = _extract_visual_verification_items(done_when)
+        visual_ev = _extract_visual_evidence(task_text, worker_payload)
+        visual_checklist = _build_visual_checklist_block(
+            visual_items, visual_ev, lang=lang, for_worker=False
+        )
+        diff_summary = _collect_git_diff_summary(
+            repo_root,
+            workspace_mode=workspace_mode,
+            commit_shas=commit_shas,
+            base_rev=base_rev,
+        )
+        review_prompt = _build_task_review_prompt(
+            task_id=tid,
+            task_title=str(task_obj.get("title") or tid),
+            task_file_rel=task_rel,
+            folder_for_worker=folder_for_worker,
+            done_when=done_when,
+            worker_payload=worker_payload,
+            workspace_mode=workspace_mode,
+            commit_shas=commit_shas,
+            branch_name=branch_name,
+            diff_summary=diff_summary,
+            lang=lang,
+            visual_checklist=visual_checklist,
+        )
+        fix_branches: List[str] = []
+        current_shas = list(commit_shas)
+        fix_round = 0
+
+        try:
+            rev = _normalize_review_result(await reviewer(review_prompt, REVIEWER_RESULT_SCHEMA))
+        except Exception as exc:
+            err_msg = f"{type(exc).__name__}: {exc}"
+            return {
+                "approved": False,
+                "rounds": 0,
+                "summary": err_msg,
+                "issues": [err_msg],
+                "commits": current_shas,
+                "fix_branches": fix_branches,
+                "error": err_msg,
+            }
+
+        while not rev["approved"] and fix_round < max_review_rounds:
+            fix_round += 1
+            issues_for_fix = rev["issues"] or [rev["summary"]]
+            fix_prompt = _build_fix_prompt(
+                plan_name=plan_name,
+                folder_for_worker=folder_for_worker,
+                plugin_root=plugin_root,
+                scope_label=f"task `{tid}`",
+                task_id=tid,
+                task_file_rel=task_rel,
+                workspace_mode=workspace_mode,
+                round_num=fix_round,
+                max_rounds=max_review_rounds,
+                issues=issues_for_fix,
+                fix_instructions=rev["fix_instructions"],
+                unintegrated_commits=current_shas if workspace_mode == "share" else [],
+                lang=lang,
+            )
+            fix_model = _tier_model("senior") if fix_round >= 2 else model_used
+            try:
+                fix_raw = await agent(
+                    prompt=fix_prompt,
+                    schema=WORKER_RESULT_SCHEMA,
+                    role=f"{tid} Fix {fix_round}",
+                    type_name="self",
+                    workspace=workspace_mode,
+                    model=fix_model,
+                )
+                fix_payload = fix_raw if isinstance(fix_raw, dict) else {}
+            except Exception as exc:
+                err_msg = f"fix round {fix_round} failed: {type(exc).__name__}: {exc}"
+                rev = {
+                    "approved": False,
+                    "summary": err_msg,
+                    "issues": rev["issues"] + [err_msg],
+                    "fix_instructions": "",
+                }
+                break
+
+            if workspace_mode == "share":
+                fix_branch = str(fix_payload.get("branch") or "").strip()
+                if fix_branch and fix_branch != branch_name and fix_branch not in fix_branches:
+                    fix_branches.append(fix_branch)
+                fix_shas = _extract_commit_hashes(fix_payload.get("commits"), fix_branch, repo_root, base_rev)
+                if not fix_shas:
+                    rev = {
+                        "approved": False,
+                        "summary": f"fix round {fix_round} produced no commits in share mode",
+                        "issues": rev["issues"] + ["fix pass produced no commits in share mode"],
+                        "fix_instructions": "",
+                    }
+                    break
+                current_shas = _merge_worker_and_fix_commits(current_shas, fix_shas, repo_root, base_rev)
+            elif str(fix_payload.get("result") or "") in ("INTERRUPTED", "BLOCKED", "WAITING-ON-OWNER"):
+                rev = {
+                    "approved": False,
+                    "summary": f"fix round {fix_round} returned {fix_payload.get('result')}",
+                    "issues": rev["issues"] + [str(fix_payload.get("surprises") or fix_payload.get("result"))],
+                    "fix_instructions": "",
+                }
+                break
+
+            updated_diff = _collect_git_diff_summary(
+                repo_root,
+                workspace_mode=workspace_mode,
+                commit_shas=current_shas,
+                base_rev=base_rev,
+            )
+            updated_visual = ""
+            if visual_items:
+                updated_task_text = ""
+                if workspace_mode == "share" and current_shas:
+                    updated_task_text = _read_task_text_at_rev(
+                        repo_root, current_shas[-1], os.path.join(plan_rel, task_rel)
+                    )
+                if not updated_task_text and os.path.isfile(task_abs):
+                    with open(task_abs, "r", encoding="utf-8") as fh:
+                        updated_task_text = fh.read()
+                updated_ev = _extract_visual_evidence(updated_task_text, fix_payload)
+                updated_visual = _build_visual_checklist_block(
+                    visual_items, updated_ev, lang=lang, for_worker=False
+                )
+            followup_prompt = _build_followup_review_prompt(
+                scope_label=f"task `{tid}`",
+                round_num=fix_round,
+                fix_payload=fix_payload,
+                commit_shas=current_shas,
+                diff_summary=updated_diff,
+                lang=lang,
+                visual_checklist=updated_visual,
+            )
+            try:
+                rev = _normalize_review_result(await reviewer(followup_prompt, REVIEWER_RESULT_SCHEMA))
+            except Exception as exc:
+                err_msg = f"{type(exc).__name__}: {exc}"
+                return {
+                    "approved": False,
+                    "rounds": fix_round,
+                    "summary": err_msg,
+                    "issues": rev["issues"] + [err_msg],
+                    "commits": current_shas,
+                    "fix_branches": fix_branches,
+                    "error": err_msg,
+                }
+
+        return {
+            "approved": rev["approved"],
+            "rounds": fix_round,
+            "summary": rev["summary"],
+            "issues": rev["issues"],
+            "commits": current_shas,
+            "fix_branches": fix_branches,
+            "error": "",
+        }
 
     skipped_ids: Set[str] = set()
     escalated_ids: Set[str] = set()
@@ -818,8 +2094,199 @@ async def main() -> Dict[str, Any]:
     conflicts: List[Dict[str, Any]] = []
     waiting_on_owner: List[Dict[str, str]] = []
     regressions: List[Dict[str, Any]] = []
+    visual_verifications: List[Dict[str, Any]] = []
     empty_waves = 0
     stop_status = "completed_reachable"
+
+    def read_task_snapshot(task_rel_path: str, shas: List[str]) -> str:
+        if workspace_mode == "share" and shas:
+            committed = _read_task_text_at_rev(repo_root, shas[-1], os.path.join(plan_rel, task_rel_path))
+            if committed:
+                return committed
+        abs_path = os.path.join(plan_dir, task_rel_path)
+        if os.path.isfile(abs_path):
+            with open(abs_path, "r", encoding="utf-8") as fh:
+                return fh.read()
+        return ""
+
+    async def run_phase_review_cycle(
+        phase_dir: str,
+        items: List[Dict[str, Any]],
+        active_summary: Dict[str, Any],
+    ) -> None:
+        if not items:
+            return
+        reviewer = get_phase_reviewer(phase_dir, active_summary)
+        ph_title = _phase_title(active_summary, phase_dir)
+        phase_shas = [sha for it in items for sha in (it.get("commits") or [])]
+        ph_base = phase_base_rev.get(phase_dir, "")
+        diff_summary = _collect_git_diff_summary(
+            repo_root,
+            workspace_mode=workspace_mode,
+            commit_shas=phase_shas,
+            base_rev=ph_base,
+        )
+        review_prompt = _build_phase_review_prompt(
+            phase_dir=phase_dir,
+            phase_title=ph_title,
+            completed_items=items,
+            workspace_mode=workspace_mode,
+            diff_summary=diff_summary,
+            lang=lang,
+        )
+        fix_round = 0
+        fix_commits: List[str] = []
+        rev_error = ""
+
+        try:
+            rev = _normalize_review_result(await reviewer(review_prompt, REVIEWER_RESULT_SCHEMA))
+        except Exception as exc:
+            rev_error = f"{type(exc).__name__}: {exc}"
+            rev = {"approved": False, "summary": rev_error, "issues": [rev_error], "fix_instructions": ""}
+
+        while not rev["approved"] and not rev_error and fix_round < max_review_rounds:
+            fix_round += 1
+            anchor_id = items[-1]["id"]
+            anchor_file = items[-1]["file"]
+            issues_for_fix = rev["issues"] or [rev["summary"]]
+            fix_prompt = _build_fix_prompt(
+                plan_name=plan_name,
+                folder_for_worker=folder_for_worker,
+                plugin_root=plugin_root,
+                scope_label=f"phase `{phase_dir}` ({ph_title})",
+                task_id=anchor_id,
+                task_file_rel=anchor_file,
+                workspace_mode=workspace_mode,
+                round_num=fix_round,
+                max_rounds=max_review_rounds,
+                issues=issues_for_fix,
+                fix_instructions=rev["fix_instructions"],
+                unintegrated_commits=[],
+                lang=lang,
+            )
+            fix_base_rev = ""
+            if workspace_mode == "share":
+                _, rev_out, _ = _run_cmd(["git", "-C", repo_root, "rev-parse", "HEAD"])
+                fix_base_rev = rev_out.strip()
+            try:
+                fix_raw = await agent(
+                    prompt=fix_prompt,
+                    schema=WORKER_RESULT_SCHEMA,
+                    role=f"Phase {phase_dir} Fix {fix_round}",
+                    type_name="self",
+                    workspace=workspace_mode,
+                    model=_tier_model("senior"),
+                )
+                fix_payload = fix_raw if isinstance(fix_raw, dict) else {}
+            except Exception as exc:
+                rev_error = f"phase fix round {fix_round} failed: {type(exc).__name__}: {exc}"
+                rev = {
+                    "approved": False,
+                    "summary": rev_error,
+                    "issues": rev["issues"] + [rev_error],
+                    "fix_instructions": "",
+                }
+                break
+
+            if workspace_mode == "share":
+                fix_branch = str(fix_payload.get("branch") or "").strip()
+                new_shas = _extract_commit_hashes(fix_payload.get("commits"), fix_branch, repo_root, fix_base_rev)
+                if not new_shas:
+                    rev = {
+                        "approved": False,
+                        "summary": f"phase fix round {fix_round} produced no commits in share mode",
+                        "issues": rev["issues"] + ["phase fix produced no commits in share mode"],
+                        "fix_instructions": "",
+                    }
+                    break
+                ok_cp, done_shas, conflicted_files, cp_err = _cherry_pick_commits(repo_root, new_shas)
+                integrated_commits.extend(done_shas)
+                fix_commits.extend(done_shas)
+                if not ok_cp:
+                    pending_ref = fix_branch or ", ".join(new_shas)
+                    action = JOURNAL_STRINGS[lang]["waiting_conflict"].format(ref=pending_ref)
+                    conflicts.append(
+                        {
+                            "id": f"phase:{phase_dir}",
+                            "branch": fix_branch,
+                            "commits": new_shas,
+                            "conflicted_files": conflicted_files,
+                            "error": cp_err,
+                        }
+                    )
+                    waiting_on_owner.append({"id": phase_dir, "action": action})
+                    rev = {
+                        "approved": False,
+                        "summary": action,
+                        "issues": rev["issues"] + [action],
+                        "fix_instructions": "",
+                    }
+                    break
+                _cleanup_worktree(repo_root, fix_branch)
+                phase_shas.extend(done_shas)
+
+            updated_diff = _collect_git_diff_summary(
+                repo_root,
+                workspace_mode=workspace_mode,
+                commit_shas=phase_shas,
+                base_rev=ph_base,
+            )
+            followup_prompt = _build_followup_review_prompt(
+                scope_label=f"phase `{phase_dir}`",
+                round_num=fix_round,
+                fix_payload=fix_payload,
+                commit_shas=phase_shas,
+                diff_summary=updated_diff,
+                lang=lang,
+            )
+            try:
+                rev = _normalize_review_result(await reviewer(followup_prompt, REVIEWER_RESULT_SCHEMA))
+            except Exception as exc:
+                rev_error = f"{type(exc).__name__}: {exc}"
+                rev = {
+                    "approved": False,
+                    "summary": rev_error,
+                    "issues": rev["issues"] + [rev_error],
+                    "fix_instructions": "",
+                }
+                break
+
+        s = JOURNAL_STRINGS[lang]
+        hhmm = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M")
+        if rev_error:
+            verdict_txt = s["review_error"].format(error=rev_error)
+        elif rev["approved"] and fix_round > 0:
+            verdict_txt = s["review_approved_after_fix"].format(rounds=fix_round, summary=rev["summary"])
+        elif rev["approved"]:
+            verdict_txt = s["review_approved"].format(summary=rev["summary"])
+        else:
+            verdict_txt = s["review_rejected"].format(rounds=fix_round, summary=rev["summary"])
+
+        note_lines = [
+            "",
+            s["phase_review_heading"].format(hhmm=hhmm, phase=phase_dir),
+            f"- {s['review']}: {verdict_txt}",
+            f"- {s['commits']}: {', '.join(fix_commits) if fix_commits else '—'}",
+        ]
+        if not rev["approved"]:
+            issues_str = "; ".join(rev["issues"] or [rev["summary"]])
+            action = s["waiting_phase_review"].format(phase=phase_dir, issues=issues_str)
+            waiting_on_owner.append({"id": phase_dir, "action": action})
+            note_lines.append(f"- {s['waiting']}: {action}")
+        _append_journal_block(journal_path, lang, "\n".join(note_lines))
+
+        review_records.append(
+            {
+                "scope": "phase",
+                "phase": phase_dir,
+                "tasks": [it["id"] for it in items],
+                "approved": rev["approved"],
+                "rounds": fix_round,
+                "summary": rev["summary"],
+                "issues": rev["issues"],
+                "fix_commits": fix_commits,
+            }
+        )
 
     for wave_idx in range(1, max_waves + 1):
         summary = _read_summary(summary_script, plan_dir)
@@ -839,7 +2306,7 @@ async def main() -> Dict[str, Any]:
         empty_waves = 0
 
         phase(f"Wave {wave_idx}: {', '.join(t['id'] for t, _ in wave_items)}")
-        claimed_wave: List[Tuple[Dict[str, Any], bool, str, str, str]] = []
+        claimed_wave: List[Tuple[Dict[str, Any], bool, str, str, str, str]] = []
 
         for task, is_resume in wave_items:
             tid = task["id"]
@@ -881,7 +2348,8 @@ async def main() -> Dict[str, Any]:
                 model = _tier_model(orig_tier)
 
             escalation_note = esc_info["reason"] if esc_info else ""
-            claimed_wave.append((task, is_resume, model, escalation_note, orig_tier))
+            failure_ctx = esc_info.get("failure_context", "") if esc_info else ""
+            claimed_wave.append((task, is_resume, model, escalation_note, orig_tier, failure_ctx))
 
         if stop_status == "blocked_git_commit" or not claimed_wave:
             break
@@ -890,14 +2358,22 @@ async def main() -> Dict[str, Any]:
         if workspace_mode == "share":
             _, rev_out, _ = _run_cmd(["git", "-C", repo_root, "rev-parse", "HEAD"])
             base_rev = rev_out.strip()
+            for task_obj, *_ in claimed_wave:
+                ph_dir = _task_phase_dir(task_obj)
+                if ph_dir not in phase_base_rev:
+                    phase_base_rev[ph_dir] = base_rev
 
-        async def run_task_item(entry: Tuple[Dict[str, Any], bool, str, str, str]) -> Dict[str, Any]:
-            task_obj, is_resume_flag, model_name, esc_reason, orig_tier_val = entry
+        async def run_task_item(entry: Tuple[Dict[str, Any], bool, str, str, str, str]) -> Dict[str, Any]:
+            task_obj, is_resume_flag, model_name, esc_reason, orig_tier_val, failure_ctx_val = entry
             tid_val = task_obj["id"]
+            task_text_pre = read_task_snapshot(task_obj["file"], [])
+            visual_items = _extract_visual_verification_items(
+                _extract_done_when_section(task_text_pre, max_lines=100)
+            )
             prompt = _build_worker_prompt(
                 worker_template,
                 plan_name=plan_name,
-                folder_for_worker=plan_dir if os.path.isabs(plan_folder_arg) else plan_rel,
+                folder_for_worker=folder_for_worker,
                 plugin_root=plugin_root,
                 task_id=tid_val,
                 task_file_rel=task_obj["file"],
@@ -905,6 +2381,8 @@ async def main() -> Dict[str, Any]:
                 workspace_mode=workspace_mode,
                 resume=is_resume_flag,
                 lang=lang,
+                failure_context=failure_ctx_val,
+                visual_items=visual_items,
             )
             try:
                 payload = await agent(
@@ -921,6 +2399,7 @@ async def main() -> Dict[str, Any]:
                     "model": model_name,
                     "orig_tier": orig_tier_val,
                     "esc_reason": esc_reason,
+                    "visual_items": visual_items,
                     "ok": True,
                     "payload": payload if isinstance(payload, dict) else {},
                     "error": "",
@@ -932,6 +2411,7 @@ async def main() -> Dict[str, Any]:
                     "model": model_name,
                     "orig_tier": orig_tier_val,
                     "esc_reason": esc_reason,
+                    "visual_items": visual_items,
                     "ok": False,
                     "payload": {},
                     "error": f"{type(exc).__name__}: {exc}",
@@ -944,6 +2424,7 @@ async def main() -> Dict[str, Any]:
             task_obj = outcome["task"]
             tid = task_obj["id"]
             task_abs = os.path.join(plan_dir, task_obj["file"])
+            phase_dir = _task_phase_dir(task_obj)
             model_used = outcome["model"]
             orig_tier = outcome["orig_tier"]
             esc_reason_used = outcome["esc_reason"]
@@ -956,7 +2437,13 @@ async def main() -> Dict[str, Any]:
             if not outcome["ok"]:
                 err_txt = outcome["error"]
                 if tid not in escalated_ids and orig_tier != "senior":
-                    pending_escalations[tid] = {"task": task_obj, "reason": err_txt}
+                    failure_ctx, failure_note, _ = await mine_failure_context(runtime_error=err_txt)
+                    esc_reason = failure_note or err_txt
+                    pending_escalations[tid] = {
+                        "task": task_obj,
+                        "reason": esc_reason,
+                        "failure_context": failure_ctx,
+                    }
                     _append_journal_entry(
                         journal_path,
                         lang,
@@ -969,7 +2456,7 @@ async def main() -> Dict[str, Any]:
                         waiting="—",
                         commits=[],
                         cancelled=[],
-                        surprises=err_txt,
+                        surprises=esc_reason,
                         escalation=escalation_log,
                     )
                 else:
@@ -1006,6 +2493,7 @@ async def main() -> Dict[str, Any]:
                 waiting_txt = ""
             branch_name = str(payload.get("branch") or "").strip()
             commit_shas: List[str] = []
+            review_note = "—"
 
             if workspace_mode == "share":
                 commit_shas = _extract_commit_hashes(payload.get("commits"), branch_name, repo_root, base_rev)
@@ -1014,6 +2502,132 @@ async def main() -> Dict[str, Any]:
                     surprises_txt = (
                         f"{surprises_txt}; " if surprises_txt not in ("", "—") else ""
                     ) + "COMPLETED in share mode without commits"
+                elif res_code == "COMPLETED" and commit_shas and review_mode == "task":
+                    rev_text = _read_task_text_at_rev(
+                        repo_root,
+                        commit_shas[-1],
+                        os.path.join(plan_rel, task_obj["file"]),
+                    )
+                    if rev_text:
+                        rev_status = _read_task_header_from_text(rev_text).get("Status", "")
+                        if rev_status and rev_status != "done":
+                            res_code = "INTERRUPTED"
+                            surprises_txt = (
+                                f"{surprises_txt}; " if surprises_txt not in ("", "—") else ""
+                            ) + f"worker returned COMPLETED but Status in commit is {rev_status}"
+
+                if res_code == "COMPLETED" and commit_shas and review_mode == "task":
+                    rev_outcome = await run_task_review_cycle(
+                        task_obj=task_obj,
+                        worker_payload=payload,
+                        commit_shas=commit_shas,
+                        branch_name=branch_name,
+                        model_used=model_used,
+                        base_rev=base_rev,
+                        active_summary=summary,
+                    )
+                    commit_shas = rev_outcome["commits"]
+                    review_records.append(
+                        {
+                            "scope": "task",
+                            "phase": phase_dir,
+                            "task": tid,
+                            "approved": rev_outcome["approved"],
+                            "rounds": rev_outcome["rounds"],
+                            "summary": rev_outcome["summary"],
+                            "issues": rev_outcome["issues"],
+                            "commits": commit_shas,
+                        }
+                    )
+                    s_msg = JOURNAL_STRINGS[lang]
+                    if rev_outcome["error"]:
+                        review_note = s_msg["review_error"].format(error=rev_outcome["error"])
+                    elif rev_outcome["approved"] and rev_outcome["rounds"] > 0:
+                        review_note = s_msg["review_approved_after_fix"].format(
+                            rounds=rev_outcome["rounds"],
+                            summary=rev_outcome["summary"],
+                        )
+                    elif rev_outcome["approved"]:
+                        review_note = s_msg["review_approved"].format(summary=rev_outcome["summary"])
+                    else:
+                        review_note = s_msg["review_rejected"].format(
+                            rounds=rev_outcome["rounds"],
+                            summary=rev_outcome["summary"],
+                        )
+
+                    if not rev_outcome["approved"]:
+                        skipped_ids.add(tid)
+                        issues_str = "; ".join(rev_outcome["issues"] or [rev_outcome["summary"]])
+                        action = s_msg["waiting_review"].format(tid=tid, issues=issues_str)
+                        _append_waiting_on_owner(task_abs, lang, action)
+                        waiting_on_owner.append({"id": tid, "action": action})
+                        _append_journal_entry(
+                            journal_path,
+                            lang,
+                            task_id=tid,
+                            result_code="BLOCKED",
+                            tier=orig_tier,
+                            model=model_used,
+                            done=done_txt,
+                            decisions=decisions_list,
+                            waiting=action,
+                            commits=commit_shas,
+                            cancelled=cancelled_list,
+                            surprises=f"review rejected before integration: {issues_str}",
+                            escalation=escalation_log,
+                            review=review_note,
+                        )
+                        launched_records.append(
+                            {
+                                "id": tid,
+                                "result": "REVIEW-REJECTED",
+                                "model": model_used,
+                                "commits": commit_shas,
+                                "branch": branch_name,
+                            }
+                        )
+                        continue
+
+                    ok_cp, done_shas, conflicted_files, cp_err = _cherry_pick_commits(repo_root, commit_shas)
+                    integrated_commits.extend(done_shas)
+                    if done_shas:
+                        integrated_in_wave.append((tid, done_shas))
+                    if not ok_cp:
+                        skipped_ids.add(tid)
+                        pending_ref = branch_name or ", ".join(commit_shas)
+                        action = s_msg["waiting_conflict"].format(ref=pending_ref)
+                        _append_waiting_on_owner(task_abs, lang, action)
+                        conflicts.append(
+                            {
+                                "id": tid,
+                                "branch": branch_name,
+                                "commits": commit_shas,
+                                "conflicted_files": conflicted_files,
+                                "error": cp_err,
+                            }
+                        )
+                        waiting_on_owner.append({"id": tid, "action": action})
+                        _append_journal_entry(
+                            journal_path,
+                            lang,
+                            task_id=tid,
+                            result_code="BLOCKED",
+                            tier=orig_tier,
+                            model=model_used,
+                            done=done_txt,
+                            decisions=decisions_list,
+                            waiting=action,
+                            commits=done_shas,
+                            cancelled=cancelled_list,
+                            surprises=f"merge conflict in {conflicted_files or cp_err} (pending: {pending_ref})",
+                            escalation=escalation_log,
+                            review=review_note,
+                        )
+                        launched_records.append({"id": tid, "result": "CONFLICT", "model": model_used})
+                        continue
+                    _cleanup_worktree(repo_root, branch_name)
+                    for fix_br in rev_outcome["fix_branches"]:
+                        _cleanup_worktree(repo_root, fix_br)
                 elif commit_shas:
                     ok_cp, done_shas, conflicted_files, cp_err = _cherry_pick_commits(repo_root, commit_shas)
                     integrated_commits.extend(done_shas)
@@ -1061,8 +2675,109 @@ async def main() -> Dict[str, Any]:
                     f"{surprises_txt}; " if surprises_txt not in ("", "—") else ""
                 ) + f"worker returned COMPLETED but Status is {actual_status or 'unknown'}"
 
+            if workspace_mode == "inherit" and res_code == "COMPLETED" and review_mode == "task":
+                rev_outcome = await run_task_review_cycle(
+                    task_obj=task_obj,
+                    worker_payload=payload,
+                    commit_shas=[],
+                    branch_name="",
+                    model_used=model_used,
+                    base_rev="",
+                    active_summary=summary,
+                )
+                review_records.append(
+                    {
+                        "scope": "task",
+                        "phase": phase_dir,
+                        "task": tid,
+                        "approved": rev_outcome["approved"],
+                        "rounds": rev_outcome["rounds"],
+                        "summary": rev_outcome["summary"],
+                        "issues": rev_outcome["issues"],
+                        "commits": [],
+                    }
+                )
+                s_msg = JOURNAL_STRINGS[lang]
+                if rev_outcome["error"]:
+                    review_note = s_msg["review_error"].format(error=rev_outcome["error"])
+                elif rev_outcome["approved"] and rev_outcome["rounds"] > 0:
+                    review_note = s_msg["review_approved_after_fix"].format(
+                        rounds=rev_outcome["rounds"],
+                        summary=rev_outcome["summary"],
+                    )
+                elif rev_outcome["approved"]:
+                    review_note = s_msg["review_approved"].format(summary=rev_outcome["summary"])
+                else:
+                    review_note = s_msg["review_rejected"].format(
+                        rounds=rev_outcome["rounds"],
+                        summary=rev_outcome["summary"],
+                    )
+                if not rev_outcome["approved"]:
+                    skipped_ids.add(tid)
+                    issues_str = "; ".join(rev_outcome["issues"] or [rev_outcome["summary"]])
+                    action = s_msg["waiting_review"].format(tid=tid, issues=issues_str)
+                    _append_waiting_on_owner(task_abs, lang, action)
+                    waiting_on_owner.append({"id": tid, "action": action})
+                    _append_journal_entry(
+                        journal_path,
+                        lang,
+                        task_id=tid,
+                        result_code="BLOCKED",
+                        tier=orig_tier,
+                        model=model_used,
+                        done=done_txt,
+                        decisions=decisions_list,
+                        waiting=action,
+                        commits=[],
+                        cancelled=cancelled_list,
+                        surprises=f"review rejected: {issues_str}",
+                        escalation=escalation_log,
+                        review=review_note,
+                    )
+                    launched_records.append({"id": tid, "result": "REVIEW-REJECTED", "model": model_used})
+                    continue
+
+            visual_items = list(outcome.get("visual_items") or [])
+            task_text_after = read_task_snapshot(task_obj["file"], commit_shas)
+            if not visual_items and task_text_after:
+                visual_items = _extract_visual_verification_items(
+                    _extract_done_when_section(task_text_after, max_lines=100)
+                )
+            visual_ev = (
+                _extract_visual_evidence(task_text_after, payload)
+                if visual_items
+                else {"screenshots": [], "notes": [], "has_evidence": False}
+            )
+            visual_checklist = (
+                _build_visual_checklist_block(visual_items, visual_ev, lang=lang, for_worker=False)
+                if visual_items
+                else ""
+            )
+            visual_note = _format_visual_journal_note(visual_items, visual_ev, lang)
+            if visual_items and res_code == "COMPLETED":
+                visual_verifications.append(
+                    {
+                        "task": tid,
+                        "items": visual_items,
+                        "screenshots": visual_ev["screenshots"],
+                        "notes": visual_ev["notes"],
+                        "has_evidence": visual_ev["has_evidence"],
+                    }
+                )
+
             if res_code == "COMPLETED":
                 skipped_ids.add(tid)
+                if review_mode == "phase":
+                    pending_phase_reviews.setdefault(phase_dir, []).append(
+                        {
+                            "id": tid,
+                            "title": str(task_obj.get("title") or tid),
+                            "file": task_obj["file"],
+                            "done": done_txt,
+                            "commits": list(commit_shas),
+                            "visual_checklist": visual_checklist,
+                        }
+                    )
             elif res_code in ("WAITING-ON-OWNER", "BLOCKED") and (waiting_txt or tid in escalated_ids or orig_tier == "senior"):
                 skipped_ids.add(tid)
                 action = waiting_txt or str(payload.get("next_step") or "").strip() or f"review blocked task {tid}"
@@ -1075,7 +2790,15 @@ async def main() -> Dict[str, Any]:
             else:
                 # INTERRUPTED or non-owner BLOCKED below senior -> escalate once to model="pro"
                 if tid not in escalated_ids and orig_tier != "senior":
-                    pending_escalations[tid] = {"task": task_obj, "reason": f"{res_code}: {surprises_txt}"}
+                    raw_reason = f"{res_code}: {surprises_txt}"
+                    failure_ctx, failure_note, _ = await mine_failure_context(runtime_error=raw_reason)
+                    if failure_note:
+                        surprises_txt = failure_note
+                    pending_escalations[tid] = {
+                        "task": task_obj,
+                        "reason": failure_note or raw_reason,
+                        "failure_context": failure_ctx,
+                    }
                 else:
                     skipped_ids.add(tid)
                     action = f"resume or inspect interrupted task {tid}"
@@ -1096,16 +2819,24 @@ async def main() -> Dict[str, Any]:
                 cancelled=cancelled_list,
                 surprises=surprises_txt,
                 escalation=escalation_log,
+                review=review_note,
+                visual_note=visual_note,
             )
-            launched_records.append(
-                {
-                    "id": tid,
-                    "result": res_code,
-                    "model": model_used,
-                    "commits": commit_shas,
-                    "branch": branch_name,
+            record_item: Dict[str, Any] = {
+                "id": tid,
+                "result": res_code,
+                "model": model_used,
+                "commits": commit_shas,
+                "branch": branch_name,
+            }
+            if visual_items:
+                record_item["visual_verification"] = {
+                    "items": visual_items,
+                    "screenshots": visual_ev["screenshots"],
+                    "notes": visual_ev["notes"],
+                    "has_evidence": visual_ev["has_evidence"],
                 }
-            )
+            launched_records.append(record_item)
 
         _run_cmd(["sh", map_sh])
 
@@ -1113,16 +2844,76 @@ async def main() -> Dict[str, Any]:
             ok_smoke, smoke_err = _run_smoke_command(smoke_command, repo_root)
             if not ok_smoke:
                 all_shas = [sha for _, shas in integrated_in_wave for sha in shas]
+                failure_ctx, failure_note, failure_meta = await mine_failure_context(
+                    runtime_error=smoke_err,
+                    smoke_error=smoke_err,
+                )
                 reg_action = JOURNAL_STRINGS[lang]["waiting_regression"].format(shas=", ".join(all_shas))
                 file_by_id = {t["id"]: t["file"] for t, *_ in claimed_wave}
                 for tid_reg, _ in integrated_in_wave:
                     rel_reg = file_by_id.get(tid_reg)
                     if rel_reg:
                         _append_waiting_on_owner(os.path.join(plan_dir, rel_reg), lang, reg_action)
-                regressions.append({"tasks": [t for t, _ in integrated_in_wave], "commits": all_shas, "error": smoke_err})
+                regressions.append(
+                    {
+                        "tasks": [t for t, _ in integrated_in_wave],
+                        "commits": all_shas,
+                        "error": smoke_err,
+                        "trajectory_errors": failure_meta["trajectory_errors"],
+                        "transcript_errors": failure_meta["transcript_errors"],
+                        "context": failure_ctx,
+                    }
+                )
                 waiting_on_owner.append({"id": ",".join(t for t, _ in integrated_in_wave), "action": reg_action})
+                s_msg = JOURNAL_STRINGS[lang]
+                hhmm = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M")
+                smoke_lines = [
+                    "",
+                    s_msg["smoke_note_heading"].format(hhmm=hhmm),
+                    f"- {s_msg['commits']}: {', '.join(all_shas)}",
+                    f"- {s_msg['surprises']}: {failure_note or smoke_err}",
+                    f"- {s_msg['waiting']}: {reg_action}",
+                ]
+                _append_journal_block(journal_path, lang, "\n".join(smoke_lines))
                 stop_status = "stopped_smoke_regression"
                 break
+
+        if review_mode == "phase" and pending_phase_reviews:
+            next_summary = _read_summary(summary_script, plan_dir)
+            phase_meta_by_dir = {
+                ph["dir"]: ph
+                for ph in next_summary.get("phases", [])
+                if isinstance(ph, dict) and ph.get("dir")
+            }
+            for ph_dir in list(pending_phase_reviews.keys()):
+                if not _is_phase_runnable(
+                    next_summary,
+                    ph_dir,
+                    decision_mode=decision_mode,
+                    skipped_ids=skipped_ids,
+                    pending_escalations=pending_escalations,
+                ):
+                    ph_items = pending_phase_reviews.pop(ph_dir, [])
+                    await run_phase_review_cycle(ph_dir, ph_items, next_summary)
+                    ph_info = phase_meta_by_dir.get(ph_dir) or {}
+                    if int(ph_info.get("total") or 0) > 0 and int(ph_info.get("done") or 0) >= int(ph_info.get("total") or 0):
+                        close_phase_reviewer(ph_dir)
+        elif review_mode == "task" and phase_reviewers:
+            next_summary = _read_summary(summary_script, plan_dir)
+            for ph in next_summary.get("phases", []):
+                if isinstance(ph, dict) and ph.get("dir"):
+                    ph_dir = ph["dir"]
+                    if int(ph.get("total") or 0) > 0 and int(ph.get("done") or 0) >= int(ph.get("total") or 0):
+                        close_phase_reviewer(ph_dir)
+
+    if review_mode == "phase" and stop_status == "completed_reachable" and pending_phase_reviews:
+        end_summary = _read_summary(summary_script, plan_dir)
+        for ph_dir in list(pending_phase_reviews.keys()):
+            ph_items = pending_phase_reviews.pop(ph_dir, [])
+            await run_phase_review_cycle(ph_dir, ph_items, end_summary)
+
+    for ph_dir in list(phase_reviewers.keys()):
+        close_phase_reviewer(ph_dir)
 
     final_summary = _read_summary(summary_script, plan_dir)
     owner_free = [
@@ -1135,12 +2926,15 @@ async def main() -> Dict[str, Any]:
         "plan": plan_name,
         "workspace_mode": workspace_mode,
         "decision_mode": decision_mode,
+        "review_mode": review_mode,
         "journal": os.path.relpath(journal_path, plan_dir),
         "progress": final_summary.get("progress"),
         "launched": launched_records,
         "integrated_commits": integrated_commits,
         "conflicts": conflicts,
         "regressions": regressions,
+        "reviews": review_records,
+        "visual_verifications": visual_verifications,
         "waiting_on_owner": waiting_on_owner,
         "owner_boundary": owner_free,
     }

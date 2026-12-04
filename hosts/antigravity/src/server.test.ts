@@ -1,9 +1,10 @@
-import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { hostname, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { ResourceListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPlanRelayServer, isInside, readWorkspaceStore, saveActiveWorkspace, type ServerOptions } from './server.ts';
 
@@ -23,13 +24,17 @@ interface SnapshotStructuredContent {
   language: string;
   workspaceFolders: string[];
   recentWorkspaces: string[];
+  focusPlan?: string;
+  focusTaskId?: string;
+  tab?: 'plans' | 'ideas';
   conversationService?: {
     available: boolean;
     reason?: string;
     hasAddress: boolean;
     hasToken: boolean;
     hasProjectId: boolean;
-    active: Array<{ id: string; plan: string; taskId?: string; kind: string; runState: string }>;
+    active: Array<{ id: string; plan: string; taskId?: string; kind: string; runState: string; summary?: string }>;
+    recent?: Array<{ id: string; plan: string; taskId?: string; kind: string; runState: string; summary?: string }>;
   };
 }
 
@@ -294,6 +299,58 @@ describe('antigravity MCP server tools and resources', () => {
     const statusPayload = statusResult.structuredContent as SnapshotStructuredContent;
     expect(statusPayload.language).toBe('pt-BR');
     expect(statusPayload.plans).toHaveLength(1);
+  });
+
+  it('forwards optional focusPlan, focusTaskId, and tab in open_plan_relay and omits them when absent', async () => {
+    await createSamplePlan(workspaceDir, 'alpha-plan');
+
+    const conn = await connectTestClient({ dataDir, htmlPath, defaultWorkspace: workspaceDir });
+    cleanupFns.push(conn.close);
+
+    const plainResult = await conn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: { workspaceDir, locale: 'en' },
+    });
+    expect(plainResult.isError).toBeFalsy();
+    const plainPayload = plainResult.structuredContent as SnapshotStructuredContent;
+    expect('focusPlan' in plainPayload).toBe(false);
+    expect('focusTaskId' in plainPayload).toBe(false);
+    expect('tab' in plainPayload).toBe(false);
+
+    const focusedResult = await conn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: {
+        workspaceDir,
+        locale: 'en',
+        focusPlan: '  alpha-plan  ',
+        focusTaskId: ' F0-02 ',
+        tab: 'plans',
+      },
+    });
+    expect(focusedResult.isError).toBeFalsy();
+    const focusedPayload = focusedResult.structuredContent as SnapshotStructuredContent;
+    expect(focusedPayload.focusPlan).toBe('alpha-plan');
+    expect(focusedPayload.focusTaskId).toBe('F0-02');
+    expect(focusedPayload.tab).toBe('plans');
+
+    const ideasResult = await conn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: {
+        workspaceDir,
+        focusPlan: '   ',
+        tab: 'ideas',
+      },
+    });
+    expect(ideasResult.isError).toBeFalsy();
+    const ideasPayload = ideasResult.structuredContent as SnapshotStructuredContent;
+    expect('focusPlan' in ideasPayload).toBe(false);
+    expect(ideasPayload.tab).toBe('ideas');
+
+    const invalidTab = await conn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: { workspaceDir, tab: 'now' },
+    });
+    expect(invalidTab.isError).toBe(true);
   });
 
   it('switches active workspace with pr_set_workspace and rejects missing directories', async () => {
@@ -705,6 +762,7 @@ describe('antigravity MCP server tools and resources', () => {
       hasToken: false,
       hasProjectId: false,
       active: [],
+      recent: [],
     });
 
     const liveResult = await conn.client.callTool({
@@ -719,6 +777,7 @@ describe('antigravity MCP server tools and resources', () => {
       hasToken: false,
       hasProjectId: false,
       active: [],
+      recent: [],
     });
 
     const startResult = await conn.client.callTool({
@@ -1080,5 +1139,1282 @@ describe('antigravity MCP server tools and resources', () => {
     }
 
     expect((await readdir(bridgeDir)).filter((f) => f.endsWith('.pipe'))).toHaveLength(0);
+  });
+
+  it('returns healthy diagnostics via pr_diagnostics when bridge and dependencies are present', async () => {
+    const fakeBin = join(tempRoot, 'bin');
+    await mkdir(fakeBin, { recursive: true });
+    for (const tool of ['jq', 'git', 'python3']) {
+      const binPath = join(fakeBin, tool);
+      await writeFile(binPath, '#!/bin/sh\nexit 0\n', 'utf8');
+      await chmod(binPath, 0o755);
+    }
+    const manifestPath = join(tempRoot, 'plugin.json');
+    await writeFile(manifestPath, JSON.stringify({ name: 'plan-relay', version: '1.2.3' }), 'utf8');
+
+    const mockFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ conversations: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+    const conn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      disableBridge: true,
+      conversationService: {
+        address: 'http://127.0.0.1:4000',
+        token: 'tok',
+        projectId: 'proj-1',
+        fetchImpl: mockFetch,
+      },
+      diagnosticsEnv: { PATH: fakeBin },
+      diagnosticsPlatform: 'darwin',
+      pluginManifestPath: manifestPath,
+      diagnosticsProbe: async (binPath) => {
+        if (binPath.endsWith('jq')) return { stdout: 'jq-1.7.1\n', stderr: '' };
+        if (binPath.endsWith('git')) return { stdout: 'git version 2.44.0\n', stderr: '' };
+        if (binPath.endsWith('python3')) return { stdout: 'Python 3.12.2\n', stderr: '' };
+        return { stdout: '', stderr: '' };
+      },
+    });
+    cleanupFns.push(conn.close);
+
+    const res = await conn.client.callTool({
+      name: 'pr_diagnostics',
+      arguments: { workspaceDir, locale: 'en' },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toMatchObject({
+      ok: true,
+      bridgeConnected: true,
+      pluginVersion: '1.2.3',
+      customizationUri: 'customization://plan-relay',
+      platform: 'darwin',
+      bridge: {
+        connected: true,
+        state: 'connected',
+        hasAddress: true,
+        hasToken: true,
+        hasProjectId: true,
+      },
+      dependencies: {
+        jq: { id: 'jq', available: true, status: 'ok', version: '1.7.1' },
+        git: { id: 'git', available: true, status: 'ok', version: '2.44.0' },
+        python3: { id: 'python3', available: true, status: 'ok', version: '3.12.2', minVersion: '3.10', meetsMinVersion: true },
+      },
+    });
+  });
+
+  it('reports missing jq, outdated python3 (< 3.10), and waiting bridge in pr_diagnostics', async () => {
+    const fakeBin = join(tempRoot, 'bin-partial');
+    await mkdir(fakeBin, { recursive: true });
+    for (const tool of ['git', 'python3']) {
+      const binPath = join(fakeBin, tool);
+      await writeFile(binPath, '#!/bin/sh\nexit 0\n', 'utf8');
+      await chmod(binPath, 0o755);
+    }
+
+    const bridgeDir = join(tempRoot, 'diag-bridge');
+    const conn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      bridgeDir,
+      env: {},
+      diagnosticsEnv: { PATH: fakeBin },
+      diagnosticsPlatform: 'linux',
+      diagnosticsProbe: async (binPath) => {
+        if (binPath.endsWith('git')) return { stdout: 'git version 2.40.1\n', stderr: '' };
+        if (binPath.endsWith('python3')) return { stdout: 'Python 3.9.6\n', stderr: '' };
+        throw new Error('unexpected probe');
+      },
+    });
+    cleanupFns.push(conn.close);
+
+    const res = await conn.client.callTool({
+      name: 'pr_diagnostics',
+      arguments: { workspaceDir, locale: 'pt-BR' },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toMatchObject({
+      ok: false,
+      bridgeConnected: false,
+      customizationUri: 'customization://plan-relay',
+      platform: 'linux',
+      bridge: {
+        connected: false,
+        listening: true,
+        state: 'waiting',
+      },
+      dependencies: {
+        jq: { id: 'jq', available: false, status: 'missing', required: true },
+        git: { id: 'git', available: true, status: 'ok', version: '2.40.1' },
+        python3: {
+          id: 'python3',
+          available: true,
+          status: 'outdated',
+          version: '3.9.6',
+          minVersion: '3.10',
+          meetsMinVersion: false,
+        },
+      },
+    });
+  });
+
+  it('reports unreachable bridge when ConversationService returns an error', async () => {
+    const mockFetch: typeof fetch = async () => {
+      throw new Error('ECONNREFUSED');
+    };
+
+    const conn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      disableBridge: true,
+      conversationService: {
+        address: 'http://127.0.0.1:49999',
+        token: 'tok',
+        fetchImpl: mockFetch,
+      },
+      diagnosticsEnv: { PATH: '' },
+    });
+    cleanupFns.push(conn.close);
+
+    const res = await conn.client.callTool({
+      name: 'pr_diagnostics',
+      arguments: { workspaceDir },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toMatchObject({
+      ok: false,
+      bridgeConnected: false,
+      bridge: {
+        connected: false,
+        listening: false,
+        state: 'unreachable',
+        reason: 'unreachable',
+      },
+      dependencies: {
+        jq: { id: 'jq', available: false, status: 'missing' },
+        git: { id: 'git', available: false, status: 'missing' },
+        python3: { id: 'python3', available: false, status: 'missing', meetsMinVersion: false },
+      },
+    });
+  });
+
+  it('creates an idea via app-only pr_create_idea, updates snapshot, and refuses invalid slugs or collisions', async () => {
+    const conn = await connectTestClient({ dataDir, htmlPath, defaultWorkspace: workspaceDir });
+    cleanupFns.push(conn.close);
+
+    const listed = await conn.client.listTools();
+    const createTool = listed.tools.find((t) => t.name === 'pr_create_idea');
+    expect(createTool).toBeDefined();
+    expect((createTool?._meta as { ui?: { visibility?: string[] } } | undefined)?.ui?.visibility).toEqual(['app']);
+
+    const createdPt = await conn.client.callTool({
+      name: 'pr_create_idea',
+      arguments: {
+        title: 'Captura rápida no painel',
+        summary: 'Criar ideia direto da barra global.',
+        questions: ['Usar modal nativo?', 'Sugerir slug do título?'],
+        workspaceDir,
+        locale: 'pt-BR',
+      },
+    });
+    expect(createdPt.isError).toBeFalsy();
+    const ptPayload = createdPt.structuredContent as SnapshotStructuredContent & {
+      createdPath?: string;
+      createdIdea?: { slug: string; status: string; openQuestions: number };
+    };
+    expect(ptPayload.createdPath).toBe('agent_plans/_ideas/captura-rapida-no-painel.md');
+    expect(ptPayload.createdIdea).toMatchObject({
+      slug: 'captura-rapida-no-painel',
+      status: 'open',
+      openQuestions: 2,
+    });
+    expect(ptPayload.ideas.items.map((i) => i.title)).toContain('Captura rápida no painel');
+
+    const ptFile = await readFile(join(workspaceDir, 'agent_plans', '_ideas', 'captura-rapida-no-painel.md'), 'utf8');
+    expect(ptFile).toContain('## Decisões');
+    expect(ptFile).toContain('## Perguntas em aberto');
+    expect(ptFile).toContain('<!-- open-questions -->');
+    expect(ptFile).toContain('- Usar modal nativo?');
+
+    const createdEn = await conn.client.callTool({
+      name: 'pr_create_idea',
+      arguments: {
+        title: 'Export CSV',
+        slug: 'export-csv',
+        workspaceDir,
+        locale: 'en',
+      },
+    });
+    expect(createdEn.isError).toBeFalsy();
+    const enFile = await readFile(join(workspaceDir, 'agent_plans', '_ideas', 'export-csv.md'), 'utf8');
+    expect(enFile).toContain('## Decisions');
+    expect(enFile).toContain('## Open questions');
+    expect(enFile).toContain('Open questions: 0');
+
+    const collision = await conn.client.callTool({
+      name: 'pr_create_idea',
+      arguments: {
+        title: 'Duplicate',
+        slug: 'export-csv',
+        workspaceDir,
+        locale: 'en',
+      },
+    });
+    expect(collision.isError).toBe(true);
+    expect((collision.structuredContent as { code?: string } | undefined)?.code).toBe('already_exists');
+    expect(await readFile(join(workspaceDir, 'agent_plans', '_ideas', 'export-csv.md'), 'utf8')).toBe(enFile);
+
+    const traversal = await conn.client.callTool({
+      name: 'pr_create_idea',
+      arguments: {
+        title: 'Evil',
+        slug: '../outside',
+        workspaceDir,
+        locale: 'en',
+      },
+    });
+    expect(traversal.isError).toBe(true);
+    expect((traversal.structuredContent as { code?: string } | undefined)?.code).toBe('invalid_slug');
+  });
+
+  it('lists and reads plan-relay:// MCP resources for plans, tasks, ideas, and latest run logs', async () => {
+    const planDir = await createSamplePlan(workspaceDir, 'alpha plan');
+    await writeFile(join(planDir, 'PLAN.md'), '# Alpha Plan\n\nOverview content.\n', 'utf8');
+    await writeFile(join(planDir, 'MAP.md'), '# Map\n\n| ID | Title |\n', 'utf8');
+    await writeFile(
+      join(planDir, 'phase-0-setup', 'F0-02.1-subtask.md'),
+      ['Status: ready', 'Type: code', 'Blocked by: F0-02', '', '# F0-02.1 - Subtask detail', '', '## Done when', '- [ ] Verified', ''].join(
+        '\n',
+      ),
+      'utf8',
+    );
+    await mkdir(join(planDir, 'notes'), { recursive: true });
+    await writeFile(join(planDir, 'notes', 'run-2026-12-01.md'), '# Older run\n', 'utf8');
+    await writeFile(join(planDir, 'notes', 'run-2026-12-03.md'), '# Latest base run\n', 'utf8');
+    await writeFile(join(planDir, 'notes', 'run-2026-12-03-2.md'), '# Latest suffix 2 run\n', 'utf8');
+    await createSampleIdea(workspaceDir, 'fresh-idea');
+
+    const conn = await connectTestClient({ dataDir, htmlPath, defaultWorkspace: workspaceDir });
+    cleanupFns.push(conn.close);
+
+    const templatesResult = await conn.client.listResourceTemplates();
+    const templateUris = templatesResult.resourceTemplates.map((t) => t.uriTemplate);
+    expect(templateUris).toEqual(
+      expect.arrayContaining([
+        'plan-relay://plan/{name}/plan.md',
+        'plan-relay://plan/{name}/MAP.md',
+        'plan-relay://plan/{name}/task/{id}',
+        'plan-relay://plan/{name}/run/latest',
+        'plan-relay://idea/{slug}',
+      ]),
+    );
+
+    const listed = await conn.client.listResources();
+    const uris = listed.resources.map((r) => r.uri);
+    expect(uris).toContain('ui://plan-relay/panel.html');
+    expect(uris).toContain('plan-relay://plan/alpha%20plan/plan.md');
+    expect(uris).toContain('plan-relay://plan/alpha%20plan/MAP.md');
+    expect(uris).toContain('plan-relay://plan/alpha%20plan/task/F0-01');
+    expect(uris).toContain('plan-relay://plan/alpha%20plan/task/F0-02');
+    expect(uris).toContain('plan-relay://plan/alpha%20plan/task/F0-02.1');
+    expect(uris).toContain('plan-relay://plan/alpha%20plan/run/latest');
+    expect(uris).toContain('plan-relay://idea/fresh-idea');
+
+    const planDoc = await conn.client.readResource({ uri: 'plan-relay://plan/alpha%20plan/plan.md' });
+    expect(planDoc.contents[0]).toMatchObject({
+      uri: 'plan-relay://plan/alpha%20plan/plan.md',
+      mimeType: 'text/markdown',
+      text: '# Alpha Plan\n\nOverview content.\n',
+    });
+
+    const mapDoc = await conn.client.readResource({ uri: 'plan-relay://plan/alpha%20plan/MAP.md' });
+    expect(mapDoc.contents[0]).toMatchObject({
+      uri: 'plan-relay://plan/alpha%20plan/MAP.md',
+      mimeType: 'text/markdown',
+      text: '# Map\n\n| ID | Title |\n',
+    });
+
+    const subtaskDoc = await conn.client.readResource({ uri: 'plan-relay://plan/alpha%20plan/task/F0-02.1' });
+    expect(subtaskDoc.contents[0]?.mimeType).toBe('text/markdown');
+    expect(subtaskDoc.contents[0] && 'text' in subtaskDoc.contents[0] ? subtaskDoc.contents[0].text : '').toContain(
+      '# F0-02.1 - Subtask detail',
+    );
+
+    const latestRunDoc = await conn.client.readResource({ uri: 'plan-relay://plan/alpha%20plan/run/latest' });
+    expect(latestRunDoc.contents[0]).toMatchObject({
+      uri: 'plan-relay://plan/alpha%20plan/run/latest',
+      mimeType: 'text/markdown',
+      text: '# Latest suffix 2 run\n',
+    });
+
+    const ideaDoc = await conn.client.readResource({ uri: 'plan-relay://idea/fresh-idea' });
+    expect(ideaDoc.contents[0]).toMatchObject({
+      uri: 'plan-relay://idea/fresh-idea',
+      mimeType: 'text/markdown',
+      text: expect.stringContaining('# Cool idea') as string,
+    });
+
+    const planCompletion = await conn.client.complete({
+      ref: { type: 'ref/resource', uri: 'plan-relay://plan/{name}/task/{id}' },
+      argument: { name: 'name', value: 'alpha' },
+    });
+    expect(planCompletion.completion.values).toEqual(['alpha plan']);
+
+    const taskCompletion = await conn.client.complete({
+      ref: { type: 'ref/resource', uri: 'plan-relay://plan/{name}/task/{id}' },
+      argument: { name: 'id', value: 'F0-02' },
+      context: { arguments: { name: 'alpha plan' } },
+    });
+    expect(taskCompletion.completion.values).toEqual(['F0-02', 'F0-02.1']);
+  });
+
+  it('refuses path traversal, symlinks escaping agent_plans/, and returns not found for missing resources', async () => {
+    const planDir = await createSamplePlan(workspaceDir, 'safe-plan');
+    const secretFile = join(tempRoot, 'secret.md');
+    await writeFile(secretFile, 'TOP SECRET\n', 'utf8');
+
+    const outsidePlanDir = join(tempRoot, 'outside-plan');
+    await mkdir(outsidePlanDir, { recursive: true });
+    await writeFile(
+      join(outsidePlanDir, 'plan.json'),
+      JSON.stringify({ contract: 1, name: 'outside', source: null, language: 'en', created: '2026-12-01T10:00Z' }),
+      'utf8',
+    );
+    await writeFile(join(outsidePlanDir, 'PLAN.md'), 'SECRET OUTSIDE PLAN\n', 'utf8');
+
+    await symlink(secretFile, join(planDir, 'PLAN.md'));
+    await symlink(outsidePlanDir, join(workspaceDir, 'agent_plans', 'linked-plan'));
+    await mkdir(join(workspaceDir, 'agent_plans', 'not-a-plan'), { recursive: true });
+    await writeFile(join(workspaceDir, 'agent_plans', 'not-a-plan', 'PLAN.md'), 'Not a plan\n', 'utf8');
+    await mkdir(join(workspaceDir, 'agent_plans', '_ideas'), { recursive: true });
+    await symlink(secretFile, join(workspaceDir, 'agent_plans', '_ideas', 'linked-idea.md'));
+
+    const conn = await connectTestClient({ dataDir, htmlPath, defaultWorkspace: workspaceDir });
+    cleanupFns.push(conn.close);
+
+    const refusedUris = [
+      'plan-relay://plan/..%2F..%2Foutside-plan/plan.md',
+      'plan-relay://plan/safe-plan/task/..%2F..%2Fsecret',
+      'plan-relay://plan/_ideas/plan.md',
+      'plan-relay://plan/.hidden/plan.md',
+      'plan-relay://idea/..%2Fsecret',
+      'plan-relay://idea/..%5Cplan.json',
+      'plan-relay://plan/safe-plan/plan.md',
+      'plan-relay://plan/linked-plan/plan.md',
+      'plan-relay://idea/linked-idea',
+    ];
+    for (const uri of refusedUris) {
+      await expect(conn.client.readResource({ uri })).rejects.toThrow(/Refused:/);
+    }
+
+    const missingUris = [
+      'plan-relay://plan/%2e%2e/plan.md',
+      'plan-relay://plan/safe-plan/MAP.md',
+      'plan-relay://plan/safe-plan/task/F9-99',
+      'plan-relay://plan/safe-plan/run/latest',
+      'plan-relay://plan/not-a-plan/plan.md',
+      'plan-relay://plan/does-not-exist/plan.md',
+      'plan-relay://idea/does-not-exist',
+      'plan-relay://plan/safe-plan/unknown',
+    ];
+    for (const uri of missingUris) {
+      await expect(conn.client.readResource({ uri })).rejects.toThrow(/not found/i);
+    }
+  });
+
+  it('emits notifications/resources/list_changed when plans, tasks, ideas, or run logs change', async () => {
+    const planDir = await createSamplePlan(workspaceDir, 'live-plan');
+    const secondWorkspace = join(tempRoot, 'workspace-resources-two');
+    await createSamplePlan(secondWorkspace, 'second-plan');
+
+    const conn = await connectTestClient({ dataDir, htmlPath, defaultWorkspace: workspaceDir });
+    cleanupFns.push(conn.close);
+
+    let listChangedCount = 0;
+    conn.client.setNotificationHandler(ResourceListChangedNotificationSchema, () => {
+      listChangedCount += 1;
+    });
+
+    await conn.client.listResources();
+    expect(listChangedCount).toBe(0);
+
+    // Unchanged status poll must not spam list_changed.
+    await conn.client.callTool({ name: 'pr_status', arguments: { workspaceDir, locale: 'en' } });
+    expect(listChangedCount).toBe(0);
+
+    // Creating an idea triggers list_changed.
+    await conn.client.callTool({
+      name: 'pr_create_idea',
+      arguments: { title: 'New resource idea', slug: 'new-resource-idea', workspaceDir, locale: 'en' },
+    });
+    expect(listChangedCount).toBe(1);
+
+    // Adding a task file on disk + status refresh triggers list_changed.
+    await writeFile(
+      join(planDir, 'phase-0-setup', 'F0-03-extra.md'),
+      ['Status: ready', 'Type: code', '', '# F0-03 - Extra', '', '## Done when', '- [ ] Done', ''].join('\n'),
+      'utf8',
+    );
+    await conn.client.callTool({ name: 'pr_status', arguments: { workspaceDir, locale: 'en' } });
+    expect(listChangedCount).toBe(2);
+
+    // Switching workspace triggers list_changed.
+    await conn.client.callTool({
+      name: 'pr_set_workspace',
+      arguments: { workspaceDir: secondWorkspace, locale: 'en' },
+    });
+    expect(listChangedCount).toBe(3);
+
+    // Deleting a plan triggers list_changed.
+    await conn.client.callTool({
+      name: 'pr_delete_plan',
+      arguments: { plan: join(secondWorkspace, 'agent_plans', 'second-plan'), workspaceDir: secondWorkspace, locale: 'en' },
+    });
+    expect(listChangedCount).toBe(4);
+  });
+
+  it('supports direct syncResourceList() notifications when disk changes occur outside tool calls', async () => {
+    const planDir = await createSamplePlan(workspaceDir, 'watched-plan');
+    const instance = createPlanRelayServer({
+      conversationService: {},
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test-client', version: '0.1.0' });
+    await Promise.all([instance.server.connect(serverTransport), client.connect(clientTransport)]);
+    cleanupFns.push(async () => {
+      await Promise.all([client.close(), instance.server.close()]);
+    });
+
+    let listChangedCount = 0;
+    client.setNotificationHandler(ResourceListChangedNotificationSchema, () => {
+      listChangedCount += 1;
+    });
+
+    await client.listResources();
+    expect(await instance.syncResourceList()).toBe(false);
+    expect(listChangedCount).toBe(0);
+
+    await mkdir(join(planDir, 'notes'), { recursive: true });
+    await writeFile(join(planDir, 'notes', 'run-2026-12-03.md'), '# Run 1\n', 'utf8');
+    expect(await instance.syncResourceList()).toBe(true);
+    expect(listChangedCount).toBe(1);
+    expect(await instance.syncResourceList()).toBe(false);
+    expect(listChangedCount).toBe(1);
+  });
+
+  it('annotates task and pinned conductor conversations via pr_annotate_conversation without failing when bridge env is absent', async () => {
+    const planDir = await createSamplePlan(workspaceDir, 'alpha-plan');
+
+    // Graceful degradation when ConversationService env or conversationId is missing.
+    const offlineConn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      env: {},
+      conversationService: {},
+    });
+    cleanupFns.push(offlineConn.close);
+
+    const listedOffline = await offlineConn.client.listTools();
+    const annotateTool = listedOffline.tools.find((t) => t.name === 'pr_annotate_conversation');
+    expect(annotateTool).toBeDefined();
+    expect((annotateTool?._meta as { ui?: { visibility?: string[] } } | undefined)?.ui?.visibility).toBeUndefined();
+
+    const missingConvId = await offlineConn.client.callTool({
+      name: 'pr_annotate_conversation',
+      arguments: { plan: 'alpha-plan', taskId: 'F0-02', workspaceDir },
+    });
+    expect(missingConvId.isError).toBeFalsy();
+    expect(missingConvId.structuredContent).toMatchObject({
+      updated: false,
+      reason: 'missing_conversation_id',
+      plan: 'alpha-plan',
+      taskId: 'F0-02',
+    });
+
+    const missingEnv = await offlineConn.client.callTool({
+      name: 'pr_annotate_conversation',
+      arguments: { plan: 'alpha-plan', taskId: 'F0-02', conversationId: 'conv-1', workspaceDir },
+    });
+    expect(missingEnv.isError).toBeFalsy();
+    expect(missingEnv.structuredContent).toMatchObject({
+      updated: false,
+      reason: 'missing_env',
+      conversationId: 'conv-1',
+    });
+
+    const updates: Array<{ conversationId: string; annotations: Record<string, unknown> }> = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+      if (url.endsWith('/UpdateConversation')) {
+        updates.push({
+          conversationId: String(body.conversationId),
+          annotations: (body.annotations ?? {}) as Record<string, unknown>,
+        });
+        return new Response(
+          JSON.stringify({
+            conversation: {
+              id: body.conversationId,
+              annotations: body.annotations,
+              state: { runState: 'RUN_STATE_RUNNING' },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({ conversations: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+
+    const conn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      env: { ANTIGRAVITY_CONVERSATION_ID: 'env-conv-fallback' },
+      conversationService: {
+        address: '127.0.0.1:52961',
+        token: 'csrf-ann',
+        fetchImpl: mockFetch,
+      },
+    });
+    cleanupFns.push(conn.close);
+
+    // Annotate claimed task by bare plan name and explicit conversationId.
+    const taskRes = await conn.client.callTool({
+      name: 'pr_annotate_conversation',
+      arguments: {
+        plan: 'alpha-plan',
+        taskId: 'F0-02',
+        conversationId: 'conv-f0-02',
+        workspaceDir,
+      },
+    });
+    expect(taskRes.isError).toBeFalsy();
+    expect(taskRes.structuredContent).toEqual({
+      updated: true,
+      conversationId: 'conv-f0-02',
+      plan: 'alpha-plan',
+      taskId: 'F0-02',
+      title: 'F0-02 — Next (alpha-plan)',
+      tags: ['plan-relay', 'alpha-plan', 'F0-02'],
+      conversationGroupId: 'plan-relay:alpha-plan',
+    });
+
+    // Annotate /plan-relay:run conductor using fallback env conversationId and default pinned: true.
+    const runRes = await conn.client.callTool({
+      name: 'pr_annotate_conversation',
+      arguments: {
+        plan: planDir,
+        workspaceDir,
+      },
+    });
+    expect(runRes.isError).toBeFalsy();
+    expect(runRes.structuredContent).toEqual({
+      updated: true,
+      conversationId: 'env-conv-fallback',
+      plan: 'alpha-plan',
+      title: 'Run alpha-plan',
+      tags: ['plan-relay', 'alpha-plan', 'run'],
+      conversationGroupId: 'plan-relay:alpha-plan',
+      pinned: true,
+    });
+
+    expect(updates).toEqual([
+      {
+        conversationId: 'conv-f0-02',
+        annotations: {
+          title: 'F0-02 — Next (alpha-plan)',
+          tags: ['plan-relay', 'alpha-plan', 'F0-02'],
+          conversationGroupId: 'plan-relay:alpha-plan',
+        },
+      },
+      {
+        conversationId: 'env-conv-fallback',
+        annotations: {
+          title: 'Run alpha-plan',
+          tags: ['plan-relay', 'alpha-plan', 'run'],
+          conversationGroupId: 'plan-relay:alpha-plan',
+          pinned: true,
+        },
+      },
+    ]);
+
+    // Refuses paths outside agent_plans/ and nonexistent tasks.
+    const outsideRes = await conn.client.callTool({
+      name: 'pr_annotate_conversation',
+      arguments: { plan: '../outside', conversationId: 'conv-1', workspaceDir },
+    });
+    expect(outsideRes.isError).toBe(true);
+
+    const unknownTaskRes = await conn.client.callTool({
+      name: 'pr_annotate_conversation',
+      arguments: { plan: 'alpha-plan', taskId: 'F9-99', conversationId: 'conv-1', workspaceDir },
+    });
+    expect(unknownTaskRes.isError).toBe(true);
+  });
+
+  it('archives conversations only on explicit app-only calls (pr_archive_conversation and pr_archive_completed_conversations)', async () => {
+    const alphaDir = await createSamplePlan(workspaceDir, 'alpha-plan');
+    await writeFile(
+      join(alphaDir, 'phase-0-setup', 'F0-02-next.md'),
+      ['Status: in-progress', 'Type: code', 'Blocked by: F0-01', '', '# F0-02 - Next', '', '## Done when', '- [ ] Pending', ''].join('\n'),
+      'utf8',
+    );
+    await createSamplePlan(workspaceDir, 'beta-plan');
+
+    const archivedSet = new Set<string>();
+    const updateCalls: Array<{ conversationId: string; annotations: Record<string, unknown> }> = [];
+    const conversations = [
+      {
+        id: 'conv-alpha-done',
+        metadata: { tags: ['plan-relay', 'alpha-plan', 'F0-01'] },
+        annotations: { title: 'F0-01 — Init (alpha-plan)' },
+        state: { runState: 'RUN_STATE_IDLE', summary: 'Init complete', updateTime: '2026-12-03T01:00:00Z' },
+      },
+      {
+        id: 'conv-alpha-running',
+        metadata: { tags: ['plan-relay', 'alpha-plan', 'F0-02'] },
+        state: { runState: 'RUN_STATE_RUNNING', summary: 'Working on F0-02', updateTime: '2026-12-03T02:00:00Z' },
+      },
+      {
+        id: 'conv-alpha-run',
+        metadata: { tags: ['plan-relay', 'alpha-plan', 'run'] },
+        annotations: { pinned: true },
+        state: { runState: 'RUN_STATE_IDLE', summary: 'Conductor idle', updateTime: '2026-12-03T02:05:00Z' },
+      },
+      {
+        id: 'conv-beta-done',
+        metadata: { tags: ['plan-relay', 'beta-plan', 'F0-01'] },
+        state: { runState: 'RUN_STATE_IDLE', summary: 'Beta init done', updateTime: '2026-12-03T01:10:00Z' },
+      },
+      {
+        id: 'conv-cancelling',
+        metadata: { tags: ['plan-relay', 'beta-plan', 'F0-02'] },
+        state: { runState: 'RUN_STATE_CANCELLING', summary: 'Cancelling turn', updateTime: '2026-12-03T02:10:00Z' },
+      },
+    ];
+
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+      if (url.endsWith('/ListConversations')) {
+        return new Response(
+          JSON.stringify({
+            conversations: conversations.filter((c) => !archivedSet.has(c.id)),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/UpdateConversation')) {
+        const cid = String(body.conversationId);
+        const annotations = (body.annotations ?? {}) as Record<string, unknown>;
+        updateCalls.push({ conversationId: cid, annotations });
+        if (annotations.archived === true) archivedSet.add(cid);
+        return new Response(
+          JSON.stringify({
+            conversation: { id: cid, annotations, state: { runState: 'RUN_STATE_IDLE' } },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    const conn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      conversationService: {
+        address: '127.0.0.1:52961',
+        token: 'csrf-arch',
+        fetchImpl: mockFetch,
+      },
+    });
+    cleanupFns.push(conn.close);
+
+    const listed = await conn.client.listTools();
+    const archOneTool = listed.tools.find((t) => t.name === 'pr_archive_conversation');
+    const archDoneTool = listed.tools.find((t) => t.name === 'pr_archive_completed_conversations');
+    expect((archOneTool?._meta as { ui?: { visibility?: string[] } } | undefined)?.ui?.visibility).toEqual(['app']);
+    expect((archDoneTool?._meta as { ui?: { visibility?: string[] } } | undefined)?.ui?.visibility).toEqual(['app']);
+
+    // Snapshot reads must never archive anything automatically (D05), and must expose RUN_STATE_CANCELLING and recent.
+    const initialSnap = (await conn.client.callTool({ name: 'open_plan_relay', arguments: { workspaceDir, locale: 'en' } }))
+      .structuredContent as SnapshotStructuredContent;
+    expect(updateCalls).toHaveLength(0);
+    expect(initialSnap.conversationService?.active.map((s) => `${s.id}:${s.runState}`)).toEqual([
+      'conv-alpha-running:RUN_STATE_RUNNING',
+      'conv-cancelling:RUN_STATE_CANCELLING',
+    ]);
+    expect(initialSnap.conversationService?.recent?.map((s) => s.id)).toEqual(['conv-alpha-done', 'conv-alpha-run', 'conv-beta-done']);
+
+    // Explicit archive completed scoped to alpha-plan archives only conv-alpha-done.
+    const batchAlpha = await conn.client.callTool({
+      name: 'pr_archive_completed_conversations',
+      arguments: { plan: 'alpha-plan', workspaceDir, locale: 'en' },
+    });
+    expect(batchAlpha.isError).toBeFalsy();
+    const batchAlphaSnap = batchAlpha.structuredContent as SnapshotStructuredContent & { archivedIds?: string[] };
+    expect(batchAlphaSnap.archivedIds).toEqual(['conv-alpha-done']);
+    expect(batchAlphaSnap.conversationService?.recent?.map((s) => s.id)).toEqual(['conv-alpha-run', 'conv-beta-done']);
+
+    // Explicit single archive archives conv-alpha-run.
+    const singleArchive = await conn.client.callTool({
+      name: 'pr_archive_conversation',
+      arguments: { conversationId: 'conv-alpha-run', workspaceDir, locale: 'en' },
+    });
+    expect(singleArchive.isError).toBeFalsy();
+    const singleSnap = singleArchive.structuredContent as SnapshotStructuredContent & { archivedConversationId?: string };
+    expect(singleSnap.archivedConversationId).toBe('conv-alpha-run');
+    expect(singleSnap.conversationService?.recent?.map((s) => s.id)).toEqual(['conv-beta-done']);
+
+    expect(updateCalls).toEqual([
+      { conversationId: 'conv-alpha-done', annotations: { archived: true } },
+      { conversationId: 'conv-alpha-run', annotations: { archived: true } },
+    ]);
+  });
+
+  it('tracks agent_plans/ revision reactively, returns unchanged: true on pr_status ifRevision match, and handles bridge IPC refresh', async () => {
+    const planDir = await createSamplePlan(workspaceDir, 'reactive-plan');
+    const bridgeDir = join(tempRoot, 'bridge-runtime');
+    const instance = createPlanRelayServer({
+      conversationService: {},
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      bridgeDir,
+      watchDebounceMs: 40,
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test-client', version: '0.1.0' });
+    await Promise.all([instance.server.connect(serverTransport), client.connect(clientTransport)]);
+    cleanupFns.push(async () => {
+      await Promise.all([client.close(), instance.server.close()]);
+    });
+
+    const initial = await client.callTool({
+      name: 'pr_status',
+      arguments: { workspaceDir, locale: 'en' },
+    });
+    const initialSnap = initial.structuredContent as SnapshotStructuredContent & { revision?: number };
+    expect(typeof initialSnap.revision).toBe('number');
+    const rev1 = initialSnap.revision!;
+
+    // Matching ifRevision returns lightweight unchanged response without full snapshot.
+    const unchanged = await client.callTool({
+      name: 'pr_status',
+      arguments: { workspaceDir, locale: 'en', ifRevision: rev1 },
+    });
+    expect(unchanged.structuredContent).toEqual({
+      revision: rev1,
+      unchanged: true,
+    });
+
+    const pollSame = await client.callTool({
+      name: 'pr_poll_revision',
+      arguments: { workspaceDir, ifRevision: rev1 },
+    });
+    expect(pollSame.structuredContent).toEqual({
+      revision: rev1,
+      unchanged: true,
+      changed: false,
+    });
+
+    // Mutate a task file on disk and wait for debounced fs.watch bump.
+    await writeFile(
+      join(planDir, 'phase-0-setup', 'F0-02-next.md'),
+      ['Status: done', 'Type: code', 'Blocked by: F0-01', '', '# F0-02 - Next', '', '## Done when', '- [x] Done', ''].join('\n'),
+      'utf8',
+    );
+    const startWait = Date.now();
+    let rev2 = rev1;
+    while (Date.now() - startWait < 2000) {
+      const poll = await client.callTool({
+        name: 'pr_poll_revision',
+        arguments: { workspaceDir, ifRevision: rev1 },
+      });
+      const sc = poll.structuredContent as { revision: number; changed: boolean };
+      if (sc.changed) {
+        rev2 = sc.revision;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    expect(rev2).toBeGreaterThan(rev1);
+
+    // Calling pr_status with stale ifRevision returns the full updated snapshot.
+    const updated = await client.callTool({
+      name: 'pr_status',
+      arguments: { workspaceDir, locale: 'en', ifRevision: rev1 },
+    });
+    const updatedSnap = updated.structuredContent as SnapshotStructuredContent & { revision?: number };
+    expect(updatedSnap.revision).toBe(rev2);
+    expect(updatedSnap.plans[0]?.done).toBe(2);
+
+    // IPC refresh signal on the bridge bumps revision immediately.
+    expect(instance.bridge?.applyMessage({ type: 'refresh', workspace: workspaceDir })).toBe(true);
+    const afterIpc = await client.callTool({
+      name: 'pr_poll_revision',
+      arguments: { workspaceDir, ifRevision: rev2 },
+    });
+    expect(afterIpc.structuredContent).toEqual({
+      revision: rev2 + 1,
+      unchanged: false,
+      changed: true,
+    });
+
+    // Closing the server shuts down the watcher cleanly.
+    await Promise.all([client.close(), instance.server.close()]);
+    expect(instance.watcher.watching).toEqual([]);
+  });
+
+  it('resolves workspace-relative files in pr_resolve_file while refusing traversal outside workspace', async () => {
+    await createSamplePlan(workspaceDir, 'ws-file-plan');
+    const srcFile = join(workspaceDir, 'src', 'app.ts');
+    await mkdir(dirname(srcFile), { recursive: true });
+    await writeFile(srcFile, 'export const ok = true;\n', 'utf8');
+
+    const conn = await connectTestClient({ dataDir, htmlPath, defaultWorkspace: workspaceDir });
+    cleanupFns.push(conn.close);
+
+    const validWorkspaceFile = await conn.client.callTool({
+      name: 'pr_resolve_file',
+      arguments: { workspaceDir, file: 'src/app.ts' },
+    });
+    expect(validWorkspaceFile.isError).toBeFalsy();
+    expect(validWorkspaceFile.structuredContent).toEqual({
+      uri: pathToFileURL(resolve(srcFile)).href,
+    });
+
+    const escapeWorkspace = await conn.client.callTool({
+      name: 'pr_resolve_file',
+      arguments: { workspaceDir, file: '../secret.txt' },
+    });
+    expect(escapeWorkspace.isError).toBe(true);
+    expect(escapeWorkspace.structuredContent).toEqual({ uri: null });
+  });
+
+  it('exposes app-only pr_run_review and pr_review_autopilot_decision tools for journals and missing journals', async () => {
+    const planDir = await createSamplePlan(workspaceDir, 'review-plan');
+    const conn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      gitExec: async (args) => {
+        const cmd = args.join(' ');
+        if (cmd === 'rev-parse --is-inside-work-tree') return { stdout: 'true\n', stderr: '' };
+        if (cmd === 'rev-parse --abbrev-ref HEAD') return { stdout: 'feat/review\n', stderr: '' };
+        if (cmd === 'status --porcelain=v1') return { stdout: 'UU src/server.ts\n', stderr: '' };
+        if (cmd === 'rev-parse --abbrev-ref --symbolic-full-name @{u}') return { stdout: 'origin/main\n', stderr: '' };
+        if (cmd === 'rev-list --count @{u}..HEAD') return { stdout: '1\n', stderr: '' };
+        if (cmd.startsWith('rev-list --oneline')) return { stdout: '1234abc Add review tool\n', stderr: '' };
+        return { stdout: '', stderr: '' };
+      },
+    });
+    cleanupFns.push(conn.close);
+
+    const tools = await conn.client.listTools();
+    const reviewTool = tools.tools.find((t) => t.name === 'pr_run_review');
+    const markTool = tools.tools.find((t) => t.name === 'pr_review_autopilot_decision');
+    expect((reviewTool?._meta as { ui?: { visibility?: string[] } } | undefined)?.ui?.visibility).toEqual(['app']);
+    expect((markTool?._meta as { ui?: { visibility?: string[] } } | undefined)?.ui?.visibility).toEqual(['app']);
+
+    // Plan without journal yet returns empty decisions/conflicts cleanly while surfacing git ahead info.
+    const noJournal = await conn.client.callTool({
+      name: 'pr_run_review',
+      arguments: { plan: 'review-plan', workspaceDir, locale: 'en' },
+    });
+    expect(noJournal.isError).toBeFalsy();
+    const emptyContent = noJournal.structuredContent as {
+      hasJournal: boolean;
+      autopilotDecisions: unknown[];
+      shareConflicts: unknown[];
+      unpushedCommits: { aheadCount: number; unmergedFiles: string[] };
+    };
+    expect(emptyContent.hasJournal).toBe(false);
+    expect(emptyContent.autopilotDecisions).toEqual([]);
+    expect(emptyContent.shareConflicts).toEqual([]);
+    expect(emptyContent.unpushedCommits.aheadCount).toBe(1);
+    expect(emptyContent.unpushedCommits.unmergedFiles).toEqual(['src/server.ts']);
+
+    // Add a journal with [autopilot] decisions, a share conflict, and pending push commits.
+    await mkdir(join(planDir, 'notes'), { recursive: true });
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-03.md'),
+      [
+        '# Autopilot — review-plan — 2026-12-03',
+        '',
+        '## Preflight',
+        '- Parallelism: 2 · Workspace: share · Decisions: decide',
+        '',
+        '## Tasks',
+        '### 10:00 F0-01 - COMPLETED',
+        '- Tier: mid (flash)',
+        '- Decisions [autopilot]: Keep parser pure — avoids Node deps',
+        '- Commits: 1234abc',
+        '',
+        '### 10:15 F0-02 - BLOCKED',
+        '- Tier: senior (pro)',
+        '- Waiting on owner: integrate branch:wf-f0-02',
+        '- Surprises: merge conflict in src/server.ts (pending: wf-f0-02)',
+        '',
+        '## Closing',
+        '- Progress: 1 of 2 (50 %)',
+        '**Commits waiting push**',
+        '- 1234abc (F0-01)',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const loaded = await conn.client.callTool({
+      name: 'pr_run_review',
+      arguments: { plan: planDir, workspaceDir, locale: 'en' },
+    });
+    expect(loaded.isError).toBeFalsy();
+    const reviewData = loaded.structuredContent as {
+      hasJournal: boolean;
+      journalFile: string;
+      autopilotDecisions: Array<{ id: string; reviewStatus: string; reviewNote: string | null }>;
+      shareConflicts: Array<{ taskId: string; branch: string | null; files: string[] }>;
+      unpushedCommits: { aheadCount: number; journalCommits: Array<{ hash: string }> };
+    };
+    expect(reviewData.hasJournal).toBe(true);
+    expect(reviewData.journalFile).toBe('notes/run-2026-12-03.md');
+    expect(reviewData.autopilotDecisions).toHaveLength(1);
+    expect(reviewData.autopilotDecisions[0]?.id).toBe('F0-01#1');
+    expect(reviewData.autopilotDecisions[0]?.reviewStatus).toBe('pending');
+    expect(reviewData.shareConflicts[0]).toMatchObject({
+      taskId: 'F0-02',
+      branch: 'wf-f0-02',
+      files: ['src/server.ts'],
+    });
+    expect(reviewData.unpushedCommits.journalCommits.map((c) => c.hash)).toEqual(['1234abc']);
+
+    // Mark decision as approved and then needs-review with a note.
+    const approved = await conn.client.callTool({
+      name: 'pr_review_autopilot_decision',
+      arguments: { plan: 'review-plan', decisionId: 'F0-01#1', status: 'approved', workspaceDir, locale: 'en' },
+    });
+    expect(approved.isError).toBeFalsy();
+    expect((approved.structuredContent as { updatedDecision: { reviewStatus: string } }).updatedDecision.reviewStatus).toBe('approved');
+
+    const flagged = await conn.client.callTool({
+      name: 'pr_review_autopilot_decision',
+      arguments: {
+        plan: 'review-plan',
+        decisionId: 'F0-01#1',
+        status: 'needs-review',
+        note: 'recheck error path',
+        workspaceDir,
+        locale: 'en',
+      },
+    });
+    expect(flagged.isError).toBeFalsy();
+    expect((flagged.structuredContent as { updatedDecision: { reviewStatus: string; reviewNote: string } }).updatedDecision).toMatchObject({
+      reviewStatus: 'needs-review',
+      reviewNote: 'recheck error path',
+    });
+
+    const missingDecision = await conn.client.callTool({
+      name: 'pr_review_autopilot_decision',
+      arguments: { plan: 'review-plan', decisionId: 'F9-99#1', status: 'approved', workspaceDir },
+    });
+    expect(missingDecision.isError).toBe(true);
+  });
+
+  it('serves inline ui:// resources and registers show_plan_graph + show_run_summary without aux_pane entrypoints', async () => {
+    const planDir = await createCascadePlan(workspaceDir, 'inline-plan', 'en');
+    await mkdir(join(planDir, 'notes'), { recursive: true });
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-03.md'),
+      [
+        '# Autopilot — inline-plan — 2026-12-03',
+        '',
+        '## Preflight',
+        '- Parallelism: 2 · Workspace: inherit · Decisions: decide',
+        '- Starting progress: 1 of 5 (20 %)',
+        '',
+        '## Tasks',
+        '### 10:00 F1-01 - COMPLETED',
+        '- Tier: junior (flash_lite)',
+        '- Duration: 4 min',
+        '- Decisions [autopilot]: Use SVG graph — lightweight inline card',
+        '',
+        '## Closing',
+        '- Progress: 1 of 5 (20 %) → 2 of 5 (40 %)',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const graphHtmlPath = join(tempRoot, 'graph.html');
+    const runSummaryHtmlPath = join(tempRoot, 'run-summary.html');
+    await writeFile(graphHtmlPath, '<!DOCTYPE html><html><body>Graph App</body></html>', 'utf8');
+    await writeFile(runSummaryHtmlPath, '<!DOCTYPE html><html><body>Run Summary App</body></html>', 'utf8');
+
+    const conn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      graphHtmlPath,
+      runSummaryHtmlPath,
+      defaultWorkspace: workspaceDir,
+      gitExec: async () => ({ stdout: 'false\n', stderr: '' }),
+    });
+    cleanupFns.push(conn.close);
+
+    const listedResources = await conn.client.listResources();
+    const resourceUris = listedResources.resources.map((r) => r.uri);
+    expect(resourceUris).toContain('ui://plan-relay/graph.html');
+    expect(resourceUris).toContain('ui://plan-relay/run-summary.html');
+
+    const graphRes = await conn.client.readResource({ uri: 'ui://plan-relay/graph.html' });
+    expect(graphRes.contents[0]).toMatchObject({
+      uri: 'ui://plan-relay/graph.html',
+      mimeType: 'text/html;profile=mcp-app',
+      text: expect.stringContaining('Graph App') as string,
+    });
+
+    const summaryRes = await conn.client.readResource({ uri: 'ui://plan-relay/run-summary.html' });
+    expect(summaryRes.contents[0]).toMatchObject({
+      uri: 'ui://plan-relay/run-summary.html',
+      mimeType: 'text/html;profile=mcp-app',
+      text: expect.stringContaining('Run Summary App') as string,
+    });
+
+    const listedTools = await conn.client.listTools();
+    const graphTool = listedTools.tools.find((t) => t.name === 'show_plan_graph');
+    const summaryTool = listedTools.tools.find((t) => t.name === 'show_run_summary');
+    expect(graphTool).toBeDefined();
+    expect(summaryTool).toBeDefined();
+    expect(graphTool?._meta).toEqual({ ui: { resourceUri: 'ui://plan-relay/graph.html' } });
+    expect(summaryTool?._meta).toEqual({ ui: { resourceUri: 'ui://plan-relay/run-summary.html' } });
+
+    // Calling without plan auto-selects the single workspace plan.
+    const graphResult = await conn.client.callTool({
+      name: 'show_plan_graph',
+      arguments: { workspaceDir },
+    });
+    expect(graphResult.isError).toBeFalsy();
+    expect(graphResult.structuredContent).toMatchObject({
+      kind: 'plan-graph',
+      planName: 'inline-plan',
+      criticalPath: ['F1-01', 'F1-02', 'F2-01', 'F2-02'],
+    });
+
+    const summaryResult = await conn.client.callTool({
+      name: 'show_run_summary',
+      arguments: { plan: 'inline-plan', workspaceDir },
+    });
+    expect(summaryResult.isError).toBeFalsy();
+    expect(summaryResult.structuredContent).toMatchObject({
+      kind: 'run-summary',
+      planName: 'inline-plan',
+      hasJournal: true,
+      progressBefore: { done: 1, total: 5, pct: 20 },
+      progressAfter: { done: 2, total: 5, pct: 40 },
+      deltaDone: 1,
+      decisionCounts: { total: 1, pending: 1, approved: 0, needsReview: 0 },
+    });
+
+    // Traversal attempts are refused.
+    const badGraph = await conn.client.callTool({
+      name: 'show_plan_graph',
+      arguments: { plan: '../outside', workspaceDir },
+    });
+    expect(badGraph.isError).toBe(true);
+
+    const badSummary = await conn.client.callTool({
+      name: 'show_run_summary',
+      arguments: { plan: '../outside', workspaceDir },
+    });
+    expect(badSummary.isError).toBe(true);
+  });
+
+  it('reads Plan Relay sidecars safely in read-only mode via snapshot and app-only pr_sidecars_status', async () => {
+    await createSamplePlan(workspaceDir, 'demo-plan');
+    const configDir = join(tempRoot, 'gemini-config');
+    const sidecarsDir = join(configDir, 'sidecars');
+    await mkdir(join(sidecarsDir, 'plan-relay-digest'), { recursive: true });
+    await mkdir(join(sidecarsDir, 'other-sidecar'), { recursive: true });
+
+    await writeFile(
+      join(sidecarsDir, 'plan-relay-digest', 'sidecar.json'),
+      JSON.stringify({
+        builtin: 'schedule',
+        args: ['CRON_TZ=America/New_York 0 9 * * *', 'agentapi', 'new-conversation', '--', 'Check agent_plans/demo-plan status.'],
+        restart_policy: 'always',
+        display_name: 'Plan Relay: Daily Digest',
+        description: 'Daily plan digest',
+        agent_permissions: {
+          workspace_uris: [`file://${workspaceDir}`],
+          access_grants: ['command(sh agent_plans/demo-plan/status.sh --json)'],
+        },
+      }),
+      'utf8',
+    );
+    await writeFile(
+      join(sidecarsDir, 'other-sidecar', 'sidecar.json'),
+      JSON.stringify({
+        builtin: 'schedule',
+        args: ['CRON_TZ=UTC 0 8 * * *', 'agentapi', 'new-conversation', '--', 'Summarize inbox.'],
+        restart_policy: 'always',
+        display_name: 'Inbox Check',
+      }),
+      'utf8',
+    );
+    const userConfigRaw = JSON.stringify({
+      sidecars: {
+        'plan-relay-digest': { enabled: true },
+      },
+    });
+    await writeFile(join(configDir, 'user_config.json'), userConfigRaw, 'utf8');
+
+    const conn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      configDir,
+    });
+    cleanupFns.push(conn.close);
+
+    const tools = await conn.client.listTools();
+    const sidecarsTool = tools.tools.find((t) => t.name === 'pr_sidecars_status');
+    expect((sidecarsTool?._meta as { ui?: { visibility?: string[] } } | undefined)?.ui?.visibility).toEqual(['app']);
+
+    const openRes = await conn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: { workspaceDir, locale: 'en' },
+    });
+    expect(openRes.isError).toBeFalsy();
+    const openSnap = openRes.structuredContent as {
+      automations?: {
+        dashboardUri: string;
+        available: boolean;
+        items: Array<{ id: string; displayName: string; preset: string; cron?: string; timezone?: string; state: string }>;
+      };
+    };
+    expect(openSnap.automations).toMatchObject({
+      dashboardUri: 'sidecar://dashboard',
+      available: true,
+    });
+    expect(openSnap.automations?.items).toHaveLength(1);
+    expect(openSnap.automations?.items[0]).toMatchObject({
+      id: 'plan-relay-digest',
+      displayName: 'Plan Relay: Daily Digest',
+      preset: 'digest',
+      cron: '0 9 * * *',
+      timezone: 'America/New_York',
+      state: 'enabled',
+      grantCount: 1,
+    });
+
+    const sidecarsRes = await conn.client.callTool({
+      name: 'pr_sidecars_status',
+      arguments: {},
+    });
+    expect(sidecarsRes.isError).toBeFalsy();
+    expect(sidecarsRes.structuredContent).toMatchObject({
+      dashboardUri: 'sidecar://dashboard',
+      available: true,
+      userConfigFound: true,
+    });
+    expect(await readFile(join(configDir, 'user_config.json'), 'utf8')).toBe(userConfigRaw);
+
+    // Missing sidecars directory is tolerated without error.
+    const missingConn = await connectTestClient({
+      dataDir: join(tempRoot, 'data-missing'),
+      htmlPath,
+      defaultWorkspace: workspaceDir,
+      configDir: join(tempRoot, 'missing-gemini-config'),
+    });
+    cleanupFns.push(missingConn.close);
+    const missingRes = await missingConn.client.callTool({ name: 'pr_sidecars_status', arguments: {} });
+    expect(missingRes.isError).toBeFalsy();
+    expect(missingRes.structuredContent).toMatchObject({
+      dashboardUri: 'sidecar://dashboard',
+      available: false,
+      userConfigFound: false,
+      items: [],
+    });
+  });
+
+  it('detects snapshot and idea language dynamically from focusPlan, workspace plans, and locale env when locale is omitted', async () => {
+    const mixedWs = join(tempRoot, 'mixed-lang-ws');
+    await createCascadePlan(mixedWs, 'pt-plan', 'pt-BR');
+    await createCascadePlan(mixedWs, 'en-plan', 'en');
+
+    const ptOnlyWs = join(tempRoot, 'pt-only-ws');
+    await createCascadePlan(ptOnlyWs, 'br-plan', 'pt-BR');
+
+    const emptyWs = join(tempRoot, 'empty-lang-ws');
+    await mkdir(emptyWs, { recursive: true });
+
+    const conn = await connectTestClient({
+      dataDir,
+      htmlPath,
+      defaultWorkspace: ptOnlyWs,
+      env: { LC_ALL: 'C.UTF-8', LANG: 'en_US.UTF-8' },
+    });
+    cleanupFns.push(conn.close);
+
+    // 1. Single pt-BR plan overrides English OS LANG when locale is omitted.
+    const ptAuto = await conn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: { workspaceDir: ptOnlyWs },
+    });
+    expect((ptAuto.structuredContent as SnapshotStructuredContent).language).toBe('pt-BR');
+
+    // 2. Explicit locale overrides workspace plan language.
+    const ptForcedEn = await conn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: { workspaceDir: ptOnlyWs, locale: 'en' },
+    });
+    expect((ptForcedEn.structuredContent as SnapshotStructuredContent).language).toBe('en');
+
+    // 3. pr_create_idea without locale inherits workspace plan language (pt-BR).
+    const createdIdea = await conn.client.callTool({
+      name: 'pr_create_idea',
+      arguments: { title: 'Ideia herdada', slug: 'ideia-herdada', workspaceDir: ptOnlyWs },
+    });
+    expect(createdIdea.isError).toBeFalsy();
+    const ideaText = await readFile(join(ptOnlyWs, 'agent_plans', '_ideas', 'ideia-herdada.md'), 'utf8');
+    expect(ideaText).toContain('## Decisões');
+    expect(ideaText).toContain('## Perguntas em aberto');
+
+    // 4. focusPlan selects that specific plan language in a mixed-language workspace.
+    const focusEn = await conn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: { workspaceDir: mixedWs, focusPlan: 'en-plan' },
+    });
+    expect((focusEn.structuredContent as SnapshotStructuredContent).language).toBe('en');
+
+    const focusPt = await conn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: { workspaceDir: mixedWs, focusPlan: 'pt-plan' },
+    });
+    expect((focusPt.structuredContent as SnapshotStructuredContent).language).toBe('pt-BR');
+
+    // 5. Empty workspace ignores C.UTF-8 in LC_ALL and falls back to LANG (pt_BR.UTF-8 -> pt-BR).
+    const ptEnvConn = await connectTestClient({
+      dataDir: join(tempRoot, 'data-pt-env'),
+      htmlPath,
+      defaultWorkspace: emptyWs,
+      env: { LC_ALL: 'C.UTF-8', LANG: 'pt_BR.UTF-8' },
+    });
+    cleanupFns.push(ptEnvConn.close);
+    const envRes = await ptEnvConn.client.callTool({
+      name: 'open_plan_relay',
+      arguments: { workspaceDir: emptyWs },
+    });
+    expect((envRes.structuredContent as SnapshotStructuredContent).language).toBe('pt-BR');
   });
 });

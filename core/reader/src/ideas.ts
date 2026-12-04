@@ -3,8 +3,9 @@
 // first `# ` line, the last occurrence of each key counts, an unknown key is ignored.
 // The reader trusts `Open questions:` and counts nothing in the body (the marker of the questions
 // section belongs to whoever writes). A header without a valid `Status:` gives `invalid` with the text read.
+import { stringsFor } from '@plan-relay/i18n';
 import type { Files } from './files';
-import { errorMessage } from './util';
+import { errorMessage, slugify } from './util';
 
 export const IDEA_STATES = ['open', 'refining', 'ready', 'mapped'] as const;
 export type IdeaState = (typeof IDEA_STATES)[number] | 'invalid';
@@ -34,6 +35,72 @@ export interface DiscoveredIdea extends Idea {
 
 const KEY = /^(Status|Created|Open questions|Plan):[ \t]*/;
 const DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/;
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const QUESTION_PREFIX_RE = /^(?:[-*]|\d+\.)\s+/;
+
+export interface FormatIdeaOptions {
+  title: string;
+  summary?: string | undefined;
+  questions?: string | readonly string[] | undefined;
+  language?: string | undefined;
+  now?: Date | undefined;
+}
+
+/** Normalizes free text (such as an idea title) into a lowercase ASCII hyphenated slug. */
+export function normalizeIdeaSlug(input: string): string {
+  return slugify(input);
+}
+
+/** Validates an idea slug against the contract rules (lowercase ASCII with hyphens, no `_` or `.` prefix, no separators). */
+export function isValidIdeaSlug(slug: string): boolean {
+  return SLUG_RE.test(slug);
+}
+
+/** Normalizes open-question entries from a newline-delimited string or list into clean single-line items. */
+export function normalizeIdeaQuestions(questions?: string | readonly string[]): string[] {
+  if (questions === undefined) return [];
+  const rawLines = typeof questions === 'string' ? questions.split(/\r?\n/) : questions;
+  return rawLines
+    .map((line) =>
+      line
+        .replace(/[\r\n]+/g, ' ')
+        .trim()
+        .replace(QUESTION_PREFIX_RE, '')
+        .trim(),
+    )
+    .filter((line) => line.length > 0);
+}
+
+/** Formats a UTC timestamp in the contract idea header format (`YYYY-MM-DDTHH:MMZ`). */
+export function formatIdeaDate(date: Date = new Date()): string {
+  const yyyy = String(date.getUTCFullYear()).padStart(4, '0');
+  const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(date.getUTCDate()).padStart(2, '0');
+  const hh = String(date.getUTCHours()).padStart(2, '0');
+  const min = String(date.getUTCMinutes()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}T${hh}:${min}Z`;
+}
+
+/** Formats an `open` idea markdown document compatible with `core/scripts/idea.sh` and `readIdea`. */
+export function formatIdeaMarkdown(options: FormatIdeaOptions): string {
+  const title = options.title.replace(/[\r\n]+/g, ' ').trim();
+  const strings = stringsFor(options.language);
+  const created = formatIdeaDate(options.now);
+  const questions = normalizeIdeaQuestions(options.questions);
+  const summary = (options.summary ?? '').replace(/\r\n/g, '\n').trim();
+  const decisionsHeading = `## ${strings.t('idea.decisionsHeading')}`;
+  const questionsHeading = `## ${strings.t('idea.questionsHeading')}`;
+
+  const lines: string[] = ['Status: open', `Created: ${created}`, `Open questions: ${questions.length}`, '', `# ${title}`];
+  if (summary.length > 0) {
+    lines.push('', summary);
+  }
+  lines.push('', decisionsHeading, '', questionsHeading, '<!-- open-questions -->');
+  if (questions.length > 0) {
+    lines.push('', ...questions.map((q) => `- ${q}`));
+  }
+  return `${lines.join('\n')}\n`;
+}
 
 /** The header of an idea from the text of the file. */
 export function readIdea(text: string, slug: string): Idea {

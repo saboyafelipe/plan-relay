@@ -8,6 +8,24 @@
       }
     ]
   },
+  "plan-relay-bridge": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "sh ./scripts/bridge-register.sh --hook",
+        "timeout": 5
+      }
+    ]
+  },
+  "plan-relay-context": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "sh ./scripts/context-hook.sh",
+        "timeout": 5
+      }
+    ]
+  },
   "plan-relay-guardrails": {
     "PreToolUse": [
       {
@@ -76,6 +94,70 @@
         "type": "command",
         "command": "sh ./scripts/stop-check-next-step.sh",
         "timeout": 5
+      }
+    ]
+  },
+  "plan-relay-sync": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./scripts/post-task-sync.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./scripts/post-task-sync.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "write_to_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./scripts/post-task-sync.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./scripts/post-task-sync.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./scripts/post-task-sync.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./scripts/post-task-sync.sh",
+            "timeout": 5
+          }
+        ]
       }
     ]
   }

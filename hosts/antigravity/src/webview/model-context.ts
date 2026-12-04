@@ -10,11 +10,27 @@ export interface ModelContextSnapshot {
   language?: string;
 }
 
+export interface ModelContextTextBlock {
+  type: 'text';
+  text: string;
+}
+
+export interface ModelContextResourceLinkBlock {
+  type: 'resource_link';
+  uri: string;
+  name: string;
+  description?: string;
+  mimeType: 'text/markdown';
+}
+
+export type ModelContextContentBlock = ModelContextTextBlock | ModelContextResourceLinkBlock;
+
 export interface ContextTarget {
   kind: 'plan' | 'task' | 'idea';
   key: string;
   label: string;
   text: string;
+  resourceLink: ModelContextResourceLinkBlock;
 }
 
 export interface ModelContextManagerOptions {
@@ -22,7 +38,7 @@ export interface ModelContextManagerOptions {
   contextBar: HTMLElement;
   getSnapshot: () => ModelContextSnapshot | undefined;
   isSupported: () => boolean;
-  updateModelContext: (params: { content: Array<{ type: 'text'; text: string }> }) => Promise<unknown>;
+  updateModelContext: (params: { content: ModelContextContentBlock[] }) => Promise<unknown>;
   getStrings: () => ContextStrings;
   relativeToWorkspace: (path: string) => string;
   doc?: Document;
@@ -46,6 +62,62 @@ function joinPath(base: string, child: string): string {
 function ideaSlug(filePath: string): string {
   const file = filePath.split(/[\\/]/).pop() ?? filePath;
   return file.replace(/\.md$/i, '');
+}
+
+/** Builds the canonical `plan-relay://` URI for a plan's overview resource (`plan.md`). */
+export function planResourceUri(planName: string): string {
+  return `plan-relay://plan/${encodeURIComponent(planName)}/plan.md`;
+}
+
+/** Builds the canonical `plan-relay://` URI for a task resource (`task/<id>`). */
+export function taskResourceUri(planName: string, taskId: string): string {
+  return `plan-relay://plan/${encodeURIComponent(planName)}/task/${encodeURIComponent(taskId)}`;
+}
+
+/** Builds the canonical `plan-relay://` URI for an idea resource (`idea/<slug>`). */
+export function ideaResourceUri(slug: string): string {
+  return `plan-relay://idea/${encodeURIComponent(slug)}`;
+}
+
+/** Builds an MCP `resource_link` content block for a plan task. */
+export function buildTaskResourceLink(
+  plan: PlanView,
+  task: TaskView,
+  relativeToWorkspace: (path: string) => string,
+): ModelContextResourceLinkBlock {
+  const filePath = relativeToWorkspace(joinPath(plan.id, task.file));
+  return {
+    type: 'resource_link',
+    uri: taskResourceUri(plan.name, task.id),
+    name: `${task.id} — ${task.title}`,
+    description: `Task ${task.id} (${task.group}) in plan ${plan.name}: ${filePath}`,
+    mimeType: 'text/markdown',
+  };
+}
+
+/** Builds an MCP `resource_link` content block for an idea. */
+export function buildIdeaResourceLink(idea: IdeaView, relativeToWorkspace: (path: string) => string): ModelContextResourceLinkBlock {
+  const slug = ideaSlug(idea.id);
+  return {
+    type: 'resource_link',
+    uri: ideaResourceUri(slug),
+    name: `${slug} — ${idea.title}`,
+    description: `Idea ${slug} (${idea.status}): ${relativeToWorkspace(idea.id)}`,
+    mimeType: 'text/markdown',
+  };
+}
+
+/** Builds an MCP `resource_link` content block for a plan overview (`plan.md`). */
+export function buildPlanResourceLink(plan: PlanView, relativeToWorkspace: (path: string) => string): ModelContextResourceLinkBlock {
+  const filePath = relativeToWorkspace(joinPath(plan.id, 'PLAN.md'));
+  const summary = plan.error ? `error: ${plan.error}` : `${plan.done}/${plan.total} done, ${plan.pct}%`;
+  return {
+    type: 'resource_link',
+    uri: planResourceUri(plan.name),
+    name: `${plan.name} — PLAN.md`,
+    description: `Plan ${plan.name} overview (${summary}): ${filePath}`,
+    mimeType: 'text/markdown',
+  };
 }
 
 /** Formats a concise, structured summary of a task for `app.updateModelContext()`. */
@@ -125,6 +197,7 @@ function resolveDialogTarget(
       key: `task:${plan.id}\u0000${task.id}`,
       label: `${task.id} — ${task.title}`,
       text: formatTaskContext(plan, task, relativeToWorkspace),
+      resourceLink: buildTaskResourceLink(plan, task, relativeToWorkspace),
     };
   }
 
@@ -138,6 +211,7 @@ function resolveDialogTarget(
     key: `idea:${idea.id}`,
     label: `${ideaSlug(idea.id)} — ${idea.title}`,
     text: formatIdeaContext(idea, relativeToWorkspace),
+    resourceLink: buildIdeaResourceLink(idea, relativeToWorkspace),
   };
 }
 
@@ -371,6 +445,7 @@ export function createModelContextManager(options: ModelContextManagerOptions): 
             key: `plan:${plan.id}`,
             label: plan.name,
             text: formatPlanContext(plan, options.relativeToWorkspace),
+            resourceLink: buildPlanResourceLink(plan, options.relativeToWorkspace),
           },
           'menu',
         );
@@ -390,7 +465,7 @@ export function createModelContextManager(options: ModelContextManagerOptions): 
     barError = undefined;
     let failed = false;
     try {
-      await options.updateModelContext({ content: [{ type: 'text', text: target.text }] });
+      await options.updateModelContext({ content: [{ type: 'text', text: target.text }, target.resourceLink] });
       attached = target;
     } catch (err) {
       failed = true;

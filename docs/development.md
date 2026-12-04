@@ -34,7 +34,7 @@ agents/                                 ← the adapter for each coding agent
   antigravity/                          ← what Antigravity uses
     agent.conf                          ← values of the {{AGENT_…}} markers for Antigravity
     agents/worker.md                    ← background worker role definition
-    en/                                 ← English overlay for COMMANDS.md, worker.md and skills/ (copied when installed with --lang en)
+    en/                                 ← English overlay for COMMANDS.md, worker.md and skills/ (used by --lang en and the unified --lang auto bundle)
     i18n/                               ← per-language texts for Antigravity adapter scripts (check-agent.sh)
     COMMANDS.md                         ← literal shell command rules read before the first run_command
     skills/                             ← idea, refine, map, plan, run (including WORKER.md, JOURNAL.md, workflow.py), check, handoff
@@ -54,7 +54,7 @@ hosts/                                  ← one package per panel host (editor o
   antigravity/                          ← Antigravity MCP App + unified plugin installer (own package-lock.json outside root workspaces)
     package.json, package-lock.json     ← build, vitest, and install-plugin{,:en,:pt-br} scripts + MCP SDK/ext-apps runtime dependencies
     tsconfig*.json, vitest.config.mts   ← solution project references (server, webview without Node types, tests)
-    esbuild.mjs, install-plugin.mjs     ← bundles dist/{server.mjs,panel.html} and installs the complete Antigravity plugin (--lang en|pt-BR)
+    esbuild.mjs, install-plugin.mjs     ← bundles dist/{server.mjs,panel.html,graph.html,run-summary.html} and installs the Antigravity plugin (--lang auto|en|pt-BR; defaults to unified multilingual auto)
     src/                                ← TypeScript of the MCP server, FIFO bridge, ConversationService client, plan edits and webview/
     media/                              ← webview-specific CSS layered over core/panel
   vscode/                               ← the `plan-relay` extension for VS Code (and compatible forks)
@@ -184,7 +184,7 @@ Changed a text in `core/i18n/`? Run `sh tools/script-strings.sh` without `--chec
 
 The task header is read and rewritten in one place, `core/template/header.awk`: functions that `tools/script-strings.sh` embeds as `HEADER_AWK` between `# >>> header` and `# <<< header` in `status.sh`, `task.sh`, `map.sh` and `boundary.sh`, whose awk programs start with `"$HEADER_AWK"`. The copies in a plan stay self-contained. A change there means running `sh tools/script-strings.sh` and bumping the stamp; `tools/tests/header.sh` fails when a script reads `Status:` outside the block.
 
-The plugin scripts that run outside a plan (`check.sh`, `boundary.sh`, `idea.sh`, `summary.sh`, `selftest.sh`, `copy.sh`, `profile.sh` and the adapter ones) speak the package's language. In the source they have the line `language='{{PACKAGE_LANGUAGE}}'`, which `tools/build.sh` replaces with `pt-BR` in `dist/claude-code/` and with `en` in `dist/claude-code-en/` (and `hosts/antigravity/install-plugin.mjs` sets according to `--lang en|pt-BR`, overlaying `agents/antigravity/en/` for English). A new text in one of these scripts goes into `core/i18n/` (or into `agents/claude-code/i18n/` / `agents/antigravity/i18n/`), in all three languages, under an English key name (`tools/tests/no-pt-in-code.sh` checks it), and comes out through the script's `msg <key>`; `tools/tests/no-pt-in-en.sh`, run by `tools/tests/build.sh` and `agents/antigravity/agent-scripts/tests/antigravity.sh`, flags pt-BR text outside comments in the scripts of the English package. To prove nothing was left hardcoded, the tests run a copy with `language='x-test'`.
+The plugin scripts that run outside a plan (`check.sh`, `boundary.sh`, `idea.sh`, `summary.sh`, `selftest.sh`, `copy.sh`, `profile.sh` and the adapter ones) speak the package's language. In the source they have the line `language='{{PACKAGE_LANGUAGE}}'`, which `tools/build.sh` replaces with `pt-BR` in `dist/claude-code/` and with `en` in `dist/claude-code-en/`. For Antigravity, `hosts/antigravity/install-plugin.mjs` defaults to `--lang auto` (emitting a unified multilingual package that bundles `locales/pt-BR/`, resolves `context-hook.sh` and `workflow.py` dynamically from `PLAN_RELAY_LANG`/`plan.json`/system locale, and embeds dynamic locale resolution in the installed helper shell scripts) while keeping `--lang en|pt-BR` for single-language local installs (overlaying `agents/antigravity/en/` for English). A new text in one of these scripts goes into `core/i18n/` (or into `agents/claude-code/i18n/` / `agents/antigravity/i18n/`), in all three languages, under an English key name (`tools/tests/no-pt-in-code.sh` checks it), and comes out through the script's `msg <key>`; `tools/tests/no-pt-in-en.sh`, run by `tools/tests/build.sh` and `agents/antigravity/agent-scripts/tests/antigravity.sh`, flags pt-BR text outside comments in the scripts of the English package. To prove nothing was left hardcoded, the tests run a copy with `language='x-test'`.
 
 Quick check, in a new session of the project where it is installed: `/plan-relay:map <plan.md>` presents the task map design and waits for approval before writing. `/plan-relay:run agent_plans/<name>` runs the preflight (`summary.sh`, `boundary.sh`, `window.sh --read`, `check.sh --json`) and stops at the briefing with the questions to the owner. `/plan-relay:check` shows what the environment lacks (jq, git, CLI, login, plugin up to date) and how to fix it.
 
@@ -213,7 +213,7 @@ npm run package                         # the .vsix, kept as a workflow artifact
 # Antigravity (tests, bundle), after npm ci --ignore-scripts and npm ci --ignore-scripts --prefix hosts/antigravity
 npm test --prefix hosts/antigravity     # Antigravity vitest suite (server, bridge, webview)
 npm run build --prefix hosts/antigravity # esbuild bundle -> dist/{server.mjs,panel.html}
-npm run package --prefix hosts/antigravity # portable en and pt-BR plugin tarballs, kept as a workflow artifact
+npm run package --prefix hosts/antigravity # unified portable multilingual plugin tarball, kept as a workflow artifact
 
 # Extension (integration in a real VS Code)
 xvfb-run -a npm run test:integration
@@ -320,7 +320,7 @@ npm run build        # esbuild → dist/extension.js and dist/webview.js
 npm run test:integration # a real VS Code with the extension (below)
 ```
 
-**Coverage floors.** `vitest.config.mts` sets a floor per package (lines/branches/functions), equal to what was measured and rounded down: `core/i18n` 100/100/100, `core/reader` 97/90/100, `core/panel` 94/90/97, `hosts/vscode` 92/87/86. The CI job `extension` runs `npm run coverage` and prints the summary. To raise a floor, edit `coverage.thresholds` in `vitest.config.mts` to the new measured value (rounded down) in the same change that adds the tests; never lower one to make a change pass. The tests run with `isolate: false`, so a test must not leave state in a module for the next file.
+**Coverage floors.** `vitest.config.mts` sets a floor per package (lines/branches/functions), equal to what was measured and rounded down: `core/i18n` 100/100/100, `core/reader` 99/91/100, `core/panel` 99/94/99, `hosts/vscode` 92/87/86. The CI job `extension` runs `npm run coverage` and prints the summary. To raise a floor, edit `coverage.thresholds` in `vitest.config.mts` to the new measured value (rounded down) in the same change that adds the tests; never lower one to make a change pass. The tests run with `isolate: false`, so a test must not leave state in a module for the next file.
 
 **The host in the unit tests.** The `vscode` module only exists inside the editor, so `vitest.config.mts` aliases it to `hosts/vscode/src/testing/vscode.ts`: a fake of the slice of the API the host uses, which records what the host did (messages shown, commands registered, the webviews and what was posted to them) and lets a test answer the questions (`fake.answer`, `fake.pick`). It is one instance for the whole run: `fake.reset()` starts over.
 
@@ -383,7 +383,7 @@ Pushing the tag runs `.github/workflows/release.yml`; no other workflow fires on
 
 - **`vscode-vX.Y.Z`:** the `check` job runs `sh tools/release.sh info` (well-formed tag, version equal to the manifests', pre-release or not) and `notes`; the `ci` job calls `ci.yml` at the tag, the same workflow and gates as a pull request, with no npm or VS Code cache, and its extension job packages the `.vsix` (as a pre-release when the minor is odd); then, in parallel, `github` creates the GitHub Release with the `.vsix` and the notes, `marketplace` publishes to the Visual Studio Marketplace and `openvsx` publishes to Open VSX. The two store jobs install `vsce` and `ovsx` from `tools/publish/` with `npm ci --ignore-scripts`, nothing else.
 - **`claude-code-vX.Y.Z`:** `check`, the same `ci` job and `github`, which creates the release with the notes only. The plugin installs through the git marketplace, which reads the repository at the tag; there is no store and no attachment.
-- **`antigravity-vX.Y.Z`:** `check`, the same `ci` job (whose `antigravity` job packages both portable `en` and `pt-BR` `.tar.gz` bundles as the `antigravity-plugin` artifact) and `github`, which attests both tarballs (`actions/attest` when the repository is public) and creates the GitHub Release with the two tarballs and the notes from the root `CHANGELOG.md`.
+- **`antigravity-vX.Y.Z`:** `check`, the same `ci` job (whose `antigravity` job packages the unified portable multilingual `.tar.gz` bundle as the `antigravity-plugin` artifact) and `github`, which attests the tarball (`actions/attest` when the repository is public) and creates the GitHub Release with the tarball and the notes from the root `CHANGELOG.md`.
 
 Nothing publishes unless every CI job is green at the tag.
 

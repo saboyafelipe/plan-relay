@@ -45,18 +45,18 @@ Roteamento:
 ## Ramo 1 — sem task nomeada: briefing e escolha
 
 1. Rodar `sh agent_plans/<plano>/status.sh --json` (se `plan-relay plugin root:` estiver no contexto, rodar em paralelo `sh <plugin>/scripts/bridge-register.sh` para alimentar o painel em RAM).
-2. Escrever o briefing curto: Progresso, Em andamento, Em paralelo (`{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plano> <ID>`), Precisa de você (`owner`), Atenção (`invalid` ou `(?)`).
+2. Escrever o briefing curto: Progresso, Em andamento, Em paralelo (`{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plano> <ID>`), Precisa de você (`owner`), Atenção (`invalid` ou `(?)`). Se o dono pedir visão do grafo de dependências ou caminho crítico, chamar `show_plan_graph` com `plan`; para revisar o fechamento de uma corrida ou telemetria, chamar `show_run_summary` com `plan`; se o painel ajudar o dono a acompanhar ou escolher, chamar `open_plan_relay` com `focusPlan` e `tab: "plans"`.
 3. Perguntar com `{{AGENT_ASK_TOOL}}` qual task iniciar (até 4 opções, primeira com `(Recommended)`). Com nenhuma opção, dizer o que está em andamento/bloqueado.
 4. Com a resposta, seguir o Ramo 2.
 
 ## Ramo 2 — task nomeada: executar ou retomar
 
 1. Ler `agent_plans/<plano>/README.md` e o arquivo da task com `read_file`.
-2. `ready`: rodar `sh agent_plans/<plano>/task.sh claim <ID>` (se `plan-relay plugin root:` estiver no contexto, rodar em paralelo `sh <plugin>/scripts/bridge-register.sh`); se recusar, mostrar a razão e voltar ao Ramo 1. `in-progress`: retomar do `Next step:`. `cancelled`: informar e oferecer `Replaced by:`. `abandoned`: informar que o dono desistiu (reabrir só no Ramo 7 se pedido).
-3. Abrir a entrada da sessão no `## Log` da task com `edit_file` antes de qualquer outra edição.
-4. Seguir a «Sessão de trabalho» do `README.md` (Ler → Implementar/Verificar → Autocrítica).
-5. Fechar: completar o `## Log`, marcar todos os `- [x]` de `## Done when` que foram provados e rodar `sh agent_plans/<plano>/task.sh close <ID>`. Se interrompida: escrever `Next step:` no `## Log` e manter `in-progress`.
-6. Rodar `sh agent_plans/<plano>/status.sh --json` e dizer o que ficou livre.
+2. `ready`: rodar `sh agent_plans/<plano>/task.sh claim <ID>` (se `plan-relay plugin root:` estiver no contexto, rodar em paralelo `sh <plugin>/scripts/bridge-register.sh`); se recusar, mostrar a razão e voltar ao Ramo 1. Após o `claim` (ou ao retomar), chamar `pr_annotate_conversation` com `plan`, `taskId` e o `conversationId` da sessão atual (`Conversation ID:` no contexto) quando a tool MCP estiver disponível para aplicar título padronizado, tags e grupo do plano. `in-progress`: retomar do `Next step:`. `cancelled`: informar e oferecer `Replaced by:`. `abandoned`: informar que o dono desistiu (reabrir só no Ramo 7 se pedido).
+3. Abrir a entrada da sessão no `## Log` da task com `edit_file` antes de qualquer outra edição (incluindo o link clicável `[sessão](conversation://<conversation-id>)` usando o `Conversation ID:` do contexto da sessão, quando presente) e iniciar `update_steps` em paralelo espelhando os itens de `## Done when` (ou o ciclo Claim → Implementar → Verificar → Autocrítica → Close quando houver menos de 3 itens), marcando o passo ativo como `in_progress`.
+4. Seguir a «Sessão de trabalho» do `README.md` (Ler → Implementar/Verificar → Autocrítica), atualizando `update_focus` a cada transição de fase da sessão e avançando `update_steps` em paralelo com a primeira chamada de cada etapa.
+5. Fechar: completar o `## Log`, marcar todos os `- [x]` de `## Done when` que foram provados, concluir `update_steps` (todos `done`) e rodar `sh agent_plans/<plano>/task.sh close <ID>`. Se interrompida: escrever `Next step:` no `## Log` e manter `in-progress`.
+6. Rodar `sh agent_plans/<plano>/status.sh --json` e dizer o que ficou livre (opcionalmente chamando `open_plan_relay` com `focusPlan` e `focusTaskId` quando o dono se beneficiar de ver a task atualizada no painel).
 
 ## Ramo 3 — "continua" sem ID
 

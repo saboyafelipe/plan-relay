@@ -1,0 +1,210 @@
+// Pure, browser-safe view models and formatters for autopilot journal review and local telemetry.
+import { stringsFor, type Strings } from '@plan-relay/i18n';
+import type {
+  DecisionMode,
+  DecisionReviewStatus,
+  OwnerInboxItem,
+  ParsedRunJournal,
+  RunResultCode,
+  RunTelemetry,
+  WorkspaceMode,
+} from '@plan-relay/reader';
+import { shortDuration } from './duration';
+import { ownerInboxView, type OwnerInboxView } from './inbox';
+
+export interface AutopilotDecisionView {
+  id: string;
+  taskId: string;
+  text: string;
+  rationale: string | null;
+  reviewStatus: DecisionReviewStatus;
+  reviewNote: string | null;
+  timestamp: string | null;
+  line: number;
+}
+
+export interface ShareConflictView {
+  taskId: string;
+  branch: string | null;
+  commits: string[];
+  files: string[];
+  detail: string;
+  timestamp: string | null;
+  line: number;
+}
+
+export interface JournalCommitView {
+  hash: string;
+  repo: string | null;
+  message: string | null;
+  raw: string;
+}
+
+export interface PendingPushView {
+  branch: string | null;
+  count: number;
+  commits: JournalCommitView[];
+  rawLines: string[];
+}
+
+export interface RunJournalReviewView {
+  file: string;
+  date: string | null;
+  open: boolean;
+  statusLabel: string;
+  handoff: string | null;
+  workspaceMode: WorkspaceMode;
+  decisionMode: DecisionMode | null;
+  decisions: AutopilotDecisionView[];
+  pendingDecisionsCount: number;
+  approvedDecisionsCount: number;
+  needsReviewDecisionsCount: number;
+  conflicts: ShareConflictView[];
+  pendingPush: PendingPushView;
+}
+
+export interface TelemetryModelRow {
+  model: 'flash_lite' | 'flash' | 'pro' | 'other';
+  label: string;
+  count: number;
+  pct: number;
+}
+
+export interface RunTelemetryView {
+  totalRuns: number;
+  openRuns: number;
+  totalExecutions: number;
+  uniqueTasks: number;
+  outcomes: Record<RunResultCode, number>;
+  models: TelemetryModelRow[];
+  byModel: Record<string, number>;
+  escalationCount: number;
+  tasksEscalated: number;
+  escalationRatePct: number;
+  taskEscalationRatePct: number;
+  escalationRateLabel: string;
+  averageTaskMinutes: number | null;
+  averageWaveMinutes: number | null;
+  averageTaskDurationLabel: string;
+  averageWaveDurationLabel: string;
+  totalTaskMinutes: number;
+  summaryLabel: string;
+}
+
+export interface PlanCommandCenterView {
+  planId: string;
+  planName: string;
+  inbox: OwnerInboxView;
+  latestRun: RunJournalReviewView | null;
+  telemetry: RunTelemetryView;
+}
+
+/** Formats a ratio in `[0, 1]` as a clean percentage string (e.g. `25%` or `33.3%`). */
+export function formatEscalationRate(rate: number): string {
+  const pct = Math.round(rate * 1000) / 10;
+  return `${pct}%`;
+}
+
+function formatAverageDuration(minutes: number | null, strings: Strings): string {
+  if (minutes === null) return '—';
+  return shortDuration(Math.round(minutes), strings);
+}
+
+/** Builds a panel review view model from a parsed `notes/run-*.md` journal. */
+export function runJournalReviewView(journal: ParsedRunJournal | null, strings: Strings = stringsFor()): RunJournalReviewView | null {
+  if (journal === null) return null;
+  const decisions = journal.decisions.map((d) => ({ ...d }));
+  const pendingDecisionsCount = decisions.filter((d) => d.reviewStatus === 'pending').length;
+  const approvedDecisionsCount = decisions.filter((d) => d.reviewStatus === 'approved').length;
+  const needsReviewDecisionsCount = decisions.filter((d) => d.reviewStatus === 'needs-review').length;
+
+  return {
+    file: journal.file,
+    date: journal.date,
+    open: journal.open,
+    statusLabel: strings.t(journal.open ? 'journal.open' : 'journal.closed'),
+    handoff: journal.handoff,
+    workspaceMode: journal.preflight.workspaceMode,
+    decisionMode: journal.preflight.decisionMode,
+    decisions,
+    pendingDecisionsCount,
+    approvedDecisionsCount,
+    needsReviewDecisionsCount,
+    conflicts: journal.conflicts.map((c) => ({ ...c, commits: [...c.commits], files: [...c.files] })),
+    pendingPush: {
+      branch: journal.pendingPush.branch,
+      count: journal.pendingPush.commits.length,
+      commits: journal.pendingPush.commits.map((c) => ({ ...c })),
+      rawLines: [...journal.pendingPush.rawLines],
+    },
+  };
+}
+
+/** Builds a localized telemetry view model from aggregated `RunTelemetry` metrics. */
+export function runTelemetryView(telemetry: RunTelemetry, strings: Strings = stringsFor()): RunTelemetryView {
+  const totalExec = telemetry.totalExecutions;
+  const pctOf = (n: number) => (totalExec > 0 ? Math.round((n / totalExec) * 100) : 0);
+  const models: TelemetryModelRow[] = [
+    { model: 'flash_lite', label: 'flash_lite', count: telemetry.models.flash_lite, pct: pctOf(telemetry.models.flash_lite) },
+    { model: 'flash', label: 'flash', count: telemetry.models.flash, pct: pctOf(telemetry.models.flash) },
+    { model: 'pro', label: 'pro', count: telemetry.models.pro, pct: pctOf(telemetry.models.pro) },
+    {
+      model: 'other',
+      label: strings.t('telemetry.modelOther'),
+      count: telemetry.models.other,
+      pct: pctOf(telemetry.models.other),
+    },
+  ];
+
+  const escalationRatePct = Math.round(telemetry.escalations.rate * 1000) / 10;
+  const taskEscalationRatePct = Math.round(telemetry.escalations.taskRate * 1000) / 10;
+  const escalationRateLabel = formatEscalationRate(telemetry.escalations.rate);
+  const averageTaskDurationLabel = formatAverageDuration(telemetry.averageTaskMinutes, strings);
+  const averageWaveDurationLabel = formatAverageDuration(telemetry.averageWaveMinutes, strings);
+
+  const summaryLabel =
+    telemetry.totalRuns === 0
+      ? strings.t('telemetry.noRuns')
+      : strings.t('telemetry.summary', telemetry.totalRuns, totalExec, escalationRateLabel, averageTaskDurationLabel);
+
+  return {
+    totalRuns: telemetry.totalRuns,
+    openRuns: telemetry.openRuns,
+    totalExecutions: totalExec,
+    uniqueTasks: telemetry.uniqueTasks,
+    outcomes: { ...telemetry.outcomes },
+    models,
+    byModel: { ...telemetry.byModel },
+    escalationCount: telemetry.escalations.count,
+    tasksEscalated: telemetry.escalations.tasksEscalated,
+    escalationRatePct,
+    taskEscalationRatePct,
+    escalationRateLabel,
+    averageTaskMinutes: telemetry.averageTaskMinutes,
+    averageWaveMinutes: telemetry.averageWaveMinutes,
+    averageTaskDurationLabel,
+    averageWaveDurationLabel,
+    totalTaskMinutes: telemetry.totalTaskMinutes,
+    summaryLabel,
+  };
+}
+
+/** Builds a combined Owner Command Center view model (inbox, latest run review, and telemetry). */
+export function planCommandCenterView(
+  input: {
+    planId: string;
+    planName: string;
+    inbox: readonly OwnerInboxItem[];
+    latestJournal: ParsedRunJournal | null;
+    telemetry: RunTelemetry;
+  },
+  strings: Strings = stringsFor(),
+): PlanCommandCenterView {
+  return {
+    planId: input.planId,
+    planName: input.planName,
+    inbox: ownerInboxView(input.planId, input.planName, input.inbox, strings),
+    latestRun: runJournalReviewView(input.latestJournal, strings),
+    telemetry: runTelemetryView(input.telemetry, strings),
+  };
+}

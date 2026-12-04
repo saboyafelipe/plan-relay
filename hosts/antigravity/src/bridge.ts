@@ -28,6 +28,7 @@ export interface ConversationBridgeOptions {
   projectsStorePath?: string;
   pid?: number;
   disabled?: boolean;
+  onRefresh?: (workspaceDir?: string) => void;
 }
 
 export interface ConversationBridge {
@@ -35,6 +36,8 @@ export interface ConversationBridge {
   readonly listening: boolean;
   getCredentials(workspaceDir?: string): BridgeCredentials;
   applyRegistration(input: unknown): boolean;
+  applyMessage(input: unknown): boolean;
+  onRefresh(listener: (workspaceDir?: string) => void): () => void;
   close(): Promise<void>;
 }
 
@@ -187,6 +190,7 @@ export function createConversationBridge(options: ConversationBridgeOptions = {}
   let wrFd: number | undefined;
   let socket: Socket | undefined;
   let closed = false;
+  const refreshListeners = new Set<(workspaceDir?: string) => void>();
 
   const applyRegistration = (input: unknown): boolean => {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
@@ -203,10 +207,12 @@ export function createConversationBridge(options: ConversationBridgeOptions = {}
     if (nextProjectId) {
       if (nextWorkspace) {
         const canonical = canonicalizeDir(nextWorkspace);
-        projectByWorkspace.set(canonical, nextProjectId);
         hasWorkspaceScopedProject = true;
-        if (projectsStorePath) {
-          saveProjectsMap(projectsStorePath, projectByWorkspace);
+        if (projectByWorkspace.get(canonical) !== nextProjectId) {
+          projectByWorkspace.set(canonical, nextProjectId);
+          if (projectsStorePath) {
+            saveProjectsMap(projectsStorePath, projectByWorkspace);
+          }
         }
       } else {
         fallbackProjectId = nextProjectId;
@@ -215,9 +221,24 @@ export function createConversationBridge(options: ConversationBridgeOptions = {}
     return true;
   };
 
+  const applyMessage = (input: unknown): boolean => {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return false;
+    const record = input as Record<string, unknown>;
+    if (record.type === 'refresh') {
+      const workspaceDir = cleanBridgeString(record.workspace) ?? cleanBridgeString(record.workspaceDir);
+      options.onRefresh?.(workspaceDir);
+      for (const listener of refreshListeners) {
+        listener(workspaceDir);
+      }
+      return true;
+    }
+    return applyRegistration(input);
+  };
+
   const cleanupSync = () => {
     if (closed) return;
     closed = true;
+    refreshListeners.clear();
     process.off('SIGINT', onSigInt);
     process.off('SIGTERM', onSigTerm);
     process.off('exit', onExit);
@@ -317,7 +338,7 @@ export function createConversationBridge(options: ConversationBridgeOptions = {}
                 if (!line || line.length > MAX_LINE_BYTES) continue;
                 try {
                   const parsed = JSON.parse(line) as unknown;
-                  applyRegistration(parsed);
+                  applyMessage(parsed);
                 } catch {
                   // Ignore malformed JSON payloads on the pipe.
                 }
@@ -366,6 +387,13 @@ export function createConversationBridge(options: ConversationBridgeOptions = {}
       };
     },
     applyRegistration,
+    applyMessage,
+    onRefresh(listener: (workspaceDir?: string) => void): () => void {
+      refreshListeners.add(listener);
+      return () => {
+        refreshListeners.delete(listener);
+      };
+    },
     close(): Promise<void> {
       cleanupSync();
       return Promise.resolve();

@@ -3,5 +3,7 @@
   "agentcheck.mcpAppMissing": "x-test:agentcheck.mcpAppMissing",
   "agentcheck.mcpAppReady": "x-test:agentcheck.mcpAppReady",
   "agentcheck.runtimeActive": "x-test:agentcheck.runtimeActive {0}",
-  "agentcheck.runtimeLocal": "x-test:agentcheck.runtimeLocal"
+  "agentcheck.runtimeLocal": "x-test:agentcheck.runtimeLocal",
+  "contextHook.system": "x-test:contextHook.system {0} {1} {2} {3}",
+  "contextHook.userMarkdown": "x-test:contextHook.userMarkdown {0} {1} {2} {3}"
 }

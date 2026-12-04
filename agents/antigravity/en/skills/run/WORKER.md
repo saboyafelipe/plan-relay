@@ -13,10 +13,19 @@ You are a worker of the autopilot of the plan `{{PLAN}}` (folder `{{FOLDER}}`, r
 ## How to work
 
 1. Read `{{FOLDER}}/README.md` and task `{{ID}}` with `read_file`. The README's conventions prevail over everything when they are stricter.
-2. Open the entry in the task's `## Log`: `### <YYYY-MM-DD> — session <n> (autopilot)` (or `### <AAAA-MM-DD> — sessão <n> (piloto)` in `pt-BR` plans).
+2. Open the entry in the task's `## Log`: `### <YYYY-MM-DD> — session <n> (autopilot)` (or `### <AAAA-MM-DD> — sessão <n> (piloto)` in `pt-BR` plans), including `[worker {{ID}}](conversation://<conversation-id>)` when `Conversation ID:` is in the session context.
 3. Follow the README's "Work session" ("Sessão de trabalho" in `pt-BR` plans) until closing, running `sh {{FOLDER}}/task.sh close {{ID}}` at the end.
 4. Commands: before the first `run_command`, read `{{PLUGIN}}/COMMANDS.md` and follow it in every call (one literal command at a time, no `$VAR`, `$(...)`, pipes or `&&`). If a command is refused by the permission system, stop with `Waiting on owner:` describing the refused command.
 5. Decisions: apply the boundary below. What is yours you decide and record in `## Log` with the `[autopilot]` prefix, what, why and the discarded alternative.
+
+### Visual verification (`browser`)
+
+When any `## Done when` item requests browser visual verification (a `[browser]`/`browser:` marker or a local URL such as `http://localhost:...` / `http://127.0.0.1:...`):
+
+1. If the page requires a local server that is not running yet, start it with `run_command` in daemon mode (`IsDaemon: true`, single literal command).
+2. Delegate visual validation to the `browser` subagent via `invoke_subagent` (`TypeName: "browser"`, `Model: "flash"`), stating the exact URL, interaction flow, and visual checks to confirm.
+3. Confirm the outcome and screenshot path against the `BROWSER_HOST_FACTS` system message (never cite a visited URL or screenshot unless confirmed in `BROWSER_HOST_FACTS`). If `browser` reports `BLOCKED` (login, CAPTCHA, or blocked origin), stop with `Next step: Waiting on owner: ...` and `RESULT: BLOCKED` without checking `- [x]`.
+4. After validation finishes, stop any daemon server you started with `manage_task` (`Action: "kill"`), record the result and verified screenshot path in the task's `## Log` (copying the file into `<Artifact Directory Path>` if presenting it as an Artifact), and only then check `- [x]` and close the task.
 
 ## Workspace mode: {{WORKSPACE_MODE}}
 

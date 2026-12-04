@@ -88,7 +88,15 @@ async function flushMutations(): Promise<void> {
   await Promise.resolve();
 }
 
-function mountLiveHarness(lang: 'en' | 'pt-BR' = 'en') {
+function mountLiveHarness(
+  lang: 'en' | 'pt-BR' = 'en',
+  extraOptions: {
+    isGlobalView?: () => boolean;
+    now?: () => Date;
+    onArchiveConversation?: (conversationId: string) => Promise<void>;
+    onArchiveCompleted?: () => Promise<void>;
+  } = {},
+) {
   const plan = makePlan();
   let snapshot: LiveSessionsSnapshot = {
     plans: [plan],
@@ -148,6 +156,7 @@ function mountLiveHarness(lang: 'en' | 'pt-BR' = 'en') {
     liveBar,
     getSnapshot: () => snapshot,
     getStrings: () => (lang === 'pt-BR' ? barPtBR : barEn),
+    ...extraOptions,
   });
 
   return {
@@ -286,6 +295,173 @@ describe('createLiveSessionsManager', () => {
         ?.closest('li.ln')
         ?.querySelector('[data-ag-live="task"]');
       expect(rowBadge?.textContent).toContain('Ao vivo');
+    } finally {
+      h.dispose();
+    }
+  });
+
+  it('displays RUN_STATE_CANCELLING, state.summary, relative updateTime, recent sessions, and explicit archive controls', async () => {
+    const onArchiveConversation = vi.fn(async () => {});
+    const onArchiveCompleted = vi.fn(async () => {});
+    const now = new Date('2026-12-02T12:30:00Z');
+    const h = mountLiveHarness('en', {
+      now: () => now,
+      onArchiveConversation,
+      onArchiveCompleted,
+    });
+
+    try {
+      h.emitSnapshot({
+        plans: [makePlan()],
+        language: 'en',
+        conversationService: {
+          available: true,
+          hasProjectId: true,
+          active: [
+            {
+              id: 'conv-cancel-1',
+              plan: 'demo',
+              taskId: 'F1-02',
+              kind: 'task',
+              runState: 'RUN_STATE_CANCELLING',
+              title: 'F1-02 — Live worker (demo)',
+              summary: 'Stopping probe gracefully',
+              updateTime: '2026-12-02T12:25:00Z',
+            },
+          ],
+          recent: [
+            {
+              id: 'conv-done-1',
+              plan: 'demo',
+              taskId: 'F1-01',
+              kind: 'task',
+              runState: 'RUN_STATE_IDLE',
+              title: 'F1-01 — Init (demo)',
+              summary: 'Initialized repository',
+              updateTime: '2026-12-02T11:30:00Z',
+            },
+            {
+              id: 'conv-run-idle',
+              plan: 'demo',
+              kind: 'run',
+              runState: 'RUN_STATE_IDLE',
+              title: 'Run demo',
+              summary: 'Conductor paused',
+              updateTime: '2026-12-02T12:00:00Z',
+              pinned: true,
+            },
+          ],
+        },
+      });
+      await flushMutations();
+
+      // RUN_STATE_CANCELLING badge appears in live bar, plan card, task row, and detail dialog.
+      expect(h.liveBar.hidden).toBe(false);
+      expect(h.liveBar.textContent).toContain('Cancelling');
+      expect(h.liveBar.textContent).toContain('Stopping probe gracefully');
+      expect(h.liveBar.textContent).toContain('5m ago');
+
+      const planBadge = h.panel.querySelector<HTMLElement>('[data-ag-live="plan"]');
+      expect(planBadge?.textContent).toContain('Cancelling');
+      expect(planBadge?.classList.contains('ag-live-pill-cancelling')).toBe(true);
+
+      h.panel.querySelector<HTMLElement>('[data-action="tab"][data-tab="now"]')?.click();
+      await flushMutations();
+      const f102Btn = h.panel.querySelector<HTMLElement>('[data-action="detail"][data-id="F1-02"]');
+      const f102Pill = f102Btn?.closest('li.ln')?.querySelector<HTMLElement>('[data-ag-live="task"]');
+      expect(f102Pill?.textContent).toContain('Cancelling');
+      expect(f102Pill?.classList.contains('ag-live-pill-cancelling')).toBe(true);
+
+      f102Btn!.click();
+      await flushMutations();
+      const detailPill = h.panel.querySelector<HTMLElement>('dialog.dlg .dh-body [data-ag-live="detail"]');
+      expect(detailPill?.textContent).toContain('Cancelling');
+      expect(detailPill?.classList.contains('ag-live-pill-cancelling')).toBe(true);
+
+      // Recent sessions expose summary, relative time, conversation:// open link, and explicit archive controls.
+      expect(h.liveBar.textContent).toContain('Recent sessions (2)');
+      expect(h.liveBar.textContent).toContain('Initialized repository');
+      expect(h.liveBar.textContent).toContain('1h ago');
+      expect(h.liveBar.textContent).toContain('Pinned');
+
+      const openLink = h.liveBar.querySelector<HTMLAnchorElement>(
+        'a[data-ag-action="open-conversation"][data-conversation-id="conv-done-1"]',
+      );
+      expect(openLink?.getAttribute('href')).toBe('conversation://conv-done-1');
+
+      // Never auto-archives without explicit user click (D05).
+      expect(onArchiveConversation).not.toHaveBeenCalled();
+      expect(onArchiveCompleted).not.toHaveBeenCalled();
+
+      const archiveSingleBtn = h.liveBar.querySelector<HTMLButtonElement>(
+        '[data-ag-action="archive-conversation"][data-conversation-id="conv-run-idle"]',
+      );
+      expect(archiveSingleBtn).not.toBeNull();
+      archiveSingleBtn!.click();
+      await flushMutations();
+      expect(onArchiveConversation).toHaveBeenCalledWith('conv-run-idle');
+
+      const archiveDoneBtn = h.liveBar.querySelector<HTMLButtonElement>('[data-ag-action="archive-completed"]');
+      expect(archiveDoneBtn).not.toBeNull();
+      expect(archiveDoneBtn?.textContent).toContain('Archive completed');
+      archiveDoneBtn!.click();
+      await flushMutations();
+      expect(onArchiveCompleted).toHaveBeenCalledTimes(1);
+
+      // Surface inline error when archive fails without throwing unhandled rejections.
+      onArchiveConversation.mockRejectedValueOnce(new Error('Archive failed'));
+      h.liveBar.querySelector<HTMLButtonElement>('[data-ag-action="archive-conversation"][data-conversation-id="conv-done-1"]')?.click();
+      await flushMutations();
+      expect(h.liveBar.querySelector('.ag-live-error')?.textContent).toBe('Archive failed');
+    } finally {
+      h.dispose();
+    }
+  });
+
+  it('shows clear bridge waiting notice in global view when waiting for first turn or project mapping', async () => {
+    let globalMode = true;
+    const h = mountLiveHarness('pt-BR', { isGlobalView: () => globalMode });
+
+    try {
+      h.emitSnapshot({
+        plans: [makePlan()],
+        language: 'pt-BR',
+        conversationService: {
+          available: false,
+          reason: 'missing_env',
+          hasAddress: false,
+          hasToken: false,
+          hasProjectId: false,
+          active: [],
+          recent: [],
+        },
+      });
+      await flushMutations();
+
+      expect(h.liveBar.hidden).toBe(false);
+      expect(h.liveBar.textContent).toContain('Ponte aguardando o primeiro turno');
+
+      h.emitSnapshot({
+        plans: [makePlan()],
+        language: 'pt-BR',
+        conversationService: {
+          available: true,
+          hasAddress: true,
+          hasToken: true,
+          hasProjectId: false,
+          active: [],
+          recent: [],
+        },
+      });
+      await flushMutations();
+
+      expect(h.liveBar.hidden).toBe(false);
+      expect(h.liveBar.textContent).toContain('aguardando o primeiro turno de agente neste projeto');
+
+      // In aux_pane (non-global), waiting notice is omitted so liveBar stays hidden when idle.
+      globalMode = false;
+      h.manager.sync();
+      expect(h.liveBar.hidden).toBe(true);
     } finally {
       h.dispose();
     }

@@ -25,7 +25,7 @@ Hoje o plan-relay entrega adaptadores e painéis para **Claude Code** + **VS Cod
 4. Abra o projeto no VS Code, confie no workspace quando ele perguntar, abra o painel (ícone «Plan Relay» da barra lateral secundária) e clique em «Executar» numa task livre, ou em «Conduzir» para o piloto automático.
 5. Se algo faltar no ambiente, `/plan-relay-pt-br:check` diz o que é e como resolver.
 
-Usa **Antigravity** em vez de Claude Code + VS Code? Compile e instale o pacote unificado (MCP App + plugin) seguindo o [hosts/antigravity/README.pt-BR.md](hosts/antigravity/README.pt-BR.md).
+Usa **Antigravity** em vez de Claude Code + VS Code? Instale o pacote unificado multilíngue (MCP App + plugin, em 1 clique pelo Agent Marketplace do Antigravity ou pelo pacote portátil) seguindo o [hosts/antigravity/README.pt-BR.md](hosts/antigravity/README.pt-BR.md).
 
 ## Um arquivo de task
 

@@ -7,6 +7,8 @@ import {
   type HostChannel,
   type HostMessage,
   type IdeasView,
+  type OwnerInboxView,
+  type PanelBinding,
   type PlanView,
   type Saved,
   type WebviewMessage,
@@ -14,24 +16,34 @@ import {
 import type { GiveUpPreview } from '../../../../core/reader/src/index.ts';
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
+import { asAutomationsData, createAutomationsManager, type AutomationsManager, type AutomationsSnapshotData } from './automations.ts';
+import { asDiagnosticsData, diagnosticsIndicatorState, openDiagnosticsModal, type DiagnosticsData } from './diagnostics.ts';
+import { createFocusCoordinator } from './focus.ts';
 import {
   createLiveSessionsManager,
   dispatchActionPrompt,
   type LiveConversationServiceSnapshot,
   type LiveSessionsManager,
 } from './live-sessions.ts';
-import { confirmDeletePlan, confirmGiveUp, confirmReopen, showRefusalDialog, type ReopenTaskItem } from './modal.ts';
+import { confirmDeletePlan, confirmGiveUp, confirmReopen, openNewIdeaModal, showRefusalDialog, type ReopenTaskItem } from './modal.ts';
+import { resolveActionLocale, resolveDisplayLocale, resolveRequestLocale, type WebviewLocaleInputs } from './locale.ts';
 import { createModelContextManager, hasModelContextCapability, type ModelContextManager } from './model-context.ts';
+import { createOwnerInboxManager, type OwnerInboxManager } from './owner-inbox.ts';
+import { createReactiveRefreshController } from './reactive-refresh.ts';
+import { asRunReviewData, createRunReviewManager, type RunReviewManager } from './run-review.ts';
 
 interface Snapshot {
   plans: PlanView[];
   ideas?: IdeasView;
+  ownerInboxes?: OwnerInboxView[];
   updated: string;
+  revision?: number;
   language?: string;
   workspaceFolders?: string[];
   recentWorkspaces?: string[];
   environment?: EnvironmentInput;
   conversationService?: LiveConversationServiceSnapshot;
+  automations?: AutomationsSnapshotData;
 }
 
 type BarStrings = typeof barEn;
@@ -43,17 +55,41 @@ const ToggleAuxPaneResult = z.object({ isError: z.boolean().optional() }).loose(
 const app = new App({ name: 'Plan Relay', version: '0.1.0' }, {});
 
 let latestSnapshot: Snapshot | undefined;
+let latestDiagnostics: DiagnosticsData | undefined;
 let activeWorkspaceDir: string | undefined;
+let explicitToolLocale: string | undefined;
 let cachedSaved: unknown = undefined;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
-let inFlightRefresh = false;
+let initialDiagnosticsAttempted = false;
 let modalActionPending = false;
 let manualWorkspaceMode = false;
-let lastRefreshAt = 0;
 let canUpdateModelContext = false;
+let panelBinding: PanelBinding | undefined;
 let modelContextManager: ModelContextManager | undefined;
 let liveSessionsManager: LiveSessionsManager | undefined;
+let runReviewManager: RunReviewManager | undefined;
+let ownerInboxManager: OwnerInboxManager | undefined;
+let automationsManager: AutomationsManager | undefined;
+const focusCoordinator = createFocusCoordinator();
 const listeners = new Set<(message: unknown) => void>();
+const reactiveRefresh = createReactiveRefreshController<Snapshot>({
+  callStatus: async ({ workspaceDir, locale, ifRevision }) => {
+    const result = await app.callServerTool({
+      name: 'pr_status',
+      arguments: {
+        ...(workspaceDir ? { workspaceDir } : {}),
+        ...(locale ? { locale } : {}),
+        ...(ifRevision !== undefined ? { ifRevision } : {}),
+      },
+    });
+    return result.structuredContent;
+  },
+  parseSnapshot: asSnapshot,
+  getLocale: requestLocale,
+  getActiveWorkspaceDir: () => activeWorkspaceDir,
+  onSnapshot: (snap, { forceSelectSync }) => pushSnapshot(snap, forceSelectSync),
+  onLoading: (active) => emit({ type: 'loading', active }),
+});
 
 function emit(message: HostMessage): void {
   for (const listener of listeners) listener(message);
@@ -100,8 +136,23 @@ function applyBarLabels(lang: string): void {
   if (newSessionWrap) newSessionWrap.setAttribute('title', labels['workspace.newSessionTitle']);
   const newSessionLabel = document.getElementById('ag-new-session-label');
   if (newSessionLabel) newSessionLabel.textContent = labels['workspace.newSession'];
+  const diagBtn = document.getElementById('ag-diagnostics-btn');
+  if (diagBtn) {
+    diagBtn.setAttribute('title', labels['diag.buttonTitle']);
+    diagBtn.setAttribute('aria-label', labels['diag.buttonTitle']);
+  }
+  const diagLabel = document.getElementById('ag-diagnostics-label');
+  if (diagLabel) diagLabel.textContent = labels['diag.button'];
   const loadingEl = document.getElementById('ag-loading');
   if (loadingEl) loadingEl.textContent = labels['workspace.loading'];
+}
+
+function syncDiagnosticsIndicator(): void {
+  const dot = document.getElementById('ag-diagnostics-dot');
+  if (!dot) return;
+  const state = diagnosticsIndicatorState(latestSnapshot, latestDiagnostics);
+  dot.className = `ag-diag-dot ag-diag-dot-${state}`;
+  dot.dataset.state = state;
 }
 
 function workspaceLabel(dir: string): string {
@@ -187,12 +238,30 @@ function syncWorkspaceBar(snap: Snapshot, forceSelectSync = false): void {
   }
 }
 
+function localeInputs(): WebviewLocaleInputs {
+  return {
+    explicitToolLocale,
+    hostLocale: app.getHostContext()?.locale,
+    snapshotLanguage: latestSnapshot?.language,
+    navigatorLanguage: typeof navigator !== 'undefined' ? navigator.language : undefined,
+  };
+}
+
+function syncUiLanguage(lang: string): void {
+  const normalized = stringsFor(lang);
+  document.documentElement.lang = normalized.language;
+  applyBarLabels(normalized.language);
+  panelBinding?.setStrings(normalized);
+}
+
 function pushSnapshot(snap: Snapshot, forceSelectSync = false): void {
   latestSnapshot = snap;
+  reactiveRefresh.noteSnapshot(snap);
   if (snap.workspaceFolders && snap.workspaceFolders.length > 0) {
     activeWorkspaceDir = snap.workspaceFolders[0];
   }
-  applyBarLabels(snap.language ?? currentLocale());
+  const effectiveLang = resolveDisplayLocale(localeInputs());
+  syncUiLanguage(effectiveLang);
   syncWorkspaceBar(snap, forceSelectSync);
   emit({
     type: 'status',
@@ -205,12 +274,31 @@ function pushSnapshot(snap: Snapshot, forceSelectSync = false): void {
   }
   modelContextManager?.sync();
   liveSessionsManager?.sync();
+  ownerInboxManager?.sync();
+  runReviewManager?.sync();
+  automationsManager?.sync();
+  focusCoordinator.sync();
+  syncDiagnosticsIndicator();
+  if (!initialDiagnosticsAttempted) {
+    initialDiagnosticsAttempted = true;
+    void fetchDiagnostics().then(
+      (diag) => {
+        latestDiagnostics = diag;
+        syncDiagnosticsIndicator();
+      },
+      () => {
+        // Leave snapshot-derived indicator state when background probe fails.
+      },
+    );
+  }
 }
 
 function currentLocale(): string {
-  const hostLocale = app.getHostContext()?.locale;
-  if (hostLocale && hostLocale.trim().length > 0) return hostLocale;
-  return navigator.language || 'pt-BR';
+  return resolveActionLocale(localeInputs());
+}
+
+function requestLocale(): string | undefined {
+  return resolveRequestLocale(localeInputs());
 }
 
 function planNameOf(planFolder: string): string {
@@ -238,8 +326,6 @@ function promptFor(message: WebviewMessage): string | undefined {
       return `/plan-relay:refine ${relativeToWorkspace(message.idea)}`;
     case 'ideaMap':
       return `/plan-relay:map ${relativeToWorkspace(message.idea)}`;
-    case 'ideaNew':
-      return `/plan-relay:idea`;
     case 'copy': {
       const name = planNameOf(message.plan);
       return message.id ? `/plan-relay:plan ${name} ${message.id}` : `/plan-relay:run ${name}`;
@@ -286,7 +372,7 @@ async function sendPromptToConversation(message: WebviewMessage, text: string): 
   });
 }
 
-async function openFileInAuxPane(params: { plan?: string; file?: string; idea?: string }): Promise<void> {
+async function openFileInAuxPane(params: { plan?: string; file?: string; idea?: string; workspaceDir?: string }): Promise<void> {
   try {
     const resolved = await app.callServerTool({
       name: 'pr_resolve_file',
@@ -313,24 +399,7 @@ async function openFileInAuxPane(params: { plan?: string; file?: string; idea?: 
 }
 
 async function refreshStatus(showLoading: boolean, useActive = false, forceSelectSync = false): Promise<void> {
-  if (inFlightRefresh) return;
-  inFlightRefresh = true;
-  lastRefreshAt = Date.now();
-  if (showLoading) emit({ type: 'loading', active: true });
-  try {
-    const result = await app.callServerTool({
-      name: 'pr_status',
-      arguments: {
-        ...(useActive && activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}),
-        locale: currentLocale(),
-      },
-    });
-    const snap = asSnapshot(result.structuredContent);
-    if (snap) pushSnapshot(snap, forceSelectSync);
-  } finally {
-    inFlightRefresh = false;
-    if (showLoading) emit({ type: 'loading', active: false });
-  }
+  await reactiveRefresh.refresh({ showLoading, useActive, forceSelectSync, bypassRevision: true });
 }
 
 function extractToolError(
@@ -409,6 +478,83 @@ async function runTaskPreviewAction<T>(options: {
     }
 
     await options.onPreview(data, { labels, coreStrings });
+  } finally {
+    modalActionPending = false;
+  }
+}
+
+async function fetchDiagnostics(): Promise<DiagnosticsData> {
+  const res = await app.callServerTool({
+    name: 'pr_diagnostics',
+    arguments: {
+      ...(activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}),
+      locale: currentLocale(),
+    },
+  });
+  const data = asDiagnosticsData(res.structuredContent);
+  if (!data) {
+    const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+    throw new Error(extractToolError(res, labels['diag.errorFallback']).message);
+  }
+  return data;
+}
+
+async function triggerDiagnosticsModal(): Promise<void> {
+  if (modalActionPending) return;
+  modalActionPending = true;
+  const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+  try {
+    await openDiagnosticsModal({
+      strings: labels,
+      initialData: latestDiagnostics,
+      loadDiagnostics: fetchDiagnostics,
+      onDiagnosticsLoaded: (data) => {
+        latestDiagnostics = data;
+        syncDiagnosticsIndicator();
+      },
+      writeClipboard: async (text) => {
+        if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.writeText(text);
+      },
+      returnFocusTo: () => document.getElementById('ag-diagnostics-btn'),
+    });
+  } finally {
+    modalActionPending = false;
+  }
+}
+
+async function handleNewIdea(): Promise<void> {
+  if (modalActionPending) return;
+  modalActionPending = true;
+  const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+  try {
+    await openNewIdeaModal({
+      strings: labels,
+      onCreate: async (input) => {
+        const result = await app.callServerTool({
+          name: 'pr_create_idea',
+          arguments: {
+            ...input,
+            ...(activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}),
+            locale: currentLocale(),
+          },
+        });
+        if (result.isError) {
+          const code = (result.structuredContent as { code?: string } | undefined)?.code;
+          if (code === 'invalid_title') return { error: labels['ideaNew.titleRequired'], isTitleError: true };
+          if (code === 'invalid_slug') return { error: labels['ideaNew.slugInvalid'], isSlugError: true };
+          if (code === 'already_exists') return { error: labels['ideaNew.alreadyExists'], isSlugError: true };
+          return { error: extractToolError(result, labels['ideaNew.errorFallback']).message };
+        }
+        const snap = asSnapshot(result.structuredContent);
+        if (snap) pushSnapshot(snap);
+        const createdPath = (result.structuredContent as { createdPath?: string } | undefined)?.createdPath;
+        if (createdPath) {
+          emit({ type: 'notices', notices: [labels['ideaNew.createdNotice'].replace('{0}', createdPath)] });
+        }
+        return undefined;
+      },
+    });
   } finally {
     modalActionPending = false;
   }
@@ -572,13 +718,17 @@ async function handleWebviewMessage(message: WebviewMessage): Promise<void> {
     case 'execute':
     case 'run':
     case 'ideaRefine':
-    case 'ideaMap':
-    case 'ideaNew': {
+    case 'ideaMap': {
       const text = promptFor(message);
       if (text) await sendPromptToConversation(message, text);
       return;
     }
+    case 'ideaNew':
+      await handleNewIdea();
+      return;
     case 'install':
+      await triggerDiagnosticsModal();
+      return;
     case 'ideaFolder':
     case 'tab':
       return;
@@ -590,25 +740,39 @@ app.ontoolinput = ({ arguments: args }) => {
   if (args && typeof args.workspaceDir === 'string' && args.workspaceDir.length > 0) {
     activeWorkspaceDir = args.workspaceDir;
   }
+  explicitToolLocale = args && typeof args.locale === 'string' && args.locale.trim().length > 0 ? args.locale.trim() : undefined;
 };
 
 app.ontoolresult = (result) => {
+  focusCoordinator.capture(result.structuredContent);
   const snap = asSnapshot(result.structuredContent);
   if (snap) pushSnapshot(snap);
 };
 
 app.onhostcontextchanged = (ctx) => {
   applyTheme(ctx);
+  if (typeof ctx?.locale === 'string' && ctx.locale.trim().length > 0) {
+    explicitToolLocale = undefined;
+    syncUiLanguage(resolveDisplayLocale(localeInputs()));
+    modelContextManager?.sync();
+    liveSessionsManager?.sync();
+    ownerInboxManager?.sync();
+    runReviewManager?.sync();
+    automationsManager?.sync();
+    void refreshStatus(false);
+  }
 };
 
 async function switchWorkspace(dir: string): Promise<void> {
   const trimmed = dir.trim();
   if (!trimmed) return;
+  explicitToolLocale = undefined;
   emit({ type: 'loading', active: true });
   try {
+    const reqLocale = requestLocale();
     const result = await app.callServerTool({
       name: 'pr_set_workspace',
-      arguments: { workspaceDir: trimmed, locale: currentLocale() },
+      arguments: { workspaceDir: trimmed, ...(reqLocale ? { locale: reqLocale } : {}) },
     });
     if (result.isError) {
       const msg = result.content?.[0]?.type === 'text' ? result.content[0].text : `Cannot open ${trimmed}`;
@@ -632,6 +796,13 @@ function wireWorkspaceBar(): void {
   const input = document.getElementById('ag-workspace-input') as HTMLInputElement | null;
   const openBtn = document.getElementById('ag-workspace-btn');
   const cancelBtn = document.getElementById('ag-workspace-cancel');
+  const diagBtn = document.getElementById('ag-diagnostics-btn');
+
+  if (diagBtn) {
+    diagBtn.addEventListener('click', () => {
+      void triggerDiagnosticsModal();
+    });
+  }
 
   if (select) {
     select.addEventListener('change', () => {
@@ -725,10 +896,10 @@ async function boot(): Promise<void> {
   const root = document.getElementById('panel');
   if (root) {
     try {
-      bindPanel(root, channel, strings, { actionsInRow: true });
+      panelBinding = bindPanel(root, channel, strings, { actionsInRow: true });
     } catch {
       cachedSaved = undefined;
-      bindPanel(root, channel, strings, { actionsInRow: true });
+      panelBinding = bindPanel(root, channel, strings, { actionsInRow: true });
     }
     const contextBar = document.getElementById('ag-context-bar');
     if (contextBar) {
@@ -748,27 +919,180 @@ async function boot(): Promise<void> {
       liveBar,
       getSnapshot: () => latestSnapshot,
       getStrings: () => barStringsFor(latestSnapshot?.language ?? currentLocale()),
+      isGlobalView: () => !app.getHostCapabilities()?.message,
+      onArchiveConversation: async (conversationId) => {
+        const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+        const res = await app.callServerTool({
+          name: 'pr_archive_conversation',
+          arguments: {
+            conversationId,
+            ...(activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}),
+            locale: currentLocale(),
+          },
+        });
+        if (res.isError) {
+          throw new Error(extractToolError(res, labels['live.archiveError']).message);
+        }
+        const snap = asSnapshot(res.structuredContent);
+        if (snap) pushSnapshot(snap);
+        emit({ type: 'notices', notices: [labels['live.archivedNotice']] });
+      },
+      onArchiveCompleted: async () => {
+        const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+        const res = await app.callServerTool({
+          name: 'pr_archive_completed_conversations',
+          arguments: {
+            ...(activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}),
+            locale: currentLocale(),
+          },
+        });
+        if (res.isError) {
+          throw new Error(extractToolError(res, labels['live.archiveError']).message);
+        }
+        const snap = asSnapshot(res.structuredContent);
+        if (snap) pushSnapshot(snap);
+        const archivedIds = (res.structuredContent as { archivedIds?: unknown } | undefined)?.archivedIds;
+        const count = Array.isArray(archivedIds) ? archivedIds.length : 0;
+        const notice = count > 0 ? labels['live.archivedCountNotice'].replace('{0}', String(count)) : labels['live.archivedNoneNotice'];
+        emit({ type: 'notices', notices: [notice] });
+      },
+    });
+    focusCoordinator.attach(root, () => latestSnapshot, relativeToWorkspace);
+    const reviewBar = document.getElementById('ag-review-bar');
+    runReviewManager = createRunReviewManager({
+      panelRoot: root,
+      reviewBar,
+      getSnapshot: () => latestSnapshot,
+      getStrings: () => barStringsFor(latestSnapshot?.language ?? currentLocale()),
+      loadRunReview: async (planId) => {
+        const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+        const res = await app.callServerTool({
+          name: 'pr_run_review',
+          arguments: {
+            plan: planId,
+            ...(activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}),
+            locale: currentLocale(),
+          },
+        });
+        if (res.isError) {
+          throw new Error(extractToolError(res, labels['review.errorFallback']).message);
+        }
+        const data = asRunReviewData(res.structuredContent);
+        if (!data) throw new Error(extractToolError(res, labels['review.errorFallback']).message);
+        return data;
+      },
+      reviewDecision: async ({ plan, decisionId, status, journalFile }) => {
+        const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+        const res = await app.callServerTool({
+          name: 'pr_review_autopilot_decision',
+          arguments: {
+            plan,
+            decisionId,
+            status,
+            ...(journalFile ? { journalFile } : {}),
+            ...(activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}),
+            locale: currentLocale(),
+          },
+        });
+        if (res.isError) {
+          throw new Error(extractToolError(res, labels['review.saveErrorFallback']).message);
+        }
+        const data = asRunReviewData(res.structuredContent);
+        if (!data) throw new Error(extractToolError(res, labels['review.saveErrorFallback']).message);
+        return data;
+      },
+      onOpenPlanFile: (planId, file) => openFileInAuxPane({ plan: planId, file }),
+      onOpenWorkspaceFile: (file) => openFileInAuxPane({ ...(activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}), file }),
+      onOpenChatPrompt: (planId, prompt) => sendPromptToConversation({ type: 'run', plan: planId }, prompt),
+      onNotice: (notice) => emit({ type: 'notices', notices: [notice] }),
+    });
+    const inboxBar = document.getElementById('ag-inbox-bar');
+    ownerInboxManager = createOwnerInboxManager({
+      panelRoot: root,
+      inboxBar,
+      getSnapshot: () => latestSnapshot,
+      getStrings: () => barStringsFor(latestSnapshot?.language ?? currentLocale()),
+      resolveDecision: async ({ plan, id, optionId, customChoice, reason }) => {
+        const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+        const res = await app.callServerTool({
+          name: 'pr_inbox_resolve_decision',
+          arguments: {
+            plan,
+            id,
+            ...(optionId !== undefined ? { optionId } : {}),
+            ...(customChoice !== undefined ? { customChoice } : {}),
+            ...(reason !== undefined ? { reason } : {}),
+            ...(activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}),
+            locale: currentLocale(),
+          },
+        });
+        if (res.isError) {
+          throw new Error(extractToolError(res, labels['inbox.errorFallback']).message);
+        }
+        const snap = asSnapshot(res.structuredContent);
+        if (snap) pushSnapshot(snap);
+        const sc = res.structuredContent as { decisionId?: string; decisionFile?: string; choice?: string } | undefined;
+        return {
+          ...(typeof sc?.decisionId === 'string' ? { decisionId: sc.decisionId } : {}),
+          ...(typeof sc?.decisionFile === 'string' ? { decisionFile: sc.decisionFile } : {}),
+          ...(typeof sc?.choice === 'string' ? { choice: sc.choice } : {}),
+        };
+      },
+      updateHuman: async ({ plan, id, checks, note, close }) => {
+        const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+        const res = await app.callServerTool({
+          name: 'pr_inbox_update_human',
+          arguments: {
+            plan,
+            id,
+            ...(checks !== undefined ? { checks } : {}),
+            ...(note !== undefined ? { note } : {}),
+            ...(close !== undefined ? { close } : {}),
+            ...(activeWorkspaceDir ? { workspaceDir: activeWorkspaceDir } : {}),
+            locale: currentLocale(),
+          },
+        });
+        if (res.isError) {
+          throw new Error(extractToolError(res, labels['inbox.errorFallback']).message);
+        }
+        const snap = asSnapshot(res.structuredContent);
+        if (snap) pushSnapshot(snap);
+        const sc = res.structuredContent as { closed?: boolean; checkedCount?: number; totalCount?: number } | undefined;
+        return {
+          ...(typeof sc?.closed === 'boolean' ? { closed: sc.closed } : {}),
+          ...(typeof sc?.checkedCount === 'number' ? { checkedCount: sc.checkedCount } : {}),
+          ...(typeof sc?.totalCount === 'number' ? { totalCount: sc.totalCount } : {}),
+        };
+      },
+      onContinuePilot: async (planId, planName) => {
+        await sendPromptToConversation({ type: 'run', plan: planId }, `/plan-relay:run ${planName}`);
+      },
+      onOpenFile: (planId, file) => openFileInAuxPane({ plan: planId, file }),
+      onNotice: (notice) => emit({ type: 'notices', notices: [notice] }),
     });
   }
 
-  // Re-sync workspace and plan state when the panel regains focus or visibility.
-  const syncOnFocus = () => {
-    if (Date.now() - lastRefreshAt < 1000) return;
-    void refreshStatus(false, false, true);
-  };
-  window.addEventListener('focus', syncOnFocus);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      syncOnFocus();
-    }
+  const automationsBar = document.getElementById('ag-automations-bar');
+  automationsManager = createAutomationsManager({
+    automationsBar,
+    getSnapshot: () => latestSnapshot,
+    getStrings: () => barStringsFor(latestSnapshot?.language ?? currentLocale()),
+    loadAutomations: async () => {
+      const labels = barStringsFor(latestSnapshot?.language ?? currentLocale());
+      const res = await app.callServerTool({ name: 'pr_sidecars_status', arguments: {} });
+      const data = asAutomationsData(res.structuredContent);
+      if (res.isError || !data) {
+        throw new Error(extractToolError(res, labels['auto.errorFallback']).message);
+      }
+      if (latestSnapshot) {
+        latestSnapshot = { ...latestSnapshot, automations: data };
+      }
+      return data;
+    },
   });
 
-  // Gentle background refresh while visible so agent updates appear in the panel.
-  setInterval(() => {
-    if (document.visibilityState === 'visible') {
-      void refreshStatus(false);
-    }
-  }, 15_000);
+  // Reactive revision polling (500 ms while visible) + 60 s full safety fallback.
+  reactiveRefresh.start();
 }
 
 void boot().catch((err) => {

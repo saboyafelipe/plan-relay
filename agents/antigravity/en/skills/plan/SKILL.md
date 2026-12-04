@@ -45,18 +45,18 @@ Routing:
 ## Branch 1 — no named task: briefing and choice
 
 1. Run `sh agent_plans/<plan>/status.sh --json` (if `plan-relay plugin root:` is in the context, run `sh <plugin>/scripts/bridge-register.sh` in parallel to feed the panel in RAM).
-2. Write the short briefing: Progress, In progress, In parallel (`{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plan> <ID>`), Needs you (`owner`), Attention (`invalid` or `(?)`).
+2. Write the short briefing: Progress, In progress, In parallel (`{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plan> <ID>`), Needs you (`owner`), Attention (`invalid` or `(?)`). If the owner asks for a dependency graph or critical path view, call `show_plan_graph` with `plan`; to review a run closing or telemetry, call `show_run_summary` with `plan`; if the panel helps the owner track progress or choose, call `open_plan_relay` with `focusPlan` and `tab: "plans"`.
 3. Ask with `{{AGENT_ASK_TOOL}}` which task to start (up to 4 options, first with `(Recommended)`). With no option, say what is in progress/blocked.
 4. With the answer, follow Branch 2.
 
 ## Branch 2 — named task: execute or resume
 
 1. Read `agent_plans/<plan>/README.md` and the task file with `read_file`.
-2. `ready`: run `sh agent_plans/<plan>/task.sh claim <ID>` (if `plan-relay plugin root:` is in the context, run `sh <plugin>/scripts/bridge-register.sh` in parallel); if it refuses, show the reason and go back to Branch 1. `in-progress`: resume from `Next step:`. `cancelled`: inform and offer `Replaced by:`. `abandoned`: inform that the owner gave it up (reopen only in Branch 7 if requested).
-3. Open the session entry in the task's `## Log` with `edit_file` before any other edit.
-4. Follow the "Work session" of `README.md` (Read → Implement/Verify → Self-review).
-5. Close: complete the `## Log`, tick all `- [x]` in `## Done when` that were proven and run `sh agent_plans/<plan>/task.sh close <ID>`. If interrupted: write `Next step:` in `## Log` and keep `in-progress`.
-6. Run `sh agent_plans/<plan>/status.sh --json` and say what became available.
+2. `ready`: run `sh agent_plans/<plan>/task.sh claim <ID>` (if `plan-relay plugin root:` is in the context, run `sh <plugin>/scripts/bridge-register.sh` in parallel); if it refuses, show the reason and go back to Branch 1. After claiming (or when resuming), call `pr_annotate_conversation` with `plan`, `taskId`, and the current session's `conversationId` (`Conversation ID:` in context) when the MCP tool is available to apply the standard title, tags, and plan group. `in-progress`: resume from `Next step:`. `cancelled`: inform and offer `Replaced by:`. `abandoned`: inform that the owner gave it up (reopen only in Branch 7 if requested).
+3. Open the session entry in the task's `## Log` with `edit_file` before any other edit (including the clickable link `[session](conversation://<conversation-id>)` using the `Conversation ID:` from the session context, when present) and start `update_steps` in parallel mirroring the `## Done when` items (or the Claim → Implement → Verify → Self-review → Close cycle when there are fewer than 3 items), marking the active step `in_progress`.
+4. Follow the "Work session" of `README.md` (Read → Implement/Verify → Self-review), updating `update_focus` at each session phase transition and advancing `update_steps` in parallel with the first call of each step.
+5. Close: complete the `## Log`, tick all `- [x]` in `## Done when` that were proven, mark all `update_steps` items `done` and run `sh agent_plans/<plan>/task.sh close <ID>`. If interrupted: write `Next step:` in `## Log` and keep `in-progress`.
+6. Run `sh agent_plans/<plan>/status.sh --json` and say what became available (optionally calling `open_plan_relay` with `focusPlan` and `focusTaskId` when the owner benefits from seeing the updated task in the panel).
 
 ## Branch 3 — "continue" without an ID
 

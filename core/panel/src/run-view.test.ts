@@ -1,0 +1,99 @@
+import { stringsFor } from '@plan-relay/i18n';
+import { parseRunJournal, summarizeRunTelemetry } from '@plan-relay/reader';
+import { formatEscalationRate, planCommandCenterView, runJournalReviewView, runTelemetryView } from './run-view';
+
+const EN = stringsFor('en');
+const PT = stringsFor('pt-BR');
+
+const SAMPLE_JOURNAL = `# Piloto — agent_plans/demo — 2026-12-03
+
+## Preflight
+- Paralelo: 2 · Workspace: share · Decisões: decide
+
+## Tasks
+### 09:10 F1-01 - COMPLETED
+- Nível: junior (flash_lite)
+- Duration: 4 min
+- Feito: Base ok.
+- Decisões [autopilot]: Keep flat API [approved] — simpler IPC
+- Espera do dono: —
+- Commits: a1b2c3d
+- Canceladas: —
+- Imprevistos: —
+- Escalada: —
+
+### 09:20 F1-02 - COMPLETED
+- Nível: mid → escalado para pro
+- Duration: 10 min
+- Feito: Fixed edge case.
+- Decisões [autopilot]: Defer cache — avoids staleness; Pick default [needs-review]
+- Espera do dono: resolver conflito e integrar wf-f1-02
+- Commits: b2c3d4e
+- Canceladas: —
+- Imprevistos: merge conflict in src/server.ts (pending: wf-f1-02)
+- Escalada: escalou de mid: timeout
+
+## Closing
+- Progresso: 0 de 4 (0 %) → 2 de 4 (50 %)
+
+### Para o dono
+**Commits por fazer push**
+- a1b2c3d (F1-01), b2c3d4e (F1-02)
+`;
+
+describe('core/panel runJournalReviewView & runTelemetryView', () => {
+  it('handles null journal and empty telemetry cleanly', () => {
+    expect(runJournalReviewView(null, EN)).toBeNull();
+    const emptyTel = runTelemetryView(summarizeRunTelemetry([]), PT);
+    expect(emptyTel.totalRuns).toBe(0);
+    expect(emptyTel.escalationRatePct).toBe(0);
+    expect(emptyTel.averageTaskDurationLabel).toBe('—');
+    expect(emptyTel.summaryLabel).toBe('Nenhuma corrida do piloto registrada ainda.');
+    expect(formatEscalationRate(0.25)).toBe('25%');
+    expect(formatEscalationRate(1 / 3)).toBe('33.3%');
+  });
+
+  it('builds review, telemetry and command center views from parsed journals', () => {
+    const parsed = parseRunJournal(SAMPLE_JOURNAL, 'notes/run-2026-12-03.md');
+    const review = runJournalReviewView(parsed, EN);
+    expect(review).not.toBeNull();
+    if (!review) return;
+
+    expect(review.statusLabel).toBe('closed');
+    expect(review.workspaceMode).toBe('share');
+    expect(review.approvedDecisionsCount).toBe(1);
+    expect(review.pendingDecisionsCount).toBe(1);
+    expect(review.needsReviewDecisionsCount).toBe(1);
+    expect(review.conflicts).toHaveLength(1);
+    expect(review.pendingPush.count).toBe(2);
+
+    const tel = summarizeRunTelemetry([parsed]);
+    const telView = runTelemetryView(tel, EN);
+    expect(telView.totalExecutions).toBe(2);
+    expect(telView.escalationCount).toBe(1);
+    expect(telView.escalationRatePct).toBe(50);
+    expect(telView.averageTaskDurationLabel).toBe('7 min');
+    expect(telView.models.map((m) => [m.model, m.count, m.pct])).toEqual([
+      ['flash_lite', 1, 50],
+      ['flash', 0, 0],
+      ['pro', 1, 50],
+      ['other', 0, 0],
+    ]);
+    expect(telView.summaryLabel).toBe('1 run(s) · 2 execution(s) · escalation 50% · avg task 7 min');
+
+    const center = planCommandCenterView(
+      {
+        planId: '/ws/agent_plans/demo',
+        planName: 'demo',
+        inbox: [],
+        latestJournal: parsed,
+        telemetry: tel,
+      },
+      PT,
+    );
+    expect(center.planName).toBe('demo');
+    expect(center.inbox.total).toBe(0);
+    expect(center.latestRun?.statusLabel).toBe('fechado');
+    expect(center.telemetry.summaryLabel).toContain('1 corrida(s)');
+  });
+});

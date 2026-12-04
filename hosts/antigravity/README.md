@@ -2,7 +2,7 @@
 
 # Plan Relay for Antigravity
 
-Control panel (MCP App), skills (`idea`, `refine`, `map`, `plan`, `run`, `check`, `handoff`), `worker` subagent, and lifecycle hooks for running task-based work plans (`agent_plans/`) inside Antigravity.
+Control panel (MCP App), skills (`idea`, `refine`, `map`, `plan`, `run`, `schedule`, `check`, `handoff`), `worker` subagent, and lifecycle hooks for running task-based work plans (`agent_plans/`) inside Antigravity.
 
 For what plan-relay is and the shared plan contract, see the [main README](../../README.md).
 
@@ -16,13 +16,17 @@ For what plan-relay is and the shared plan contract, see the [main README](../..
 
 ## Install
 
+### Agent Marketplace (1-click)
+
+Install **Plan Relay** (`plan-relay`) in one click from Antigravity's **Agent Marketplace** once published (or embed `<plugin-card catalog-id="<marketplace-id>"></plugin-card>` in compatible Antigravity documentation after publication). The published package is unified and multilingual (`en` and `pt-BR`).
+
 ### From a GitHub Release
 
-Download `plan-relay-antigravity-en-<version>.tar.gz` (or `plan-relay-antigravity-pt-BR-<version>.tar.gz` for Brazilian Portuguese) from the latest `antigravity-v*` GitHub Release and extract it into Antigravity's plugins folder:
+Download the unified multilingual bundle `plan-relay-antigravity-<version>.tar.gz` from the latest `antigravity-v*` GitHub Release and extract it into Antigravity's plugins folder:
 
 ```sh
 mkdir -p ~/.gemini/config/plugins
-tar -xzf plan-relay-antigravity-en-<version>.tar.gz -C ~/.gemini/config/plugins
+tar -xzf plan-relay-antigravity-<version>.tar.gz -C ~/.gemini/config/plugins
 ```
 
 Antigravity discovers `~/.gemini/config/plugins/plan-relay/` automatically (requires `node` and `jq` on the `PATH`, with no build step).
@@ -34,19 +38,19 @@ From the repository root, install dependencies and run the installer for your pr
 ```sh
 npm ci --ignore-scripts
 npm ci --ignore-scripts --prefix hosts/antigravity
-npm run install-plugin:en --prefix hosts/antigravity
+npm run install-plugin --prefix hosts/antigravity
 ```
 
-To install with skills and scripts in Brazilian Portuguese instead, run `npm run install-plugin:pt-br --prefix hosts/antigravity` (or `npm run install-plugin --prefix hosts/antigravity`, which defaults to `pt-BR`).
+The default (`--lang auto`) installs a single multilingual package (`en` and `pt-BR` bundled under `locales/pt-BR/`, with dynamic language detection via `PLAN_RELAY_LANG`, `plan.json`, host locale, or system locale). To force a single language in local dev installs, run `npm run install-plugin:en --prefix hosts/antigravity` or `npm run install-plugin:pt-br --prefix hosts/antigravity`.
 
 By default, the installer writes the unified plugin to `~/.gemini/config/plugins/plan-relay/`. Pass `--dest <dir>` (or set `PLAN_RELAY_PLUGIN_DIR`) to target a custom location, or `--portable` to write `"node"` instead of the current Node binary path in `mcp_config.json`.
 
 ## What gets installed
 
 - **MCP server and panel (`dist/server.mjs`, `dist/panel.html`):** exposes `open_plan_relay` with entrypoints for the conversation side pane (`aux_pane`) and the global workspace view (`global`), backed by `ui://plan-relay/panel.html` and app-only tools for workspace switching, persisted UI state, safe file URI resolution, plan deletion, give-up/reopen cascade previews and edits, and live session management (`pr_conversations_status`, `pr_start_conversation`).
-- **Skills and `COMMANDS.md`:** `idea`, `refine`, `map`, `plan`, `run` (with `WORKER.md`, `JOURNAL.md`, and `workflow.py`), `check`, and `handoff`, localized according to `--lang en|pt-BR`.
-- **Plan template and scripts:** copies `core/template/` (including `template/en/`), `core/scripts/`, and Antigravity scripts (`plugin-path.sh`, `check-agent.sh`, `guard-task-status.sh`, `stop-check-next-step.sh`, `bridge-register.sh`, `bridge-register.mjs`).
-- **Hooks (`hooks.json`):** `SessionStart` injects `plan-relay plugin root: <path>` and updates `$PLUGIN_DATA/workspace.json`; `PreToolUse` guards task `Status:` headers and owner-only give-up commands; `Stop` verifies an explicit `Next step:` before ending a session on an `in-progress` task.
+- **Skills, `COMMANDS.md`, and localization:** `idea`, `refine`, `map`, `plan`, `run` (with `WORKER.md`, `JOURNAL.md`, and `workflow.py`), `schedule`, `check`, and `handoff` — bundled with bilingual frontmatter and `locales/pt-BR/` in the default `--lang auto` build (or single-language under `--lang en|pt-BR`).
+- **Plan template and scripts:** copies `core/template/` (including `template/en/`), `core/scripts/`, and Antigravity scripts (`plugin-path.sh`, `check-agent.sh`, `guard-task-status.sh`, `stop-check-next-step.sh`, `context-hook.sh`, `post-task-sync.sh`, `bridge-register.sh`, `bridge-register.mjs`), plus `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg`, and `LICENSE`.
+- **Hooks (`hooks.json`):** `SessionStart` injects `plan-relay plugin root: <path>` and updates `$PLUGIN_DATA/workspace.json`; `PreInvocation` monitors context limits via `context-hook.sh` (`PLAN_RELAY_CONTEXT_LIMIT`); `PreToolUse` guards task `Status:` headers and owner-only give-up commands; `Stop` verifies an explicit `Next step:` before ending a session on an `in-progress` task.
 
 ## Features and limits
 
