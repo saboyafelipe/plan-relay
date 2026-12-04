@@ -26,7 +26,7 @@ fields=$(printf '%s\n' "$payload" | jq -r '
 $fields
 EOF
 
-# The worker agent of either package: plan-relay (English) or plan-relay-pt-br.
+# The worker agent of either package: the English plugin name, or it with a language suffix.
 case $agent_type in
   plan-relay:worker|plan-relay-*:worker) ;;
   *) exit 0 ;;
