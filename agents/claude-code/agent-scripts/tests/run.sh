@@ -5,11 +5,12 @@
 # skills/ and en/skills/, through language-neutral anchors), that no skill cites a design
 # decision number or a task ID outside an example; and runs the suites of context-hook.sh
 # (tests/context-hook.sh), of plugin-path.sh (tests/plugin-path.sh), of watch-plans.sh
-# (tests/watch-plans.sh) and of the package
-# check.sh, core's one with the check-agent.sh next door (tests/check.sh).
+# (tests/watch-plans.sh), of the workflow script of the run skill (workflows/tests/autopilot.mjs,
+# with Node) and of the package check.sh, core's one with the check-agent.sh next door
+# (tests/check.sh).
 # All the state lives in a temporary folder; nothing is read from or written to the real $HOME.
 # Usage: sh agents/claude-code/agent-scripts/tests/run.sh
-# Needs jq. Never calls claude: a fake claude in PATH records any probe attempt and the test
+# Needs jq and node. Never calls claude: a fake claude in PATH records any probe attempt and the test
 # fails. Exits 0 and prints "all good" when everything passes.
 # shellcheck disable=SC2016 # the literal-commands.sh cases carry literal $, $( ) and backticks
 
@@ -17,7 +18,7 @@ here=$(cd "$(dirname "$0")" && pwd) || exit 2
 scripts=$(dirname "$here")
 # shellcheck source=tools/tests/lib.sh
 . "$here/../../../../tools/tests/lib.sh"
-suite_start agents/claude-code/agent-scripts/tests/run.sh 180 jq git
+suite_start agents/claude-code/agent-scripts/tests/run.sh 180 jq git node
 # A new case that forgets HOME or --data lands here, never in the $HOME of whoever runs it;
 # nor in the plugin data folder, if the suite runs inside a session.
 HOME="$tmp/home"; export HOME
@@ -270,6 +271,10 @@ else ko "precompact-handoff.sh suite (tests/precompact-handoff.sh):"; sed -n '/F
 printf '%s\n' "worker-report-check.sh"
 if sh "$here/worker-report-check.sh" >"$tmp/worker-report-check.out" 2>&1; then ok "worker-report-check.sh suite (tests/worker-report-check.sh)"
 else ko "worker-report-check.sh suite (tests/worker-report-check.sh):"; sed -n '/FAIL/p' "$tmp/worker-report-check.out"; fi
+
+printf '%s\n' "workflows/autopilot.js"
+if node "$scripts/../workflows/tests/autopilot.mjs" >"$tmp/autopilot.out" 2>&1; then ok "workflow script suite (workflows/tests/autopilot.mjs)"
+else ko "workflow script suite (workflows/tests/autopilot.mjs):"; sed -n '/FAIL/p' "$tmp/autopilot.out"; tail -n 5 "$tmp/autopilot.out"; fi
 
 printf '%s\n' "plugin-path.sh"
 if sh "$here/plugin-path.sh" >"$tmp/plugin-path.out" 2>&1; then ok "plugin-path.sh suite (tests/plugin-path.sh)"

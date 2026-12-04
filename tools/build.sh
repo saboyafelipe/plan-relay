@@ -20,7 +20,9 @@
 #   .claude-plugin/ hooks/ skills/   from the adapter agents/claude-code/
 #   agents/                          from the adapter: the run's worker agent
 #   COMMANDS.md                      from the adapter: the command rule the skills cite
-#   template/                        from core/template/
+#   workflows/                       from the adapter: the run skill's workflow script, one file for
+#                                    both languages (the placeholder passes fill its models and name)
+#   template/                       from core/template/
 #   scripts/                         from core/scripts/ and from the adapter agents/claude-code/agent-scripts/
 #                                    (a name in both places is refused)
 #   hooks/plan-relay-mod.js          the Claude Code mod bundle of the package's language, from
@@ -183,6 +185,7 @@ assemble() {
     copy_tree "$adapter/agents" "$1/agents" &&
     copy_tree "$adapter/hooks" "$1/hooks" &&
     copy_tree "$adapter/skills" "$1/skills" &&
+    copy_tree "$adapter/workflows" "$1/workflows" &&
     cp "$adapter/COMMANDS.md" "$1/COMMANDS.md" && chmod 644 "$1/COMMANDS.md" &&
     cp "$adapter/.mcp.json" "$1/.mcp.json" && chmod 644 "$1/.mcp.json" &&
     copy_tree "$root/core/template" "$1/template" &&

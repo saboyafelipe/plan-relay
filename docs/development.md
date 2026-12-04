@@ -25,6 +25,7 @@ agents/                                 ← the adapter for each coding agent
     skills/plan/SKILL.md                ← /plan-relay:plan <plan> [ID]: briefing, execution or resumption of a task
     skills/run/SKILL.md                 ← /plan-relay:run: autopilot for a plan
     skills/run/WORKER.md                ← prompt and autonomy boundary of each worker
+    workflows/autopilot.js              ← the run's workflow script (Workflow tool): each wave an agent reads the plan state, the script launches one worker per free task at its tier's model, checks the structured report and relaunches once on senior; the plugin serves it as `plan-relay:autopilot`; in tests/, its Node suite, left out of the package
     skills/handoff/SKILL.md             ← /plan-relay:handoff: hands over the baton
     skills/check/SKILL.md               ← /plan-relay:check: checks the environment through check.sh and says how to fix each gap
     skills/idea/SKILL.md                ← /plan-relay:idea: an idea in agent_plans/_ideas/<slug>.md, counted by scripts/idea.sh
@@ -155,7 +156,7 @@ Tests of the core scripts (`boundary.sh`, `summary.sh`, `idea.sh`, the general p
 sh core/scripts/tests/run.sh
 ```
 
-Tests of the Claude Code adapter scripts (`window.sh`, the `context-hook.sh`, `plugin-path.sh`, `precompact-handoff.sh`, `worker-report-check.sh` and `watch-plans.sh` hooks, `check.sh` with `check-agent.sh`), of the skill bodies free of agent variables and of the shape of the commands in them (no `$VAR`, `$(…)`, `;`, `&&`), without calling `claude`:
+Tests of the Claude Code adapter scripts (`window.sh`, the `context-hook.sh`, `plugin-path.sh`, `precompact-handoff.sh`, `worker-report-check.sh` and `watch-plans.sh` hooks, `check.sh` with `check-agent.sh`), of the run's workflow script (`workflows/tests/autopilot.mjs`, with Node: the script runs as the body of an async function with fake `agent`, `parallel`, `phase`, `log` and `args`), of the skill bodies free of agent variables and of the shape of the commands in them (no `$VAR`, `$(…)`, `;`, `&&`), without calling `claude`:
 
 ```sh
 sh agents/claude-code/agent-scripts/tests/run.sh
