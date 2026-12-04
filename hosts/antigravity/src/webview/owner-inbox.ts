@@ -1,6 +1,6 @@
 import type { InboxTaskView, OwnerInboxView, PlanView } from '../../../../core/panel/src/index.ts';
 import { isValidReason } from '../../../../core/reader/src/index.ts';
-import type barEn from './i18n/en.json';
+import type barEn from '../../../mcp-app/src/webview/i18n/en.json';
 import { openModalDialog, type ModalErrorControl } from './modal.ts';
 
 export type InboxStrings = typeof barEn;

@@ -54,7 +54,7 @@ fi
 # scan, which is about pt-BR. The public documents are X.md (English, not scanned) and
 # X.pt-BR.md (scanned); .github/ and the contract text are in English.
 findings=$(cd "$root" && grep -rIniE "$pattern" core agents/claude-code agents/antigravity hosts/vscode \
-  hosts/antigravity/README.pt-BR.md hosts/antigravity/src/webview/i18n/pt-BR.json \
+  hosts/antigravity/README.pt-BR.md hosts/mcp-app/src/webview/i18n/pt-BR.json \
   README.pt-BR.md CONTRIBUTING.pt-BR.md SECURITY.pt-BR.md CODE_OF_CONDUCT.pt-BR.md CHANGELOG.md docs/autopilot.pt-BR.md \
   --exclude-dir=en --exclude-dir=node_modules --exclude-dir=out --exclude-dir=dist --exclude-dir=.vscode-test \
   --exclude=package-lock.json --exclude='*.vsix' | grep -v '^hosts/vscode/README\.md:')

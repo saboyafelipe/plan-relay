@@ -1,5 +1,5 @@
 import type { PlanView, WebviewMessage } from '../../../../core/panel/src/index.ts';
-import type barEn from './i18n/en.json';
+import type barEn from '../../../mcp-app/src/webview/i18n/en.json';
 
 export type LiveStrings = typeof barEn;
 

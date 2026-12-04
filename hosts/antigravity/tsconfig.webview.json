@@ -11,7 +11,7 @@
     "lib": ["ES2022", "DOM"],
     "types": []
   },
-  "include": ["src/webview/**/*.ts", "src/webview/i18n/*.json"],
+  "include": ["src/webview/**/*.ts"],
   "exclude": ["src/webview/**/*.test.ts"],
   "references": [{ "path": "../mcp-app/tsconfig.webview.json" }, { "path": "../../core/i18n" }, { "path": "../../core/reader" }, { "path": "../../core/panel" }]
 }

@@ -1,4 +1,4 @@
-import type { McpUiHostCapabilities } from '../../../mcp-app/src/webview/sdk.ts';
+import type { McpUiHostCapabilities } from './sdk.ts';
 import type { IdeasView, IdeaView, PlanView, TaskView } from '../../../../core/panel/src/index.ts';
 import type barEn from './i18n/en.json';
 

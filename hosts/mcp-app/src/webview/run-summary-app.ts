@@ -1,13 +1,13 @@
-// MCP App entrypoint for `ui://plan-relay/run-summary.html` (`show_run_summary`).
-import { App } from '../../../mcp-app/src/webview/sdk.ts';
-import { applyInlineTheme, extractInlineToolError, inlineStringsFor, openPlanFileViaHost, resolveInlineLocale } from './inline-host.ts';
+// Shared MCP App screen for `ui://plan-relay/run-summary.html` (`show_run_summary`). A host entry calls `bootRunSummaryApp`.
+import { App } from './sdk.ts';
+import { applyInlineTheme, extractInlineToolError, inlineStringsFor, resolveInlineLocale, type InlineAppOptions } from './inline-host.ts';
 import { hasModelContextCapability } from './model-context.ts';
 import { asRunReviewData } from './run-review.ts';
 import { asRunSummaryPayload, createRunSummaryView } from './run-summary.ts';
 
 const app = new App({ name: 'Plan Relay Run Summary', version: '0.1.0' }, {});
 
-async function boot(): Promise<void> {
+async function boot(options: InlineAppOptions): Promise<void> {
   const root = document.getElementById('ag-inline-root');
   if (!root) return;
 
@@ -15,6 +15,7 @@ async function boot(): Promise<void> {
   let canServerTools = false;
   let lastLocale: string | undefined;
 
+  const openFile = options.openFile;
   const view = createRunSummaryView({
     root,
     getStrings: (locale) => inlineStringsFor(locale ?? resolveInlineLocale(app, lastLocale)),
@@ -39,7 +40,7 @@ async function boot(): Promise<void> {
       const reviewData = asRunReviewData(res.structuredContent);
       return reviewData ? { decisions: reviewData.autopilotDecisions } : undefined;
     },
-    onOpenFile: (planDir, file) => openPlanFileViaHost(app, planDir, file),
+    ...(openFile ? { onOpenFile: (planDir: string, file: string) => openFile(app, planDir, file) } : {}),
     onRefresh: async (planName) => {
       const res = await app.callServerTool({
         name: 'show_run_summary',
@@ -84,9 +85,12 @@ async function boot(): Promise<void> {
   document.documentElement.lang = resolveInlineLocale(app, lastLocale);
 }
 
-void boot().catch((err) => {
-  const root = document.getElementById('ag-inline-root');
-  if (root) {
-    root.textContent = `Plan Relay summary error: ${err instanceof Error ? err.message : String(err)}`;
-  }
-});
+/** Starts the run summary screen; the host entry passes what only the host can do (opening a file). */
+export function bootRunSummaryApp(options: InlineAppOptions = {}): void {
+  void boot(options).catch((err) => {
+    const root = document.getElementById('ag-inline-root');
+    if (root) {
+      root.textContent = `Plan Relay summary error: ${err instanceof Error ? err.message : String(err)}`;
+    }
+  });
+}

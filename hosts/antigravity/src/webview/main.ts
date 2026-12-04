@@ -13,8 +13,8 @@ import {
   type WebviewMessage,
 } from '../../../../core/panel/src/index.ts';
 import type { GiveUpPreview } from '../../../../core/reader/src/index.ts';
-import barEn from './i18n/en.json';
-import barPtBR from './i18n/pt-BR.json';
+import barEn from '../../../mcp-app/src/webview/i18n/en.json';
+import barPtBR from '../../../mcp-app/src/webview/i18n/pt-BR.json';
 import { asAutomationsData, createAutomationsManager, type AutomationsManager, type AutomationsSnapshotData } from './automations.ts';
 import { asDiagnosticsData, diagnosticsIndicatorState, openDiagnosticsModal, type DiagnosticsData } from './diagnostics.ts';
 import { createFocusCoordinator } from './focus.ts';
@@ -26,10 +26,14 @@ import {
 } from './live-sessions.ts';
 import { confirmDeletePlan, confirmGiveUp, confirmReopen, openNewIdeaModal, showRefusalDialog, type ReopenTaskItem } from './modal.ts';
 import { resolveActionLocale, resolveDisplayLocale, resolveRequestLocale, type WebviewLocaleInputs } from './locale.ts';
-import { createModelContextManager, hasModelContextCapability, type ModelContextManager } from './model-context.ts';
+import {
+  createModelContextManager,
+  hasModelContextCapability,
+  type ModelContextManager,
+} from '../../../mcp-app/src/webview/model-context.ts';
 import { createOwnerInboxManager, type OwnerInboxManager } from './owner-inbox.ts';
 import { createReactiveRefreshController } from './reactive-refresh.ts';
-import { asRunReviewData, createRunReviewManager, type RunReviewManager } from './run-review.ts';
+import { asRunReviewData, createRunReviewManager, type RunReviewManager } from '../../../mcp-app/src/webview/run-review.ts';
 
 interface Snapshot {
   plans: PlanView[];

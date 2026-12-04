@@ -1,4 +1,4 @@
-import type barEn from './i18n/en.json';
+import type barEn from '../../../mcp-app/src/webview/i18n/en.json';
 
 export type AutomationsStrings = typeof barEn;
 export type SidecarPreset = 'digest' | 'overnight' | 'custom';

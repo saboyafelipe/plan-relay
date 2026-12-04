@@ -11,11 +11,12 @@
     "lib": ["ES2022", "DOM"],
     "types": ["node"]
   },
-  "include": ["src/**/*.test.ts", "src/webview/i18n/*.json"],
+  "include": ["src/**/*.test.ts"],
   "references": [
     { "path": "tsconfig.server.json" },
     { "path": "tsconfig.webview.json" },
     { "path": "../mcp-app/tsconfig.server.json" },
+    { "path": "../mcp-app/tsconfig.webview.json" },
     { "path": "../mcp-app/tsconfig.test.json" },
     { "path": "../../core/i18n" },
     { "path": "../../core/reader" },

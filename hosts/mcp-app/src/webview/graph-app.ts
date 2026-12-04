@@ -1,12 +1,12 @@
-// MCP App entrypoint for `ui://plan-relay/graph.html` (`show_plan_graph`).
-import { App } from '../../../mcp-app/src/webview/sdk.ts';
-import { applyInlineTheme, extractInlineToolError, inlineStringsFor, openPlanFileViaHost, resolveInlineLocale } from './inline-host.ts';
+// Shared MCP App screen for `ui://plan-relay/graph.html` (`show_plan_graph`). A host entry calls `bootGraphApp`.
+import { App } from './sdk.ts';
+import { applyInlineTheme, extractInlineToolError, inlineStringsFor, resolveInlineLocale, type InlineAppOptions } from './inline-host.ts';
 import { hasModelContextCapability } from './model-context.ts';
 import { asPlanGraphPayload, createPlanGraphView } from './plan-graph.ts';
 
 const app = new App({ name: 'Plan Relay Graph', version: '0.1.0' }, {});
 
-async function boot(): Promise<void> {
+async function boot(options: InlineAppOptions): Promise<void> {
   const root = document.getElementById('ag-inline-root');
   if (!root) return;
 
@@ -14,13 +14,14 @@ async function boot(): Promise<void> {
   let canServerTools = false;
   let lastLocale: string | undefined;
 
+  const openFile = options.openFile;
   const view = createPlanGraphView({
     root,
     getStrings: (locale) => inlineStringsFor(locale ?? resolveInlineLocale(app, lastLocale)),
     canUpdateModelContext: () => canModelContext,
     updateModelContext: (params) => app.updateModelContext(params),
-    canOpenFile: () => canServerTools,
-    onOpenFile: (planDir, file) => openPlanFileViaHost(app, planDir, file),
+    canOpenFile: () => canServerTools && Boolean(openFile),
+    ...(openFile ? { onOpenFile: (planDir: string, file: string) => openFile(app, planDir, file) } : {}),
     canRefresh: () => canServerTools,
     onRefresh: async (planName) => {
       const res = await app.callServerTool({
@@ -69,9 +70,12 @@ async function boot(): Promise<void> {
   document.documentElement.lang = resolveInlineLocale(app, lastLocale);
 }
 
-void boot().catch((err) => {
-  const root = document.getElementById('ag-inline-root');
-  if (root) {
-    root.textContent = `Plan Relay graph error: ${err instanceof Error ? err.message : String(err)}`;
-  }
-});
+/** Starts the graph screen; the host entry passes what only the host can do (opening a file). */
+export function bootGraphApp(options: InlineAppOptions = {}): void {
+  void boot(options).catch((err) => {
+    const root = document.getElementById('ag-inline-root');
+    if (root) {
+      root.textContent = `Plan Relay graph error: ${err instanceof Error ? err.message : String(err)}`;
+    }
+  });
+}

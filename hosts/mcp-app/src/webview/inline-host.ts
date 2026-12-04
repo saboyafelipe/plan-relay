@@ -1,12 +1,17 @@
-// Shared browser-safe MCP App inline-host helpers (theming, locale lookup, and file opening).
-import { App, applyDocumentTheme, applyHostStyleVariables, type McpUiHostContext, z } from '../../../mcp-app/src/webview/sdk.ts';
+// Shared browser-safe MCP App inline-host helpers (theming, locale lookup, and file resolution).
+import { App, applyDocumentTheme, applyHostStyleVariables, type McpUiHostContext } from './sdk.ts';
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
 
 export type InlineStrings = typeof barEn;
 
+/** What a host entry hands to a shared screen. Without `openFile`, the screen shows no "open file" button. */
+export interface InlineAppOptions {
+  /** Opens a plan-relative file in the host's own viewer (typically after `resolvePlanFileUri`). */
+  openFile?: (app: App, planDir: string, file: string) => Promise<void>;
+}
+
 const INLINE_TABLES = { 'pt-BR': barPtBR, en: barEn } as const;
-const ToggleAuxPaneResult = z.object({ isError: z.boolean().optional() }).loose();
 
 /** Returns the localized UI string table for a given locale tag. */
 export function inlineStringsFor(locale?: string): InlineStrings {
@@ -22,7 +27,7 @@ export function resolveInlineLocale(app: App, preferredLocale?: string): string 
   return navigator.language || 'en';
 }
 
-/** Applies Antigravity light/dark theme and CSS style variables to the inline document. */
+/** Applies the host's light/dark theme and CSS style variables to the inline document. */
 export function applyInlineTheme(doc: Document, ctx: McpUiHostContext | undefined): void {
   if (!ctx) return;
   if (ctx.theme) {
@@ -40,23 +45,18 @@ export function extractInlineToolError(result: { content?: Array<{ type: string;
   return first && first.type === 'text' && first.text ? first.text : fallback;
 }
 
-/** Resolves a plan-relative file via `pr_resolve_file` and opens it in Antigravity's auxiliary pane when supported. */
-export async function openPlanFileViaHost(app: App, planDir: string, file: string): Promise<void> {
+/**
+ * Resolves a plan-relative file to a URI through the server's `pr_resolve_file` tool.
+ * Returns `undefined` when the tool is missing or refuses; a host entry turns the URI into its own "open file" request.
+ */
+export async function resolvePlanFileUri(app: App, planDir: string, file: string): Promise<string | undefined> {
   try {
     const resolved = await app.callServerTool({
       name: 'pr_resolve_file',
       arguments: { plan: planDir, file },
     });
-    const uri = (resolved.structuredContent as { uri?: string } | undefined)?.uri;
-    if (!uri) return;
-    await app.request(
-      {
-        method: 'com.google.antigravity/toggle-aux-pane',
-        params: { tabType: 'fileView', uri },
-      } as unknown as Parameters<typeof app.request>[0],
-      ToggleAuxPaneResult,
-    );
+    return (resolved.structuredContent as { uri?: string } | undefined)?.uri || undefined;
   } catch {
-    // Host surface does not support toggle-aux-pane or file resolution.
+    return undefined;
   }
 }

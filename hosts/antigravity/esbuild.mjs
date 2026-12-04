@@ -63,7 +63,10 @@ await esbuild.build({
 });
 
 // 2. Bundle self-contained HTML MCP Apps (main panel + inline chat cards).
-const [panelCss, inlineCss] = await Promise.all([buildCss(join(here, 'media/panel.css')), buildCss(join(here, 'media/inline-cards.css'))]);
+const [panelCss, inlineCss] = await Promise.all([
+  buildCss(join(here, 'media/panel.css')),
+  buildCss(join(here, '../mcp-app/media/inline-cards.css')),
+]);
 
 const panelBody = `<div id="ag-workspace-bar" class="ag-workspace">
   <select id="ag-workspace-select" class="ag-workspace-select" aria-label="Active workspace"></select>
@@ -99,14 +102,14 @@ await Promise.all([
     outFile: join(distDir, 'panel.html'),
   }),
   buildInlineHtml({
-    entryPoint: join(here, 'src/webview/graph-app.ts'),
+    entryPoint: join(here, 'src/webview/graph-entry.ts'),
     css: inlineCss,
     title: 'Plan Relay Graph',
     body: '<main id="ag-inline-root"><p class="ag-inline-empty">Loading dependency graph…</p></main>',
     outFile: join(distDir, 'graph.html'),
   }),
   buildInlineHtml({
-    entryPoint: join(here, 'src/webview/run-summary-app.ts'),
+    entryPoint: join(here, 'src/webview/run-summary-entry.ts'),
     css: inlineCss,
     title: 'Plan Relay Run Summary',
     body: '<main id="ag-inline-root"><p class="ag-inline-empty">Loading run summary…</p></main>',

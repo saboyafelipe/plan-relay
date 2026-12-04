@@ -94,8 +94,8 @@ function makeReviewData(overrides: Partial<RunReviewViewData> = {}): RunReviewVi
         taskId: 'F1-02',
         branch: 'wf-f1-02',
         commits: ['99aabb1'],
-        files: ['hosts/antigravity/src/server.ts'],
-        detail: 'merge conflict in hosts/antigravity/src/server.ts (pending: wf-f1-02)',
+        files: ['hosts/example/src/server.ts'],
+        detail: 'merge conflict in hosts/example/src/server.ts (pending: wf-f1-02)',
         timestamp: '09:20',
         line: 20,
       },
@@ -111,7 +111,7 @@ function makeReviewData(overrides: Partial<RunReviewViewData> = {}): RunReviewVi
       gitBranch: 'main',
       aheadCount: 1,
       aheadCommits: [{ hash: 'a1b2c3d', message: 'Add parser' }],
-      unmergedFiles: ['hosts/antigravity/src/webview/main.ts'],
+      unmergedFiles: ['hosts/example/src/webview/main.ts'],
       dirtyCount: 1,
     },
     ...overrides,
@@ -172,7 +172,7 @@ describe('run-review webview helpers', () => {
     const conflictPrompt = buildConflictChatPrompt(data, data.shareConflicts[0]!);
     expect(conflictPrompt).toContain('F1-02');
     expect(conflictPrompt).toContain('wf-f1-02');
-    expect(conflictPrompt).toContain('hosts/antigravity/src/server.ts');
+    expect(conflictPrompt).toContain('hosts/example/src/server.ts');
   });
 });
 
@@ -251,11 +251,11 @@ describe('createRunReviewManager', () => {
     // Open affected conflict file and unmerged git file.
     const conflictFileBtn = h.reviewBar.querySelector<HTMLButtonElement>('[data-ag-action="open-conflict-file"]');
     conflictFileBtn?.click();
-    expect(onOpenWorkspaceFile).toHaveBeenCalledWith('hosts/antigravity/src/server.ts');
+    expect(onOpenWorkspaceFile).toHaveBeenCalledWith('hosts/example/src/server.ts');
 
     const unmergedBtn = h.reviewBar.querySelector<HTMLButtonElement>('[data-ag-action="open-unmerged-file"]');
     unmergedBtn?.click();
-    expect(onOpenWorkspaceFile).toHaveBeenCalledWith('hosts/antigravity/src/webview/main.ts');
+    expect(onOpenWorkspaceFile).toHaveBeenCalledWith('hosts/example/src/webview/main.ts');
 
     // Mark decision for review -> persists via reviewDecision and updates badge.
     const flagBtn = h.reviewBar.querySelector<HTMLButtonElement>('[data-ag-action="flag-decision"]');

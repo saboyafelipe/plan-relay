@@ -1,5 +1,5 @@
 import type { EnvironmentInput } from '../../../../core/panel/src/index.ts';
-import type barEn from './i18n/en.json';
+import type barEn from '../../../mcp-app/src/webview/i18n/en.json';
 import type { LiveConversationServiceSnapshot } from './live-sessions.ts';
 import { openModalDialog } from './modal.ts';
 

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asAutomationsData, createAutomationsManager, type AutomationsSnapshot, type AutomationsSnapshotData } from './automations.ts';
-import barEn from './i18n/en.json';
-import barPtBR from './i18n/pt-BR.json';
+import barEn from '../../../mcp-app/src/webview/i18n/en.json';
+import barPtBR from '../../../mcp-app/src/webview/i18n/pt-BR.json';
 
 function makeAutomations(overrides: Partial<AutomationsSnapshotData> = {}): AutomationsSnapshotData {
   return {
