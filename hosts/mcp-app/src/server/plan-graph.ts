@@ -1,13 +1,9 @@
 // Pure server-side DAG builder and critical-path analyzer for `show_plan_graph`.
+// The payload carries only what the graph screen draws: the result counts against the client's
+// tool-result limit, and the model reads it whole. The screen derives the rest (each node's phase
+// and phase title, the critical flag, the edges) from these fields.
 import { basename, relative } from 'node:path';
 import type { Group, PlanStatus, TaskStatus, Tier } from '../../../../core/reader/src/index.ts';
-import { planOverviewUri, planTaskUri } from './resources.ts';
-
-export interface GraphEdge {
-  from: string;
-  to: string;
-  critical: boolean;
-}
 
 export interface GraphPhaseGroup {
   dir: string;
@@ -15,9 +11,6 @@ export interface GraphPhaseGroup {
   done: number;
   total: number;
   pct: number;
-  abandoned: boolean;
-  taskCount: number;
-  visibleCount: number;
 }
 
 export interface GraphNode {
@@ -25,23 +18,12 @@ export interface GraphNode {
   title: string;
   file: string;
   group: Group;
-  status: string;
   type: string;
   track: string;
   tier: Tier;
-  phase: string;
-  phaseTitle: string;
   blockedBy: string[];
-  waitingOn: string[];
   unblocks: string[];
-  pendingUnblocks: number;
   nextStep: string | null;
-  started: string | null;
-  finished: string | null;
-  onCriticalPath: boolean;
-  criticalDepth: number;
-  layer: number;
-  resourceUri: string;
 }
 
 export interface PlanGraphPayload {
@@ -50,21 +32,16 @@ export interface PlanGraphPayload {
   plan: string;
   planName: string;
   planRelativePath: string;
-  planResourceUri: string;
   language: string;
   locale: string;
   progress: {
     done: number;
     total: number;
     pct: number;
-    inProgress: number;
-    draft: number;
   };
   phases: GraphPhaseGroup[];
   nodes: GraphNode[];
-  edges: GraphEdge[];
   criticalPath: string[];
-  criticalEdges: Array<{ from: string; to: string }>;
   cycleTasks: string[];
   excludedCount: number;
   filterPhase?: string;
@@ -171,16 +148,6 @@ export function buildPlanGraphPayload(options: BuildPlanGraphOptions): PlanGraph
     cursor = parent.get(cursor);
   }
 
-  const criticalSet = new Set<string>(criticalPath);
-  const criticalEdges: Array<{ from: string; to: string }> = [];
-  const criticalEdgeKeys = new Set<string>();
-  for (let i = 0; i < criticalPath.length - 1; i += 1) {
-    const from = criticalPath[i]!;
-    const to = criticalPath[i + 1]!;
-    criticalEdges.push({ from, to });
-    criticalEdgeKeys.add(`${from}\u0000${to}`);
-  }
-
   const unblocksMap = new Map<string, string[]>();
   for (const task of activeTasks) {
     for (const blockerId of task.blocked_by) {
@@ -190,7 +157,6 @@ export function buildPlanGraphPayload(options: BuildPlanGraphOptions): PlanGraph
     }
   }
 
-  const phaseTitleByDir = new Map<string, string>(status.phases.map((p) => [p.dir, p.title]));
   const filterPhase = resolveFilterPhase(status.phases, options.filterPhase);
 
   const visibleTasks = activeTasks.filter((task) => {
@@ -200,56 +166,18 @@ export function buildPlanGraphPayload(options: BuildPlanGraphOptions): PlanGraph
     return true;
   });
 
-  const visibleIds = new Set(visibleTasks.map((t) => t.id));
-  const nodes: GraphNode[] = visibleTasks.map((task) => {
-    const phase = task.file.split('/')[0] ?? '';
-    const depth = memo.get(task.id) ?? 1;
-    return {
-      id: task.id,
-      title: task.title,
-      file: task.file,
-      group: task.group,
-      status: task.status,
-      type: task.type,
-      track: task.track,
-      tier: task.tier,
-      phase,
-      phaseTitle: phaseTitleByDir.get(phase) ?? phase,
-      blockedBy: [...task.blocked_by],
-      waitingOn: [...task.waiting_on],
-      unblocks: unblocksMap.get(task.id) ?? [],
-      pendingUnblocks: task.unblocks,
-      nextStep: task.next_step,
-      started: task.started,
-      finished: task.finished,
-      onCriticalPath: criticalSet.has(task.id),
-      criticalDepth: depth,
-      layer: Math.max(0, depth - 1),
-      resourceUri: planTaskUri(planName, task.id),
-    };
-  });
-
-  const edges: GraphEdge[] = [];
-  for (const task of visibleTasks) {
-    for (const blockerId of task.blocked_by) {
-      if (!visibleIds.has(blockerId)) continue;
-      edges.push({
-        from: blockerId,
-        to: task.id,
-        critical: criticalEdgeKeys.has(`${blockerId}\u0000${task.id}`),
-      });
-    }
-  }
-
-  const totalByPhase = new Map<string, number>();
-  const visibleByPhase = new Map<string, number>();
-  for (const t of activeTasks) {
-    const ph = t.file.split('/')[0] ?? '';
-    totalByPhase.set(ph, (totalByPhase.get(ph) ?? 0) + 1);
-  }
-  for (const n of nodes) {
-    visibleByPhase.set(n.phase, (visibleByPhase.get(n.phase) ?? 0) + 1);
-  }
+  const nodes: GraphNode[] = visibleTasks.map((task) => ({
+    id: task.id,
+    title: task.title,
+    file: task.file,
+    group: task.group,
+    type: task.type,
+    track: task.track,
+    tier: task.tier,
+    blockedBy: [...task.blocked_by],
+    unblocks: unblocksMap.get(task.id) ?? [],
+    nextStep: task.next_step,
+  }));
 
   const phases: GraphPhaseGroup[] = status.phases.map((p) => ({
     dir: p.dir,
@@ -257,9 +185,6 @@ export function buildPlanGraphPayload(options: BuildPlanGraphOptions): PlanGraph
     done: p.done,
     total: p.total,
     pct: p.total > 0 ? Math.round((p.done / p.total) * 100) : 0,
-    abandoned: p.abandoned === true,
-    taskCount: totalByPhase.get(p.dir) ?? p.total,
-    visibleCount: visibleByPhase.get(p.dir) ?? 0,
   }));
 
   return {
@@ -267,21 +192,16 @@ export function buildPlanGraphPayload(options: BuildPlanGraphOptions): PlanGraph
     plan: planDir,
     planName,
     planRelativePath: normalizeRelPath(workspaceDir, planDir),
-    planResourceUri: planOverviewUri(planName),
     language: status.language,
     locale,
     progress: {
       done: status.progress.done,
       total: status.progress.total,
       pct: status.progress.pct,
-      inProgress: status.progress.in_progress,
-      draft: status.progress.draft,
     },
     phases,
     nodes,
-    edges,
     criticalPath,
-    criticalEdges,
     cycleTasks: [...cycleSet],
     excludedCount,
     ...(filterPhase ? { filterPhase } : {}),
@@ -293,8 +213,10 @@ export function buildPlanGraphPayload(options: BuildPlanGraphOptions): PlanGraph
 /** Formats a concise textual overview of the plan DAG for the model tool result. */
 export function formatPlanGraphSummaryText(payload: PlanGraphPayload): string {
   const lines: string[] = [];
+  const visibleIds = new Set(payload.nodes.map((n) => n.id));
+  const edgeCount = payload.nodes.reduce((sum, n) => sum + n.blockedBy.filter((id) => visibleIds.has(id)).length, 0);
   lines.push(
-    `Plan graph for ${payload.planName}: ${payload.progress.done}/${payload.progress.total} done (${payload.progress.pct}%), ${payload.nodes.length} node(s), ${payload.edges.length} edge(s).`,
+    `Plan graph for ${payload.planName}: ${payload.progress.done}/${payload.progress.total} done (${payload.progress.pct}%), ${payload.nodes.length} node(s), ${edgeCount} edge(s).`,
   );
   if (payload.criticalPath.length > 0) {
     lines.push(`Critical path (${payload.criticalPath.length}): ${payload.criticalPath.join(' → ')}`);

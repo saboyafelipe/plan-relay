@@ -1,13 +1,6 @@
 // Lightweight interactive inline card component for `show_run_summary` (closing summary & local telemetry).
 import type { AutopilotDecisionView, OwnerInboxView, RunTelemetryView, ShareConflictView } from '../../../../core/panel/src/index.ts';
-import type {
-  ConversationLink,
-  DecisionMode,
-  DecisionReviewStatus,
-  ProgressSnapshot,
-  RunResultCode,
-  WorkspaceMode,
-} from '../../../../core/reader/src/index.ts';
+import type { DecisionReviewStatus, ProgressSnapshot, WorkspaceMode } from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
 import type { UnpushedCommitsView } from './run-review.ts';
@@ -15,28 +8,47 @@ import type { UnpushedCommitsView } from './run-review.ts';
 export type SummaryStrings = typeof barEn;
 export type RunSummaryTab = 'overview' | 'decisions' | 'owner';
 
+/**
+ * The fields `show_run_summary` sends and this screen reads, and nothing else: the result counts
+ * against the client's tool-result limit and the model reads it whole. payload-contract.test.ts
+ * holds the server to these lists; the payload types below are checked against them. The nested
+ * views from the panel model (decisions, inbox, conflicts, telemetry, commits) go as they are.
+ */
+export const RUN_SUMMARY_FIELDS = {
+  payload: [
+    'kind',
+    'plan',
+    'planName',
+    'planRelativePath',
+    'language',
+    'locale',
+    'hasJournal',
+    'journalFile',
+    'journalOpen',
+    'workspaceMode',
+    'progressBefore',
+    'progressAfter',
+    'deltaDone',
+    'autopilotDecisions',
+    'decisionCounts',
+    'waitingTasks',
+    'ownerInbox',
+    'shareConflicts',
+    'unpushedCommits',
+    'surprises',
+    'telemetry',
+  ],
+  decisionCounts: ['total', 'pending', 'approved', 'needsReview'],
+  waitingTask: ['taskId', 'title', 'file', 'action', 'resourceUri'],
+} as const;
+
 export interface RunSummaryWaitingItemData {
   taskId: string;
   title: string;
   file: string | null;
   action: string;
-  source: 'journal' | 'task' | 'closing';
-  result: string | null;
-  conversation: ConversationLink | null;
+  /** Null when the task is not in the plan: the screen then offers no "attach" button. */
   resourceUri: string | null;
-}
-
-export interface RunSummaryExecutionData {
-  taskId: string;
-  result: RunResultCode;
-  tier: string | null;
-  model: string | null;
-  durationMinutes: number | null;
-  escalated: boolean;
-  escalationReason: string | null;
-  timestamp: string | null;
-  conversation: ConversationLink | null;
-  commitsCount: number;
 }
 
 export interface RunSummaryViewData {
@@ -44,25 +56,15 @@ export interface RunSummaryViewData {
   plan: string;
   planName: string;
   planRelativePath: string;
-  planResourceUri: string;
-  latestRunResourceUri: string | null;
   language: string;
   locale: string;
   hasJournal: boolean;
   journalFile: string | null;
   journalOpen: boolean;
-  journalDate: string | null;
-  handoff: string | null;
   workspaceMode: WorkspaceMode;
-  decisionMode: DecisionMode | null;
-  parallelLimit: number | null;
-  conductor: ConversationLink | null;
   progressBefore: ProgressSnapshot | null;
   progressAfter: ProgressSnapshot;
-  progressCurrent: ProgressSnapshot;
   deltaDone: number;
-  latestOutcomes: Record<RunResultCode, number>;
-  executions: RunSummaryExecutionData[];
   autopilotDecisions: AutopilotDecisionView[];
   decisionCounts: {
     total: number;
@@ -77,6 +79,15 @@ export interface RunSummaryViewData {
   surprises: string[];
   telemetry: RunTelemetryView;
 }
+
+type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Assert<T extends true> = T;
+/** Compile-time check: each payload type has exactly the fields of its list in `RUN_SUMMARY_FIELDS`. */
+export type RunSummaryFieldsCheck = [
+  Assert<SameKeys<keyof RunSummaryViewData, (typeof RUN_SUMMARY_FIELDS.payload)[number]>>,
+  Assert<SameKeys<keyof RunSummaryViewData['decisionCounts'], (typeof RUN_SUMMARY_FIELDS.decisionCounts)[number]>>,
+  Assert<SameKeys<keyof RunSummaryWaitingItemData, (typeof RUN_SUMMARY_FIELDS.waitingTask)[number]>>,
+];
 
 export interface RunSummaryViewOptions {
   root: HTMLElement;
@@ -121,7 +132,7 @@ export function buildRunLogResourceLink(data: RunSummaryViewData): ModelContextR
   if (data.hasJournal && data.journalFile) {
     return {
       type: 'resource_link',
-      uri: data.latestRunResourceUri || `plan-relay://plan/${encodeURIComponent(data.planName)}/run/latest`,
+      uri: `plan-relay://plan/${encodeURIComponent(data.planName)}/run/latest`,
       name: `${data.planName} — ${data.journalFile}`,
       description: `Latest autopilot journal for ${data.planName}: ${basePath}/${data.journalFile}`,
       mimeType: 'text/markdown',
@@ -129,7 +140,7 @@ export function buildRunLogResourceLink(data: RunSummaryViewData): ModelContextR
   }
   return {
     type: 'resource_link',
-    uri: data.planResourceUri || planResourceUri(data.planName),
+    uri: planResourceUri(data.planName),
     name: `${data.planName} — PLAN.md`,
     description: `Plan ${data.planName} overview: ${basePath}/PLAN.md`,
     mimeType: 'text/markdown',

@@ -4,6 +4,7 @@ import { applyInlineTheme, extractInlineToolError, inlineStringsFor, resolveInli
 import { hasModelContextCapability } from './model-context.ts';
 import { asRunReviewData } from './run-review.ts';
 import { asRunSummaryPayload, createRunSummaryView } from './run-summary.ts';
+import { toolResultData, watchForStall } from './tool-result.ts';
 
 const app = new App({ name: 'Plan Relay Run Summary', version: '0.1.0' }, {});
 
@@ -46,8 +47,14 @@ async function boot(options: InlineAppOptions): Promise<void> {
         name: 'show_run_summary',
         arguments: { plan: planName, locale: resolveInlineLocale(app, lastLocale) },
       });
-      return asRunSummaryPayload(res.structuredContent);
+      return asRunSummaryPayload(toolResultData(res));
     },
+  });
+
+  // A screen the client recreated in a stopped session may never get a result: say what to do
+  // instead of loading forever. A result that arrives later still draws.
+  const stall = watchForStall(() => {
+    view.setLoading(inlineStringsFor(resolveInlineLocale(app, lastLocale))['summary.stalled']);
   });
 
   // Register handlers before connect() so initial tool notifications are never missed.
@@ -58,7 +65,8 @@ async function boot(options: InlineAppOptions): Promise<void> {
   };
 
   app.ontoolresult = (result) => {
-    const parsed = asRunSummaryPayload(result.structuredContent);
+    stall.settle();
+    const parsed = asRunSummaryPayload(toolResultData(result));
     if (parsed) {
       lastLocale = parsed.locale || parsed.language;
       document.documentElement.lang = lastLocale;

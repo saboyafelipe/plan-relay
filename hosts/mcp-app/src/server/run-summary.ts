@@ -12,17 +12,14 @@ import {
   type ShareConflictView,
 } from '../../../../core/panel/src/index.ts';
 import {
-  type ConversationLink,
-  type DecisionMode,
   type Failure,
   type JournalTaskEntry,
   type ProgressSnapshot,
-  type RunResultCode,
   type TaskStatus,
   type WorkspaceMode,
 } from '../../../../core/reader/src/index.ts';
 import { readPlanCommandSnapshot } from '../../../../core/reader/src/node.ts';
-import { planLatestRunUri, planOverviewUri, planTaskUri } from './resources.ts';
+import { planTaskUri } from './resources.ts';
 import { inspectGitPendingState, type GitExec, type UnpushedCommitsInfo } from './run-review.ts';
 
 const TASK_ID_RE = /F\d+-\d+(?:\.\d+)*/;
@@ -32,50 +29,26 @@ export interface RunSummaryWaitingItem {
   title: string;
   file: string | null;
   action: string;
-  source: 'journal' | 'task' | 'closing';
-  result: string | null;
-  conversation: ConversationLink | null;
   resourceUri: string | null;
 }
 
-export interface RunSummaryExecutionItem {
-  taskId: string;
-  result: RunResultCode;
-  tier: string | null;
-  model: string | null;
-  durationMinutes: number | null;
-  escalated: boolean;
-  escalationReason: string | null;
-  timestamp: string | null;
-  conversation: ConversationLink | null;
-  commitsCount: number;
-}
-
+// The payload carries only what the run summary screen draws: the result counts against the
+// client's tool-result limit, and the model reads it whole.
 export interface RunSummaryPayload {
   [key: string]: unknown;
   kind: 'run-summary';
   plan: string;
   planName: string;
   planRelativePath: string;
-  planResourceUri: string;
-  latestRunResourceUri: string | null;
   language: string;
   locale: string;
   hasJournal: boolean;
   journalFile: string | null;
   journalOpen: boolean;
-  journalDate: string | null;
-  handoff: string | null;
   workspaceMode: WorkspaceMode;
-  decisionMode: DecisionMode | null;
-  parallelLimit: number | null;
-  conductor: ConversationLink | null;
   progressBefore: ProgressSnapshot | null;
   progressAfter: ProgressSnapshot;
-  progressCurrent: ProgressSnapshot;
   deltaDone: number;
-  latestOutcomes: Record<RunResultCode, number>;
-  executions: RunSummaryExecutionItem[];
   autopilotDecisions: AutopilotDecisionView[];
   decisionCounts: {
     total: number;
@@ -109,16 +82,6 @@ function isTaskTerminal(task: TaskStatus | undefined): boolean {
   return task !== undefined && (task.group === 'done' || task.group === 'cancelled' || task.group === 'abandoned');
 }
 
-function emptyOutcomes(): Record<RunResultCode, number> {
-  return {
-    COMPLETED: 0,
-    INTERRUPTED: 0,
-    BLOCKED: 0,
-    'WAITING-ON-OWNER': 0,
-    UNKNOWN: 0,
-  };
-}
-
 function collectWaitingItems(
   planName: string,
   tasks: readonly TaskStatus[],
@@ -146,9 +109,6 @@ function collectWaitingItems(
       title: task?.title ?? taskId,
       file: task?.file ?? null,
       action,
-      source: 'journal',
-      result: entry.result,
-      conversation: entry.conversation,
       resourceUri: task ? planTaskUri(planName, taskId) : null,
     });
   }
@@ -166,9 +126,6 @@ function collectWaitingItems(
         title: task?.title ?? taskId,
         file: task?.file ?? null,
         action: line,
-        source: 'closing',
-        result: null,
-        conversation: null,
         resourceUri: task ? planTaskUri(planName, taskId) : null,
       });
     } else {
@@ -177,9 +134,6 @@ function collectWaitingItems(
         title: line,
         file: null,
         action: line,
-        source: 'closing',
-        result: null,
-        conversation: null,
         resourceUri: null,
       });
     }
@@ -195,9 +149,6 @@ function collectWaitingItems(
       title: task.title,
       file: task.file,
       action: trimmedAction,
-      source: 'task',
-      result: null,
-      conversation: null,
       resourceUri: planTaskUri(planName, task.id),
     });
   }
@@ -233,24 +184,6 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
   const progressAfter = latestJournal?.closing?.progressAfter ?? progressCurrent;
   const deltaDone = progressBefore ? progressAfter.done - progressBefore.done : 0;
 
-  const latestOutcomes = emptyOutcomes();
-  const executions: RunSummaryExecutionItem[] = [];
-  for (const entry of latestJournal?.entries ?? []) {
-    latestOutcomes[entry.result] += 1;
-    executions.push({
-      taskId: entry.taskId,
-      result: entry.result,
-      tier: entry.tier,
-      model: entry.model,
-      durationMinutes: entry.durationMinutes,
-      escalated: Boolean(entry.escalation?.escalated),
-      escalationReason: entry.escalation?.reason ?? null,
-      timestamp: entry.timestamp,
-      conversation: entry.conversation,
-      commitsCount: entry.commits.length,
-    });
-  }
-
   const autopilotDecisions = review?.decisions ?? [];
   const pending = autopilotDecisions.filter((d) => d.reviewStatus === 'pending').length;
   const approved = autopilotDecisions.filter((d) => d.reviewStatus === 'approved').length;
@@ -280,25 +213,15 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
     plan: planDir,
     planName,
     planRelativePath: normalizeRelPath(workspaceDir, planDir),
-    planResourceUri: planOverviewUri(planName),
-    latestRunResourceUri: review ? planLatestRunUri(planName) : null,
     language: status.language,
     locale,
     hasJournal: review !== null,
     journalFile: review?.file ?? null,
     journalOpen: review?.open ?? false,
-    journalDate: review?.date ?? null,
-    handoff: review?.handoff ?? null,
     workspaceMode: review?.workspaceMode ?? 'inherit',
-    decisionMode: review?.decisionMode ?? null,
-    parallelLimit: latestJournal?.preflight.parallel ?? null,
-    conductor: latestJournal?.preflight.conductor ?? null,
     progressBefore,
     progressAfter,
-    progressCurrent,
     deltaDone,
-    latestOutcomes,
-    executions,
     autopilotDecisions,
     decisionCounts: {
       total: autopilotDecisions.length,

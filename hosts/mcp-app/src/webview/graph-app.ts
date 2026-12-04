@@ -3,6 +3,7 @@ import { App } from './sdk.ts';
 import { applyInlineTheme, extractInlineToolError, inlineStringsFor, resolveInlineLocale, type InlineAppOptions } from './inline-host.ts';
 import { hasModelContextCapability } from './model-context.ts';
 import { asPlanGraphPayload, createPlanGraphView } from './plan-graph.ts';
+import { toolResultData, watchForStall } from './tool-result.ts';
 
 const app = new App({ name: 'Plan Relay Graph', version: '0.1.0' }, {});
 
@@ -28,11 +29,17 @@ async function boot(options: InlineAppOptions): Promise<void> {
         name: 'show_plan_graph',
         arguments: { plan: planName, locale: resolveInlineLocale(app, lastLocale) },
       });
-      return asPlanGraphPayload(res.structuredContent);
+      return asPlanGraphPayload(toolResultData(res));
     },
     onCopyCommand: async (command) => {
       await navigator.clipboard?.writeText(command);
     },
+  });
+
+  // A screen the client recreated in a stopped session may never get a result: say what to do
+  // instead of loading forever. A result that arrives later still draws.
+  const stall = watchForStall(() => {
+    view.setLoading(inlineStringsFor(resolveInlineLocale(app, lastLocale))['graph.stalled']);
   });
 
   // Register handlers before connect() so initial tool notifications are never missed.
@@ -43,7 +50,8 @@ async function boot(options: InlineAppOptions): Promise<void> {
   };
 
   app.ontoolresult = (result) => {
-    const parsed = asPlanGraphPayload(result.structuredContent);
+    stall.settle();
+    const parsed = asPlanGraphPayload(toolResultData(result));
     if (parsed) {
       lastLocale = parsed.locale || parsed.language;
       document.documentElement.lang = lastLocale;

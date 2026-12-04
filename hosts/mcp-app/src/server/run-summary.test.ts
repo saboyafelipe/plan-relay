@@ -179,9 +179,6 @@ describe('buildRunSummaryPayload', () => {
     expect(result.hasJournal).toBe(true);
     expect(result.journalFile).toBe('notes/run-2026-12-03.md');
     expect(result.workspaceMode).toBe('share');
-    expect(result.decisionMode).toBe('prepare');
-    expect(result.parallelLimit).toBe(2);
-    expect(result.conductor?.conversationId).toBe('conv-cond-1');
     expect(result.progressBefore).toEqual({ done: 1, total: 4, pct: 25 });
     expect(result.progressAfter).toEqual({ done: 2, total: 4, pct: 50 });
     expect(result.deltaDone).toBe(1);
@@ -203,14 +200,16 @@ describe('buildRunSummaryPayload', () => {
     expect(result.decisionCounts).toEqual({ total: 2, pending: 1, approved: 1, needsReview: 0 });
     expect(result.autopilotDecisions.map((d) => d.id)).toEqual(['F1-02#1', 'F1-02#2']);
 
-    // Waiting tasks exclude resolved F1-02 and include active F1-03 with conversation link.
-    expect(result.waitingTasks).toHaveLength(1);
-    expect(result.waitingTasks[0]).toMatchObject({
-      taskId: 'F1-03',
-      action: 'resolve conflict and integrate branch:wf-f1-03',
-      resourceUri: 'plan-relay://plan/demo-run/task/F1-03',
-    });
-    expect(result.waitingTasks[0]?.conversation?.conversationId).toBe('conv-w3');
+    // Waiting tasks exclude resolved F1-02 and include active F1-03.
+    expect(result.waitingTasks).toEqual([
+      {
+        taskId: 'F1-03',
+        title: 'Conflict task',
+        file: 'phase-1-core/F1-03-conflict.md',
+        action: 'resolve conflict and integrate branch:wf-f1-03',
+        resourceUri: 'plan-relay://plan/demo-run/task/F1-03',
+      },
+    ]);
 
     // Owner inbox includes F1-04 decision task.
     expect(result.ownerInbox.items.map((i) => i.id)).toEqual(['F1-04']);
@@ -247,7 +246,6 @@ describe('buildRunSummaryPayload', () => {
 
     expect(result.hasJournal).toBe(false);
     expect(result.journalFile).toBeNull();
-    expect(result.latestRunResourceUri).toBeNull();
     expect(result.progressBefore).toBeNull();
     expect(result.progressAfter).toEqual({ done: 0, total: 1, pct: 0 });
     expect(result.telemetry.totalRuns).toBe(0);

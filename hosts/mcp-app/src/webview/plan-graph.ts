@@ -5,39 +5,62 @@ import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type M
 
 export type GraphStrings = typeof barEn;
 
+/**
+ * The fields `show_plan_graph` sends and this screen reads, and nothing else: the result counts
+ * against the client's tool-result limit and the model reads it whole. payload-contract.test.ts
+ * holds the server to these lists; the payload types below are checked against them.
+ */
+export const PLAN_GRAPH_FIELDS = {
+  payload: [
+    'kind',
+    'plan',
+    'planName',
+    'planRelativePath',
+    'language',
+    'locale',
+    'progress',
+    'phases',
+    'nodes',
+    'criticalPath',
+    'cycleTasks',
+    'excludedCount',
+    'filterPhase',
+    'includeDone',
+    'parallel',
+  ],
+  progress: ['done', 'total', 'pct'],
+  phase: ['dir', 'title', 'done', 'total', 'pct'],
+  node: ['id', 'title', 'file', 'group', 'type', 'track', 'tier', 'blockedBy', 'unblocks', 'nextStep'],
+} as const;
+
 export interface PlanGraphPhaseData {
   dir: string;
   title: string;
   done: number;
   total: number;
   pct: number;
-  abandoned: boolean;
-  taskCount: number;
-  visibleCount: number;
 }
 
-export interface PlanGraphNodeData {
+/** A node as `show_plan_graph` sends it. */
+export interface PlanGraphPayloadNode {
   id: string;
   title: string;
   file: string;
   group: Group;
-  status: string;
   type: string;
   track: string;
   tier: Tier;
+  blockedBy: string[];
+  unblocks: string[];
+  nextStep: string | null;
+}
+
+/** A node as the screen draws it: the payload node plus what the screen derives from the payload. */
+export interface PlanGraphNodeData extends PlanGraphPayloadNode {
+  /** The phase folder, the first segment of `file`. */
   phase: string;
   phaseTitle: string;
-  blockedBy: string[];
-  waitingOn: string[];
-  unblocks: string[];
-  pendingUnblocks: number;
-  nextStep: string | null;
-  started: string | null;
-  finished: string | null;
   onCriticalPath: boolean;
-  criticalDepth: number;
-  layer: number;
-  resourceUri: string;
 }
 
 export interface PlanGraphEdgeData {
@@ -46,32 +69,44 @@ export interface PlanGraphEdgeData {
   critical: boolean;
 }
 
-export interface PlanGraphViewData {
+/** The result of `show_plan_graph`, as the server sends it. */
+export interface PlanGraphPayloadData {
   kind: 'plan-graph';
   plan: string;
   planName: string;
   planRelativePath: string;
-  planResourceUri: string;
   language: string;
   locale: string;
   progress: {
     done: number;
     total: number;
     pct: number;
-    inProgress: number;
-    draft: number;
   };
   phases: PlanGraphPhaseData[];
-  nodes: PlanGraphNodeData[];
-  edges: PlanGraphEdgeData[];
+  nodes: PlanGraphPayloadNode[];
   criticalPath: string[];
-  criticalEdges: Array<{ from: string; to: string }>;
   cycleTasks: string[];
   excludedCount: number;
   filterPhase?: string;
   includeDone: boolean;
   parallel: string[];
 }
+
+/** What the screen draws: the payload, with the derived node fields and the edges between visible nodes. */
+export interface PlanGraphViewData extends Omit<PlanGraphPayloadData, 'nodes'> {
+  nodes: PlanGraphNodeData[];
+  edges: PlanGraphEdgeData[];
+}
+
+type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Assert<T extends true> = T;
+/** Compile-time check: each payload type has exactly the fields of its list in `PLAN_GRAPH_FIELDS`. */
+export type PlanGraphFieldsCheck = [
+  Assert<SameKeys<keyof PlanGraphPayloadData, (typeof PLAN_GRAPH_FIELDS.payload)[number]>>,
+  Assert<SameKeys<keyof PlanGraphPayloadData['progress'], (typeof PLAN_GRAPH_FIELDS.progress)[number]>>,
+  Assert<SameKeys<keyof PlanGraphPhaseData, (typeof PLAN_GRAPH_FIELDS.phase)[number]>>,
+  Assert<SameKeys<keyof PlanGraphPayloadNode, (typeof PLAN_GRAPH_FIELDS.node)[number]>>,
+];
 
 export interface DagLayoutPhaseBand {
   dir: string;
@@ -140,14 +175,34 @@ const SIDE_PAD = 12;
 const TOP_PAD = 36;
 const BOTTOM_PAD = 12;
 
-/** Validates and narrows an unknown `show_plan_graph` tool structuredContent payload. */
+/**
+ * Validates an unknown `show_plan_graph` payload and expands it into what the screen draws: each
+ * node's phase (the first segment of its file) and phase title, whether it is on the critical path,
+ * and the edges between visible nodes, critical when they join two consecutive tasks of the path.
+ */
 export function asPlanGraphPayload(raw: unknown): PlanGraphViewData | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const obj = raw as Record<string, unknown>;
   if (obj.kind !== 'plan-graph') return undefined;
   if (typeof obj.plan !== 'string' || typeof obj.planName !== 'string') return undefined;
-  if (!Array.isArray(obj.nodes) || !Array.isArray(obj.edges) || !Array.isArray(obj.phases)) return undefined;
-  return obj as unknown as PlanGraphViewData;
+  if (!Array.isArray(obj.nodes) || !Array.isArray(obj.phases) || !Array.isArray(obj.criticalPath)) return undefined;
+  const payload = obj as unknown as PlanGraphPayloadData;
+
+  const phaseTitles = new Map(payload.phases.map((p) => [p.dir, p.title]));
+  const critical = new Set(payload.criticalPath);
+  const criticalSteps = new Set(payload.criticalPath.slice(1).map((id, i) => `${payload.criticalPath[i]}\u0000${id}`));
+  const visible = new Set(payload.nodes.map((n) => n.id));
+
+  const nodes: PlanGraphNodeData[] = [];
+  const edges: PlanGraphEdgeData[] = [];
+  for (const node of payload.nodes) {
+    const phase = node.file.split('/')[0] ?? '';
+    nodes.push({ ...node, phase, phaseTitle: phaseTitles.get(phase) ?? phase, onCriticalPath: critical.has(node.id) });
+    for (const blocker of node.blockedBy) {
+      if (visible.has(blocker)) edges.push({ from: blocker, to: node.id, critical: criticalSteps.has(`${blocker}\u0000${node.id}`) });
+    }
+  }
+  return { ...payload, nodes, edges };
 }
 
 /** Builds a `plan-relay://` `resource_link` block for a graph task node. */
@@ -156,7 +211,7 @@ export function buildGraphTaskResourceLink(data: PlanGraphViewData, node: PlanGr
   const filePath = `${basePath}/${node.file.replace(/^\/+/, '')}`;
   return {
     type: 'resource_link',
-    uri: node.resourceUri || taskResourceUri(data.planName, node.id),
+    uri: taskResourceUri(data.planName, node.id),
     name: `${node.id} — ${node.title}`,
     description: `Task ${node.id} (${node.group}) in plan ${data.planName}: ${filePath}`,
     mimeType: 'text/markdown',
@@ -169,7 +224,7 @@ export function buildGraphPlanResourceLink(data: PlanGraphViewData): ModelContex
   const filePath = `${basePath}/PLAN.md`;
   return {
     type: 'resource_link',
-    uri: data.planResourceUri || planResourceUri(data.planName),
+    uri: planResourceUri(data.planName),
     name: `${data.planName} — PLAN.md`,
     description: `Plan ${data.planName} overview (${data.progress.done}/${data.progress.total} done, ${data.progress.pct}%): ${filePath}`,
     mimeType: 'text/markdown',
@@ -286,9 +341,6 @@ export function computeDagLayout(
         done: 0,
         total: 0,
         pct: 0,
-        abandoned: false,
-        taskCount: 0,
-        visibleCount: 0,
       });
     }
   }

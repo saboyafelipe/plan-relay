@@ -49,7 +49,7 @@ function makeStatus(tasks: TaskStatus[]): PlanStatus {
 }
 
 describe('buildPlanGraphPayload', () => {
-  it('computes critical path, layers, edges, and resource URIs excluding cancelled and abandoned tasks', () => {
+  it('computes the critical path and the nodes the screen draws, excluding cancelled and abandoned tasks', () => {
     const status = makeStatus([
       makeTask({ id: 'F1-01', title: 'Root A', status: 'done', group: 'done', file: 'phase-1-core/F1-01-a.md' }),
       makeTask({
@@ -116,39 +116,22 @@ describe('buildPlanGraphPayload', () => {
     expect(payload.kind).toBe('plan-graph');
     expect(payload.planName).toBe('demo-plan');
     expect(payload.planRelativePath).toBe('agent_plans/demo-plan');
-    expect(payload.planResourceUri).toBe('plan-relay://plan/demo-plan/plan.md');
     expect(payload.excludedCount).toBe(2);
     expect(payload.cycleTasks).toEqual([]);
 
     // Longest active chain: F1-01 -> F1-03 -> F2-01 -> F2-02 (length 4)
     expect(payload.criticalPath).toEqual(['F1-01', 'F1-03', 'F2-01', 'F2-02']);
-    expect(payload.criticalEdges).toEqual([
-      { from: 'F1-01', to: 'F1-03' },
-      { from: 'F1-03', to: 'F2-01' },
-      { from: 'F2-01', to: 'F2-02' },
-    ]);
 
     const byId = new Map(payload.nodes.map((n) => [n.id, n]));
     expect(byId.has('F1-04')).toBe(false);
     expect(byId.has('F2-03')).toBe(false);
-    expect(byId.get('F1-01')?.onCriticalPath).toBe(true);
-    expect(byId.get('F1-02')?.onCriticalPath).toBe(false);
-    expect(byId.get('F2-02')?.onCriticalPath).toBe(true);
-    expect(byId.get('F2-02')?.criticalDepth).toBe(4);
-    expect(byId.get('F2-01')?.layer).toBe(2);
-    expect(byId.get('F2-02')?.resourceUri).toBe('plan-relay://plan/demo-plan/task/F2-02');
     expect(byId.get('F1-03')?.unblocks).toEqual(['F2-01']);
-
-    const criticalMarkedEdges = payload.edges.filter((e) => e.critical);
-    expect(criticalMarkedEdges).toEqual([
-      { from: 'F1-01', to: 'F1-03', critical: true },
-      { from: 'F1-03', to: 'F2-01', critical: true },
-      { from: 'F2-01', to: 'F2-02', critical: true },
-    ]);
-    expect(payload.edges).toContainEqual({ from: 'F1-02', to: 'F2-01', critical: false });
+    expect(byId.get('F2-01')?.blockedBy).toEqual(['F1-02', 'F1-03']);
+    expect(byId.get('F1-02')?.nextStep).toBe('Finish wiring');
 
     const text = formatPlanGraphSummaryText(payload);
     expect(text).toContain('demo-plan');
+    expect(text).toContain('5 node(s), 4 edge(s)');
     expect(text).toContain('F1-01 → F1-03 → F2-01 → F2-02');
   });
 
@@ -183,8 +166,8 @@ describe('buildPlanGraphPayload', () => {
 
     expect(filtered.criticalPath).toEqual(['F1-01', 'F1-02', 'F2-01']);
     expect(filtered.nodes.map((n) => n.id)).toEqual(['F2-01']);
-    expect(filtered.nodes[0]?.onCriticalPath).toBe(true);
-    expect(filtered.edges).toEqual([]);
+    expect(filtered.nodes[0]?.blockedBy).toEqual(['F1-02']);
+    expect(formatPlanGraphSummaryText(filtered)).toContain('1 node(s), 0 edge(s)');
     expect(filtered.filterPhase).toBe('phase-2-ui');
     expect(filtered.includeDone).toBe(false);
 
@@ -196,7 +179,7 @@ describe('buildPlanGraphPayload', () => {
       includeDone: false,
     });
     expect(openOnly.nodes.map((n) => n.id)).toEqual(['F1-02', 'F2-01']);
-    expect(openOnly.edges).toEqual([{ from: 'F1-02', to: 'F2-01', critical: true }]);
+    expect(formatPlanGraphSummaryText(openOnly)).toContain('2 node(s), 1 edge(s)');
   });
 
   it('handles blocker cycles safely without infinite recursion and surfaces cycleTasks', () => {
@@ -215,5 +198,54 @@ describe('buildPlanGraphPayload', () => {
     expect(payload.cycleTasks).toEqual(['F1-01']);
     expect(payload.nodes).toHaveLength(2);
     expect(formatPlanGraphSummaryText(payload)).toContain('F1-01');
+  });
+});
+
+// A large plan, shaped like the real ones: ten phases of twenty tasks, long titles and file names,
+// one or two blockers each, a next step on a third of them.
+function makeLargeStatus(): PlanStatus {
+  const tasks: TaskStatus[] = [];
+  const phases: PlanStatus['phases'] = [];
+  for (let p = 1; p <= 10; p += 1) {
+    const dir = `phase-${p}-delivery-stream-${p}`;
+    phases.push({ dir, title: `Phase ${p} - Delivery stream number ${p}`, done: 5, total: 20, in_progress: 1 });
+    for (let t = 1; t <= 20; t += 1) {
+      const id = `F${p}-${String(t).padStart(2, '0')}`;
+      const blockers = t > 1 ? [`F${p}-${String(t - 1).padStart(2, '0')}`] : p > 1 ? [`F${p - 1}-20`] : [];
+      if (t > 2 && t % 4 === 0) blockers.push(`F${p}-${String(t - 2).padStart(2, '0')}`);
+      tasks.push(
+        makeTask({
+          id,
+          title: `Implement the ${id} part of the delivery stream with its tests`,
+          file: `${dir}/${id}-implement-the-delivery-stream-part.md`,
+          status: t <= 5 ? 'done' : 'ready',
+          group: t <= 5 ? 'done' : 'blocked',
+          blocked_by: blockers,
+          started: t <= 5 ? '2026-12-01T10:00Z' : null,
+          finished: t <= 5 ? '2026-12-01T11:00Z' : null,
+          next_step: t % 3 === 0 ? `Write the tests for ${id} and wire the result into the next stream` : null,
+        }),
+      );
+    }
+  }
+  return { ...makeStatus(tasks), phases };
+}
+
+describe('show_plan_graph result size', () => {
+  // The client counts the serialized result against its tool-result limit (in tokens: 20 000
+  // characters passed, 354 000 did not) and hands the whole structuredContent to the model.
+  // This plan cost 142 KB before the payload was cut to what the screen draws; the ceiling is half of that.
+  const CEILING_BYTES = 71_000;
+
+  it('keeps the serialized result of a 200-task plan under the ceiling', () => {
+    const payload = buildPlanGraphPayload({
+      status: makeLargeStatus(),
+      planDir: '/home/dev/project/agent_plans/large-plan',
+      workspaceDir: '/home/dev/project',
+      locale: 'en',
+    });
+    expect(payload.nodes).toHaveLength(200);
+    const result = { content: [{ type: 'text', text: formatPlanGraphSummaryText(payload) }], structuredContent: payload };
+    expect(Buffer.byteLength(JSON.stringify(result), 'utf8')).toBeLessThan(CEILING_BYTES);
   });
 });

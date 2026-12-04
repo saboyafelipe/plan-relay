@@ -9,22 +9,23 @@ import {
   buildGraphTaskResourceLink,
   computeDagLayout,
   createPlanGraphView,
+  type PlanGraphPayloadData,
   type PlanGraphViewData,
 } from './plan-graph.ts';
 
-function makeGraphData(overrides: Partial<PlanGraphViewData> = {}): PlanGraphViewData {
+/** A `show_plan_graph` payload as the server sends it. */
+function makeGraphPayload(): PlanGraphPayloadData {
   return {
     kind: 'plan-graph',
     plan: '/ws/agent_plans/demo',
     planName: 'demo',
     planRelativePath: 'agent_plans/demo',
-    planResourceUri: 'plan-relay://plan/demo/plan.md',
     language: 'en',
     locale: 'en',
-    progress: { done: 1, total: 4, pct: 25, inProgress: 1, draft: 1 },
+    progress: { done: 1, total: 4, pct: 25 },
     phases: [
-      { dir: 'phase-1-core', title: 'Phase 1 — Core', done: 1, total: 2, pct: 50, abandoned: false, taskCount: 2, visibleCount: 2 },
-      { dir: 'phase-2-ui', title: 'Phase 2 — UI', done: 0, total: 2, pct: 0, abandoned: false, taskCount: 2, visibleCount: 2 },
+      { dir: 'phase-1-core', title: 'Phase 1 — Core', done: 1, total: 2, pct: 50 },
+      { dir: 'phase-2-ui', title: 'Phase 2 — UI', done: 0, total: 2, pct: 0 },
     ],
     nodes: [
       {
@@ -32,110 +33,61 @@ function makeGraphData(overrides: Partial<PlanGraphViewData> = {}): PlanGraphVie
         title: 'Bootstrap core',
         file: 'phase-1-core/F1-01-bootstrap.md',
         group: 'done',
-        status: 'done',
         type: 'code',
         track: 'core',
         tier: 'junior',
-        phase: 'phase-1-core',
-        phaseTitle: 'Phase 1 — Core',
         blockedBy: [],
-        waitingOn: [],
         unblocks: ['F1-02', 'F2-01'],
-        pendingUnblocks: 2,
         nextStep: null,
-        started: '2026-12-03T01:00Z',
-        finished: '2026-12-03T01:10Z',
-        onCriticalPath: true,
-        criticalDepth: 1,
-        layer: 0,
-        resourceUri: 'plan-relay://plan/demo/task/F1-01',
       },
       {
         id: 'F1-02',
         title: 'Side branch',
         file: 'phase-1-core/F1-02-side.md',
         group: 'available',
-        status: 'ready',
         type: 'code',
         track: 'core',
         tier: 'mid',
-        phase: 'phase-1-core',
-        phaseTitle: 'Phase 1 — Core',
         blockedBy: ['F1-01'],
-        waitingOn: [],
         unblocks: [],
-        pendingUnblocks: 0,
         nextStep: null,
-        started: null,
-        finished: null,
-        onCriticalPath: false,
-        criticalDepth: 2,
-        layer: 1,
-        resourceUri: 'plan-relay://plan/demo/task/F1-02',
       },
       {
         id: 'F2-01',
         title: 'Inline card view',
         file: 'phase-2-ui/F2-01-card.md',
         group: 'in-progress',
-        status: 'in-progress',
         type: 'code',
         track: 'ui',
         tier: 'senior',
-        phase: 'phase-2-ui',
-        phaseTitle: 'Phase 2 — UI',
         blockedBy: ['F1-01'],
-        waitingOn: [],
         unblocks: ['F2-02'],
-        pendingUnblocks: 1,
         nextStep: 'Wire SVG node click handler',
-        started: '2026-12-03T02:00Z',
-        finished: null,
-        onCriticalPath: true,
-        criticalDepth: 2,
-        layer: 1,
-        resourceUri: 'plan-relay://plan/demo/task/F2-01',
       },
       {
         id: 'F2-02',
         title: 'Verify graph E2E',
         file: 'phase-2-ui/F2-02-verify.md',
         group: 'blocked',
-        status: 'ready',
         type: 'review',
         track: 'ui',
         tier: 'mid',
-        phase: 'phase-2-ui',
-        phaseTitle: 'Phase 2 — UI',
-        blockedBy: ['F2-01'],
-        waitingOn: ['F2-01'],
+        blockedBy: ['F2-01', 'F0-09'],
         unblocks: [],
-        pendingUnblocks: 0,
         nextStep: null,
-        started: null,
-        finished: null,
-        onCriticalPath: true,
-        criticalDepth: 3,
-        layer: 2,
-        resourceUri: 'plan-relay://plan/demo/task/F2-02',
       },
     ],
-    edges: [
-      { from: 'F1-01', to: 'F1-02', critical: false },
-      { from: 'F1-01', to: 'F2-01', critical: true },
-      { from: 'F2-01', to: 'F2-02', critical: true },
-    ],
     criticalPath: ['F1-01', 'F2-01', 'F2-02'],
-    criticalEdges: [
-      { from: 'F1-01', to: 'F2-01' },
-      { from: 'F2-01', to: 'F2-02' },
-    ],
     cycleTasks: [],
     excludedCount: 0,
     includeDone: true,
     parallel: ['F1-02'],
-    ...overrides,
   };
+}
+
+/** The same graph as the screen draws it. */
+function makeGraphData(overrides: Partial<PlanGraphViewData> = {}): PlanGraphViewData {
+  return { ...asPlanGraphPayload(makeGraphPayload())!, ...overrides };
 }
 
 describe('plan-graph webview component', () => {
@@ -152,8 +104,23 @@ describe('plan-graph webview component', () => {
     expect(asPlanGraphPayload(null)).toBeUndefined();
     expect(asPlanGraphPayload({ kind: 'other' })).toBeUndefined();
 
+    expect(asPlanGraphPayload({ kind: 'plan-graph', plan: '/ws/p', planName: 'p', nodes: [], phases: [] })).toBeUndefined();
+
+    // The screen derives each node's phase, phase title and critical flag, and the edges between
+    // visible nodes (a blocker outside the payload, F0-09, draws no edge).
     const data = makeGraphData();
-    expect(asPlanGraphPayload(data)).toEqual(data);
+    expect(data.nodes.map((n) => [n.id, n.phase, n.phaseTitle, n.onCriticalPath])).toEqual([
+      ['F1-01', 'phase-1-core', 'Phase 1 — Core', true],
+      ['F1-02', 'phase-1-core', 'Phase 1 — Core', false],
+      ['F2-01', 'phase-2-ui', 'Phase 2 — UI', true],
+      ['F2-02', 'phase-2-ui', 'Phase 2 — UI', true],
+    ]);
+    expect(data.edges).toEqual([
+      { from: 'F1-01', to: 'F1-02', critical: false },
+      { from: 'F1-01', to: 'F2-01', critical: true },
+      { from: 'F2-01', to: 'F2-02', critical: true },
+    ]);
+    expect(data.nodes[2]).toMatchObject(makeGraphPayload().nodes[2]!);
 
     expect(buildGraphPlanResourceLink(data)).toEqual({
       type: 'resource_link',
