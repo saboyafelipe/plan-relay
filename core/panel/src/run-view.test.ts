@@ -53,6 +53,64 @@ describe('core/panel runJournalReviewView & runTelemetryView', () => {
     expect(formatEscalationRate(1 / 3)).toBe('33.3%');
   });
 
+  it('keeps the fixed Antigravity model rows when telemetry is empty', () => {
+    const emptyTel = runTelemetryView(summarizeRunTelemetry([]), EN);
+    expect(emptyTel.models.map((m) => [m.model, m.count])).toEqual([
+      ['flash_lite', 0],
+      ['flash', 0],
+      ['pro', 0],
+      ['other', 0],
+    ]);
+  });
+
+  it('shows a row per haiku/opus model the journal used, in tier order, and leaves other at zero', () => {
+    const journal = `# Piloto — agent_plans/demo — 2026-12-04
+
+## Tasks
+### 10:00 F1-01 - COMPLETED
+- Nível: senior (opus)
+
+### 10:05 F1-02 - COMPLETED
+- Nível: junior (haiku)
+
+### 10:06 F1-03 - COMPLETED
+- Nível: junior (haiku)
+`;
+    const telView = runTelemetryView(summarizeRunTelemetry([parseRunJournal(journal, 'notes/run-2026-12-04.md')]), EN);
+    expect(telView.models.map((m) => [m.model, m.label, m.count, m.pct])).toEqual([
+      ['haiku', 'haiku', 2, 67],
+      ['opus', 'opus', 1, 33],
+      ['other', 'other', 0, 0],
+    ]);
+  });
+
+  it('mixes host models by tier and counts unknown models as other', () => {
+    const journal = `# Piloto — agent_plans/demo — 2026-12-04
+
+## Tasks
+### 10:00 F1-01 - COMPLETED
+- Nível: junior (haiku)
+
+### 10:05 F1-02 - COMPLETED
+- Nível: mid (flash)
+
+### 10:06 F1-03 - COMPLETED
+- Nível: mid (sonnet)
+
+### 10:07 F1-04 - COMPLETED
+- Duration: 1 min
+`;
+    const telView = runTelemetryView(summarizeRunTelemetry([parseRunJournal(journal, 'notes/run-2026-12-04.md')]), EN);
+    expect(telView.models.map((m) => [m.model, m.count])).toEqual([
+      ['flash_lite', 0],
+      ['haiku', 1],
+      ['flash', 1],
+      ['sonnet', 1],
+      ['pro', 0],
+      ['other', 1],
+    ]);
+  });
+
   it('builds review, telemetry and command center views from parsed journals', () => {
     const parsed = parseRunJournal(SAMPLE_JOURNAL, 'notes/run-2026-12-03.md');
     const review = runJournalReviewView(parsed, EN);

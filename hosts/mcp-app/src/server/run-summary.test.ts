@@ -285,6 +285,13 @@ describe('buildRunSummaryPayload', () => {
     expect(result.telemetry.totalExecutions).toBe(6);
     expect(result.telemetry.escalationCount).toBe(1);
     expect(result.telemetry.byModel).toEqual({ haiku: 5, opus: 1 });
+    // The model rows name the Claude models the journal used: no zero-only row, nothing in other.
+    expect(result.telemetry.models.map((m) => [m.model, m.count])).toEqual([
+      ['haiku', 5],
+      ['opus', 1],
+      ['other', 0],
+    ]);
+    expect(formatRunSummaryText(result)).toContain('models [haiku=5, opus=1, other=0]');
     expect(result.decisionCounts.total).toBeGreaterThan(0);
     expect(result.shareConflicts.map((c) => [c.taskId, c.branch])).toEqual([['F1-05', 'wf/exemplo/F1-05']]);
     expect(result.surprises.length).toBeGreaterThan(0);

@@ -327,6 +327,32 @@ describe('run-summary prompt buttons', () => {
     return { root, view, sendMessage };
   }
 
+  it('colors Claude model rows by tier and lists only the models the journal used', () => {
+    const { root, view } = mount(false);
+    const base = makeSummaryData();
+    view.setData({
+      ...base,
+      telemetry: {
+        ...base.telemetry,
+        totalExecutions: 6,
+        models: [
+          { model: 'haiku', label: 'haiku', count: 5, pct: 83 },
+          { model: 'opus', label: 'opus', count: 1, pct: 17 },
+          { model: 'other', label: 'other', count: 0, pct: 0 },
+        ],
+        byModel: { haiku: 5, opus: 1 },
+      },
+    });
+    const chips = [...root.querySelectorAll('.ag-sum-model-chip')].map((c) => [c.className, c.textContent]);
+    expect(chips).toEqual([
+      ['ag-sum-model-chip ag-model-haiku', 'haiku: 5'],
+      ['ag-sum-model-chip ag-model-opus', 'opus: 1'],
+    ]);
+    expect(root.querySelector('.ag-seg-lite')).not.toBeNull();
+    expect(root.querySelector('.ag-seg-pro')).not.toBeNull();
+    view.dispose();
+  });
+
   it('without the message capability: no prompt button on any tab', () => {
     const { root, view } = mount(false);
     view.setData(makeSummaryData());

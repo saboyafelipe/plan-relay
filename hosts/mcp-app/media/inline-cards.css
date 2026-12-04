@@ -575,15 +575,18 @@ body {
   font-size: 12px;
 }
 
-.ag-model-flash_lite {
+.ag-model-flash_lite,
+.ag-model-haiku {
   color: var(--pr-state-ok);
 }
 
-.ag-model-flash {
+.ag-model-flash,
+.ag-model-sonnet {
   color: var(--pr-state-run);
 }
 
-.ag-model-pro {
+.ag-model-pro,
+.ag-model-opus {
   color: var(--pr-state-owner);
 }
 

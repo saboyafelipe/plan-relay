@@ -103,5 +103,6 @@ export {
   type RunJournalReviewView,
   type RunTelemetryView,
   type ShareConflictView,
+  type TelemetryModel,
   type TelemetryModelRow,
 } from './run-view';

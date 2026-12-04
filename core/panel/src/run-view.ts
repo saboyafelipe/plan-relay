@@ -63,8 +63,11 @@ export interface RunJournalReviewView {
   pendingPush: PendingPushView;
 }
 
+/** A model a host's run journals name, as the reader normalizes it. */
+export type TelemetryModel = 'flash_lite' | 'flash' | 'pro' | 'haiku' | 'sonnet' | 'opus';
+
 export interface TelemetryModelRow {
-  model: 'flash_lite' | 'flash' | 'pro' | 'other';
+  model: TelemetryModel | 'other';
   label: string;
   count: number;
   pct: number;
@@ -140,21 +143,41 @@ export function runJournalReviewView(journal: ParsedRunJournal | null, strings: 
   };
 }
 
+/** Known models in tier order (junior, mid, senior), the `flash_lite` family before the `haiku` family within a tier. */
+const TELEMETRY_MODELS: readonly TelemetryModel[] = ['flash_lite', 'haiku', 'flash', 'sonnet', 'pro', 'opus'];
+const ANTIGRAVITY_MODELS: ReadonlySet<TelemetryModel> = new Set(['flash_lite', 'flash', 'pro']);
+
+/**
+ * One row per known model the journals used, in tier order, then `other` for the rest.
+ * The Antigravity rows also show at zero unless only `haiku` / `sonnet` / `opus` ran, keeping the
+ * fixed `flash_lite` / `flash` / `pro` layout the Antigravity panel has always shown.
+ */
+function telemetryModelRows(
+  byModel: Readonly<Record<string, number>>,
+  pctOf: (n: number) => number,
+  strings: Strings,
+): TelemetryModelRow[] {
+  const countOf = (model: string): number => byModel[model] ?? 0;
+  const used = TELEMETRY_MODELS.filter((m) => countOf(m) > 0);
+  const noAntigravityModel = used.length > 0 && used.every((m) => !ANTIGRAVITY_MODELS.has(m));
+  const rows: TelemetryModelRow[] = [];
+  for (const model of TELEMETRY_MODELS) {
+    const count = countOf(model);
+    const keepAtZero = ANTIGRAVITY_MODELS.has(model) && !noAntigravityModel;
+    if (count === 0 && !keepAtZero) continue;
+    rows.push({ model, label: model, count, pct: pctOf(count) });
+  }
+  const known = new Set<string>(TELEMETRY_MODELS);
+  const other = Object.entries(byModel).reduce((sum, [model, n]) => (known.has(model) ? sum : sum + n), 0);
+  rows.push({ model: 'other', label: strings.t('telemetry.modelOther'), count: other, pct: pctOf(other) });
+  return rows;
+}
+
 /** Builds a localized telemetry view model from aggregated `RunTelemetry` metrics. */
 export function runTelemetryView(telemetry: RunTelemetry, strings: Strings = stringsFor()): RunTelemetryView {
   const totalExec = telemetry.totalExecutions;
   const pctOf = (n: number) => (totalExec > 0 ? Math.round((n / totalExec) * 100) : 0);
-  const models: TelemetryModelRow[] = [
-    { model: 'flash_lite', label: 'flash_lite', count: telemetry.models.flash_lite, pct: pctOf(telemetry.models.flash_lite) },
-    { model: 'flash', label: 'flash', count: telemetry.models.flash, pct: pctOf(telemetry.models.flash) },
-    { model: 'pro', label: 'pro', count: telemetry.models.pro, pct: pctOf(telemetry.models.pro) },
-    {
-      model: 'other',
-      label: strings.t('telemetry.modelOther'),
-      count: telemetry.models.other,
-      pct: pctOf(telemetry.models.other),
-    },
-  ];
+  const models = telemetryModelRows(telemetry.byModel, pctOf, strings);
 
   const escalationRatePct = Math.round(telemetry.escalations.rate * 1000) / 10;
   const taskEscalationRatePct = Math.round(telemetry.escalations.taskRate * 1000) / 10;

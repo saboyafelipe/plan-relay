@@ -396,7 +396,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     const grid = doc.createElement('div');
     grid.className = 'ag-sum-kpi-grid';
 
-    // Card 1: Models distribution (flash_lite / flash / pro)
+    // Card 1: Models distribution, colored by tier (junior / mid / senior)
     const modelCard = doc.createElement('div');
     modelCard.className = 'ag-sum-kpi';
     const modelTitle = doc.createElement('div');
@@ -409,6 +409,9 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
       flash_lite: 'ag-seg-lite',
       flash: 'ag-seg-flash',
       pro: 'ag-seg-pro',
+      haiku: 'ag-seg-lite',
+      sonnet: 'ag-seg-flash',
+      opus: 'ag-seg-pro',
       other: 'ag-seg-other',
     };
     modelCard.appendChild(
