@@ -1,10 +1,10 @@
-// Disk-safe plan editing for Antigravity MCP tools (`giveUp` and `reopen`), following core/contract/contract.md
-// («Writers»): takes `.lock-<ID>` directories in plan order, re-reads under locks, writes via temp + rename,
-// and restores already-replaced files if a rename fails mid-way.
+// Disk-safe plan editing for Antigravity MCP tools (`giveUp`, `reopen`, and Owner Inbox mutations),
+// following core/contract/contract.md («Writers»): takes `.lock-<ID>` directories in plan order,
+// re-reads under locks, writes via temp + rename, and restores already-replaced files if a rename fails mid-way.
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { Strings } from '../../../core/i18n/src/index.ts';
 import { stringsFor } from '../../../core/i18n/src/index.ts';
 import { errorText } from '../../../core/panel/src/error.ts';
@@ -16,11 +16,15 @@ import {
   readStatus,
   reopen,
   reopenClosure,
-  type EditResult,
+  resolveDecision,
+  updateHuman,
   type GiveUpPreview,
+  type InboxRefusal,
   type PlanStatus,
   type Refusal,
+  type ResolveDecisionInput,
   type TaskStatus,
+  type UpdateHumanInput,
   type Write,
 } from '../../../core/reader/src/index.ts';
 import { nodeFiles } from '../../../core/reader/src/node.ts';
@@ -216,6 +220,7 @@ async function writeAll(
   const written: string[] = [];
   try {
     for (const p of pairs) {
+      await mkdir(dirname(p.temp), { recursive: true });
       await writeFile(p.temp, p.text, 'utf8');
       written.push(p.temp);
     }
@@ -240,7 +245,13 @@ async function writeAll(
     for (const p of doneItems) {
       const oldItem = before.get(p.rel);
       if (oldItem === undefined) {
-        states.set(p.rel, 'replaced');
+        try {
+          await rm(p.destination, { force: true });
+          states.set(p.rel, 'restored');
+        } catch (restoreError) {
+          states.set(p.rel, 'replaced');
+          errors.set(p.rel, errorMessage(restoreError));
+        }
         continue;
       }
       try {
@@ -269,7 +280,7 @@ interface PlanToEdit {
 
 export interface EditFailure {
   error: string;
-  refusal?: Refusal;
+  refusal?: Refusal | InboxRefusal;
 }
 
 export interface GiveUpPreviewResult {
@@ -295,12 +306,30 @@ export interface ReopenPreviewResult {
   phases: Record<string, string>;
 }
 
+export interface ResolveDecisionApplyResult {
+  ok: true;
+  decisionId: string;
+  targetFile: string;
+  choice: string;
+  reason: string;
+  finished: string;
+}
+
+export interface UpdateHumanApplyResult {
+  ok: true;
+  checkedCount: number;
+  totalCount: number;
+  closed: boolean;
+  finished: string | null;
+}
+
 export interface ApplyEditOptions {
   expectedIds?: readonly string[];
   lockWaitMs?: number;
+  now?: Date;
 }
 
-export function refusalText(r: Refusal, folder: string, strings: Strings): string {
+export function refusalText(r: Refusal | InboxRefusal, folder: string, strings: Strings): string {
   return r.key === 'task.notFound' ? strings.t(r.key, ...r.args, folder) : strings.t(r.key, ...r.args);
 }
 
@@ -318,7 +347,7 @@ function phaseOfFile(file: string): string {
   return slash < 0 ? '' : file.slice(0, slash);
 }
 
-async function readPlanToEdit(folder: string, uiStrings: Strings): Promise<PlanToEdit | EditFailure> {
+async function readPlanToEdit(folder: string, uiStrings: Strings, extraFiles: readonly string[] = []): Promise<PlanToEdit | EditFailure> {
   const status = await readStatus(nodeFiles, folder);
   if ('error' in status) return { error: errorText(status.error, uiStrings) };
   const map = new Map<string, string>();
@@ -326,6 +355,10 @@ async function readPlanToEdit(folder: string, uiStrings: Strings): Promise<PlanT
     const text = await nodeFiles.read(nodeFiles.join(folder, t.file));
     if (text === undefined) return { error: uiStrings.t('edit.failed', t.file) };
     map.set(t.file, text);
+  }
+  for (const rel of extraFiles) {
+    const text = await nodeFiles.read(nodeFiles.join(folder, rel));
+    if (text !== undefined) map.set(rel, text);
   }
   return { status, strings: map };
 }
@@ -346,18 +379,25 @@ function formatWriteError(err: unknown, tasks: readonly TaskStatus[], uiStrings:
   return uiStrings.t('edit.failed', errorMessage(err));
 }
 
+type GenericEdit = { files: Map<string, string> } | { refusal: Refusal | InboxRefusal };
+
 async function applyUnderLocks(
   planDir: string,
   id: string,
   uiStrings: Strings,
-  compute: (plan: PlanToEdit) => { edit: EditResult; currentIds?: readonly string[] },
+  compute: (plan: PlanToEdit) => { edit: GenericEdit; currentIds?: readonly string[] },
   options: ApplyEditOptions = {},
+  extraFiles: readonly string[] = [],
 ): Promise<{ ok: true } | EditFailure> {
-  const planned = await readPlanToEdit(planDir, uiStrings);
+  const planned = await readPlanToEdit(planDir, uiStrings, extraFiles);
   if ('error' in planned) return planned;
   const first = compute(planned);
+  if ('refusal' in first.edit && first.edit.refusal.key === 'task.notFound') {
+    return { error: refusalText(first.edit.refusal, planDir, uiStrings), refusal: first.edit.refusal };
+  }
   const firstFiles = 'refusal' in first.edit ? undefined : first.edit.files;
-  const lockedIds = firstFiles ? planned.status.tasks.filter((x) => firstFiles.has(x.file)).map((x) => x.id) : [id];
+  const matchedTaskIds = firstFiles ? planned.status.tasks.filter((x) => firstFiles.has(x.file)).map((x) => x.id) : [];
+  const lockedIds = matchedTaskIds.length > 0 ? matchedTaskIds : [id];
 
   let locks: HeldLocks;
   try {
@@ -370,7 +410,7 @@ async function applyUnderLocks(
   }
 
   try {
-    const current = await readPlanToEdit(planDir, uiStrings);
+    const current = await readPlanToEdit(planDir, uiStrings, extraFiles);
     if ('error' in current) return current;
     const { edit, currentIds } = compute(current);
     if ('refusal' in edit) {
@@ -384,13 +424,22 @@ async function applyUnderLocks(
     if (grew) {
       return { error: uiStrings.t('task.lockBusy', grew.id, planDir, `.lock-${grew.id}`) };
     }
-    const inOrder = new Map(tasks.filter((x) => edit.files.has(x.file)).map((x) => [x.file, edit.files.get(x.file) as string]));
-    const idOf = (rel: string) => tasks.find((x) => x.file === rel)?.id ?? rel;
+    const taskFiles = new Set(tasks.map((x) => x.file));
+    const inOrder = new Map<string, string>();
+    for (const [rel, text] of edit.files) {
+      if (!taskFiles.has(rel)) inOrder.set(rel, text);
+    }
+    for (const task of tasks) {
+      const next = edit.files.get(task.file);
+      if (next !== undefined) inOrder.set(task.file, next);
+    }
+    const primaryLockId = lockedIds[0] ?? id;
+    const ownerIdOf = (rel: string) => tasks.find((x) => x.file === rel)?.id ?? primaryLockId;
     try {
-      await writeAll(planDir, inOrder, current.strings, (rel) => locks.owns(idOf(rel)));
+      await writeAll(planDir, inOrder, current.strings, (rel) => locks.owns(ownerIdOf(rel)));
     } catch (e) {
       if (e instanceof LockLost) {
-        const lostId = idOf(e.rel);
+        const lostId = ownerIdOf(e.rel);
         return { error: uiStrings.t('task.lockBusy', lostId, planDir, `.lock-${lostId}`) };
       }
       return { error: formatWriteError(e, tasks, uiStrings) };
@@ -489,4 +538,94 @@ export async function applyReopen(
     },
     options,
   );
+}
+
+/** Resolves an actionable `decision` task atomically under task lock in pure TypeScript. */
+export async function applyResolveDecision(
+  planDir: string,
+  id: string,
+  input: ResolveDecisionInput,
+  uiStrings: Strings,
+  options: ApplyEditOptions = {},
+): Promise<ResolveDecisionApplyResult | EditFailure> {
+  let latest: Omit<ResolveDecisionApplyResult, 'ok'> | undefined;
+  const res = await applyUnderLocks(
+    planDir,
+    id,
+    uiStrings,
+    (plan) => {
+      const out = resolveDecision(
+        {
+          name: plan.status.name,
+          language: plan.status.language,
+          profile: plan.status.profile,
+          tasks: plan.status.tasks,
+        },
+        plan.strings,
+        id,
+        input,
+        options.now,
+      );
+      if ('refusal' in out) {
+        return { edit: { refusal: out.refusal } };
+      }
+      latest = {
+        decisionId: out.decisionId,
+        targetFile: out.targetFile,
+        choice: out.choice,
+        reason: out.reason,
+        finished: out.finished,
+      };
+      return { edit: { files: out.files } };
+    },
+    options,
+    ['spec/decisions.md', 'PLAN.md'],
+  );
+  if ('error' in res) return res;
+  if (!latest) return { error: uiStrings.t('edit.failed', id) };
+  return { ok: true, ...latest };
+}
+
+/** Updates `## Done when` checkboxes and optionally closes an actionable `human` task under lock in pure TypeScript. */
+export async function applyUpdateHuman(
+  planDir: string,
+  id: string,
+  input: UpdateHumanInput,
+  uiStrings: Strings,
+  options: ApplyEditOptions = {},
+): Promise<UpdateHumanApplyResult | EditFailure> {
+  let latest: Omit<UpdateHumanApplyResult, 'ok'> | undefined;
+  const res = await applyUnderLocks(
+    planDir,
+    id,
+    uiStrings,
+    (plan) => {
+      const out = updateHuman(
+        {
+          name: plan.status.name,
+          language: plan.status.language,
+          profile: plan.status.profile,
+          tasks: plan.status.tasks,
+        },
+        plan.strings,
+        id,
+        input,
+        options.now,
+      );
+      if ('refusal' in out) {
+        return { edit: { refusal: out.refusal } };
+      }
+      latest = {
+        checkedCount: out.checkedCount,
+        totalCount: out.totalCount,
+        closed: out.closed,
+        finished: out.finished,
+      };
+      return { edit: { files: out.files } };
+    },
+    options,
+  );
+  if ('error' in res) return res;
+  if (!latest) return { error: uiStrings.t('edit.failed', id) };
+  return { ok: true, ...latest };
 }

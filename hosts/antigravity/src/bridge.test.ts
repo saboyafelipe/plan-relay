@@ -10,6 +10,7 @@ import { createConversationBridge } from './bridge.ts';
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..', '..');
 const registerScript = join(repoRoot, 'agents', 'antigravity', 'agent-scripts', 'bridge-register.mjs');
+const registerHookScript = join(repoRoot, 'agents', 'antigravity', 'agent-scripts', 'bridge-register.sh');
 
 async function exists(target: string): Promise<boolean> {
   try {
@@ -254,5 +255,172 @@ describe('createConversationBridge', () => {
     });
 
     expect(await readFile(fakePipe, 'utf8')).toBe('');
+  });
+
+  it('dispatches refresh signals from the FIFO pipe without clearing credentials', async () => {
+    const bridgeDir = join(tempRoot, 'runtime');
+    const wsAlpha = join(tempRoot, 'ws-alpha');
+    mkdirSync(wsAlpha, { recursive: true });
+
+    const received: Array<string | undefined> = [];
+    const bridge = createConversationBridge({
+      bridgeDir,
+      pid: 41004,
+      onRefresh: (workspaceDir) => received.push(workspaceDir),
+    });
+    const extraReceived: Array<string | undefined> = [];
+    const unsubscribe = bridge.onRefresh((workspaceDir) => extraReceived.push(workspaceDir));
+
+    try {
+      await sendPipeLine(
+        bridge.pipePath!,
+        JSON.stringify({
+          address: 'localhost:52961',
+          token: 'secret-csrf-token-refresh',
+          projectId: 'proj-alpha',
+          workspaceDir: wsAlpha,
+        }) + '\n',
+      );
+      await waitFor(() => Boolean(bridge.getCredentials(wsAlpha).token));
+
+      await sendPipeLine(bridge.pipePath!, JSON.stringify({ type: 'refresh', workspace: wsAlpha }) + '\n');
+      await sendPipeLine(bridge.pipePath!, JSON.stringify({ type: 'refresh', workspaceDir: '/ws/other' }) + '\n');
+      await sendPipeLine(bridge.pipePath!, JSON.stringify({ type: 'refresh' }) + '\n');
+
+      await waitFor(() => received.length === 3);
+      expect(received).toEqual([wsAlpha, '/ws/other', undefined]);
+      expect(extraReceived).toEqual([wsAlpha, '/ws/other', undefined]);
+
+      unsubscribe();
+      expect(bridge.applyMessage({ type: 'refresh', workspace: wsAlpha })).toBe(true);
+      expect(received).toHaveLength(4);
+      expect(extraReceived).toHaveLength(3);
+
+      // Credentials remain intact after refresh messages.
+      expect(bridge.getCredentials(wsAlpha)).toEqual({
+        address: 'localhost:52961',
+        token: 'secret-csrf-token-refresh',
+        projectId: 'proj-alpha',
+      });
+    } finally {
+      await bridge.close();
+    }
+  });
+
+  it('keeps applyRegistration idempotent on unchanged workspace mapping and reconnects via PreInvocation hook after restart', async () => {
+    const bridgeDir = join(tempRoot, 'runtime');
+    const projectsStorePath = join(tempRoot, 'data', 'projects.json');
+    const wsAlpha = join(tempRoot, 'ws-alpha');
+    mkdirSync(wsAlpha, { recursive: true });
+
+    const firstBridge = createConversationBridge({ bridgeDir, projectsStorePath, pid: 41005 });
+    try {
+      expect(
+        firstBridge.applyRegistration({
+          address: 'localhost:52961',
+          token: 'tok-init',
+          projectId: 'proj-idemp',
+          workspaceDir: wsAlpha,
+        }),
+      ).toBe(true);
+
+      const mtimeBefore = lstatSync(projectsStorePath).mtimeMs;
+      await new Promise((r) => setTimeout(r, 25));
+
+      expect(
+        firstBridge.applyRegistration({
+          address: 'localhost:52961',
+          token: 'tok-init',
+          projectId: 'proj-idemp',
+          workspaceDir: wsAlpha,
+        }),
+      ).toBe(true);
+      expect(lstatSync(projectsStorePath).mtimeMs).toBe(mtimeBefore);
+
+      // First PreInvocation hook call registers via FIFO and outputs {}.
+      const hookPayload = JSON.stringify({
+        invocationNum: 1,
+        workspacePaths: [wsAlpha],
+        cwd: wsAlpha,
+      });
+      const hookOut1 = execFileSync('sh', [registerHookScript, '--hook'], {
+        input: hookPayload,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PLAN_RELAY_BRIDGE_DIR: bridgeDir,
+          PLAN_RELAY_NODE: process.execPath,
+          ANTIGRAVITY_LS_ADDRESS: 'localhost:52961',
+          ANTIGRAVITY_CSRF_TOKEN: 'hook-token-1',
+          ANTIGRAVITY_PROJECT_ID: 'proj-idemp',
+        },
+      });
+      expect(JSON.parse(hookOut1)).toEqual({});
+      await waitFor(() => firstBridge.getCredentials(wsAlpha).token === 'hook-token-1');
+
+      // Second PreInvocation hook call with unchanged state succeeds silently with {}.
+      const hookOut2 = execFileSync('sh', [registerHookScript, '--hook'], {
+        input: hookPayload,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PLAN_RELAY_BRIDGE_DIR: bridgeDir,
+          PLAN_RELAY_NODE: process.execPath,
+          ANTIGRAVITY_LS_ADDRESS: 'localhost:52961',
+          ANTIGRAVITY_CSRF_TOKEN: 'hook-token-1',
+          ANTIGRAVITY_PROJECT_ID: 'proj-idemp',
+        },
+      });
+      expect(JSON.parse(hookOut2)).toEqual({});
+    } finally {
+      await firstBridge.close();
+    }
+
+    // Simulated MCP server restart: new bridge starts with empty RAM credentials.
+    const secondBridge = createConversationBridge({ bridgeDir, projectsStorePath, pid: 41006 });
+    try {
+      expect(secondBridge.getCredentials(wsAlpha)).toEqual({});
+
+      // Same PreInvocation hook payload/env automatically detects the new pipe and reconnects.
+      const hookOut3 = execFileSync('sh', [registerHookScript, '--hook'], {
+        input: JSON.stringify({
+          invocationNum: 2,
+          workspacePaths: [wsAlpha],
+          cwd: wsAlpha,
+        }),
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PLAN_RELAY_BRIDGE_DIR: bridgeDir,
+          PLAN_RELAY_NODE: process.execPath,
+          ANTIGRAVITY_LS_ADDRESS: 'localhost:52961',
+          ANTIGRAVITY_CSRF_TOKEN: 'hook-token-1',
+          ANTIGRAVITY_PROJECT_ID: 'proj-idemp',
+        },
+      });
+      expect(JSON.parse(hookOut3)).toEqual({});
+      await waitFor(() => secondBridge.getCredentials(wsAlpha).token === 'hook-token-1');
+      expect(secondBridge.getCredentials(wsAlpha)).toEqual({
+        address: 'localhost:52961',
+        token: 'hook-token-1',
+        projectId: 'proj-idemp',
+      });
+    } finally {
+      await secondBridge.close();
+    }
+
+    // Missing FIFO/bridge dir degrades gracefully in hook mode.
+    const missingOut = execFileSync('sh', [registerHookScript, '--hook'], {
+      input: JSON.stringify({ invocationNum: 3, workspacePaths: [wsAlpha] }),
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PLAN_RELAY_BRIDGE_DIR: join(tempRoot, 'missing-runtime'),
+        PLAN_RELAY_NODE: process.execPath,
+        ANTIGRAVITY_LS_ADDRESS: 'localhost:52961',
+        ANTIGRAVITY_CSRF_TOKEN: 'hook-token-1',
+      },
+    });
+    expect(JSON.parse(missingOut)).toEqual({});
   });
 });
