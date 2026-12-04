@@ -118,7 +118,11 @@ export function nowSectionsByDefault(): TaskGroup[] {
 
 /** The path without trailing slashes and with `/`: the idea `Plan:` and the plan `id` are compared this way. */
 export function normalPath(path: string): string {
-  return path.replace(/\\/g, '/').replace(/\/+$/, '');
+  const slashed = path.replace(/\\/g, '/');
+  // A scan instead of /\/+$/, which backtracks on a long run of slashes that does not reach the end.
+  let end = slashed.length;
+  while (end > 0 && slashed[end - 1] === '/') end--;
+  return slashed.slice(0, end);
 }
 
 /**

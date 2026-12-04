@@ -2306,7 +2306,10 @@ function nowSectionsByDefault() {
   return NOW_SECTIONS.map((s) => s.group);
 }
 function normalPath(path) {
-  return path.replace(/\\/g, "/").replace(/\/+$/, "");
+  const slashed = path.replace(/\\/g, "/");
+  let end2 = slashed.length;
+  while (end2 > 0 && slashed[end2 - 1] === "/") end2--;
+  return slashed.slice(0, end2);
 }
 function ideaPlan(plans, plan) {
   const target = normalPath(plan);
