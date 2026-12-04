@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { within } from '@testing-library/dom';
-import { clickOf, readSaved, SEARCH_DELAY_MS, type Saved } from './page';
+import { stringsFor } from '@plan-relay/i18n';
+import { bindPanel, clickOf, readSaved, SEARCH_DELAY_MS, SAVED_VERSION, type HostChannel, type Saved } from './page';
 import { byData, mountPanel, type MountedPanel } from './testing/panel-dom';
 import { TASK_VIEW } from './testing/views';
 
@@ -200,6 +201,36 @@ describe('bindPanel', () => {
     expect(p.sent.at(-1)).toEqual({ type: 'run', plan: PLAN.id });
     p.click({ action: 'open', plan: PLAN.id, file: 'MAP.md' });
     expect(p.sent.at(-1)).toEqual({ type: 'open', plan: PLAN.id, file: 'MAP.md' });
+  });
+
+  it('setStrings updates the rendered language while preserving state and ignores identical language updates', () => {
+    document.body.replaceChildren();
+    const root = document.createElement('div');
+    document.body.append(root);
+    let receive: (m: unknown) => void = () => {};
+    const channel: HostChannel = {
+      send: () => {},
+      onReceive: (fn) => {
+        receive = fn;
+        return () => {};
+      },
+      readSaved: () => ({ version: SAVED_VERSION, expanded: [PLAN.id], last: WITH_PLAN }),
+      save: () => {},
+    };
+    const binding = bindPanel(root, channel, stringsFor('pt-BR'), { actionsInRow: true });
+    expect(within(root).getByRole('button', { name: 'Atualizar' })).toBeTruthy();
+    expect(root.querySelector(`[data-action="toggle"][data-plan="${PLAN.id}"]`)?.getAttribute('aria-expanded')).toBe('true');
+
+    binding.setStrings(stringsFor('pt-BR'));
+    expect(within(root).getByRole('button', { name: 'Atualizar' })).toBeTruthy();
+
+    binding.setStrings(stringsFor('en'));
+    expect(within(root).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    expect(root.querySelector(`[data-action="toggle"][data-plan="${PLAN.id}"]`)?.getAttribute('aria-expanded')).toBe('true');
+
+    receive({ type: 'loading', active: false });
+    expect(within(root).getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    binding.dispose();
   });
 });
 

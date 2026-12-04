@@ -1,0 +1,827 @@
+"""Unit and behavioral tests for agents/antigravity/skills/run/workflow.py."""
+
+import ast
+import asyncio
+import json
+import os
+import py_compile
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from typing import Any, Dict, List
+
+
+REPO_ROOT = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..", "..")
+)
+WORKFLOW_PY = os.path.join(
+    REPO_ROOT, "agents", "antigravity", "skills", "run", "workflow.py"
+)
+
+
+def load_workflow_module(extra_globals: Dict[str, Any] = None) -> Dict[str, Any]:
+    with open(WORKFLOW_PY, "r", encoding="utf-8") as fh:
+        src = fh.read()
+    lines = src.splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines or not lines[-1].strip().startswith("await "):
+        raise AssertionError(f"Expected trailing await entrypoint, got: {lines[-1] if lines else None}")
+    body_src = "\n".join(lines[:-1]) + "\n"
+    ns: Dict[str, Any] = dict(extra_globals or {})
+    ns["__file__"] = WORKFLOW_PY
+    exec(compile(body_src, WORKFLOW_PY, "exec"), ns)
+    return ns
+
+
+def make_plugin_dir(base_dir: str) -> str:
+    pdir = os.path.join(base_dir, "plugin")
+    os.makedirs(os.path.join(pdir, "scripts"), exist_ok=True)
+    os.makedirs(os.path.join(pdir, "skills", "run"), exist_ok=True)
+    shutil.copy2(os.path.join(REPO_ROOT, "core", "scripts", "summary.sh"), os.path.join(pdir, "scripts", "summary.sh"))
+    shutil.copy2(os.path.join(REPO_ROOT, "core", "scripts", "boundary.sh"), os.path.join(pdir, "scripts", "boundary.sh"))
+    for name in ("WORKER.md", "JOURNAL.md"):
+        shutil.copy2(
+            os.path.join(REPO_ROOT, "agents", "antigravity", "skills", "run", name),
+            os.path.join(pdir, "skills", "run", name),
+        )
+    return pdir
+
+
+def make_plan(ws_dir: str, *, plan_name: str = "demo", lang: str = "pt-BR", profile: str = "full"):
+    pdir = os.path.join(ws_dir, "agent_plans", plan_name)
+    phdir = os.path.join(pdir, "phase-1-core")
+    os.makedirs(phdir, exist_ok=True)
+    os.makedirs(os.path.join(pdir, "notes"), exist_ok=True)
+    with open(os.path.join(pdir, "plan.json"), "w", encoding="utf-8") as fh:
+        json.dump({"contract": 1, "name": plan_name, "language": lang, "profile": profile}, fh)
+    for name in ("status.sh", "task.sh", "map.sh"):
+        shutil.copy2(os.path.join(REPO_ROOT, "core", "template", name), os.path.join(pdir, name))
+    with open(os.path.join(phdir, "PHASE.md"), "w", encoding="utf-8") as fh:
+        fh.write("# Phase 1 - Core\n")
+    return pdir, phdir
+
+
+def write_task(phdir: str, tid: str, slug: str, *, tier: str = "senior", blocked_by: str = "") -> None:
+    lines = ["Status: ready", "Type: code", "Track: core", f"Tier: {tier}"]
+    if blocked_by:
+        lines.append(f"Blocked by: {blocked_by}")
+    lines.extend(["", f"# {tid} - Task {tid}", "", "## Done when", f"- [ ] Verify {tid}", "", "## Log", ""])
+    with open(os.path.join(phdir, f"{tid}-{slug}.md"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
+
+
+def mark_done_and_close(plan_dir: str, tid: str) -> None:
+    for root_d, _, files in os.walk(plan_dir):
+        for fn in files:
+            if fn.startswith(tid + "-") and fn.endswith(".md"):
+                fp = os.path.join(root_d, fn)
+                with open(fp, "r", encoding="utf-8") as fh:
+                    txt = fh.read().replace("- [ ] ", "- [x] ")
+                with open(fp, "w", encoding="utf-8") as fh:
+                    fh.write(txt)
+    res = subprocess.run(["sh", os.path.join(plan_dir, "task.sh"), "close", tid], capture_output=True, text=True)
+    if res.returncode != 0:
+        raise AssertionError(res.stderr)
+
+
+def read_text(path: str) -> str:
+    with open(path, "r", encoding="utf-8") as fh:
+        return fh.read()
+
+
+def git_init_repo(ws_dir: str) -> None:
+    with open(os.path.join(ws_dir, "app.txt"), "w", encoding="utf-8") as fh:
+        fh.write("base\n")
+    subprocess.run(["git", "-C", ws_dir, "init", "-q"], check=True)
+    subprocess.run(["git", "-C", ws_dir, "config", "user.email", "test@example.com"], check=True)
+    subprocess.run(["git", "-C", ws_dir, "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", ws_dir, "add", "."], check=True)
+    subprocess.run(["git", "-C", ws_dir, "commit", "-q", "-m", "init"], check=True)
+
+
+def make_runtime_primitives(ws_dir: str, worker_handler, reviewer_handler=None, trajectory_steps=None):
+    worker_calls: List[Dict[str, Any]] = []
+    reviewer_turns: List[Dict[str, Any]] = []
+    trajectory_calls: List[Dict[str, Any]] = []
+    logs: List[str] = []
+    phases: List[str] = []
+
+    class FakeAgent:
+        def __init__(self, prompt=None, schema=None, role=None, type_name="self", workspace="inherit", model=None):
+            self.prompt = prompt
+            self.schema = schema
+            self.role = role
+            self.type_name = type_name
+            self.workspace = workspace
+            self.model = model
+            self.history: List[str] = []
+
+        def __await__(self):
+            worker_calls.append(
+                {
+                    "role": self.role,
+                    "type_name": self.type_name,
+                    "workspace": self.workspace,
+                    "model": self.model,
+                    "schema": self.schema,
+                    "prompt": self.prompt,
+                }
+            )
+            return worker_handler(self).__await__()
+
+        async def __call__(self, prompt, schema=None):
+            turn_num = len(self.history) + 1
+            self.history.append(prompt)
+            record = {
+                "role": self.role,
+                "model": self.model,
+                "workspace": self.workspace,
+                "turn": turn_num,
+                "prompt": prompt,
+                "system_prompt": self.prompt,
+                "schema": schema or self.schema,
+            }
+            reviewer_turns.append(record)
+            if reviewer_handler is not None:
+                return await reviewer_handler(self, prompt, turn_num)
+            return {"approved": True, "summary": "LGTM", "issues": []}
+
+    async def fake_parallel(items, fn):
+        return list(await asyncio.gather(*[fn(item) for item in items]))
+
+    async def fake_trajectory(last=None, types=None, tools=None, min_index=None, max_index=None):
+        trajectory_calls.append({"last": last, "types": types, "tools": tools})
+        return list(trajectory_steps or [])
+
+    return (
+        {
+            "agent": FakeAgent,
+            "parallel": fake_parallel,
+            "pipeline": None,
+            "phase": lambda name: phases.append(name),
+            "log": lambda *a: logs.append(" ".join(str(x) for x in a)),
+            "trajectory": fake_trajectory,
+            "WORKSPACES": (ws_dir,),
+            "CONVERSATION_ID": "conv-unit-test",
+            "STEP_INDEX": 1,
+            "args": {},
+        },
+        worker_calls,
+        reviewer_turns,
+        trajectory_calls,
+    )
+
+
+class WorkflowUnitTest(unittest.TestCase):
+    def setUp(self):
+        self.ns = load_workflow_module()
+
+    def test_python_syntax_and_compatibility(self):
+        with open(WORKFLOW_PY, "r", encoding="utf-8") as fh:
+            src = fh.read()
+        tree = compile(src, WORKFLOW_PY, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+        self.assertIsNotNone(tree)
+
+        lines = src.splitlines()
+        while lines and not lines[-1].strip():
+            lines.pop()
+        body_src = "\n".join(lines[:-1]) + "\n"
+        with tempfile.TemporaryDirectory() as td:
+            stripped_path = os.path.join(td, "workflow_body.py")
+            with open(stripped_path, "w", encoding="utf-8") as fh:
+                fh.write(body_src)
+            py_compile.compile(stripped_path, doraise=True)
+
+        # Keep Python 3.10+ compatibility while avoiding 3.10-only union operators on 3.9 runners.
+        parsed = ast.parse(body_src)
+        bitor_in_annotations = [
+            node
+            for node in ast.walk(parsed)
+            if isinstance(node, ast.FunctionDef)
+            and any(isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.BitOr) for sub in ast.walk(node))
+        ]
+        # Verify none of the BinOp(BitOr) nodes live inside type annotations.
+        for fn in bitor_in_annotations:
+            for ann in [fn.returns] + [a.annotation for a in fn.args.args if a.annotation]:
+                if ann is not None:
+                    self.assertFalse(
+                        any(isinstance(sub, ast.BitOr) for sub in ast.walk(ann)),
+                        f"Found PEP 604 `|` union in annotation of {fn.name}",
+                    )
+
+    def test_resolve_review_mode_and_rounds(self):
+        resolve_mode = self.ns["_resolve_review_mode"]
+        resolve_rounds = self.ns["_resolve_max_review_rounds"]
+        parse_args = self.ns["_parse_workflow_args"]
+
+        self.assertEqual(resolve_mode(None, "full"), "phase")
+        self.assertEqual(resolve_mode("", "full"), "phase")
+        self.assertEqual(resolve_mode(None, "lean"), "off")
+        self.assertEqual(resolve_mode("off", "full"), "off")
+        self.assertEqual(resolve_mode("por fase", "lean"), "phase")
+        self.assertEqual(resolve_mode("por task", "lean"), "task")
+        self.assertEqual(resolve_mode("TASK", "full"), "task")
+        with self.assertRaises(ValueError):
+            resolve_mode("invalid_mode", "full")
+
+        self.assertEqual(resolve_rounds(None), 1)
+        self.assertEqual(resolve_rounds(0), 0)
+        self.assertEqual(resolve_rounds(2), 2)
+        self.assertEqual(resolve_rounds(9), 2)
+        with self.assertRaises(ValueError):
+            resolve_rounds("bad")
+
+        parsed = parse_args(
+            {"parallel_limit": 3, "workspace_mode": "share", "decision_mode": "decide"},
+            {"profile": "full"},
+            {"profile": "lean"},
+        )
+        self.assertEqual(parsed["review_mode"], "off")
+        self.assertEqual(parsed["max_review_rounds"], 1)
+        self.assertEqual(parsed["parallel_limit"], 3)
+
+    def test_extract_trajectory_and_transcript_errors(self):
+        extract_traj = self.ns["_extract_trajectory_errors"]
+        extract_tr = self.ns["_extract_transcript_errors"]
+        format_ctx = self.ns["_format_failure_context"]
+        summarize_j = self.ns["_summarize_failure_for_journal"]
+
+        class StepObj:
+            def __init__(self, index, tool, status, args=None, output=None):
+                self.index = index
+                self.tool = tool
+                self.status = status
+                self.args = args
+                self.output = output
+
+        steps = [
+            {"index": 1, "tool": "read_file", "status": "ERROR", "output": "ignore non run_command"},
+            StepObj(2, "run_command", "CLEARED", {"CommandLine": "npm test"}, None),
+            {"index": 3, "tool": "run_command", "status": "DONE", "args": {"CommandLine": "npm run lint"}, "output": "ok"},
+            {
+                "index": 4,
+                "tool": "run_command",
+                "status": "DONE",
+                "args": {"CommandLine": "npm test"},
+                "output": "Command exited with code 1.\nFAIL src/foo.test.ts\nAssertionError: expected 1 to equal 2",
+            },
+            StepObj(5, "run_command", "ERROR", {"CommandLine": "sh tools/gates.sh"}, "Permission denied"),
+        ]
+        res = extract_traj(steps, max_items=3, max_lines=5)
+        self.assertTrue(res["has_cleared"])
+        self.assertEqual(res["cleared_indices"], [2])
+        self.assertEqual(len(res["errors"]), 2)
+        self.assertEqual(res["errors"][0]["command"], "npm test")
+        self.assertIn("AssertionError", res["errors"][0]["snippet"])
+        self.assertEqual(res["errors"][1]["command"], "sh tools/gates.sh")
+
+        with tempfile.TemporaryDirectory() as td:
+            tr_file = os.path.join(td, "transcript.jsonl")
+            with open(tr_file, "w", encoding="utf-8") as fh:
+                fh.write("not-valid-json\n")
+                fh.write(json.dumps({"step_index": 2, "tool": "run_command", "status": "ERROR", "args": {"CommandLine": "npm run typecheck"}, "output": "TS2322: Type mismatch"}) + "\n")
+            tr_errs = extract_tr(tr_file)
+            self.assertEqual(len(tr_errs), 1)
+            self.assertEqual(tr_errs[0]["command"], "npm run typecheck")
+            self.assertEqual(extract_tr(os.path.join(td, "missing.jsonl")), [])
+
+        ctx_pt = format_ctx(
+            trajectory_errors=res["errors"],
+            transcript_errors=tr_errs,
+            runtime_error="RuntimeError: worker failed",
+            lang="pt-BR",
+            max_chars=1200,
+        )
+        self.assertIn("Contexto cirúrgico", ctx_pt)
+        self.assertIn("npm test", ctx_pt)
+        self.assertIn("TS2322", ctx_pt)
+
+        j_note = summarize_j(
+            trajectory_errors=res["errors"],
+            transcript_errors=tr_errs,
+            runtime_error="RuntimeError: boom",
+        )
+        self.assertIn("trajectory(2)", j_note)
+        self.assertIn("transcript(1)", j_note)
+
+    def test_merge_worker_and_fix_commits(self):
+        merge_fn = self.ns["_merge_worker_and_fix_commits"]
+        with tempfile.TemporaryDirectory() as td:
+            subprocess.run(["git", "-C", td, "init", "-q"], check=True)
+            subprocess.run(["git", "-C", td, "config", "user.email", "t@e.com"], check=True)
+            subprocess.run(["git", "-C", td, "config", "user.name", "T"], check=True)
+            with open(os.path.join(td, "a.txt"), "w", encoding="utf-8") as fh:
+                fh.write("0\n")
+            subprocess.run(["git", "-C", td, "add", "a.txt"], check=True)
+            subprocess.run(["git", "-C", td, "commit", "-q", "-m", "base"], check=True)
+            base_rev = subprocess.run(["git", "-C", td, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+
+            with open(os.path.join(td, "a.txt"), "w", encoding="utf-8") as fh:
+                fh.write("1\n")
+            subprocess.run(["git", "-C", td, "add", "a.txt"], check=True)
+            subprocess.run(["git", "-C", td, "commit", "-q", "-m", "worker"], check=True)
+            c1 = subprocess.run(["git", "-C", td, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+
+            with open(os.path.join(td, "a.txt"), "w", encoding="utf-8") as fh:
+                fh.write("2\n")
+            subprocess.run(["git", "-C", td, "add", "a.txt"], check=True)
+            subprocess.run(["git", "-C", td, "commit", "-q", "-m", "fix"], check=True)
+            c2 = subprocess.run(["git", "-C", td, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+
+            self.assertEqual(merge_fn([c1], [c2], td, base_rev), [c1, c2])
+            self.assertEqual(merge_fn([c1], [c1, c2], td, base_rev), [c1, c2])
+
+    def test_extract_visual_verification_items_and_evidence(self):
+        extract_items = self.ns["_extract_visual_verification_items"]
+        extract_evidence = self.ns["_extract_visual_evidence"]
+        build_checklist = self.ns["_build_visual_checklist_block"]
+
+        done_when = "\n".join(
+            [
+                "- [ ] Run unit tests (`npm test`)",
+                "- [ ] `WORKER.md` supports `browser` subagent in `## Done when`",
+                "- [ ] [browser] Verify dashboard layout at http://localhost:3000/dashboard",
+                "- [ ] Check login flow on http://127.0.0.1:4173/login.",
+                "- [ ] browser: Inspect empty state in panel",
+                "- [x] Visual check on https://preview.example.com/app in browser",
+            ]
+        )
+        items = extract_items(done_when)
+        self.assertEqual(len(items), 4)
+        self.assertEqual(items[0]["url"], "http://localhost:3000/dashboard")
+        self.assertEqual(items[1]["url"], "http://127.0.0.1:4173/login")
+        self.assertEqual(items[2]["url"], "")
+        self.assertEqual(items[3]["url"], "https://preview.example.com/app")
+
+        task_with_ev = "\n".join(
+            [
+                "# F1-01 - UI task",
+                "",
+                "## Done when",
+                "- [x] [browser] http://localhost:3000/dashboard",
+                "",
+                "## Log",
+                "",
+                "### 2026-12-03 — sessão 1 (piloto)",
+                "- Feito: Validado via subagente `browser` (BROWSER_HOST_FACTS ok); screenshot: `/tmp/browser/shot-1.png`.",
+            ]
+        )
+        ev = extract_evidence(task_with_ev, {"done": "Verified UI; screenshot /tmp/browser/shot-2.png"})
+        self.assertTrue(ev["has_evidence"])
+        self.assertEqual(ev["screenshots"], ["/tmp/browser/shot-1.png", "/tmp/browser/shot-2.png"])
+        self.assertTrue(ev["notes"])
+
+        ev_empty = extract_evidence("# F1-01 - UI\n\n## Log\n\n- Feito: implemented component\n")
+        self.assertFalse(ev_empty["has_evidence"])
+        self.assertEqual(ev_empty["screenshots"], [])
+
+        worker_blk = build_checklist(items[:1], lang="en", for_worker=True)
+        self.assertIn("browser", worker_blk)
+        self.assertIn("http://localhost:3000/dashboard", worker_blk)
+
+        reviewer_blk = build_checklist(items[:1], ev, lang="pt-BR", for_worker=False)
+        self.assertIn("/tmp/browser/shot-1.png", reviewer_blk)
+
+    def test_auto_language_resolution_and_locale_worker_template(self):
+        normalize_lang = self.ns["_normalize_lang"]
+        load_worker = self.ns["_load_worker_template"]
+
+        orig_pkg = self.ns.get("PACKAGE_LANGUAGE")
+        try:
+            self.ns["PACKAGE_LANGUAGE"] = "auto"
+            self.assertEqual(normalize_lang("pt-BR", {"LANG": "en_US.UTF-8"}), "pt-BR")
+            self.assertEqual(normalize_lang("en", {"PLAN_RELAY_LANG": "pt-BR"}), "en")
+            self.assertEqual(normalize_lang(None, {"PLAN_RELAY_LANG": "pt-BR", "LANG": "en_US.UTF-8"}), "pt-BR")
+            self.assertEqual(normalize_lang(None, {"LC_ALL": "C.UTF-8", "LANG": "pt_BR.UTF-8"}), "pt-BR")
+            self.assertEqual(normalize_lang(None, {"LANG": "en_US.UTF-8"}), "en")
+            self.assertEqual(normalize_lang(None, {}), "en")
+        finally:
+            self.ns["PACKAGE_LANGUAGE"] = orig_pkg
+
+        with tempfile.TemporaryDirectory() as td:
+            en_worker = os.path.join(td, "skills", "run", "WORKER.md")
+            pt_worker = os.path.join(td, "locales", "pt-BR", "skills", "run", "WORKER.md")
+            os.makedirs(os.path.dirname(en_worker), exist_ok=True)
+            os.makedirs(os.path.dirname(pt_worker), exist_ok=True)
+            with open(en_worker, "w", encoding="utf-8") as fh:
+                fh.write("---\nname: worker\n---\nEN worker prompt {{ID}}\n")
+            with open(pt_worker, "w", encoding="utf-8") as fh:
+                fh.write("---\nname: worker\n---\nPT-BR worker prompt {{ID}}\n")
+
+            self.assertEqual(load_worker(td, "en"), "EN worker prompt {{ID}}")
+            self.assertEqual(load_worker(td, "pt-BR"), "PT-BR worker prompt {{ID}}")
+
+
+class WorkflowOrchestrationTest(unittest.TestCase):
+    def test_lean_defaults_to_off_and_full_defaults_to_phase(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+
+                # Lean plan defaults review_mode to "off" -> zero reviewer turns.
+                ws_lean = os.path.join(td, "ws-lean")
+                plan_lean, ph_lean = make_plan(ws_lean, profile="lean")
+                write_task(ph_lean, "F1-01", "a", tier="junior")
+
+                async def h_lean(ag):
+                    mark_done_and_close(plan_lean, "F1-01")
+                    return {"result": "COMPLETED", "task": "F1-01", "done": "done", "next_step": "—"}
+
+                g_lean, _, rev_lean, _ = make_runtime_primitives(ws_lean, h_lean)
+                g_lean["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir}
+                res_lean = await load_workflow_module(g_lean)["main"]()
+                self.assertEqual(res_lean["review_mode"], "off")
+                self.assertEqual(len(rev_lean), 0)
+
+                # Full plan defaults review_mode to "phase" -> persistent phase reviewer invoked once.
+                ws_full = os.path.join(td, "ws-full")
+                plan_full, ph_full = make_plan(ws_full, profile="full")
+                write_task(ph_full, "F1-01", "a", tier="junior")
+                write_task(ph_full, "F1-02", "b", tier="mid", blocked_by="F1-01")
+
+                async def h_full(ag):
+                    tid = re.search(r"(F\d+-\d+)", ag.role).group(1)
+                    mark_done_and_close(plan_full, tid)
+                    return {"result": "COMPLETED", "task": tid, "done": f"done {tid}", "next_step": "—"}
+
+                g_full, _, rev_full, _ = make_runtime_primitives(ws_full, h_full)
+                g_full["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir}
+                res_full = await load_workflow_module(g_full)["main"]()
+                self.assertEqual(res_full["review_mode"], "phase")
+                self.assertEqual(len(rev_full), 1)
+                self.assertEqual(rev_full[0]["role"], "Reviewer phase-1-core")
+                self.assertEqual(len(res_full["reviews"]), 1)
+                self.assertTrue(res_full["reviews"][0]["approved"])
+
+        asyncio.run(run())
+
+    def test_task_review_worker_reviewer_fix_before_share_cherry_pick(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws-share-task")
+                _, ph = make_plan(ws, lang="en", profile="full")
+                write_task(ph, "F1-01", "feature", tier="mid")
+                git_init_repo(ws)
+
+                wt_root = os.path.join(td, "wts")
+                os.makedirs(wt_root, exist_ok=True)
+                events: List[str] = []
+
+                async def handler(ag):
+                    if "Fix" in (ag.role or ""):
+                        events.append("fix_worker")
+                        # Confirm commits were NOT cherry-picked to main yet!
+                        self.assertFalse(os.path.exists(os.path.join(ws, "feature.txt")))
+                        wt = os.path.join(wt_root, "wt-fix")
+                        br = "wf-F1-01-fix"
+                        subprocess.run(["git", "-C", ws, "worktree", "add", "-q", "-b", br, wt, "HEAD"], check=True)
+                        # Fast-forward unintegrated commit mentioned in prompt
+                        shas = re.findall(r"\b[0-9a-f]{40}\b", ag.prompt)
+                        self.assertTrue(shas, f"Fix prompt should include unintegrated commit SHA: {ag.prompt}")
+                        subprocess.run(["git", "-C", wt, "merge", "--ff-only", shas[-1]], check=True)
+                        with open(os.path.join(wt, "feature.txt"), "w", encoding="utf-8") as fh:
+                            fh.write("fixed\n")
+                        subprocess.run(["git", "-C", wt, "add", "feature.txt"], check=True)
+                        subprocess.run(["git", "-C", wt, "commit", "-q", "-m", "fix feature"], check=True)
+                        h_fix = subprocess.run(["git", "-C", wt, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+                        return {"result": "COMPLETED", "task": "F1-01", "done": "Added missing edge case fix", "commits": [h_fix], "branch": br, "next_step": "—"}
+
+                    events.append("worker")
+                    wt = os.path.join(wt_root, "wt-w")
+                    br = "wf-F1-01"
+                    subprocess.run(["git", "-C", ws, "worktree", "add", "-q", "-b", br, wt, "HEAD"], check=True)
+                    with open(os.path.join(wt, "feature.txt"), "w", encoding="utf-8") as fh:
+                        fh.write("buggy\n")
+                    subprocess.run(["git", "-C", wt, "add", "feature.txt"], check=True)
+                    subprocess.run(["git", "-C", wt, "commit", "-q", "-m", "add feature"], check=True)
+                    h1 = subprocess.run(["git", "-C", wt, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+                    mark_done_and_close(os.path.join(wt, "agent_plans", "demo"), "F1-01")
+                    subprocess.run(["git", "-C", wt, "add", "agent_plans/demo/phase-1-core/F1-01-feature.md"], check=True)
+                    subprocess.run(["git", "-C", wt, "commit", "-q", "-m", "close F1-01"], check=True)
+                    h2 = subprocess.run(["git", "-C", wt, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+                    return {"result": "COMPLETED", "task": "F1-01", "done": "Implemented feature", "commits": [h1, h2], "branch": br, "next_step": "—"}
+
+                async def reviewer_handler(ag, prompt, turn_num):
+                    events.append(f"reviewer_turn_{turn_num}")
+                    # Main working tree must NOT contain feature.txt while under pre-merge review!
+                    self.assertFalse(os.path.exists(os.path.join(ws, "feature.txt")))
+                    if turn_num == 1:
+                        return {
+                            "approved": False,
+                            "summary": "Needs fix in feature.txt",
+                            "issues": ["feature.txt says buggy instead of fixed"],
+                            "fix_instructions": "Update feature.txt to fixed",
+                        }
+                    return {"approved": True, "summary": "All issues resolved", "issues": []}
+
+                g, w_calls, r_turns, _ = make_runtime_primitives(ws, handler, reviewer_handler)
+                g["args"] = {
+                    "plan_folder": "agent_plans/demo",
+                    "plugin_root": plugin_dir,
+                    "workspace_mode": "share",
+                    "review_mode": "task",
+                    "max_review_rounds": 1,
+                }
+                res = await load_workflow_module(g)["main"]()
+                self.assertEqual(events, ["worker", "reviewer_turn_1", "fix_worker", "reviewer_turn_2"])
+                self.assertEqual(len(w_calls), 2)
+                self.assertEqual(len(r_turns), 2)
+                self.assertEqual(res["progress"]["done"], 1)
+                self.assertEqual(read_text(os.path.join(ws, "feature.txt")), "fixed\n")
+                self.assertEqual(len(res["integrated_commits"]), 3)
+                self.assertTrue(res["reviews"][0]["approved"])
+                self.assertEqual(res["reviews"][0]["rounds"], 1)
+
+        asyncio.run(run())
+
+    def test_phase_review_with_fix_round_and_share_integration(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws-phase-fix")
+                plan_dir, ph = make_plan(ws, lang="pt-BR", profile="full")
+                write_task(ph, "F1-01", "core", tier="mid")
+                write_task(ph, "F1-02", "wire", tier="mid", blocked_by="F1-01")
+                git_init_repo(ws)
+                wt_root = os.path.join(td, "wts-ph")
+                os.makedirs(wt_root, exist_ok=True)
+
+                async def handler(ag):
+                    if "Fix" in (ag.role or ""):
+                        wt = os.path.join(wt_root, "wt-ph-fix")
+                        br = "wf-phase-fix"
+                        subprocess.run(["git", "-C", ws, "worktree", "add", "-q", "-b", br, wt, "HEAD"], check=True)
+                        with open(os.path.join(wt, "phase_fix.txt"), "w", encoding="utf-8") as fh:
+                            fh.write("resolved\n")
+                        subprocess.run(["git", "-C", wt, "add", "phase_fix.txt"], check=True)
+                        subprocess.run(["git", "-C", wt, "commit", "-q", "-m", "phase fix"], check=True)
+                        h_f = subprocess.run(["git", "-C", wt, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+                        return {"result": "COMPLETED", "task": "F1-02", "done": "Applied phase fix", "commits": [h_f], "branch": br, "next_step": "—"}
+
+                    tid = re.search(r"(F\d+-\d+)", ag.role).group(1)
+                    wt = os.path.join(wt_root, f"wt-{tid}")
+                    br = f"wf-ph-{tid}"
+                    subprocess.run(["git", "-C", ws, "worktree", "add", "-q", "-b", br, wt, "HEAD"], check=True)
+                    with open(os.path.join(wt, f"{tid}.txt"), "w", encoding="utf-8") as fh:
+                        fh.write(tid + "\n")
+                    subprocess.run(["git", "-C", wt, "add", f"{tid}.txt"], check=True)
+                    subprocess.run(["git", "-C", wt, "commit", "-q", "-m", tid], check=True)
+                    mark_done_and_close(os.path.join(wt, "agent_plans", "demo"), tid)
+                    slug = "core" if tid == "F1-01" else "wire"
+                    subprocess.run(["git", "-C", wt, "add", f"agent_plans/demo/phase-1-core/{tid}-{slug}.md"], check=True)
+                    subprocess.run(["git", "-C", wt, "commit", "-q", "-m", f"close {tid}"], check=True)
+                    h = subprocess.run(["git", "-C", wt, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+                    return {"result": "COMPLETED", "task": tid, "done": f"Done {tid}", "commits": [h], "branch": br, "next_step": "—"}
+
+                async def reviewer_handler(ag, prompt, turn_num):
+                    if turn_num == 1:
+                        self.assertIn("F1-01", prompt)
+                        self.assertIn("F1-02", prompt)
+                        return {"approved": False, "summary": "Missing integration file", "issues": ["Need phase_fix.txt"]}
+                    return {"approved": True, "summary": "Phase verified", "issues": []}
+
+                g, w_calls, r_turns, _ = make_runtime_primitives(ws, handler, reviewer_handler)
+                g["args"] = {
+                    "plan_folder": "agent_plans/demo",
+                    "plugin_root": plugin_dir,
+                    "workspace_mode": "share",
+                    "review_mode": "phase",
+                }
+                res = await load_workflow_module(g)["main"]()
+                self.assertEqual(len(w_calls), 3)
+                self.assertEqual(len(r_turns), 2)
+                self.assertTrue(res["reviews"][0]["approved"])
+                self.assertEqual(res["reviews"][0]["rounds"], 1)
+                self.assertEqual(read_text(os.path.join(ws, "phase_fix.txt")), "resolved\n")
+                journal_txt = read_text(os.path.join(plan_dir, res["journal"]))
+                self.assertIn("#### ", journal_txt)
+
+        asyncio.run(run())
+
+    def test_task_review_rejection_bounds_loop_and_blocks_cherry_pick(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws-reject")
+                _, ph = make_plan(ws, lang="pt-BR", profile="full")
+                write_task(ph, "F1-01", "bad", tier="senior")
+                git_init_repo(ws)
+                wt_root = os.path.join(td, "wts")
+                os.makedirs(wt_root, exist_ok=True)
+
+                async def handler(ag):
+                    suffix = "fix" if "Fix" in (ag.role or "") else "init"
+                    wt = os.path.join(wt_root, f"wt-{suffix}")
+                    br = f"wf-F1-01-{suffix}"
+                    subprocess.run(["git", "-C", ws, "worktree", "add", "-q", "-b", br, wt, "HEAD"], check=True)
+                    with open(os.path.join(wt, f"{suffix}.txt"), "w", encoding="utf-8") as fh:
+                        fh.write("still broken\n")
+                    subprocess.run(["git", "-C", wt, "add", f"{suffix}.txt"], check=True)
+                    subprocess.run(["git", "-C", wt, "commit", "-q", "-m", suffix], check=True)
+                    if suffix == "init":
+                        mark_done_and_close(os.path.join(wt, "agent_plans", "demo"), "F1-01")
+                        subprocess.run(["git", "-C", wt, "add", "agent_plans/demo/phase-1-core/F1-01-bad.md"], check=True)
+                        subprocess.run(["git", "-C", wt, "commit", "-q", "-m", "close"], check=True)
+                    h = subprocess.run(["git", "-C", wt, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+                    return {"result": "COMPLETED", "task": "F1-01", "done": suffix, "commits": [h], "branch": br, "next_step": "—"}
+
+                async def reviewer_handler(ag, prompt, turn_num):
+                    return {"approved": False, "summary": "Still failing", "issues": ["Broken invariant"]}
+
+                g, w_calls, r_turns, _ = make_runtime_primitives(ws, handler, reviewer_handler)
+                g["args"] = {
+                    "plan_folder": "agent_plans/demo",
+                    "plugin_root": plugin_dir,
+                    "workspace_mode": "share",
+                    "review_mode": "task",
+                    "max_review_rounds": 1,
+                }
+                res = await load_workflow_module(g)["main"]()
+                self.assertEqual(len(w_calls), 2)
+                self.assertEqual(len(r_turns), 2)
+                self.assertEqual(res["progress"]["done"], 0)
+                self.assertEqual(res["integrated_commits"], [])
+                self.assertFalse(os.path.exists(os.path.join(ws, "init.txt")))
+                self.assertFalse(res["reviews"][0]["approved"])
+                self.assertTrue(res["waiting_on_owner"])
+                task_txt = read_text(os.path.join(ph, "F1-01-bad.md"))
+                self.assertIn("Status: in-progress", task_txt)
+                self.assertIn("Next step: Waiting on owner:", task_txt)
+
+        asyncio.run(run())
+
+    def test_trajectory_and_transcript_mining_on_escalation_and_smoke_regression(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+
+                # Part A: pro escalation injects mined trajectory + transcript errors
+                ws_esc = os.path.join(td, "ws-esc")
+                plan_esc, ph_esc = make_plan(ws_esc, lang="pt-BR", profile="lean")
+                write_task(ph_esc, "F1-01", "flaky", tier="junior")
+                tr_file = os.path.join(td, "conv.jsonl")
+                with open(tr_file, "w", encoding="utf-8") as fh:
+                    fh.write(
+                        json.dumps(
+                            {
+                                "step_index": 2,
+                                "tool": "run_command",
+                                "status": "ERROR",
+                                "args": {"CommandLine": "npm run typecheck"},
+                                "output": "TS2345: Argument of type string is not assignable",
+                            }
+                        )
+                        + "\n"
+                    )
+                traj_steps = [
+                    {"index": 2, "tool": "run_command", "status": "CLEARED", "args": {"CommandLine": "npm run typecheck"}, "output": None},
+                    {
+                        "index": 4,
+                        "tool": "run_command",
+                        "status": "ERROR",
+                        "args": {"CommandLine": "npm test"},
+                        "output": "Command exited with code 1.\nFAIL src/foo.test.ts\nExpected true got false",
+                    },
+                ]
+                attempts = {"count": 0}
+
+                async def h_esc(ag):
+                    attempts["count"] += 1
+                    if attempts["count"] == 1:
+                        return {"result": "INTERRUPTED", "task": "F1-01", "done": "partial", "surprises": "unit test failed", "next_step": "fix test"}
+                    self.assertEqual(ag.model, "pro")
+                    self.assertIn("Expected true got false", ag.prompt)
+                    self.assertIn("TS2345", ag.prompt)
+                    mark_done_and_close(plan_esc, "F1-01")
+                    return {"result": "COMPLETED", "task": "F1-01", "done": "fixed on pro", "next_step": "—"}
+
+                g_esc, _, _, traj_calls = make_runtime_primitives(ws_esc, h_esc, trajectory_steps=traj_steps)
+                g_esc["args"] = {
+                    "plan_folder": "agent_plans/demo",
+                    "plugin_root": plugin_dir,
+                    "transcript_path": tr_file,
+                }
+                res_esc = await load_workflow_module(g_esc)["main"]()
+                self.assertEqual(res_esc["progress"]["done"], 1)
+                self.assertEqual(len(traj_calls), 1)
+                self.assertEqual(traj_calls[0]["tools"], ["run_command"])
+                journal_txt = read_text(os.path.join(plan_esc, res_esc["journal"]))
+                self.assertIn("trajectory(1)", journal_txt)
+
+                # Part B: smoke regression mines trajectory error context
+                ws_smk = os.path.join(td, "ws-smk")
+                _, ph_smk = make_plan(ws_smk, lang="pt-BR", profile="full")
+                write_task(ph_smk, "F1-01", "s1", tier="junior")
+                write_task(ph_smk, "F1-02", "s2", tier="junior")
+                git_init_repo(ws_smk)
+                wt_root = os.path.join(td, "wts-smk")
+                os.makedirs(wt_root, exist_ok=True)
+
+                async def h_smk(ag):
+                    tid = re.search(r"(F\d+-\d+)", ag.role).group(1)
+                    wt = os.path.join(wt_root, f"wt-{tid}")
+                    br = f"wf-smk-{tid}"
+                    subprocess.run(["git", "-C", ws_smk, "worktree", "add", "-q", "-b", br, wt, "HEAD"], check=True)
+                    with open(os.path.join(wt, f"{tid}.txt"), "w", encoding="utf-8") as fh:
+                        fh.write(tid + "\n")
+                    subprocess.run(["git", "-C", wt, "add", f"{tid}.txt"], check=True)
+                    subprocess.run(["git", "-C", wt, "commit", "-q", "-m", tid], check=True)
+                    mark_done_and_close(os.path.join(wt, "agent_plans", "demo"), tid)
+                    slug = "s1" if tid == "F1-01" else "s2"
+                    subprocess.run(["git", "-C", wt, "add", f"agent_plans/demo/phase-1-core/{tid}-{slug}.md"], check=True)
+                    subprocess.run(["git", "-C", wt, "commit", "-q", "-m", f"close {tid}"], check=True)
+                    h = subprocess.run(["git", "-C", wt, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+                    return {"result": "COMPLETED", "task": tid, "done": tid, "commits": [h], "branch": br, "next_step": "—"}
+
+                g_smk, _, _, traj_smk_calls = make_runtime_primitives(ws_smk, h_smk, trajectory_steps=traj_steps)
+                g_smk["args"] = {
+                    "plan_folder": "agent_plans/demo",
+                    "plugin_root": plugin_dir,
+                    "workspace_mode": "share",
+                    "smoke_command": ["sh", "-c", "echo smoke_boom >&2; exit 1"],
+                }
+                res_smk = await load_workflow_module(g_smk)["main"]()
+                self.assertEqual(res_smk["status"], "stopped_smoke_regression")
+                self.assertEqual(len(traj_smk_calls), 1)
+                self.assertTrue(res_smk["regressions"])
+                self.assertEqual(len(res_smk["regressions"][0]["trajectory_errors"]), 1)
+                self.assertIn("Expected true got false", res_smk["regressions"][0]["context"])
+
+        asyncio.run(run())
+
+    def test_visual_verification_in_worker_reviewer_and_report(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws-visual")
+                plan_dir, ph = make_plan(ws, lang="pt-BR", profile="full")
+
+                ui_task_path = os.path.join(ph, "F1-01-ui.md")
+                with open(ui_task_path, "w", encoding="utf-8") as fh:
+                    fh.write(
+                        "\n".join(
+                            [
+                                "Status: ready",
+                                "Type: code",
+                                "Track: ui",
+                                "Tier: mid",
+                                "",
+                                "# F1-01 - Render panel cards",
+                                "",
+                                "## Done when",
+                                "- [ ] [browser] http://localhost:5173/panel — Verify cards render cleanly",
+                                "",
+                                "## Log",
+                                "",
+                            ]
+                        )
+                    )
+                write_task(ph, "F1-02", "backend", tier="junior")
+
+                async def worker_handler(ag):
+                    tid = re.search(r"(F\d+-\d+)", ag.role).group(1)
+                    if tid == "F1-01":
+                        self.assertIn("http://localhost:5173/panel", ag.prompt)
+                        self.assertIn("browser", ag.prompt)
+                        txt = read_text(ui_task_path)
+                        txt = txt.rstrip() + "\n- Evidência browser (BROWSER_HOST_FACTS): `/tmp/shots/f1-01.png`\n"
+                        with open(ui_task_path, "w", encoding="utf-8") as fh:
+                            fh.write(txt)
+                        mark_done_and_close(plan_dir, "F1-01")
+                        return {"result": "COMPLETED", "task": "F1-01", "done": "UI verified at /tmp/shots/f1-01.png", "next_step": "—"}
+                    self.assertNotIn("Verificação visual obrigatória", ag.prompt)
+                    mark_done_and_close(plan_dir, "F1-02")
+                    return {"result": "COMPLETED", "task": "F1-02", "done": "Backend ok", "next_step": "—"}
+
+                async def reviewer_handler(ag, prompt, turn_num):
+                    self.assertIn("http://localhost:5173/panel", prompt)
+                    self.assertIn("/tmp/shots/f1-01.png", prompt)
+                    return {"approved": True, "summary": "Visual evidence verified", "issues": []}
+
+                g, _, r_turns, _ = make_runtime_primitives(ws, worker_handler, reviewer_handler)
+                g["args"] = {
+                    "plan_folder": "agent_plans/demo",
+                    "plugin_root": plugin_dir,
+                    "review_mode": "phase",
+                }
+                res = await load_workflow_module(g)["main"]()
+                self.assertEqual(res["progress"]["done"], 2)
+                self.assertEqual(len(r_turns), 1)
+                self.assertEqual(len(res["visual_verifications"]), 1)
+                vv = res["visual_verifications"][0]
+                self.assertEqual(vv["task"], "F1-01")
+                self.assertTrue(vv["has_evidence"])
+                self.assertEqual(vv["screenshots"], ["/tmp/shots/f1-01.png"])
+                journal_txt = read_text(os.path.join(plan_dir, res["journal"]))
+                self.assertIn("Verificação visual", journal_txt)
+                self.assertIn("/tmp/shots/f1-01.png", journal_txt)
+
+        asyncio.run(run())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

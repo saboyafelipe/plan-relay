@@ -7,7 +7,7 @@
 # agent, the same name: and disable-model-invocation: in the frontmatter.
 #   template: core/template/{README.md,PHASE.md,_template.md,idea.md}  ↔ core/template/en/
 #   adapter:  agents/claude-code/{COMMANDS.md,agents/*.md,skills/**/*.md} ↔ agents/claude-code/en/
-#   adapter:  agents/antigravity/{COMMANDS.md,agents/*.md,skills/**/*.md} ↔ agents/antigravity/en/
+#   adapter:  agents/antigravity/{COMMANDS.md,agents/*.md,rules/*.md,skills/**/*.md} ↔ agents/antigravity/en/
 # Usage: sh tools/tests/languages.sh [root]
 #   no root    checks the repository and proves the red on a copy (a pair removed, one too many)
 #   with root  only checks that tree (exits 1 with the list of what is missing)
@@ -48,7 +48,7 @@ printf '%s\n' "template and adapter pairs"
 for f in README.md PHASE.md _template.md idea.md; do pair "template/$f" "$m/$f" "$m/en/$f"; done
 pt_list() { (cd "$a" && { [ -f COMMANDS.md ] && echo COMMANDS.md; find agents skills -name '*.md' 2>/dev/null; } | LC_ALL=C sort); }
 for f in $(pt_list); do pair "$f" "$a/$f" "$a/en/$f"; done
-ag_list() { (cd "$ag" && { [ -f COMMANDS.md ] && echo COMMANDS.md; find agents skills -name '*.md' 2>/dev/null; } | LC_ALL=C sort); }
+ag_list() { (cd "$ag" && { [ -f COMMANDS.md ] && echo COMMANDS.md; find agents rules skills -name '*.md' 2>/dev/null; } | LC_ALL=C sort); }
 for f in $(ag_list); do pair "antigravity/$f" "$ag/$f" "$ag/en/$f"; done
 # the reverse direction: a file in en/ without a pt-BR pair
 if [ -d "$m/en" ]; then

@@ -123,8 +123,7 @@ exits "antigravity-v0.2.0: exits 0" 0
 has_line "antigravity: package" "package=antigravity"
 has_line "antigravity: version" "version=0.2.0"
 has_line "antigravity: no pre-release" "pre_release=false"
-has_line "antigravity: en tarball" "tarball_en=plan-relay-antigravity-en-0.2.0.tar.gz"
-has_line "antigravity: pt-BR tarball" "tarball_pt_br=plan-relay-antigravity-pt-BR-0.2.0.tar.gz"
+has_line "antigravity: tarball" "tarball=plan-relay-antigravity-0.2.0.tar.gz"
 lacks "antigravity: no .vsix" "vsix="
 run_release info vscode-v9.9.9
 exits "wrong version: exits 1" 1
@@ -174,7 +173,7 @@ esac
 EOF
 chmod +x "$tmp/bin/gh"
 touch "$tmp/plan-relay-0.3.0.vsix"
-touch "$tmp/plan-relay-antigravity-en-0.2.0.tar.gz" "$tmp/plan-relay-antigravity-pt-BR-0.2.0.tar.gz"
+touch "$tmp/plan-relay-antigravity-0.2.0.tar.gz"
 run_gh() {
   : > "$tmp/gh.log"
   gh_exists=$1 gh_tag=$2; shift 2
@@ -194,13 +193,13 @@ run_gh "" claude-code-v0.2.0 ""
 exits "plugin: exits 0" 0
 in_log "plugin: create without an asset" "^release create claude-code-v0.2.0 --repo"
 not_in_log "plugin: no --prerelease" "--prerelease"
-run_gh "" antigravity-v0.2.0 "$tmp/plan-relay-antigravity-en-0.2.0.tar.gz" "$tmp/plan-relay-antigravity-pt-BR-0.2.0.tar.gz"
+run_gh "" antigravity-v0.2.0 "$tmp/plan-relay-antigravity-0.2.0.tar.gz"
 exits "antigravity: exits 0" 0
-in_log "antigravity: create with both tarballs" "^release create antigravity-v0.2.0 $tmp/plan-relay-antigravity-en-0.2.0.tar.gz $tmp/plan-relay-antigravity-pt-BR-0.2.0.tar.gz --repo"
+in_log "antigravity: create with tarball" "^release create antigravity-v0.2.0 $tmp/plan-relay-antigravity-0.2.0.tar.gz --repo"
 not_in_log "antigravity: no --prerelease" "--prerelease"
-run_gh 1 antigravity-v0.2.0 "$tmp/plan-relay-antigravity-en-0.2.0.tar.gz" "$tmp/plan-relay-antigravity-pt-BR-0.2.0.tar.gz"
+run_gh 1 antigravity-v0.2.0 "$tmp/plan-relay-antigravity-0.2.0.tar.gz"
 exits "antigravity existing release: exits 0" 0
-in_log "antigravity existing release: re-uploads both tarballs" "^release upload antigravity-v0.2.0 $tmp/plan-relay-antigravity-en-0.2.0.tar.gz $tmp/plan-relay-antigravity-pt-BR-0.2.0.tar.gz --clobber"
+in_log "antigravity existing release: re-uploads tarball" "^release upload antigravity-v0.2.0 $tmp/plan-relay-antigravity-0.2.0.tar.gz --clobber"
 run_gh "" vscode-v9.9.9 ""
 exits "github with a wrong version: exits 1" 1
 not_in_log "github with a wrong version: does not call gh" "."

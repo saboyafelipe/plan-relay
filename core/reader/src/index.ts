@@ -8,7 +8,20 @@ export type { Files, Entry } from './files';
 export { errorMessage, isRecord } from './util';
 export * from './contract';
 export { discover, type DiscoveredPlan } from './discover';
-export { discoverIdeas, readIdea, IDEA_STATES, type IdeaState, type Idea, type DiscoveredIdea } from './ideas';
+export {
+  discoverIdeas,
+  formatIdeaDate,
+  formatIdeaMarkdown,
+  isValidIdeaSlug,
+  normalizeIdeaQuestions,
+  normalizeIdeaSlug,
+  readIdea,
+  IDEA_STATES,
+  type FormatIdeaOptions,
+  type IdeaState,
+  type Idea,
+  type DiscoveredIdea,
+} from './ideas';
 export { readStatus, readHeader, readStamp } from './status';
 export {
   environmentOf,
@@ -35,3 +48,63 @@ export {
   type GraphTask,
 } from './give-up';
 export { appendToLog, cancel, giveUp, rewriteHeader, reopen, type LogKey, type Write, type EditResult, type TaskTexts } from './edit';
+export {
+  compareRunLogNames,
+  parseRunJournal,
+  parseRunLogFilename,
+  readPlanJournalsFromFiles,
+  readPlanTelemetryFromFiles,
+  summarizeRunTelemetry,
+  type AutopilotDecision,
+  type ConversationLink,
+  type DecisionMode,
+  type DecisionReviewStatus,
+  type EscalationMetrics,
+  type JournalCancelledTask,
+  type JournalClosing,
+  type JournalCommit,
+  type JournalEscalation,
+  type JournalPreflight,
+  type JournalTaskEntry,
+  type JournalWave,
+  type ModelCounts,
+  type ParsedRunJournal,
+  type PendingPushSummary,
+  type PlanTelemetrySnapshot,
+  type ProgressSnapshot,
+  type ReadJournalsResult,
+  type RunResultCode,
+  type RunTelemetry,
+  type ShareConflict,
+  type TaskDurationMetric,
+  type TelemetryTaskInput,
+  type TierCounts,
+  type WaveDurationMetric,
+  type WorkspaceMode,
+} from './journal';
+export {
+  parseDecisionDetails,
+  parseHumanDetails,
+  parseOwnerTask,
+  readPlanInboxFromFiles,
+  type DecisionOption,
+  type DecisionTaskDetails,
+  type HumanChecklistItem,
+  type HumanTaskDetails,
+  type OwnerInboxItem,
+  type OwnerInboxSnapshot,
+  type OwnerTaskKind,
+} from './inbox';
+export {
+  resolveDecision,
+  updateHuman,
+  type DecisionResolveResult,
+  type HumanCheckUpdate,
+  type HumanUpdateResult,
+  type InboxGraphTask,
+  type InboxPlanContext,
+  type InboxRefusal,
+  type InboxRefusalKey,
+  type ResolveDecisionInput,
+  type UpdateHumanInput,
+} from './inbox-edit';

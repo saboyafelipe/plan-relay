@@ -3,5 +3,7 @@
   "agentcheck.mcpAppMissing": "bundle do MCP App ausente; rode npm run install-plugin --prefix hosts/antigravity",
   "agentcheck.mcpAppReady": "MCP App pronto (server.mjs + panel.html)",
   "agentcheck.runtimeActive": "Antigravity ativo ({0})",
-  "agentcheck.runtimeLocal": "Antigravity (sessão local)"
+  "agentcheck.runtimeLocal": "Antigravity (sessão local)",
+  "contextHook.system": "Limiar de contexto atingido ({0} KB / {1} KB no transcript, {2} / {3} invocações). Passe o bastão agora: termine o passo em curso, registre o «Next step:» e siga {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. Trabalhador do {{AGENT_PLUGIN_SKILL_PREFIX}}run: devolva RESULT: INTERRUPTED. Condutora: grave ## Handoff no diário e pare.",
+  "contextHook.userMarkdown": "**Plan Relay — Limiar de contexto atingido** ({0} KB / {1} KB no transcript, {2} / {3} invocações). Rode `{{AGENT_PLUGIN_SKILL_PREFIX}}handoff` para continuar em uma nova sessão."
 }

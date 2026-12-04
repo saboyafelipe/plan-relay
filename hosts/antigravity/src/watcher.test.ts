@@ -1,0 +1,225 @@
+import type { FSWatcher, WatchEventType } from 'node:fs';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createPlanWatcher, isRelevantPlanChange, type WatchFn } from './watcher.ts';
+
+async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 2000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await predicate()) return;
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  throw new Error('Timed out waiting for watcher condition');
+}
+
+describe('isRelevantPlanChange', () => {
+  it('accepts markdown, plan.json, null, and extensionless directories while ignoring noise', () => {
+    expect(isRelevantPlanChange('demo/phase-1/F1-01.md')).toBe(true);
+    expect(isRelevantPlanChange('demo/plan.json')).toBe(true);
+    expect(isRelevantPlanChange('plan.json')).toBe(true);
+    expect(isRelevantPlanChange('_ideas/new-idea.md')).toBe(true);
+    expect(isRelevantPlanChange('demo/phase-1')).toBe(true);
+    expect(isRelevantPlanChange(null)).toBe(true);
+    expect(isRelevantPlanChange(undefined)).toBe(true);
+
+    expect(isRelevantPlanChange('.DS_Store')).toBe(false);
+    expect(isRelevantPlanChange('demo/.plan.json.tmp')).toBe(false);
+    expect(isRelevantPlanChange('demo/notes.txt')).toBe(false);
+    expect(isRelevantPlanChange('demo/other.json')).toBe(false);
+    expect(isRelevantPlanChange('demo/task.sh')).toBe(false);
+    expect(isRelevantPlanChange('demo/F1-01.md.swp')).toBe(false);
+  });
+});
+
+describe('createPlanWatcher', () => {
+  let tempRoot: string;
+
+  beforeEach(async () => {
+    tempRoot = await mkdtemp(join(tmpdir(), 'plan-relay-watcher-'));
+  });
+
+  afterEach(async () => {
+    await rm(tempRoot, { recursive: true, force: true });
+  });
+
+  it('debounces rapid .md and plan.json changes into a monotonic revision and ignores unrelated files', async () => {
+    const ws = join(tempRoot, 'ws-debounce');
+    const phaseDir = join(ws, 'agent_plans', 'demo', 'phase-0');
+    await mkdir(phaseDir, { recursive: true });
+    // Let OS directory-creation events settle before attaching fs.watch.
+    await new Promise((r) => setTimeout(r, 50));
+
+    const changes: number[] = [];
+    const watcher = createPlanWatcher({
+      debounceMs: 60,
+      onChange: (ev) => changes.push(ev.revision),
+    });
+
+    try {
+      watcher.syncWorkspaces([ws]);
+      const initialRev = watcher.revision;
+
+      // Unrelated files should not advance revision.
+      await writeFile(join(ws, 'agent_plans', '.DS_Store'), 'x', 'utf8');
+      await writeFile(join(ws, 'agent_plans', 'demo', 'scratch.txt'), 'ignored', 'utf8');
+      await new Promise((r) => setTimeout(r, 120));
+      expect(watcher.revision).toBe(initialRev);
+      expect(changes).toEqual([]);
+
+      // Rapid burst of .md and plan.json writes should coalesce into a single bump.
+      await writeFile(join(ws, 'agent_plans', 'demo', 'plan.json'), '{"name":"demo"}\n', 'utf8');
+      await writeFile(join(phaseDir, 'F0-01.md'), 'Status: ready\n', 'utf8');
+      await writeFile(join(phaseDir, 'F0-02.md'), 'Status: done\n', 'utf8');
+
+      await waitFor(() => watcher.revision > initialRev);
+      // Wait past one more debounce window to verify no extra bounce occurred for the burst.
+      await new Promise((r) => setTimeout(r, 100));
+      expect(watcher.revision).toBe(initialRev + 1);
+      expect(changes).toEqual([initialRev + 1]);
+    } finally {
+      await watcher.close();
+    }
+  });
+
+  it('recovers when agent_plans/ is created after the watcher starts', async () => {
+    const ws = join(tempRoot, 'ws-late-plans');
+    await mkdir(ws, { recursive: true });
+
+    const watcher = createPlanWatcher({ debounceMs: 50 });
+    try {
+      watcher.syncWorkspaces([ws]);
+      const startRev = watcher.revision;
+      await new Promise((r) => setTimeout(r, 50));
+
+      // Create agent_plans/ after watcher startup.
+      const phaseDir = join(ws, 'agent_plans', 'late-plan', 'phase-1');
+      await mkdir(phaseDir, { recursive: true });
+      await writeFile(join(ws, 'agent_plans', 'late-plan', 'plan.json'), '{"name":"late-plan"}\n', 'utf8');
+
+      await waitFor(() => watcher.revision > startRev);
+      const afterCreateRev = watcher.revision;
+
+      // Subsequent edits inside newly created agent_plans/ are also observed.
+      await writeFile(join(phaseDir, 'F1-01.md'), 'Status: ready\n', 'utf8');
+      await waitFor(() => watcher.revision > afterCreateRev);
+    } finally {
+      await watcher.close();
+    }
+  });
+
+  it('invalidates immediately for matching or symlinked workspaces and ignores unrelated workspaces', async () => {
+    const realWs = join(tempRoot, 'real-ws');
+    const aliasWs = join(tempRoot, 'alias-ws');
+    const otherWs = join(tempRoot, 'other-ws');
+    await mkdir(join(realWs, 'agent_plans'), { recursive: true });
+    await mkdir(join(otherWs, 'agent_plans'), { recursive: true });
+    await symlink(realWs, aliasWs);
+
+    const watcher = createPlanWatcher({ debounceMs: 150 });
+    try {
+      watcher.syncWorkspaces([await realpath(realWs)]);
+      const rev0 = watcher.revision;
+
+      // Unrelated workspace does not bump revision.
+      expect(watcher.invalidate(otherWs)).toBe(rev0);
+      expect(watcher.revision).toBe(rev0);
+
+      // Matching via symlink alias bumps immediately.
+      expect(watcher.invalidate(aliasWs)).toBe(rev0 + 1);
+      // Matching sub-path inside workspace bumps immediately.
+      expect(watcher.invalidate(join(realWs, 'agent_plans', 'demo'))).toBe(rev0 + 2);
+      // Unscoped invalidate bumps immediately.
+      expect(watcher.invalidate()).toBe(rev0 + 3);
+    } finally {
+      await watcher.close();
+    }
+  });
+
+  it('falls back to non-recursive subdir watchers and mtime checks when recursive fs.watch is unsupported', async () => {
+    const ws = join(tempRoot, 'ws-fallback');
+    const phaseDir = join(ws, 'agent_plans', 'demo', 'phase-1');
+    await mkdir(phaseDir, { recursive: true });
+    await writeFile(join(phaseDir, 'F1-01.md'), 'Status: ready\n', 'utf8');
+
+    const { watch: realWatch } = await import('node:fs');
+    const watchedTargets: string[] = [];
+    const nonRecursiveOnlyWatch: WatchFn = (target, options, listener) => {
+      if (options.recursive) {
+        const err = new Error('Recursive watch unsupported') as NodeJS.ErrnoException;
+        err.code = 'ERR_FEATURE_UNAVAILABLE_ON_PLATFORM';
+        throw err;
+      }
+      watchedTargets.push(target);
+      return realWatch(target, options, (eventType, filename) => {
+        listener?.(eventType, filename);
+      });
+    };
+
+    const watcher = createPlanWatcher({ debounceMs: 50, watchImpl: nonRecursiveOnlyWatch });
+    try {
+      watcher.syncWorkspaces([ws]);
+      expect(watchedTargets).toContain(phaseDir);
+      await new Promise((r) => setTimeout(r, 50));
+      const rev0 = watcher.revision;
+
+      await writeFile(join(phaseDir, 'F1-01.md'), 'Status: in-progress\n', 'utf8');
+      await waitFor(() => watcher.revision > rev0);
+    } finally {
+      await watcher.close();
+    }
+
+    // Complete fs.watch failure falls back to mtime fingerprint check.
+    const throwingWatch: WatchFn = (): FSWatcher => {
+      throw Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' });
+    };
+    const mtimeWatcher = createPlanWatcher({ debounceMs: 50, watchImpl: throwingWatch });
+    try {
+      mtimeWatcher.syncWorkspaces([ws]);
+      const rev0 = await mtimeWatcher.checkForChanges();
+      expect(await mtimeWatcher.checkForChanges()).toBe(rev0);
+
+      await writeFile(join(phaseDir, 'F1-02.md'), 'Status: ready\n', 'utf8');
+      const rev1 = await mtimeWatcher.checkForChanges();
+      expect(rev1).toBeGreaterThan(rev0);
+      expect(await mtimeWatcher.checkForChanges()).toBe(rev1);
+    } finally {
+      await mtimeWatcher.close();
+    }
+  });
+
+  it('cancels pending debounced bumps and stops watching on close()', async () => {
+    const ws = join(tempRoot, 'ws-close');
+    const planDir = join(ws, 'agent_plans', 'demo');
+    await mkdir(planDir, { recursive: true });
+
+    let closeCalls = 0;
+    const listeners: Array<(eventType: WatchEventType, filename: string | Buffer | null) => void> = [];
+    const mockWatchResult = {
+      on: () => mockWatchResult,
+      close: () => {
+        closeCalls += 1;
+      },
+      ref: () => mockWatchResult,
+      unref: () => mockWatchResult,
+    } as unknown as FSWatcher;
+    const mockWatch: WatchFn = (_target, _options, listener): FSWatcher => {
+      if (listener) listeners.push(listener);
+      return mockWatchResult;
+    };
+
+    const watcher = createPlanWatcher({ debounceMs: 80, watchImpl: mockWatch });
+    watcher.syncWorkspaces([ws]);
+    const rev0 = watcher.revision;
+
+    // Trigger event then close before debounce fires.
+    listeners[0]?.('change', 'demo/F1-01.md');
+    await watcher.close();
+    await new Promise((r) => setTimeout(r, 120));
+
+    expect(closeCalls).toBeGreaterThan(0);
+    expect(watcher.revision).toBe(rev0);
+    expect(watcher.watching).toEqual([]);
+  });
+});

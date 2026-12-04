@@ -1,0 +1,257 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { stringsFor } from '../../../core/i18n/src/index.ts';
+import { buildRunSummaryPayload, formatRunSummaryText } from './run-summary.ts';
+
+describe('buildRunSummaryPayload', () => {
+  let tempRoot: string;
+  let workspaceDir: string;
+  let planDir: string;
+
+  beforeEach(async () => {
+    tempRoot = await mkdtemp(join(tmpdir(), 'plan-relay-run-summary-'));
+    workspaceDir = join(tempRoot, 'ws');
+    planDir = join(workspaceDir, 'agent_plans', 'demo-run');
+    await mkdir(join(planDir, 'phase-1-core'), { recursive: true });
+    await mkdir(join(planDir, 'notes'), { recursive: true });
+    await writeFile(join(planDir, 'plan.json'), JSON.stringify({ contract: 1, name: 'demo-run', language: 'en', profile: 'full' }), 'utf8');
+  });
+
+  afterEach(async () => {
+    await rm(tempRoot, { recursive: true, force: true });
+  });
+
+  it('aggregates before/after progress, telemetry across journals, autopilot decisions, and active waiting tasks', async () => {
+    await writeFile(
+      join(planDir, 'phase-1-core', 'F1-01-base.md'),
+      [
+        'Status: done',
+        'Type: code',
+        'Tier: junior',
+        'Started: 2026-12-03T02:00Z',
+        'Finished: 2026-12-03T02:05Z',
+        '',
+        '# F1-01 - Base setup',
+        '',
+        '## Done when',
+        '- [x] Done',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(planDir, 'phase-1-core', 'F1-02-retry.md'),
+      [
+        'Status: done',
+        'Type: code',
+        'Tier: mid',
+        'Started: 2026-12-03T03:00Z',
+        'Finished: 2026-12-03T03:15Z',
+        '',
+        '# F1-02 - Retried task',
+        '',
+        '## Done when',
+        '- [x] Done',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(planDir, 'phase-1-core', 'F1-03-conflict.md'),
+      [
+        'Status: in-progress',
+        'Type: code',
+        'Tier: senior',
+        'Started: 2026-12-03T03:15Z',
+        '',
+        '# F1-03 - Conflict task',
+        '',
+        '## Done when',
+        '- [ ] Resolved',
+        '',
+        '## Log',
+        '### 2026-12-03 — session 1',
+        '- Next step: Waiting on owner: resolve conflict and integrate branch:wf-f1-03',
+      ].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(planDir, 'phase-1-core', 'F1-04-decision.md'),
+      [
+        'Status: ready',
+        'Type: decision',
+        'Tier: senior',
+        '',
+        '# F1-04 - Choose storage',
+        '',
+        '## Options',
+        '- **A (Recommended):** SQLite',
+        '- **B:** JSON file',
+      ].join('\n'),
+      'utf8',
+    );
+
+    // Older run journal contributes to multi-run telemetry.
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-02.md'),
+      [
+        '# Autopilot — demo-run — 2026-12-02',
+        '',
+        '## Preflight',
+        '- Parallelism: 2 · Workspace: inherit · Decisions: prepare',
+        '',
+        '## Tasks',
+        '### 10:00 F1-01 - COMPLETED',
+        '- Tier: junior (flash_lite)',
+        '- Duration: 5 min',
+        '- Feito: Initialized base.',
+        '',
+        '## Closing',
+        '- Progress: 0 of 4 (0 %) → 1 of 4 (25 %)',
+      ].join('\n'),
+      'utf8',
+    );
+
+    // Latest journal has an earlier BLOCKED entry for F1-02 that later succeeded, plus unresolved F1-03.
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-03.md'),
+      [
+        '# Autopilot — demo-run — 2026-12-03',
+        '',
+        '## Preflight',
+        '- Parallelism: 2 · Workspace: share · Decisions: prepare',
+        '- Conductor: [conductor](conversation://conv-cond-1)',
+        '- Starting progress: 1 of 4 (25 %)',
+        '',
+        '## Tasks',
+        '### 03:05 F1-02 - INTERRUPTED',
+        '- Conversation: [worker F1-02](conversation://conv-w1)',
+        '- Tier: mid (flash)',
+        '- Duration: 3 min',
+        '- Waiting on owner: —',
+        '- Escalation: —',
+        '',
+        '### 03:15 F1-02 - COMPLETED',
+        '- Conversation: [worker F1-02](conversation://conv-w2)',
+        '- Tier: mid → pro',
+        '- Duration: 12 min',
+        '- Decisions [autopilot]: Keep flat index — faster startup; Use strict lock [approved]',
+        '- Commits: 1234abc',
+        '- Escalation: escalated from mid to pro: previous interruption',
+        '',
+        '### 03:30 F1-03 - BLOCKED',
+        '- Conversation: [worker F1-03](conversation://conv-w3)',
+        '- Tier: senior (pro)',
+        '- Duration: 8 min',
+        '- Waiting on owner: resolve conflict and integrate branch:wf-f1-03',
+        '- Surprises: merge conflict in src/server.ts (pending: wf-f1-03)',
+        '',
+        '## Closing',
+        '- Progress: 1 of 4 (25 %) → 2 of 4 (50 %)',
+        '**Commits waiting push**',
+        '- 1234abc (F1-02)',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const result = await buildRunSummaryPayload({
+      planDir,
+      workspaceDir,
+      locale: 'en',
+      strings: stringsFor('en'),
+      gitExec: async (args) => {
+        const cmd = args.join(' ');
+        if (cmd === 'rev-parse --is-inside-work-tree') return { stdout: 'true\n', stderr: '' };
+        if (cmd === 'rev-parse --abbrev-ref HEAD') return { stdout: 'main\n', stderr: '' };
+        if (cmd === 'status --porcelain=v1') return { stdout: 'UU src/server.ts\n', stderr: '' };
+        if (cmd === 'rev-parse --abbrev-ref --symbolic-full-name @{u}') return { stdout: 'origin/main\n', stderr: '' };
+        if (cmd === 'rev-list --count @{u}..HEAD') return { stdout: '1\n', stderr: '' };
+        if (cmd.startsWith('rev-list --oneline')) return { stdout: '1234abc Finish F1-02\n', stderr: '' };
+        return { stdout: '', stderr: '' };
+      },
+    });
+
+    expect('error' in result).toBe(false);
+    if ('error' in result) return;
+
+    expect(result.kind).toBe('run-summary');
+    expect(result.planName).toBe('demo-run');
+    expect(result.hasJournal).toBe(true);
+    expect(result.journalFile).toBe('notes/run-2026-12-03.md');
+    expect(result.workspaceMode).toBe('share');
+    expect(result.decisionMode).toBe('prepare');
+    expect(result.parallelLimit).toBe(2);
+    expect(result.conductor?.conversationId).toBe('conv-cond-1');
+    expect(result.progressBefore).toEqual({ done: 1, total: 4, pct: 25 });
+    expect(result.progressAfter).toEqual({ done: 2, total: 4, pct: 50 });
+    expect(result.deltaDone).toBe(1);
+
+    // Telemetry covers both run-2026-12-02 (1 exec) and run-2026-12-03 (3 execs).
+    expect(result.telemetry.totalRuns).toBe(2);
+    expect(result.telemetry.totalExecutions).toBe(4);
+    expect(result.telemetry.escalationCount).toBe(1);
+    expect(result.telemetry.escalationRatePct).toBe(25);
+    expect(result.telemetry.models.map((m) => [m.model, m.count])).toEqual([
+      ['flash_lite', 1],
+      ['flash', 1],
+      ['pro', 2],
+      ['other', 0],
+    ]);
+    expect(result.telemetry.averageTaskMinutes).toBe(7);
+
+    // [autopilot] decisions & counts
+    expect(result.decisionCounts).toEqual({ total: 2, pending: 1, approved: 1, needsReview: 0 });
+    expect(result.autopilotDecisions.map((d) => d.id)).toEqual(['F1-02#1', 'F1-02#2']);
+
+    // Waiting tasks exclude resolved F1-02 and include active F1-03 with conversation link.
+    expect(result.waitingTasks).toHaveLength(1);
+    expect(result.waitingTasks[0]).toMatchObject({
+      taskId: 'F1-03',
+      action: 'resolve conflict and integrate branch:wf-f1-03',
+      resourceUri: 'plan-relay://plan/demo-run/task/F1-03',
+    });
+    expect(result.waitingTasks[0]?.conversation?.conversationId).toBe('conv-w3');
+
+    // Owner inbox includes F1-04 decision task.
+    expect(result.ownerInbox.items.map((i) => i.id)).toEqual(['F1-04']);
+    expect(result.shareConflicts).toHaveLength(1);
+    expect(result.unpushedCommits.aheadCount).toBe(1);
+    expect(result.unpushedCommits.unmergedFiles).toEqual(['src/server.ts']);
+
+    const summaryText = formatRunSummaryText(result);
+    expect(summaryText).toContain('demo-run');
+    expect(summaryText).toContain('1/4 (25%) -> 2/4 (50%)');
+    expect(summaryText).toContain('escalation 25%');
+  });
+
+  it('handles plans without any run journals cleanly', async () => {
+    await rm(join(planDir, 'notes'), { recursive: true, force: true });
+    await writeFile(
+      join(planDir, 'phase-1-core', 'F1-01-base.md'),
+      ['Status: ready', 'Type: code', '', '# F1-01 - Base', '', '## Done when', '- [ ] Check'].join('\n'),
+      'utf8',
+    );
+
+    const result = await buildRunSummaryPayload({
+      planDir,
+      workspaceDir,
+      locale: 'pt-BR',
+      strings: stringsFor('pt-BR'),
+      gitExec: async () => {
+        throw new Error('not a git repo');
+      },
+    });
+
+    expect('error' in result).toBe(false);
+    if ('error' in result) return;
+
+    expect(result.hasJournal).toBe(false);
+    expect(result.journalFile).toBeNull();
+    expect(result.latestRunResourceUri).toBeNull();
+    expect(result.progressBefore).toBeNull();
+    expect(result.progressAfter).toEqual({ done: 0, total: 1, pct: 0 });
+    expect(result.telemetry.totalRuns).toBe(0);
+    expect(result.autopilotDecisions).toEqual([]);
+    expect(result.waitingTasks).toEqual([]);
+  });
+});

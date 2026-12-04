@@ -14,11 +14,17 @@ import {
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
 import {
+  buildIdeaResourceLink,
+  buildPlanResourceLink,
+  buildTaskResourceLink,
   createModelContextManager,
   formatIdeaContext,
   formatPlanContext,
   formatTaskContext,
   hasModelContextCapability,
+  ideaResourceUri,
+  planResourceUri,
+  taskResourceUri,
   type ModelContextSnapshot,
 } from './model-context.ts';
 
@@ -262,6 +268,56 @@ describe('context formatters', () => {
     expect(planText).toContain('In progress: F1-02');
     expect(planText).toContain('Ready in parallel: F1-02');
   });
+
+  it('builds plan-relay:// resource URIs and resource_link blocks for tasks, ideas, and plans', () => {
+    expect(planResourceUri('my plan')).toBe('plan-relay://plan/my%20plan/plan.md');
+    expect(taskResourceUri('my plan', 'F1-02.1')).toBe('plan-relay://plan/my%20plan/task/F1-02.1');
+    expect(ideaResourceUri('auth-flow')).toBe('plan-relay://idea/auth-flow');
+
+    const plan = makePlan();
+    const task = plan.tasks[1]!;
+    expect(buildTaskResourceLink(plan, task, rel)).toEqual({
+      type: 'resource_link',
+      uri: 'plan-relay://plan/demo/task/F1-02',
+      name: 'F1-02 — Attach context button',
+      description: 'Task F1-02 (in-progress) in plan demo: agent_plans/demo/phase-1-ui/F1-02-attach.md',
+      mimeType: 'text/markdown',
+    });
+
+    const ideas = makeIdeas();
+    expect(buildIdeaResourceLink(ideas.items[0]!, rel)).toEqual({
+      type: 'resource_link',
+      uri: 'plan-relay://idea/auth-flow',
+      name: 'auth-flow — OAuth device flow',
+      description: 'Idea auth-flow (refining): agent_plans/_ideas/auth-flow.md',
+      mimeType: 'text/markdown',
+    });
+
+    expect(buildPlanResourceLink(plan, rel)).toEqual({
+      type: 'resource_link',
+      uri: 'plan-relay://plan/demo/plan.md',
+      name: 'demo — PLAN.md',
+      description: 'Plan demo overview (1/3 done, 33%): agent_plans/demo/PLAN.md',
+      mimeType: 'text/markdown',
+    });
+
+    const erroredPlan = planView(
+      {
+        name: 'broken',
+        folder: '/ws/agent_plans/broken',
+        error: { code: 'folderMissing', args: ['/ws/agent_plans/broken'] },
+      },
+      new Date('2026-12-02T12:00Z'),
+      stringsFor('en'),
+    );
+    expect(buildPlanResourceLink(erroredPlan, rel)).toEqual({
+      type: 'resource_link',
+      uri: 'plan-relay://plan/broken/plan.md',
+      name: 'broken — PLAN.md',
+      description: `Plan broken overview (error: ${erroredPlan.error}): agent_plans/broken/PLAN.md`,
+      mimeType: 'text/markdown',
+    });
+  });
 });
 
 describe('createModelContextManager', () => {
@@ -307,6 +363,13 @@ describe('createModelContextManager', () => {
           {
             type: 'text',
             text: expect.stringContaining('F1-02 — Attach context button') as string,
+          },
+          {
+            type: 'resource_link',
+            uri: 'plan-relay://plan/demo/task/F1-02',
+            name: 'F1-02 — Attach context button',
+            description: expect.stringContaining('agent_plans/demo/phase-1-ui/F1-02-attach.md') as string,
+            mimeType: 'text/markdown',
           },
         ],
       });
@@ -376,7 +439,16 @@ describe('createModelContextManager', () => {
 
       expect(h.updateModelContext).toHaveBeenCalledTimes(1);
       expect(h.updateModelContext).toHaveBeenLastCalledWith({
-        content: [{ type: 'text', text: expect.stringContaining('agent_plans/_ideas/auth-flow.md') as string }],
+        content: [
+          { type: 'text', text: expect.stringContaining('agent_plans/_ideas/auth-flow.md') as string },
+          {
+            type: 'resource_link',
+            uri: 'plan-relay://idea/auth-flow',
+            name: 'auth-flow — OAuth device flow',
+            description: expect.stringContaining('agent_plans/_ideas/auth-flow.md') as string,
+            mimeType: 'text/markdown',
+          },
+        ],
       });
       expect(h.contextBar.textContent).toContain('Anexado à próxima mensagem:');
       expect(h.contextBar.textContent).toContain('Limpar');
@@ -409,7 +481,16 @@ describe('createModelContextManager', () => {
 
       expect(h.updateModelContext).toHaveBeenCalledTimes(1);
       expect(h.updateModelContext).toHaveBeenLastCalledWith({
-        content: [{ type: 'text', text: expect.stringContaining('agent_plans/demo/PLAN.md') as string }],
+        content: [
+          { type: 'text', text: expect.stringContaining('agent_plans/demo/PLAN.md') as string },
+          {
+            type: 'resource_link',
+            uri: 'plan-relay://plan/demo/plan.md',
+            name: 'demo — PLAN.md',
+            description: expect.stringContaining('agent_plans/demo/PLAN.md') as string,
+            mimeType: 'text/markdown',
+          },
+        ],
       });
       expect(h.panel.querySelector('.menu')).toBeNull();
       expect(h.contextBar.hidden).toBe(false);

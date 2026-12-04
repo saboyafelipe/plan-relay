@@ -1,4 +1,17 @@
-import { discoverIdeas, readIdea, type DiscoveredIdea } from './ideas';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  discoverIdeas,
+  formatIdeaDate,
+  formatIdeaMarkdown,
+  isValidIdeaSlug,
+  normalizeIdeaQuestions,
+  normalizeIdeaSlug,
+  readIdea,
+  type DiscoveredIdea,
+} from './ideas';
+import { createIdea, nodeFiles } from './node';
 import type { Files } from './files';
 
 function inMemory(tree: Record<string, string | null>): Files {
@@ -181,5 +194,188 @@ describe('discoverIdeas', () => {
       ['y', 'open'],
     ]);
     expect(r[0]?.text).toBe('EACCES');
+  });
+});
+
+describe('idea slug and markdown helpers', () => {
+  it('normalizes titles into lowercase ASCII hyphenated slugs', () => {
+    expect(normalizeIdeaSlug('Captura rápida de ideia!')).toBe('captura-rapida-de-ideia');
+    expect(normalizeIdeaSlug('  Exportar CSV (v2) — Painel  ')).toBe('exportar-csv-v2-painel');
+    expect(normalizeIdeaSlug('___leading and trailing---')).toBe('leading-and-trailing');
+    expect(normalizeIdeaSlug('!!! --- ???')).toBe('');
+  });
+
+  it('validates idea slugs strictly against contract rules and traversal', () => {
+    expect(isValidIdeaSlug('a')).toBe(true);
+    expect(isValidIdeaSlug('exportar-csv-v2')).toBe(true);
+    for (const bad of ['', '   ', '_template', '.hidden', '../evil', 'a/b', 'a\\b', 'foo.md', '-lead', 'trail-', 'a--b', 'Upper', 'café']) {
+      expect(isValidIdeaSlug(bad), bad).toBe(false);
+    }
+  });
+
+  it('normalizes questions from strings or arrays and strips list markers', () => {
+    expect(normalizeIdeaQuestions(undefined)).toEqual([]);
+    expect(normalizeIdeaQuestions(' - First question?\r\n\r\n2. Second question?\n* Third\n')).toEqual([
+      'First question?',
+      'Second question?',
+      'Third',
+    ]);
+    expect(normalizeIdeaQuestions(['  - Alpha  ', '', 'Beta'])).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('formats UTC dates and localized markdown with open-questions marker', () => {
+    const now = new Date('2026-12-03T04:05:00Z');
+    expect(formatIdeaDate(now)).toBe('2026-12-03T04:05Z');
+
+    const pt = formatIdeaMarkdown({
+      title: 'Captura rápida\nno painel',
+      summary: 'Criar ideias direto da aba.',
+      questions: ['Qual formato?', '- Aceitar resumo opcional?'],
+      language: 'pt-BR',
+      now,
+    });
+    expect(pt).toBe(
+      [
+        'Status: open',
+        'Created: 2026-12-03T04:05Z',
+        'Open questions: 2',
+        '',
+        '# Captura rápida no painel',
+        '',
+        'Criar ideias direto da aba.',
+        '',
+        '## Decisões',
+        '',
+        '## Perguntas em aberto',
+        '<!-- open-questions -->',
+        '',
+        '- Qual formato?',
+        '- Aceitar resumo opcional?',
+        '',
+      ].join('\n'),
+    );
+
+    const en = formatIdeaMarkdown({
+      title: 'Quick capture',
+      language: 'fr',
+      now,
+    });
+    expect(en).toBe(
+      [
+        'Status: open',
+        'Created: 2026-12-03T04:05Z',
+        'Open questions: 0',
+        '',
+        '# Quick capture',
+        '',
+        '## Decisions',
+        '',
+        '## Open questions',
+        '<!-- open-questions -->',
+        '',
+      ].join('\n'),
+    );
+  });
+});
+
+describe('createIdea', () => {
+  let tempDir: string;
+
+  beforeEach(async () => {
+    tempDir = await mkdtemp(join(tmpdir(), 'plan-relay-create-idea-'));
+  });
+
+  afterEach(async () => {
+    await rm(tempDir, { recursive: true, force: true });
+  });
+
+  it('creates agent_plans/_ideas/<slug>.md, derives slug when omitted, and reads back cleanly via discoverIdeas', async () => {
+    const now = new Date('2026-12-03T04:10:00Z');
+    const first = await createIdea({
+      workspaceDir: tempDir,
+      title: 'Captura rápida no painel',
+      summary: 'Permitir criar ideia sem conversa.',
+      questions: ['Suportar rascunho?', 'Validar slug?'],
+      language: 'pt-BR',
+      now,
+    });
+
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.relativePath).toBe('agent_plans/_ideas/captura-rapida-no-painel.md');
+    expect(first.idea).toMatchObject({
+      folder: tempDir,
+      slug: 'captura-rapida-no-painel',
+      title: 'Captura rápida no painel',
+      status: 'open',
+      created: '2026-12-03T04:10Z',
+      openQuestions: 2,
+      plan: null,
+    });
+
+    const written = await readFile(first.idea.file, 'utf8');
+    expect(written).toContain('<!-- open-questions -->');
+    expect(written).toContain('## Perguntas em aberto');
+
+    const second = await createIdea({
+      workspaceDir: tempDir,
+      title: 'Export CSV',
+      slug: 'export-csv',
+      language: 'en',
+      now,
+    });
+    expect(second.ok).toBe(true);
+
+    const discovered = await discoverIdeas(nodeFiles, [tempDir]);
+    expect(discovered.map((i) => [i.slug, i.status, i.openQuestions, i.title])).toEqual([
+      ['captura-rapida-no-painel', 'open', 2, 'Captura rápida no painel'],
+      ['export-csv', 'open', 0, 'Export CSV'],
+    ]);
+  });
+
+  it('rejects empty titles, invalid slugs, and path traversal without creating files', async () => {
+    const emptyTitle = await createIdea({ workspaceDir: tempDir, title: '   ' });
+    expect(emptyTitle).toMatchObject({ ok: false, code: 'invalid_title' });
+
+    const unslugifiable = await createIdea({ workspaceDir: tempDir, title: '!!!' });
+    expect(unslugifiable).toMatchObject({ ok: false, code: 'invalid_slug' });
+
+    for (const badSlug of ['../outside', 'sub/idea', 'a\\b', '_template', '.hidden', 'Bad Slug', '']) {
+      const res = await createIdea({ workspaceDir: tempDir, title: 'Valid title', slug: badSlug });
+      expect(res, badSlug).toMatchObject({ ok: false, code: 'invalid_slug' });
+    }
+
+    expect(await discoverIdeas(nodeFiles, [tempDir])).toEqual([]);
+  });
+
+  it('refuses collisions without overwriting existing idea files', async () => {
+    const created = await createIdea({
+      workspaceDir: tempDir,
+      title: 'Original idea',
+      slug: 'same-slug',
+      summary: 'Keep me intact.',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const before = await readFile(created.idea.file, 'utf8');
+
+    const collision = await createIdea({
+      workspaceDir: tempDir,
+      title: 'Different title',
+      slug: 'same-slug',
+      summary: 'Should not overwrite.',
+    });
+    expect(collision).toMatchObject({ ok: false, code: 'already_exists' });
+    expect(await readFile(created.idea.file, 'utf8')).toBe(before);
+  });
+
+  it('returns io_error when workspaceDir is missing or not a directory', async () => {
+    const missing = await createIdea({ workspaceDir: join(tempDir, 'missing'), title: 'Test' });
+    expect(missing).toMatchObject({ ok: false, code: 'io_error' });
+
+    const filePath = join(tempDir, 'not-a-dir');
+    await writeFile(filePath, 'x', 'utf8');
+    const notDir = await createIdea({ workspaceDir: filePath, title: 'Test' });
+    expect(notDir).toMatchObject({ ok: false, code: 'io_error' });
   });
 });

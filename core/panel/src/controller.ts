@@ -65,7 +65,7 @@ export class PanelController {
   constructor(
     private readonly root: HTMLElement,
     private readonly channel: HostChannel,
-    private readonly strings: Strings,
+    private strings: Strings,
     private readonly actionsInRow: boolean,
   ) {
     this.state = S.fromSaved(readSaved(channel.readSaved()));
@@ -77,6 +77,13 @@ export class PanelController {
     this.draw();
     this.channel.send({ type: 'ready' });
     this.flagTab();
+  }
+
+  /** Updates the active localization strings and redraws when the language changes. */
+  setStrings(strings: Strings): void {
+    if (this.strings.language === strings.language) return;
+    this.strings = strings;
+    this.draw();
   }
 
   /** Drops the pending search. */

@@ -524,6 +524,13 @@ var pt_BR_default = {
   "idea.alreadyMapped": "idea.sh: {0} j\xE1 est\xE1 mapped (Plan: {1}); mapped \xE9 final, mapear de novo gera um plano novo",
   "idea.warnUnknown": "idea.sh: aviso: Open questions: desconhecido; ready mesmo assim",
   "idea.warnOpen": "idea.sh: aviso: Open questions: {0}; ready mesmo assim",
+  "idea.decisionsHeading": "Decis\xF5es",
+  "idea.questionsHeading": "Perguntas em aberto",
+  "idea.emptyTitle": "O t\xEDtulo da ideia n\xE3o pode ficar vazio.",
+  "idea.invalidSlug": "Slug inv\xE1lido \xAB{0}\xBB: use apenas letras min\xFAsculas ASCII, n\xFAmeros e h\xEDfens.",
+  "idea.unslugifiableTitle": "N\xE3o foi poss\xEDvel gerar um slug v\xE1lido a partir do t\xEDtulo da ideia.",
+  "idea.workspaceNotDir": "O caminho do workspace n\xE3o \xE9 uma pasta: {0}",
+  "idea.alreadyExists": "A ideia j\xE1 existe: {0}",
   "summary.usage": "Uso: sh summary.sh <plan-dir> (pasta com status.sh)",
   "summary.noJq": "summary.sh precisa de jq",
   "selftest.usage": "Uso: sh selftest.sh <plan-dir> (a pasta precisa de status.sh)",
@@ -618,7 +625,40 @@ var pt_BR_default = {
   "mod.trash": "Apagar move a pasta do plano (agent_plans/{0}/) para agent_plans/_trash/, de onde d\xE1 para recuper\xE1-la.",
   "mod.deleted": "O plano \xAB{0}\xBB foi movido para {1}.",
   "mod.workChanged": "O trabalho no plano come\xE7ou ou parou: pe\xE7a de novo para ver o aviso novo.",
-  "mod.trashOldScripts": "Os scripts deste plano s\xE3o anteriores ao Apagar. Mova agent_plans/{0}/ para agent_plans/_trash/ \xE0 m\xE3o, ou pe\xE7a ao agente."
+  "mod.trashOldScripts": "Os scripts deste plano s\xE3o anteriores ao Apagar. Mova agent_plans/{0}/ para agent_plans/_trash/ \xE0 m\xE3o, ou pe\xE7a ao agente.",
+  "inbox.empty": "Nada esperando na caixa do dono.",
+  "inbox.summary": "{0} item(ns) esperando voc\xEA ({1} decis\xE3o, {2} checklist)",
+  "inbox.checklistProgress": "{0}/{1} marcados",
+  "inbox.readyToClose": "Pronta para fechar",
+  "inbox.noOptions": "Sem op\xE7\xF5es preparadas ainda",
+  "inbox.recommended": "recomendada",
+  "inbox.wrongType": "{0} \xE9 do tipo \xAB{1}\xBB, esperado \xAB{2}\xBB.",
+  "inbox.notActionableStatus": "{0} est\xE1 \xAB{1}\xBB: s\xF3 \xE9 poss\xEDvel resolver na inbox tasks ready ou in-progress.",
+  "inbox.invalidChoice": "Escolha uma op\xE7\xE3o preparada ou informe uma decis\xE3o personalizada v\xE1lida.",
+  "inbox.invalidReason": "Informe uma justificativa v\xE1lida (mais de um \xFAnico caractere repetido).",
+  "inbox.invalidChecklistIndex": "O item {0} do checklist est\xE1 fora do intervalo de {1}.",
+  "inbox.checklistIncomplete": "N\xE3o \xE9 poss\xEDvel concluir {0}: ainda h\xE1 {1} item(ns) obrigat\xF3rio(s) do checklist sem marcar.",
+  "inbox.noChanges": "Nenhuma atualiza\xE7\xE3o de checklist ou nota foi informada para {0}.",
+  "inbox.decisionsDocTitle": "Decis\xF5es \u2014 {0}",
+  "inbox.decisionsHeading": "Decis\xF5es",
+  "inbox.decisionChoiceLabel": "Escolha",
+  "inbox.decisionReasonLabel": "Motivo",
+  "inbox.defaultDecisionReason": "Confirmada pelo dono no painel.",
+  "inbox.logHeader": "{0} \u2014 Inbox do Dono",
+  "inbox.logDecisionDone": "Feito: Decis\xE3o registrada em {0} ({1}): {2}",
+  "inbox.logDecisionChoice": "Decis\xF5es: {0} \u2014 {1}",
+  "inbox.logHumanDone": "Feito: Checklist do dono conclu\xEDdo ({0}/{1}).",
+  "inbox.logHumanDoneNote": "Feito: Checklist do dono conclu\xEDdo ({0}/{1}). Evid\xEAncia: {2}",
+  "inbox.logHumanProgress": "Progresso: Checklist atualizado ({0}/{1}).",
+  "inbox.logHumanProgressNote": "Progresso: Checklist atualizado ({0}/{1}). Evid\xEAncia: {2}",
+  "telemetry.noRuns": "Nenhuma corrida do piloto registrada ainda.",
+  "telemetry.summary": "{0} corrida(s) \xB7 {1} execu\xE7\xE3o(\xF5es) \xB7 escalada {2} \xB7 m\xE9dia por task {3}",
+  "telemetry.modelOther": "outros",
+  "journal.open": "aberto",
+  "journal.closed": "fechado",
+  "journal.pendingDecisions": "{0} decis\xE3o(\xF5es) para revisar",
+  "journal.conflicts": "{0} conflito(s) em share",
+  "journal.pendingPush": "{0} commit(s) aguardando push"
 };
 
 // core/i18n/en.json
@@ -1147,6 +1187,13 @@ var en_default = {
   "idea.alreadyMapped": "idea.sh: {0} is already mapped (Plan: {1}); mapped is final, mapping again creates a new plan",
   "idea.warnUnknown": "idea.sh: warning: Open questions: unknown; ready anyway",
   "idea.warnOpen": "idea.sh: warning: Open questions: {0}; ready anyway",
+  "idea.decisionsHeading": "Decisions",
+  "idea.questionsHeading": "Open questions",
+  "idea.emptyTitle": "Idea title cannot be empty.",
+  "idea.invalidSlug": 'Invalid idea slug "{0}": use lowercase ASCII letters, numbers, and hyphens only.',
+  "idea.unslugifiableTitle": "Could not derive a valid slug from the idea title.",
+  "idea.workspaceNotDir": "Workspace path is not a directory: {0}",
+  "idea.alreadyExists": "Idea already exists: {0}",
   "summary.usage": "Usage: sh summary.sh <plan-dir> (a folder with status.sh)",
   "summary.noJq": "summary.sh needs jq",
   "selftest.usage": "Usage: sh selftest.sh <plan-dir> (the folder needs status.sh)",
@@ -1241,7 +1288,40 @@ var en_default = {
   "mod.trash": "Deleting moves the plan folder (agent_plans/{0}/) to agent_plans/_trash/, where it can be recovered.",
   "mod.deleted": 'The plan "{0}" was moved to {1}.',
   "mod.workChanged": "Work on the plan started or stopped: ask again to see the new warning.",
-  "mod.trashOldScripts": "This plan's scripts are older than Delete. Move agent_plans/{0}/ into agent_plans/_trash/ by hand, or ask the agent to."
+  "mod.trashOldScripts": "This plan's scripts are older than Delete. Move agent_plans/{0}/ into agent_plans/_trash/ by hand, or ask the agent to.",
+  "inbox.empty": "Nothing waiting in the owner inbox.",
+  "inbox.summary": "{0} item(s) waiting on you ({1} decision, {2} checklist)",
+  "inbox.checklistProgress": "{0}/{1} checked",
+  "inbox.readyToClose": "Ready to close",
+  "inbox.noOptions": "No prepared options yet",
+  "inbox.recommended": "recommended",
+  "inbox.wrongType": '{0} is type "{1}", expected "{2}".',
+  "inbox.notActionableStatus": '{0} is "{1}": only ready or in-progress tasks can be resolved in the inbox.',
+  "inbox.invalidChoice": "Choose a prepared option or enter a valid custom decision.",
+  "inbox.invalidReason": "Enter a valid justification (more than a single repeated character).",
+  "inbox.invalidChecklistIndex": "Checklist item index {0} is out of range for {1}.",
+  "inbox.checklistIncomplete": "Cannot close {0}: {1} required checklist item(s) remain unchecked.",
+  "inbox.noChanges": "No checklist updates or note were provided for {0}.",
+  "inbox.decisionsDocTitle": "Decisions \u2014 {0}",
+  "inbox.decisionsHeading": "Decisions",
+  "inbox.decisionChoiceLabel": "Choice",
+  "inbox.decisionReasonLabel": "Reason",
+  "inbox.defaultDecisionReason": "Confirmed by the owner in the panel.",
+  "inbox.logHeader": "{0} \u2014 Owner Inbox",
+  "inbox.logDecisionDone": "Done: Decision recorded in {0} ({1}): {2}",
+  "inbox.logDecisionChoice": "Decisions: {0} \u2014 {1}",
+  "inbox.logHumanDone": "Done: Owner checklist completed ({0}/{1}).",
+  "inbox.logHumanDoneNote": "Done: Owner checklist completed ({0}/{1}). Note: {2}",
+  "inbox.logHumanProgress": "Progress: Checklist updated ({0}/{1}).",
+  "inbox.logHumanProgressNote": "Progress: Checklist updated ({0}/{1}). Note: {2}",
+  "telemetry.noRuns": "No autopilot runs recorded yet.",
+  "telemetry.summary": "{0} run(s) \xB7 {1} execution(s) \xB7 escalation {2} \xB7 avg task {3}",
+  "telemetry.modelOther": "other",
+  "journal.open": "open",
+  "journal.closed": "closed",
+  "journal.pendingDecisions": "{0} decision(s) to review",
+  "journal.conflicts": "{0} share conflict(s)",
+  "journal.pendingPush": "{0} commit(s) waiting for push"
 };
 
 // core/i18n/src/index.ts
@@ -1538,6 +1618,11 @@ function errorMessage(error) {
 }
 function isRecord(x) {
   return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+function stripEnd(text3, chars) {
+  let end2 = text3.length;
+  while (end2 > 0 && chars.includes(text3[end2 - 1])) end2--;
+  return text3.slice(0, end2);
 }
 
 // core/reader/src/contract.ts
@@ -1872,7 +1957,10 @@ function lastHandoff(text3) {
   let rest = null;
   for (const m of text3.matchAll(/^## Handoff(?![A-Za-z0-9_])(.*)$/gm)) rest = m[1] ?? "";
   if (rest === null) return null;
-  const h = rest.replace(/^[ \t]+/, "").replace(/^(—|–|-)/, "").replace(/^[ \t]+/, "").replace(/[ \t\r]+$/, "");
+  const h = stripEnd(
+    rest.replace(/^[ \t]+/, "").replace(/^(—|–|-)/, "").replace(/^[ \t]+/, ""),
+    " 	\r"
+  );
   const stamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?!\d)/.exec(h);
   return stamp ? stamp[0] : h;
 }
@@ -2101,6 +2189,9 @@ function reopenClosure(tasks2, id) {
   }
   return [root, ...fellWith];
 }
+
+// core/reader/src/inbox-edit.ts
+var CLEAR_NEXT_STEP = `${["Next", "step:"].join(" ")} \u2014`;
 
 // core/panel/src/util.ts
 function recordOf(x) {

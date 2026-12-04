@@ -2,7 +2,7 @@
 
 # Plan Relay para Antigravity
 
-Painel de controle (MCP App), skills (`idea`, `refine`, `map`, `plan`, `run`, `check`, `handoff`), subagente `worker` e hooks de ciclo de vida para conduzir planos em tasks (`agent_plans/`) dentro do Antigravity.
+Painel de controle (MCP App), skills (`idea`, `refine`, `map`, `plan`, `run`, `schedule`, `check`, `handoff`), subagente `worker` e hooks de ciclo de vida para conduzir planos em tasks (`agent_plans/`) dentro do Antigravity.
 
 Para o que é o plan-relay e o contrato compartilhado dos planos, veja o [README principal](../../README.pt-BR.md).
 
@@ -16,13 +16,17 @@ Para o que é o plan-relay e o contrato compartilhado dos planos, veja o [README
 
 ## Instalação
 
+### Agent Marketplace (1 clique)
+
+Instale o **Plan Relay** (`plan-relay`) em um clique pelo **Agent Marketplace** do Antigravity após a publicação (ou incorpore `<plugin-card catalog-id="<marketplace-id>"></plugin-card>` em documentação compatível do Antigravity depois que o ID de catálogo for atribuído). O pacote publicado é único e multilíngue (`en` e `pt-BR`).
+
 ### Por uma GitHub Release
 
-Baixe `plan-relay-antigravity-pt-BR-<versao>.tar.gz` (ou `plan-relay-antigravity-en-<versao>.tar.gz` em inglês) da última GitHub Release `antigravity-v*` e extraia na pasta de plugins do Antigravity:
+Baixe o pacote único multilíngue `plan-relay-antigravity-<versao>.tar.gz` da última GitHub Release `antigravity-v*` e extraia na pasta de plugins do Antigravity:
 
 ```sh
 mkdir -p ~/.gemini/config/plugins
-tar -xzf plan-relay-antigravity-pt-BR-<versao>.tar.gz -C ~/.gemini/config/plugins
+tar -xzf plan-relay-antigravity-<versao>.tar.gz -C ~/.gemini/config/plugins
 ```
 
 O Antigravity descobre `~/.gemini/config/plugins/plan-relay/` automaticamente (basta ter `node` e `jq` no `PATH`, sem precisar compilar).
@@ -34,19 +38,19 @@ Na raiz do repositório, instale as dependências e rode o instalador na língua
 ```sh
 npm ci --ignore-scripts
 npm ci --ignore-scripts --prefix hosts/antigravity
-npm run install-plugin:en --prefix hosts/antigravity
+npm run install-plugin --prefix hosts/antigravity
 ```
 
-Para instalar as skills e scripts em português do Brasil, rode `npm run install-plugin:pt-br --prefix hosts/antigravity` (ou `npm run install-plugin --prefix hosts/antigravity`, que usa `pt-BR` por padrão).
+O padrão (`--lang auto`) instala um pacote único multilíngue (`en` e `pt-BR` em `locales/pt-BR/`, com escolha dinâmica por `PLAN_RELAY_LANG`, `plan.json`, idioma do host ou variáveis de locale do sistema). Para forçar um único idioma no desenvolvimento local, rode `npm run install-plugin:en --prefix hosts/antigravity` ou `npm run install-plugin:pt-br --prefix hosts/antigravity`.
 
 Por padrão, o instalador grava o plugin unificado em `~/.gemini/config/plugins/plan-relay/`. Passe `--dest <dir>` (ou defina `PLAN_RELAY_PLUGIN_DIR`) para escolher outra pasta, ou `--portable` para gravar `"node"` em vez do caminho absoluto do binário Node em `mcp_config.json`.
 
 ## O que é instalado
 
 - **Servidor MCP e painel (`dist/server.mjs`, `dist/panel.html`):** expõe `open_plan_relay` com entradas para o painel lateral da conversa (`aux_pane`) e para a vista global (`global`), apoiado por `ui://plan-relay/panel.html` e ferramentas exclusivas do app (`app-only`) para troca de workspace, estado persistido da interface, resolução segura de URIs de arquivo, exclusão de plano, prévia e aplicação de desistência/reabertura em cascata e sessões ao vivo (`pr_conversations_status`, `pr_start_conversation`).
-- **Skills e `COMMANDS.md`:** `idea`, `refine`, `map`, `plan`, `run` (com `WORKER.md`, `JOURNAL.md` e `workflow.py`), `check` e `handoff`, adaptados ao idioma escolhido em `--lang en|pt-BR`.
-- **Modelo do plano e scripts:** copia `core/template/` (incluindo `template/en/`), `core/scripts/` e os scripts do adaptador Antigravity (`plugin-path.sh`, `check-agent.sh`, `guard-task-status.sh`, `stop-check-next-step.sh`, `bridge-register.sh`, `bridge-register.mjs`).
-- **Hooks (`hooks.json`):** `SessionStart` injeta `plan-relay plugin root: <path>` e atualiza `$PLUGIN_DATA/workspace.json`; `PreToolUse` protege o cabeçalho `Status:` das tasks e comandos `giveup --yes` exclusivos do dono; `Stop` confere um `Next step:` explícito antes de encerrar uma sessão em task `in-progress`.
+- **Skills, `COMMANDS.md` e localização:** `idea`, `refine`, `map`, `plan`, `run` (com `WORKER.md`, `JOURNAL.md` e `workflow.py`), `schedule`, `check` e `handoff` — empacotados com descrições bilíngues e `locales/pt-BR/` no padrão `--lang auto` (ou idioma único com `--lang en|pt-BR`).
+- **Modelo do plano e scripts:** copia `core/template/` (incluindo `template/en/`), `core/scripts/` e os scripts do adaptador Antigravity (`plugin-path.sh`, `check-agent.sh`, `guard-task-status.sh`, `stop-check-next-step.sh`, `context-hook.sh`, `post-task-sync.sh`, `bridge-register.sh`, `bridge-register.mjs`), além de `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg` e `LICENSE`.
+- **Hooks (`hooks.json`):** `SessionStart` injeta `plan-relay plugin root: <path>` e atualiza `$PLUGIN_DATA/workspace.json`; `PreInvocation` monitora limites de contexto via `context-hook.sh` (`PLAN_RELAY_CONTEXT_LIMIT`); `PreToolUse` protege o cabeçalho `Status:` das tasks e comandos `giveup --yes` exclusivos do dono; `Stop` confere um `Next step:` explícito antes de encerrar uma sessão em task `in-progress`.
 
 ## Recursos e limites
 

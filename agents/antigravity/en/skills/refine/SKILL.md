@@ -17,6 +17,7 @@ Before the first command, read `<plugin>/COMMANDS.md` with `read_file` and follo
 
 ## 1. Find the idea
 
+Start `update_steps` (Locate idea → Refinement rounds → Record and sync → Confirm ready) marking the first step `in_progress`, and update `update_focus` at each stage.
 - With an argument: the cited file, or `agent_plans/_ideas/<slug>.md`.
 - Without an argument: the idea of this conversation, if any; otherwise, the only one in `agent_plans/_ideas/` that is not `mapped` (files starting with `_` or `.` are not ideas). With more than one, ask which; with none, say there is no idea to refine and that `{{AGENT_PLUGIN_SKILL_PREFIX}}idea` creates one.
 
@@ -32,7 +33,7 @@ Read the whole file with `read_file`. By `Status:`:
 
 ## 2. Build the round
 
-The **frontier** is the questions that can be answered now: those in the marked section whose answer does not depend on another question still open, plus the gaps the reading reveals.
+Update `update_focus` for the current round and advance `update_steps` (refinement rounds `in_progress`). The **frontier** is the questions that can be answered now: those in the marked section whose answer does not depend on another question still open, plus the gaps the reading reveals.
 
 For each question of the frontier:
 - rewrite it so it can be answered without rereading the idea, in one sentence;
@@ -42,7 +43,7 @@ Ask the whole round at once with `{{AGENT_ASK_TOOL}}` for the questions with opt
 
 ## 3. Record
 
-With `edit_file`, in the body of the idea:
+Update `update_focus` and mark the recording step `in_progress` in `update_steps`. With `edit_file`, in the body of the idea:
 
 1. **Each answer becomes a decision:** an item in the decisions section with what, why and who decided (the person). The answered question leaves the marked section.
 2. **New questions** the answers opened go into the marked section, one `- ` item per question.
@@ -54,8 +55,8 @@ To know how many are left, `sh <plugin>/scripts/idea.sh count <file>`; do not co
 
 ## 4. Repeat or close
 
-- **A question is left:** a new round (step 2), unless the person wants to stop.
-- **Zero questions:** propose the idea as ready, with a short summary of this session's decisions, and ask with `{{AGENT_ASK_TOOL}}` whether they confirm. Only with the yes: `sh <plugin>/scripts/idea.sh status <file> ready`. Without the yes, the idea stays `refining`; ask what is missing and go back to step 2.
+- **A question is left:** a new round (step 2, returning `update_steps` to refinement rounds `in_progress`), unless the person wants to stop.
+- **Zero questions:** when `<Artifact Directory Path>` is present in the session context, emit an Artifact at `<Artifact Directory Path>/idea-ready-<slug>.md` via `write_file` (`Overwrite: true`, `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: "Idea <slug> ready for review: closed decisions and next steps" }`) summarizing the closed decisions (what, why, and who decided) and next steps (`{{AGENT_PLUGIN_SKILL_PREFIX}}map <file>`). Keep the chat reply concise pointing to the Artifact (or summarizing this session's decisions if `<Artifact Directory Path>` is unavailable) and ask with `{{AGENT_ASK_TOOL}}` whether they confirm marking the idea as ready (or approve via **"Proceed"**). Only with the yes: `sh <plugin>/scripts/idea.sh status <file> ready` and mark all `update_steps` items `done`. Without the yes, the idea stays `refining`; ask what is missing and go back to step 2.
 
 ## 5. Stop halfway
 
@@ -65,6 +66,6 @@ This skill makes no commit: `agent_plans/` may be outside git, and the user deci
 
 ## 6. Tell the user
 
-In a few lines: the path of the idea, the state (`refining` or `ready`), how many questions are left (output of `idea.sh count`) and what comes next: with `ready`, map with `{{AGENT_PLUGIN_SKILL_PREFIX}}map <file>`; with questions, run `{{AGENT_PLUGIN_SKILL_PREFIX}}refine <file>` again.
+In a few lines: the path of the idea, the state (`refining` or `ready`), how many questions are left (output of `idea.sh count`) and what comes next: with `ready`, map with `{{AGENT_PLUGIN_SKILL_PREFIX}}map <file>`; with questions, run `{{AGENT_PLUGIN_SKILL_PREFIX}}refine <file>` again. When it helps the owner track the idea in the panel, call `open_plan_relay` with `tab: "ideas"`.
 
 **Ready when** each answer is in the decisions section, each open question is in the marked section, `Open questions:` is the output of `idea.sh count`, and `Status:` only moved to `ready` with the person's confirmation.

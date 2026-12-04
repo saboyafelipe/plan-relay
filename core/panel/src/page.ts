@@ -26,6 +26,8 @@ export interface PanelOptions {
 
 /** The bound page. */
 export interface PanelBinding {
+  /** Updates the active localization strings and redraws when the language changes. */
+  setStrings(strings: Strings): void;
   /** Removes every listener the page added (to the root, the document, the window and the channel) and the pending search. */
   dispose(): void;
 }
@@ -74,6 +76,9 @@ export function bindPanel(
 
   panel.start();
   return {
+    setStrings(nextStrings: Strings) {
+      panel.setStrings(nextStrings);
+    },
     dispose() {
       panel.dispose();
       for (const remove of removers.splice(0)) remove();

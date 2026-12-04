@@ -37,6 +37,13 @@ idea.invalidState	x-test:idea.invalidState {0}
 idea.alreadyMapped	x-test:idea.alreadyMapped {0} {1}
 idea.warnUnknown	x-test:idea.warnUnknown
 idea.warnOpen	x-test:idea.warnOpen {0}
+idea.decisionsHeading	x-test:idea.decisionsHeading
+idea.questionsHeading	x-test:idea.questionsHeading
+idea.emptyTitle	x-test:idea.emptyTitle
+idea.invalidSlug	x-test:idea.invalidSlug {0}
+idea.unslugifiableTitle	x-test:idea.unslugifiableTitle
+idea.workspaceNotDir	x-test:idea.workspaceNotDir {0}
+idea.alreadyExists	x-test:idea.alreadyExists {0}
 ' ;;
   pt-BR) MSG_TABLE='idea.usage	Uso: sh idea.sh count <arquivo> | sync <arquivo> | status <arquivo> <open|refining|ready|mapped> [plano]
 idea.notFound	idea.sh: {0} não existe
@@ -47,6 +54,13 @@ idea.invalidState	idea.sh: «{0}» não é estado de ideia (open, refining, read
 idea.alreadyMapped	idea.sh: {0} já está mapped (Plan: {1}); mapped é final, mapear de novo gera um plano novo
 idea.warnUnknown	idea.sh: aviso: Open questions: desconhecido; ready mesmo assim
 idea.warnOpen	idea.sh: aviso: Open questions: {0}; ready mesmo assim
+idea.decisionsHeading	Decisões
+idea.questionsHeading	Perguntas em aberto
+idea.emptyTitle	O título da ideia não pode ficar vazio.
+idea.invalidSlug	Slug inválido «{0}»: use apenas letras minúsculas ASCII, números e hífens.
+idea.unslugifiableTitle	Não foi possível gerar um slug válido a partir do título da ideia.
+idea.workspaceNotDir	O caminho do workspace não é uma pasta: {0}
+idea.alreadyExists	A ideia já existe: {0}
 ' ;;
   *) MSG_TABLE='idea.usage	Usage: sh idea.sh count <file> | sync <file> | status <file> <open|refining|ready|mapped> [plan]
 idea.notFound	idea.sh: {0} does not exist
@@ -57,6 +71,13 @@ idea.invalidState	idea.sh: "{0}" is not an idea state (open, refining, ready, ma
 idea.alreadyMapped	idea.sh: {0} is already mapped (Plan: {1}); mapped is final, mapping again creates a new plan
 idea.warnUnknown	idea.sh: warning: Open questions: unknown; ready anyway
 idea.warnOpen	idea.sh: warning: Open questions: {0}; ready anyway
+idea.decisionsHeading	Decisions
+idea.questionsHeading	Open questions
+idea.emptyTitle	Idea title cannot be empty.
+idea.invalidSlug	Invalid idea slug "{0}": use lowercase ASCII letters, numbers, and hyphens only.
+idea.unslugifiableTitle	Could not derive a valid slug from the idea title.
+idea.workspaceNotDir	Workspace path is not a directory: {0}
+idea.alreadyExists	Idea already exists: {0}
 ' ;;
 esac
 # shellcheck disable=SC2090 # a table read by awk from the environment, never split by the shell

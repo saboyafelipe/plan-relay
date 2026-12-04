@@ -7,12 +7,14 @@
 
 ## Preflight
 - Paralelo: <n> · Workspace: inherit|share · Decisões: prepare|decide
+- Condutora: [condutora](conversation://<conversation-id>) | —
 - Progresso no início: <done> de <total> (<pct> %)
 - Fronteira do dono: <ID — ação esperada>, uma por linha
 - Resolvidas no pré-voo: <ID — resultado>
 
 ## Tasks
 ### <HH:MM> <ID> - <RESULT>
+- Conversa: [worker <ID>](conversation://<conversation-id>) | —
 - Nível: <tier> (<modelo>)
 - Feito: …
 - Decisões [autopilot]: …
@@ -23,4 +25,4 @@
 - Escalada: escalou de <tier>: <motivo> | —
 ```
 
-Na retomada, se um `## Preflight` antigo omitir `Workspace:`, vale `inherit`. No modo `share`, `- Commits:` registra os hashes integrados (ou o branch/hashes pendentes quando a integração aborta por conflito, junto com `Espera do dono:`).
+Na retomada, se um `## Preflight` antigo omitir `Workspace:`, vale `inherit`. No modo `share`, `- Commits:` registra os hashes integrados (ou o branch/hashes pendentes quando a integração aborta por conflito, junto com `Espera do dono:`). Sempre que houver `Conversation ID:` da condutora ou `conversationId` retornado por `invoke_subagent`, gravar o link clicável `[<label>](conversation://<conversation-id>)` no `## Preflight`, nas entradas de `## Tasks` e nas tabelas do diário (ex.: `[condutora](conversation://<conversation-id>)` ou `[worker <ID>](conversation://<conversation-id>)`).

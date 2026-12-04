@@ -38,8 +38,8 @@ export default defineConfig({
       thresholds: {
         'core/i18n/src/**': { lines: 100, branches: 100, functions: 100 },
         'hosts/claude-mod/src/**': { lines: 100, branches: 100, functions: 100 },
-        'core/reader/src/**': { lines: 97, branches: 90, functions: 100 },
-        'core/panel/src/**': { lines: 94, branches: 90, functions: 97 },
+        'core/reader/src/**': { lines: 99, branches: 91, functions: 100 },
+        'core/panel/src/**': { lines: 99, branches: 94, functions: 99 },
         'hosts/vscode/src/**': { lines: 92, branches: 87, functions: 86 },
       },
     },

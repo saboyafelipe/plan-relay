@@ -1,6 +1,13 @@
 import type { Strings as CoreStrings } from '../../../../core/i18n/src/index.ts';
 import { confirmationTitle, statusIcon, type TaskGroup } from '../../../../core/panel/src/index.ts';
-import { isValidReason, type GiveUpFall, type GiveUpPreview } from '../../../../core/reader/src/index.ts';
+import {
+  isValidIdeaSlug,
+  isValidReason,
+  normalizeIdeaQuestions,
+  normalizeIdeaSlug,
+  type GiveUpFall,
+  type GiveUpPreview,
+} from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
 
 export type WebviewStrings = typeof barEn;
@@ -94,6 +101,22 @@ export interface RefusalModalOptions {
   title: string;
   message: string;
   strings: WebviewStrings;
+  doc?: Document;
+}
+
+export interface NewIdeaPayload {
+  title: string;
+  slug: string;
+  summary?: string;
+  questions?: string[];
+}
+
+export type NewIdeaActionResult = string | { error: string; isTitleError?: boolean; isSlugError?: boolean } | void;
+
+export interface NewIdeaModalOptions {
+  strings: WebviewStrings;
+  onCreate: (input: NewIdeaPayload) => Promise<NewIdeaActionResult>;
+  returnFocusTo?: HTMLElement | (() => HTMLElement | null);
   doc?: Document;
 }
 
@@ -658,5 +681,163 @@ export function showRefusalDialog(options: RefusalModalOptions): Promise<boolean
     cancelLabel: options.strings['dialog.close'],
     initialFocus: 'cancel',
     returnFocusTo: () => findTaskFocusTarget(doc, options.planId, options.taskId, options.action ?? 'giveUp'),
+  });
+}
+
+/**
+ * Opens an accessible `<dialog>` for quick idea capture (title, auto-suggested slug, optional summary and open questions).
+ * Validates title and slug locally and keeps the modal open on validation or collision errors.
+ */
+export function openNewIdeaModal(options: NewIdeaModalOptions): Promise<boolean> {
+  const doc = options.doc ?? document;
+  const { strings } = options;
+  let titleInput: HTMLInputElement | null = null;
+  let slugInput: HTMLInputElement | null = null;
+  let summaryInput: HTMLTextAreaElement | null = null;
+  let questionsInput: HTMLTextAreaElement | null = null;
+
+  return openModalDialog({
+    doc,
+    title: strings['ideaNew.title'],
+    role: 'dialog',
+    className: 'ag-modal-idea-new',
+    cancelLabel: strings['dialog.cancel'],
+    confirmLabel: strings['ideaNew.confirm'],
+    confirmBusyLabel: strings['ideaNew.creating'],
+    initialFocus: () => titleInput,
+    returnFocusTo: options.returnFocusTo ?? (() => doc.querySelector<HTMLElement>('[data-action="idea-new"]')),
+    body: (controls) => {
+      const seq = modalSeq;
+      const form = doc.createElement('div');
+      form.className = 'ag-idea-form';
+
+      const makeField = (id: string, labelText: string, control: HTMLElement, hintEl?: HTMLElement): HTMLDivElement => {
+        const field = doc.createElement('div');
+        field.className = 'ag-idea-field';
+        const label = doc.createElement('label');
+        label.className = 'cf-label ag-idea-label';
+        label.htmlFor = id;
+        label.textContent = labelText;
+        field.append(label, control);
+        if (hintEl) field.appendChild(hintEl);
+        return field;
+      };
+
+      const titleId = `ag-idea-title-${seq}`;
+      const title = doc.createElement('input');
+      title.id = titleId;
+      title.className = 'cf-reason ag-idea-input';
+      title.type = 'text';
+      title.autocomplete = 'off';
+      title.placeholder = strings['ideaNew.titlePlaceholder'];
+      title.dataset.ideaField = 'title';
+      title.setAttribute('aria-describedby', controls.errorBannerId);
+      titleInput = title;
+
+      const slugId = `ag-idea-slug-${seq}`;
+      const slug = doc.createElement('input');
+      slug.id = slugId;
+      slug.className = 'cf-reason ag-idea-input ag-idea-slug';
+      slug.type = 'text';
+      slug.autocomplete = 'off';
+      slug.spellcheck = false;
+      slug.placeholder = 'my-idea';
+      slug.dataset.ideaField = 'slug';
+      slug.setAttribute('aria-describedby', controls.errorBannerId);
+      slugInput = slug;
+
+      const slugHint = doc.createElement('p');
+      slugHint.className = 'ag-idea-hint';
+      const updateSlugHint = () => {
+        const current = slug.value.trim() || normalizeIdeaSlug(title.value) || '<slug>';
+        slugHint.textContent = strings['ideaNew.slugHint'].replace('{0}', `agent_plans/_ideas/${current}.md`);
+      };
+      updateSlugHint();
+
+      let slugManuallyEdited = false;
+      title.addEventListener('input', () => {
+        if (title.getAttribute('aria-invalid') === 'true' && title.value.trim().length > 0) {
+          title.setAttribute('aria-invalid', 'false');
+          controls.clearError();
+        }
+        if (!slugManuallyEdited) {
+          slug.value = normalizeIdeaSlug(title.value);
+          slug.setAttribute('aria-invalid', 'false');
+        }
+        updateSlugHint();
+      });
+
+      slug.addEventListener('input', () => {
+        const suggested = normalizeIdeaSlug(title.value);
+        slugManuallyEdited = slug.value.trim().length > 0 && slug.value !== suggested;
+        if (slug.getAttribute('aria-invalid') === 'true' && isValidIdeaSlug(slug.value.trim())) {
+          slug.setAttribute('aria-invalid', 'false');
+          controls.clearError();
+        }
+        updateSlugHint();
+      });
+
+      const summaryId = `ag-idea-summary-${seq}`;
+      const summary = doc.createElement('textarea');
+      summary.id = summaryId;
+      summary.className = 'ag-idea-textarea';
+      summary.rows = 3;
+      summary.placeholder = strings['ideaNew.summaryPlaceholder'];
+      summary.dataset.ideaField = 'summary';
+      summaryInput = summary;
+
+      const questionsId = `ag-idea-questions-${seq}`;
+      const questions = doc.createElement('textarea');
+      questions.id = questionsId;
+      questions.className = 'ag-idea-textarea';
+      questions.rows = 3;
+      questions.placeholder = strings['ideaNew.questionsPlaceholder'];
+      questions.dataset.ideaField = 'questions';
+      questionsInput = questions;
+
+      form.append(
+        makeField(titleId, strings['ideaNew.titleLabel'], title),
+        makeField(slugId, strings['ideaNew.slugLabel'], slug, slugHint),
+        makeField(summaryId, strings['ideaNew.summaryLabel'], summary),
+        makeField(questionsId, strings['ideaNew.questionsLabel'], questions),
+      );
+      return form;
+    },
+    onConfirm: async () => {
+      const title = titleInput?.value.trim() ?? '';
+      if (!title) {
+        titleInput?.setAttribute('aria-invalid', 'true');
+        return { error: strings['ideaNew.titleRequired'], focus: titleInput };
+      }
+
+      const rawSlug = slugInput?.value.trim() ?? '';
+      const effectiveSlug = rawSlug.length > 0 ? rawSlug : normalizeIdeaSlug(title);
+      if (!isValidIdeaSlug(effectiveSlug)) {
+        slugInput?.setAttribute('aria-invalid', 'true');
+        return { error: strings['ideaNew.slugInvalid'], focus: slugInput };
+      }
+
+      const summary = summaryInput?.value.trim() ?? '';
+      const questions = normalizeIdeaQuestions(questionsInput?.value ?? '');
+      const failure = await options.onCreate({
+        title,
+        slug: effectiveSlug,
+        ...(summary ? { summary } : {}),
+        ...(questions.length > 0 ? { questions } : {}),
+      });
+      if (typeof failure === 'string') return failure;
+      if (failure && typeof failure === 'object') {
+        if (failure.isTitleError) {
+          titleInput?.setAttribute('aria-invalid', 'true');
+          return { error: failure.error, focus: titleInput };
+        }
+        if (failure.isSlugError) {
+          slugInput?.setAttribute('aria-invalid', 'true');
+          return { error: failure.error, focus: slugInput };
+        }
+        return { error: failure.error };
+      }
+      return undefined;
+    },
   });
 }

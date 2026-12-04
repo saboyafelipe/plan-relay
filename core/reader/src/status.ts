@@ -3,6 +3,7 @@
 // The reference implementation is core/template/status.sh; the conformance suite
 // (conformance.test.ts) checks the two against the same cases.
 import type { Files } from './files';
+import { stripEnd } from './util';
 import {
   readerError,
   tierOf,
@@ -241,11 +242,13 @@ export function lastHandoff(text: string): string | null {
   let rest: string | null = null;
   for (const m of text.matchAll(/^## Handoff(?![A-Za-z0-9_])(.*)$/gm)) rest = m[1] ?? '';
   if (rest === null) return null;
-  const h = rest
-    .replace(/^[ \t]+/, '')
-    .replace(/^(—|–|-)/, '')
-    .replace(/^[ \t]+/, '')
-    .replace(/[ \t\r]+$/, '');
+  const h = stripEnd(
+    rest
+      .replace(/^[ \t]+/, '')
+      .replace(/^(—|–|-)/, '')
+      .replace(/^[ \t]+/, ''),
+    ' \t\r',
+  );
   const stamp = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?!\d)/.exec(h);
   return stamp ? stamp[0] : h;
 }
