@@ -1,12 +1,21 @@
 // The action buttons of the pane, where the VS Code panel has them, for the keyboard: the footer of a task's detail (Run
-// or Resume, Copy command), the row under an open plan card's header (Run plan, Copy run command, Delete plan), the footer
+// or Resume, Copy command), the row under an open plan card's header (Run plan, Copy run command, on the Desktop View
+// graph and View run summary, Delete plan), the footer
 // of an idea's detail (Refine, Create tasks) and the top of the Ideas tab (New idea). Never inside a row's or a header's
 // Button, and never only on hover. Run plan with an open run, Create tasks with open questions or with a plan already made
 // from the idea, and Delete plan confirm inline first.
 import type { Strings } from '@plan-relay/i18n';
-import { GIVE_UP_GROUPS, goToIdeaPlan, type AgentAction, type IdeaView, type PlanView, type TaskView } from '@plan-relay/panel/model';
+import {
+  GIVE_UP_GROUPS,
+  goToIdeaPlan,
+  type AgentAction,
+  type IdeaView,
+  type PlanView,
+  type Screen,
+  type TaskView,
+} from '@plan-relay/panel/model';
 import { copyAction, type Copy } from '../actions/copy';
-import { runAction, type RunCommand } from '../actions/prompt';
+import { askScreen, runAction, type RunCommand, type SubmitPrompt } from '../actions/prompt';
 import type { RunProcess } from '../actions/write';
 import type { ModFs } from '../data/files';
 import type { Elements, RenderElement, Surface } from '../mod-api';
@@ -18,12 +27,17 @@ import type { Act } from './now';
 import { askGiveUp, askReopen } from './write-confirm';
 
 /**
- * What the action buttons call: the host's closures of `$.command.run` and `$.ui.copy`, and a redraw; for Give up,
+ * What the action buttons call: the host's closures of `$.command.run`, `$.prompt.submit` and `$.ui.copy`, the render's
+ * surface, and a redraw; for Give up,
  * Reopen and Delete, the closure of `$.process.run`, the session's root, the files to read the plan again, and a read at
  * once.
  */
 export interface Agent {
   run: RunCommand;
+  /** `$.prompt.submit`, for the buttons that ask the agent for a read screen. */
+  submit: SubmitPrompt;
+  /** The surface this render draws on: the read screens' buttons exist only on the Desktop. */
+  surface: Surface;
   copy: Copy;
   redraw: () => void;
   exec: RunProcess;
@@ -117,8 +131,21 @@ export function planActions(c: ActionCtx, p: PlanView): RenderElement[] {
   return row(c, `plan-actions:${p.id}`, [
     button(c, key, c.x.t('panel.runPlan'), run, true),
     button(c, `copy-plan:${p.id}`, c.x.t('panel.menuCopy'), (surface) => copyTo(c, action, surface)),
+    ...screenButtons(c, p),
     deleteButton,
   ]);
+}
+
+/**
+ * View graph and, for a plan with a run log, View run summary: they ask the agent for the read screen of the plugin's
+ * MCP server, which shows in the conversation. Only where the screens draw, the Desktop; elsewhere, none.
+ */
+function screenButtons(c: ActionCtx, p: PlanView): RenderElement[] {
+  if (c.agent.surface !== 'desktop') return [];
+  const ask = (screen: Screen) => askScreen(c.agent.submit, screen, p.name, c.x, notifier(c.agent.redraw));
+  const graph = button(c, `screen-graph:${p.id}`, c.x.t('mod.screenGraph'), () => ask('graph'));
+  if (p.log === undefined) return [graph];
+  return [graph, button(c, `screen-run-summary:${p.id}`, c.x.t('mod.screenRunSummary'), () => ask('run-summary'))];
 }
 
 /** The questions notice of Create tasks: the count, or that it is not known. */

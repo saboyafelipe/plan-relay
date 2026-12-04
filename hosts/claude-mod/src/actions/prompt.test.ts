@@ -1,8 +1,8 @@
 import { stringsFor } from '@plan-relay/i18n';
-import { languagePrompt, type AgentAction } from '@plan-relay/panel/model';
-import type { CommandRunArgs, CommandRunResult } from '../mod-api';
+import { languagePrompt, screenPrompt, type AgentAction } from '@plan-relay/panel/model';
+import type { CommandRunArgs, CommandRunResult, PromptSubmitArgs, PromptSubmitResult } from '../mod-api';
 import { settle } from '../testing/clock';
-import { runAction } from './prompt';
+import { askScreen, runAction } from './prompt';
 
 const en = stringsFor('en');
 const pt = stringsFor('pt-BR');
@@ -92,6 +92,61 @@ describe('runAction', () => {
       'O comando /plan-relay-pt-br:idea não pôde ser executado: no session',
       undefined,
       'The command /plan-relay:idea could not be run: gone',
+    ]);
+  });
+});
+
+/** A `submit` closure that records each call and answers what the test says, when the test says. */
+function fakeSubmit() {
+  const calls: PromptSubmitArgs[] = [];
+  let answer: (r: PromptSubmitResult) => void = () => undefined;
+  let fail: (e: unknown) => void = () => undefined;
+  const submit = (input: PromptSubmitArgs) => {
+    calls.push(input);
+    return new Promise<PromptSubmitResult>((resolve, reject) => {
+      answer = resolve;
+      fail = reject;
+    });
+  };
+  return { submit, calls, answer: (r: PromptSubmitResult) => answer(r), fail: (e: unknown) => fail(e) };
+}
+
+describe('askScreen', () => {
+  it('submits the screen request of the shared panel model, in the bundle language, and returns before it is taken', () => {
+    for (const [strings, screen] of [
+      [en, 'graph'],
+      [pt, 'run-summary'],
+    ] as const) {
+      const fake = fakeSubmit();
+      const notices: (string | undefined)[] = [];
+      askScreen(fake.submit, screen, 'garden-v2', strings, (t) => notices.push(t));
+      expect(fake.calls).toEqual([{ text: screenPrompt(screen, 'garden-v2', strings.language) }]);
+      // Sent, not yet taken: the notice says where the screen shows and that it waits for the session.
+      expect(notices).toEqual([strings.t('mod.screenSent')]);
+    }
+  });
+
+  it('taken: the notice stays', async () => {
+    const fake = fakeSubmit();
+    const notices: (string | undefined)[] = [];
+    askScreen(fake.submit, 'graph', 'recipes', en, (t) => notices.push(t));
+    fake.answer({});
+    await settle();
+    expect(notices).toEqual(['Asked the agent for the screen: it shows in the conversation once the session is free.']);
+  });
+
+  it('rejected or dropped by a hook: a notice with the request and why', async () => {
+    const fake = fakeSubmit();
+    const notices: (string | undefined)[] = [];
+    askScreen(fake.submit, 'graph', 'recipes', pt, (t) => notices.push(t));
+    fake.fail(new Error('no session'));
+    await settle();
+    askScreen(fake.submit, 'run-summary', 'recipes', en, (t) => notices.push(t));
+    fake.answer({ drop: 'blocked by policy' });
+    await settle();
+    expect(notices.filter((_, i) => i % 2 === 1)).toEqual([
+      `O pedido "${screenPrompt('graph', 'recipes', 'pt-BR')}" não foi enviado: no session`,
+      `The request "${screenPrompt('run-summary', 'recipes', 'en')}" was not sent: blocked by policy`,
     ]);
   });
 });

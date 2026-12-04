@@ -57,11 +57,14 @@ export {
   skillPrompt,
   languagePrompt,
   openPlanPrompt,
+  screenPrompt,
   pluginForLanguage,
   skillPrefix,
   PLUGIN_NAMES,
+  SCREEN_TOOLS,
   type AgentAction,
   type PluginName,
+  type Screen,
 } from './prompts';
 export { planNotice, type PlanNotice, type RunningWork } from './plan-notice';
 export { confirmationDocument, panelDocument, type DocumentResources } from './document';

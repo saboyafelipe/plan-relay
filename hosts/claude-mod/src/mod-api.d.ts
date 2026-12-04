@@ -169,6 +169,19 @@ export interface CommandRunArgs {
   args?: string;
 }
 
+/**
+ * `$.prompt.submit`'s input: the prompt's text, sent to the model as the person's next message once the session is idle.
+ * Not empty, and never starting with a slash (a command runs through `$.command.run`).
+ */
+export interface PromptSubmitArgs {
+  text: string;
+}
+
+/** What `$.prompt.submit` settles with: `drop` names why a `prompt.submit` hook dropped the prompt. */
+export interface PromptSubmitResult {
+  drop?: string;
+}
+
 /** `$.ui.copy`'s input: the text, and the surface to copy on (the press's). */
 export interface UiCopyArgs {
   text: string;
@@ -213,6 +226,13 @@ export interface Dollar {
      * way in for a plugin's command, since `$.prompt.submit` refuses a text that starts with a slash.
      */
     run: (input: CommandRunArgs) => Promise<CommandRunResult>;
+  };
+  prompt: {
+    /**
+     * Queues the text as a prompt of the current session, run once the session is idle; rejects an empty text or one
+     * that starts with a slash, and settles only when the prompt is taken, so a press handler must not wait for it.
+     */
+    submit: (input: PromptSubmitArgs) => Promise<PromptSubmitResult>;
   };
   process: {
     /**

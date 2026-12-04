@@ -482,6 +482,46 @@ describe('the action buttons and the inline confirmation', () => {
   });
 });
 
+describe('the screen buttons on the Desktop', () => {
+  /** The open card's actions on the Desktop, before and after View graph (its notice), narrow and wide. */
+  const states = async (width: 'narrow' | 'wide') => {
+    const { on, hookOf } = fakeOn();
+    registerPane(on, stringsFor('en'));
+    const fake = fakeDollar({ fs: memoryFs(someIdeas()) });
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await hookOf('ui.render')(
+          fake.$,
+          { surface: 'desktop', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    await drawAt();
+    await settle();
+    const out: Record<string, UiNode> = {};
+    press(await drawAt(), `card:${PLAN}`);
+    out['card actions'] = await drawAt();
+    press(out['card actions'], `screen-graph:${PLAN}`);
+    await settle();
+    out['graph asked'] = await drawAt();
+    // Close the card again: the open cards are saved in the module's store, and the next pane starts without it.
+    press(out['graph asked'], `card:${PLAN}`);
+    return out;
+  };
+
+  it.each(['narrow', 'wide'] as const)('%s: View graph is a keyed Button with its text, the notice is text', async (width) => {
+    const all = await states(width);
+    expect(byKey(all['card actions'] as UiNode, `screen-graph:${PLAN}`)?.props.label).toBe('View graph');
+    expect(textOf(all['graph asked'] as UiNode)).toContain('it shows in the conversation');
+    for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
+  });
+
+  it('each reads apart without color', async () => {
+    expect(colorOnlyProblems(await states('wide'))).toEqual([]);
+  });
+});
+
 describe('the confirmations of Give up and Reopen', () => {
   let timers: Timers = [];
   const files = () => ({

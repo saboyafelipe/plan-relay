@@ -1,4 +1,5 @@
 import { stringsFor } from '@plan-relay/i18n';
+import { screenPrompt } from '@plan-relay/panel/model';
 import { STORE_KEY } from './pane/state';
 import { DEBOUNCE_MS, POLL_MS, SIGNAL_FILE, SIGNAL_MS } from './refresh';
 import { COMMAND, PANE_ID, registerPane } from './register';
@@ -203,6 +204,19 @@ describe('ui.render', () => {
     // The copy's notice draws the pane again through $.ui.invalidate.
     expect(s.redraws.count).toBe(before + 1);
     expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe('The command was copied.');
+  });
+
+  it("on the Desktop, View graph reaches $.prompt.submit through the render's closure; the terminal has no such button", async () => {
+    const s = setUp();
+    const draw = async (surface: 'terminal' | 'desktop') =>
+      nodeOf(await s.hookOf('ui.render')(s.$, { ...render, surface, requestId: PANE_ID }, fakeNext({}).next));
+    await draw('desktop');
+    await flush();
+    press(await draw('desktop'), `card:${PLAN}`);
+    expect(byKey(await draw('terminal'), `screen-graph:${PLAN}`)).toBeUndefined();
+    press(await draw('desktop'), `screen-graph:${PLAN}`);
+    expect(s.submits).toEqual([{ text: screenPrompt('graph', 'recipes', 'en') }]);
+    expect(s.runs).toEqual([]);
   });
 
   it("Give up reaches $.process.run through the render's closure, at the session's root, and reads again on exit 0", async () => {

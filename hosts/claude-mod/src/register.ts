@@ -3,7 +3,7 @@
 // No hook ever throws into the session: what fails goes to the debug log (`claude --debug-file`).
 import type { Strings } from '@plan-relay/i18n';
 import type { Copy } from './actions/copy';
-import type { RunCommand } from './actions/prompt';
+import type { RunCommand, SubmitPrompt } from './actions/prompt';
 import type { RunProcess } from './actions/write';
 import { fingerprint } from './data/fingerprint';
 import { modFiles, type ModFs } from './data/files';
@@ -82,6 +82,7 @@ interface PaneHostApi {
   save: (value: unknown) => Promise<void>;
   log: (text: string) => void;
   run: RunCommand;
+  submit: SubmitPrompt;
   exec: RunProcess;
   copy: Copy;
 }
@@ -113,6 +114,7 @@ function hostApi($: Dollar): PaneHostApi {
       $.ui.log(text, { to: 'debug' });
     },
     run: (input) => $.command.run(input),
+    submit: (input) => $.prompt.submit(input),
     exec: (argv, init) => $.process.run(argv, init),
     copy: (args) => $.ui.copy(args),
   };
@@ -231,9 +233,12 @@ export function registerPane(on: On, strings: Strings): void {
         selectTab: (tab) => host.panes.selectTab(id, tab),
         refresh: () => host.refreshNow(),
         act: (transition) => host.panes.change(id, transition),
-        // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
+        // The press handlers take this render's closures of `$.command.run`, `$.prompt.submit`, `$.ui.copy` and
+        // `$.process.run`, never `$`, and the render's surface.
         agent: {
           run: api.run,
+          submit: api.submit,
+          surface: e.surface,
           copy: api.copy,
           redraw: api.invalidate,
           exec: api.exec,

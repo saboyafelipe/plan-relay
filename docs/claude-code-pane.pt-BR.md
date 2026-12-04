@@ -13,6 +13,7 @@ Depois de cada turno e de cada chamada de ferramenta, alguns segundos depois que
 - **Apagar um plano:** o VS Code o manda para a lixeira do sistema; o pane o move para `agent_plans/_trash/`. Nos dois casos dá para recuperar.
 - **Sem abrir arquivo:** não há «Abrir» do plano, da ideia nem da pasta das ideias, porque o Claude Code não abre arquivo num editor.
 - **Ações só no detalhe e no cartão:** executar ou retomar, refinar e criar tasks ficam no rodapé do detalhe da task ou da ideia, não em cada linha, para a árvore não ganhar mais uma parada de Tab por linha.
+- **Grafo e resumo da corrida na conversa:** na aba Code do app Desktop, o cartão aberto de um plano também tem «Ver grafo» e, num plano com diário do piloto, «Ver resumo da corrida». Eles pedem ao agente, numa mensagem enviada quando a sessão ficar livre, que mostre essa tela do servidor MCP só de leitura do plugin, que desenha na conversa. O terminal e o VS Code não desenham essas telas, por isso os botões não aparecem lá.
 - **Confirmações dentro do pane:** o que o VS Code pergunta numa janela (desistir, reabrir, apagar, conduzir o plano com um run já aberto) é um bloco que toma o lugar do pane, com os mesmos textos. O botão Confirmar fica esmaecido, não desabilitado, enquanto o motivo não é válido; apertado, ele diz isso e não roda nada.
 - **Avisos em texto:** o sucesso de copiar, desistir, reabrir ou apagar, e as recusas, aparecem numa linha do pane, não numa notificação.
 - **Busca sem realce:** a lista se estreita aos resultados, mas o trecho encontrado não é destacado.

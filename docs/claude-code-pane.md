@@ -13,6 +13,7 @@ After each turn and each tool call, a few seconds after a file of `agent_plans/`
 - **Deleting a plan:** VS Code sends it to the system trash; the pane moves it to `agent_plans/_trash/`. Either way you can recover it.
 - **No file opening:** there is no "Open" for a plan, an idea or the ideas folder, because Claude Code cannot open a file in an editor.
 - **Actions only in the detail and on the card:** run or resume, refine and create tasks are in the footer of the task or idea detail, not on each row, so the tree does not gain one more Tab stop per row.
+- **Graph and run summary in the conversation:** in the Code tab of the Desktop app, an open plan card also has "View graph" and, for a plan with an autopilot journal, "View run summary". They ask the agent, as a message sent once the session is free, to show that screen of the plugin's read-only MCP server, which draws in the conversation. The terminal and VS Code do not draw those screens, so the buttons are not there.
 - **Confirmations inside the pane:** what VS Code asks in a dialog (give up, reopen, delete, run the plan with a run already open) is a block that takes the place of the pane, with the same texts. The Confirm button is dimmed, not disabled, while the reason is not valid; pressed, it says so and runs nothing.
 - **Notices as text:** the success of copying, giving up, reopening or deleting, and the refusals, appear as a line in the pane, not as a notification.
 - **Search without highlight:** the list narrows to the matches, but the matching text is not highlighted.

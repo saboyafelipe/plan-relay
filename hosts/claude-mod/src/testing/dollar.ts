@@ -2,6 +2,7 @@
 // over the in-memory file system, clock, store and elements, recording the calls.
 import type {
   CommandRunArgs,
+  PromptSubmitArgs,
   CommandRunInput,
   CommandRunResult,
   Dollar,
@@ -92,6 +93,7 @@ export function fakeDollar({
 }: FakeOptions = {}) {
   const processes: { argv: readonly string[]; init: ProcessRunInit | undefined }[] = [];
   const runs: CommandRunArgs[] = [];
+  const submits: PromptSubmitArgs[] = [];
   const copies: UiCopyArgs[] = [];
   const opened: PaneOpenArgs[] = [];
   const commands: string[] = [];
@@ -135,6 +137,12 @@ export function fakeDollar({
         return {};
       },
     },
+    prompt: {
+      submit: async (input) => {
+        submits.push(input);
+        return {};
+      },
+    },
     process: {
       run: async (argv, init) => {
         processes.push({ argv, init });
@@ -152,7 +160,7 @@ export function fakeDollar({
       list: (path) => fs.list(path),
     },
   };
-  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store, runs, copies, processes };
+  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store, runs, submits, copies, processes };
 }
 
 /** The `next` of the chain: echoes what core would, and counts the calls. */

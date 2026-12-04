@@ -105,6 +105,40 @@ test('Run in a task detail runs the plan skill by name on every surface', async 
   expect(sent.length).toBe(SURFACES.length);
 });
 
+test('View graph on an open card asks the agent by prompt on the Desktop, and exists on no other surface', async ($, on) => {
+  stubHost(on);
+  const hasRunLog = Object.keys(FILES).some((f) => f.startsWith(`${PLAN}/notes/run-`));
+  const asked: string[] = [];
+  // `prompt.submit` is an event: the hook sees the prompt the plugin submits, and drops it here in place of a turn.
+  on('prompt.submit', async (_$, e: { text: string }) => {
+    asked.push(e.text);
+    return { drop: 'kit: no turn' };
+  });
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: `card:${PLAN}` });
+    expect(await ui.find({ type: 'Button', text: /^Run plan$/ })).toBeDefined();
+    const graph = await ui.find({ type: 'Button', text: /^View graph$/ });
+    if (surface === 'desktop') {
+      expect(graph).toBeDefined();
+      await ui.press({ key: `screen-graph:${PLAN}` });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(asked.at(-1)).toBe('Show the dependency graph of the plan "recipes" with the show_plan_graph tool.');
+      expect(await ui.find({ type: 'Text', text: /was not sent: kit: no turn/ })).toBeDefined();
+    } else {
+      expect(graph).toBeUndefined();
+    }
+    // View run summary only on the Desktop, and only for a plan with a run log (notes/run-*.md).
+    const summary = await ui.find({ type: 'Button', text: /^View run summary$/ });
+    if (surface === 'desktop' && hasRunLog) expect(summary).toBeDefined();
+    else expect(summary).toBeUndefined();
+    await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
+  expect(asked.length).toBe(1);
+});
+
 test('the Now tab draws its search Input, plan Select and group chips on every surface', async ($, on) => {
   stubHost(on);
   for (const surface of SURFACES) {

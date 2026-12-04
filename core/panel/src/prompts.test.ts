@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   languagePrompt,
   openPlanPrompt,
+  screenPrompt,
   skillCommand,
   skillPrompt,
   PLUGIN_NAMES,
@@ -39,6 +40,35 @@ describe('openPlanPrompt', () => {
   it('the plan skill with the plan folder and no ID, in the package of the language', () => {
     expect(openPlanPrompt('recipes', 'en')).toBe('/plan-relay:plan recipes');
     expect(openPlanPrompt('recipes', 'pt-BR')).toBe('/plan-relay-pt-br:plan recipes');
+  });
+});
+
+describe('screenPrompt', () => {
+  it('asks for the graph by the short tool name and the plan, in English and pt-BR', () => {
+    expect(screenPrompt('graph', 'recipes', 'en')).toBe('Show the dependency graph of the plan "recipes" with the show_plan_graph tool.');
+    expect(screenPrompt('graph', 'recipes', 'pt-BR')).toBe(
+      'Mostre o grafo de dependências do plano "recipes" com a ferramenta show_plan_graph.',
+    );
+  });
+
+  it('asks for the run summary by the short tool name and the plan, in English and pt-BR', () => {
+    expect(screenPrompt('run-summary', 'recipes', 'en')).toBe(
+      'Show the summary of the last autopilot run of the plan "recipes" with the show_run_summary tool.',
+    );
+    expect(screenPrompt('run-summary', 'recipes', 'pt-BR')).toBe(
+      'Mostre o resumo da última corrida do piloto do plano "recipes" com a ferramenta show_run_summary.',
+    );
+  });
+
+  it('keeps a plan name with hyphens whole, and never starts with a slash', () => {
+    const text = screenPrompt('graph', 'garden-v2-beta', 'en');
+    expect(text).toContain('"garden-v2-beta"');
+    expect(text.startsWith('/')).toBe(false);
+    expect(screenPrompt('run-summary', 'garden-v2-beta', 'pt-BR')).toContain('"garden-v2-beta"');
+  });
+
+  it('names the tool even in a language with no table of its own', () => {
+    expect(screenPrompt('graph', 'recipes', 'fr')).toContain('show_plan_graph');
   });
 });
 

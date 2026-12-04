@@ -1,5 +1,6 @@
 // The agent prompts for each panel action: the plugin's skills with the prefix of the package. Shared by every
 // host that asks the agent for work (the editor panel and the agent's own pane), so the text has one source. Pure.
+import { stringsFor } from '@plan-relay/i18n';
 
 /**
  * What the panel asks of the agent. `map`: the `.md` to map (a general plan or an idea), relative to the workspace
@@ -57,6 +58,21 @@ export function skillPrompt(action: AgentAction, plugin: PluginName = 'plan-rela
  */
 export function languagePrompt(action: AgentAction, language: string): string {
   return skillPrompt(action, pluginForLanguage(language));
+}
+
+/** A read screen of the plugin's MCP server: the plan graph or the summary of the last autopilot run. */
+export type Screen = 'graph' | 'run-summary';
+
+/** The MCP tool that draws each screen, by its short name: the agent finds the tool under the package's prefix. */
+export const SCREEN_TOOLS: Readonly<Record<Screen, string>> = { graph: 'show_plan_graph', 'run-summary': 'show_run_summary' };
+
+/**
+ * A short request, in `language`, to show the screen of `plan` (its folder under `agent_plans/`) with the tool named.
+ * Plain text, never a slash command: a host that submits it as a prompt refuses a text that starts with a slash.
+ */
+export function screenPrompt(screen: Screen, plan: string, language: string): string {
+  const key = screen === 'graph' ? 'screen.graphPrompt' : 'screen.runSummaryPrompt';
+  return stringsFor(language).t(key, plan, SCREEN_TOOLS[screen]);
 }
 
 /** The plan skill with the plan folder and no task, which shows the plan's progress and offers the next task. */

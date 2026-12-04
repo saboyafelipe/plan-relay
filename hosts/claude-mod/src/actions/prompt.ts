@@ -1,19 +1,38 @@
 // The actions that ask the agent for work: the plugin's skill runs in the current session through the `run` closure the
 // host builds per render (never `$` itself), as if the person typed it, with the same text the VS Code panel sends, from
 // the shared panel model (`languagePrompt`, which the read screens use too). The package, and so the skill prefix, is
-// the one of the bundle's language.
+// the one of the bundle's language. The read screens are asked for apart, as a plain prompt through the `submit` closure.
 import type { Strings } from '@plan-relay/i18n';
-import { skillCommand, languagePrompt, pluginForLanguage, type AgentAction } from '@plan-relay/panel/model';
-import type { CommandRunArgs, CommandRunResult } from '../mod-api';
+import { skillCommand, languagePrompt, pluginForLanguage, screenPrompt, type AgentAction, type Screen } from '@plan-relay/panel/model';
+import type { CommandRunArgs, CommandRunResult, PromptSubmitArgs, PromptSubmitResult } from '../mod-api';
 
 /** `$.command.run`, as a closure of the host. */
 export type RunCommand = (input: CommandRunArgs) => Promise<CommandRunResult>;
+
+/** `$.prompt.submit`, as a closure of the host. */
+export type SubmitPrompt = (input: PromptSubmitArgs) => Promise<PromptSubmitResult>;
 
 /** Shows a notice in the pane, or clears it with `undefined`, and draws again. */
 export type Notify = (text: string | undefined) => void;
 
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Asks the agent for a read screen of the plugin's MCP server (the plan graph, the run summary) and returns at once: the
+ * request goes as a plain prompt through the host's `submit` closure, the agent calls the tool, and the screen shows in
+ * the conversation. The prompt waits for the session to be idle, so the notice says so at the press; rejected, or
+ * dropped by a hook, the notice says why, with the request as sent.
+ */
+export function askScreen(submit: SubmitPrompt, screen: Screen, plan: string, strings: Strings, notify: Notify): void {
+  const text = screenPrompt(screen, plan, strings.language);
+  const failed = (why: string) => notify(strings.t('mod.promptFailed', text, why));
+  notify(strings.t('mod.screenSent'));
+  submit({ text }).then(
+    (result) => (result.drop === undefined ? undefined : failed(result.drop)),
+    (error: unknown) => failed(errorText(error)),
+  );
 }
 
 /**

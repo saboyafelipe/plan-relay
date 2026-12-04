@@ -1,9 +1,9 @@
 // The action buttons as the person meets them in the pane: where each one is, the command it runs through the host's
 // `run` closure, the copy through `copy`, the two inline confirmations, and the notice an action can end in.
 import { stringsFor } from '@plan-relay/i18n';
-import { ideasView, planView, type PlanView, type StatusMessage, type TaskGroup } from '@plan-relay/panel/model';
+import { ideasView, planView, screenPrompt, type PlanView, type StatusMessage, type TaskGroup } from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
-import type { CommandRunArgs, UiCopyArgs, UiCopyResult } from '../mod-api';
+import type { CommandRunArgs, PromptSubmitArgs, Surface, UiCopyArgs, UiCopyResult } from '../mod-api';
 import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
 import { byKey, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
@@ -32,13 +32,19 @@ function status(runOpen: boolean): StatusMessage {
   return { type: 'status', plans: [broken, big], updated: '09:05', ideas };
 }
 
-function setUp({ runOpen = false, runFails }: { runOpen?: boolean; runFails?: Error } = {}) {
+function setUp({
+  runOpen = false,
+  runFails,
+  surface = 'terminal',
+  submitFails,
+}: { runOpen?: boolean; runFails?: Error; surface?: Surface; submitFails?: Error } = {}) {
   // What a pane confirms and its notice live in the modules: each test starts with neither.
   dropConfirmation();
   clearNotice();
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   panes.status(status(runOpen));
   const prompts: CommandRunArgs[] = [];
+  const submits: PromptSubmitArgs[] = [];
   const copies: UiCopyArgs[] = [];
   let copied: UiCopyResult = { isCopied: true };
   const redraws = { count: 0 };
@@ -58,6 +64,12 @@ function setUp({ runOpen = false, runFails }: { runOpen?: boolean; runFails?: Er
         return copied;
       },
       redraw: () => redraws.count++,
+      submit: async (input) => {
+        submits.push(input);
+        if (submitFails) throw submitFails;
+        return {};
+      },
+      surface,
     },
   };
   const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions));
@@ -69,7 +81,7 @@ function setUp({ runOpen = false, runFails }: { runOpen?: boolean; runFails?: Er
   const notCopied = (reason: string) => {
     copied = { isCopied: false, reason };
   };
-  return { panes, draw, prompts, copies, redraws, big, taskOf, openTask, openIdea, notCopied };
+  return { panes, draw, prompts, submits, copies, redraws, big, taskOf, openTask, openIdea, notCopied };
 }
 
 /** Each command run, as the person would type it. */
@@ -191,6 +203,61 @@ describe('the plan card', () => {
     press(pane.draw(), 'tab-plans');
     expect(byKey(pane.draw(), `confirm:run-plan:${pane.big.id}`)).toBeUndefined();
     expect(pane.prompts).toEqual([]);
+  });
+});
+
+describe('the screen buttons of the plan card', () => {
+  it('on the Desktop: View graph after Copy run command, and View run summary when the plan has a run log', () => {
+    let pane = setUp({ surface: 'desktop', runOpen: true });
+    press(pane.draw(), `card:${pane.big.id}`);
+    expect(textOf(byKey(pane.draw(), `plan-actions:${pane.big.id}`) as UiNode)).toBe(
+      'Run planCopy run commandView graphView run summaryDelete plan…',
+    );
+    // A plan with no run log (no notes/run-*.md): the status has no `run`, so the view has no `log`.
+    pane = setUp({ surface: 'desktop' });
+    pane.panes.change('p', (st) => ({
+      ...st,
+      last: st.last && { ...st.last, plans: st.last.plans.map(({ log: _log, runOpen: _open, ...p }) => p) },
+    }));
+    press(pane.draw(), `card:${pane.big.id}`);
+    const row = byKey(pane.draw(), `plan-actions:${pane.big.id}`) as UiNode;
+    expect(textOf(row)).toBe('Run planCopy run commandView graphDelete plan…');
+    expect(byKey(row, `screen-run-summary:${pane.big.id}`)).toBeUndefined();
+  });
+
+  it.each(['terminal', 'vscode', 'mobile'] as const)('on %s: neither button', (surface) => {
+    const pane = setUp({ surface, runOpen: true });
+    press(pane.draw(), `card:${pane.big.id}`);
+    const tree = pane.draw();
+    expect(byKey(tree, `screen-graph:${pane.big.id}`)).toBeUndefined();
+    expect(byKey(tree, `screen-run-summary:${pane.big.id}`)).toBeUndefined();
+  });
+
+  it('an unreadable plan has no screen button, on the Desktop too', () => {
+    const pane = setUp({ surface: 'desktop', runOpen: true });
+    press(pane.draw(), `card:${ROOT}/broken`);
+    expect(textOf(byKey(pane.draw(), `plan-actions:${ROOT}/broken`) as UiNode)).toBe('Delete plan…');
+  });
+
+  it('a press submits the screen request with the plan name, runs no command, and says where the screen shows', async () => {
+    const pane = setUp({ surface: 'desktop', runOpen: true });
+    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `screen-graph:${pane.big.id}`);
+    press(pane.draw(), `screen-run-summary:${pane.big.id}`);
+    expect(pane.submits).toEqual([{ text: screenPrompt('graph', 'big', 'en') }, { text: screenPrompt('run-summary', 'big', 'en') }]);
+    expect(pane.prompts).toEqual([]);
+    await settle();
+    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe(x.t('mod.screenSent'));
+  });
+
+  it('a request that is not sent leaves a notice with the request and why', async () => {
+    const pane = setUp({ surface: 'desktop', submitFails: new Error('no session') });
+    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `screen-graph:${pane.big.id}`);
+    await settle();
+    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe(
+      `The request "${screenPrompt('graph', 'big', 'en')}" was not sent: no session`,
+    );
   });
 });
 

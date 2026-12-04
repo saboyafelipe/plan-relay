@@ -626,6 +626,12 @@ var pt_BR_default = {
   "mod.deleted": "O plano \xAB{0}\xBB foi movido para {1}.",
   "mod.workChanged": "O trabalho no plano come\xE7ou ou parou: pe\xE7a de novo para ver o aviso novo.",
   "mod.trashOldScripts": "Os scripts deste plano s\xE3o anteriores ao Apagar. Mova agent_plans/{0}/ para agent_plans/_trash/ \xE0 m\xE3o, ou pe\xE7a ao agente.",
+  "mod.screenGraph": "Ver grafo",
+  "mod.screenRunSummary": "Ver resumo da corrida",
+  "mod.screenSent": "Pedido enviado ao agente: a tela aparece na conversa quando a sess\xE3o ficar livre.",
+  "mod.promptFailed": 'O pedido "{0}" n\xE3o foi enviado: {1}',
+  "screen.graphPrompt": 'Mostre o grafo de depend\xEAncias do plano "{0}" com a ferramenta {1}.',
+  "screen.runSummaryPrompt": 'Mostre o resumo da \xFAltima corrida do piloto do plano "{0}" com a ferramenta {1}.',
   "inbox.empty": "Nada esperando na caixa do dono.",
   "inbox.summary": "{0} item(ns) esperando voc\xEA ({1} decis\xE3o, {2} checklist)",
   "inbox.checklistProgress": "{0}/{1} marcados",
@@ -659,6 +665,21 @@ var pt_BR_default = {
   "journal.pendingDecisions": "{0} decis\xE3o(\xF5es) para revisar",
   "journal.conflicts": "{0} conflito(s) em share",
   "journal.pendingPush": "{0} commit(s) aguardando push",
+  "run.title": "\xDAltimo run",
+  "run.tasks": "Tasks ({0})",
+  "run.decisions": "Decis\xF5es do piloto ({0})",
+  "run.escalations": "Escaladas ({0})",
+  "run.conflicts": "Conflitos de partilha ({0})",
+  "run.pendingPush": "Commits por enviar ({0})",
+  "run.branch": "branch {0}",
+  "run.result-COMPLETED": "conclu\xEDda",
+  "run.result-INTERRUPTED": "interrompida",
+  "run.result-BLOCKED": "bloqueada",
+  "run.result-WAITING-ON-OWNER": "esperando o dono",
+  "run.result-UNKNOWN": "sem resultado",
+  "run.review-pending": "a revisar",
+  "run.review-approved": "aprovada",
+  "run.review-needs-review": "precisa de revis\xE3o",
   "inbox.tab": "Caixa do dono",
   "inbox.kindDecision": "decis\xE3o",
   "inbox.kindHuman": "checklist",
@@ -1297,6 +1318,12 @@ var en_default = {
   "mod.deleted": 'The plan "{0}" was moved to {1}.',
   "mod.workChanged": "Work on the plan started or stopped: ask again to see the new warning.",
   "mod.trashOldScripts": "This plan's scripts are older than Delete. Move agent_plans/{0}/ into agent_plans/_trash/ by hand, or ask the agent to.",
+  "mod.screenGraph": "View graph",
+  "mod.screenRunSummary": "View run summary",
+  "mod.screenSent": "Asked the agent for the screen: it shows in the conversation once the session is free.",
+  "mod.promptFailed": 'The request "{0}" was not sent: {1}',
+  "screen.graphPrompt": 'Show the dependency graph of the plan "{0}" with the {1} tool.',
+  "screen.runSummaryPrompt": 'Show the summary of the last autopilot run of the plan "{0}" with the {1} tool.',
   "inbox.empty": "Nothing waiting in the owner inbox.",
   "inbox.summary": "{0} item(s) waiting on you ({1} decision, {2} checklist)",
   "inbox.checklistProgress": "{0}/{1} checked",
@@ -1330,6 +1357,21 @@ var en_default = {
   "journal.pendingDecisions": "{0} decision(s) to review",
   "journal.conflicts": "{0} share conflict(s)",
   "journal.pendingPush": "{0} commit(s) waiting for push",
+  "run.title": "Last run",
+  "run.tasks": "Tasks ({0})",
+  "run.decisions": "Autopilot decisions ({0})",
+  "run.escalations": "Escalations ({0})",
+  "run.conflicts": "Share conflicts ({0})",
+  "run.pendingPush": "Commits to push ({0})",
+  "run.branch": "branch {0}",
+  "run.result-COMPLETED": "completed",
+  "run.result-INTERRUPTED": "interrupted",
+  "run.result-BLOCKED": "blocked",
+  "run.result-WAITING-ON-OWNER": "waiting on owner",
+  "run.result-UNKNOWN": "no result",
+  "run.review-pending": "to review",
+  "run.review-approved": "approved",
+  "run.review-needs-review": "needs review",
   "inbox.tab": "Inbox",
   "inbox.kindDecision": "decision",
   "inbox.kindHuman": "checklist",
@@ -1638,6 +1680,12 @@ function isRecord(x) {
 function isBlank(ch) {
   return ch === " " || ch === "	";
 }
+function isSpace(ch) {
+  return ch !== void 0 && /\s/.test(ch);
+}
+function isDigit(ch) {
+  return ch !== void 0 && ch >= "0" && ch <= "9";
+}
 function skipWhile(text3, from, test) {
   let at = from;
   while (at < text3.length && test(text3[at])) at++;
@@ -1650,6 +1698,9 @@ function stripEnd(text3, chars) {
 }
 function hasLineBreak(text3) {
   return /[\n\r\u2028\u2029]/.test(text3);
+}
+function hasWordAt(text3, at, word) {
+  return text3.slice(at, at + word.length).toLowerCase() === word;
 }
 function afterSeparator(tail, separators) {
   const at = skipWhile(tail, 0, isBlank);
@@ -2228,6 +2279,954 @@ function reopenClosure(tasks2, id) {
   return [root, ...fellWith];
 }
 
+// core/reader/src/journal.ts
+var RUN_FILE_RE = /^run-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.md$/;
+var TASK_ID_RE = /F\d+-\d+(?:\.\d+)*/;
+var TASK_ENTRY_HEAD_RE = /^###[ \t]+(?:(\d{2}:\d{2})[ \t]+)?(F\d+-\d+(?:\.\d+)*)/;
+var LAUNCH_HEAD_RE = /^[-*][ \t]+(\d{2}:\d{2})/;
+var LAUNCH_TASK_RE = /\bF\d+-\d/i;
+var CONVERSATION_SCHEME = "](conversation://";
+var SHA_WITH_DIGIT_RE = /\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/gi;
+var REVIEW_STATUSES = ["approved", "needs-review", "pending"];
+var REVIEW_LINE_HEAD_RE = /^[-*][ \t]+([^\s:]+):[ \t]*(approved|needs-review|pending)/i;
+var DASHES = "\u2014\u2013-";
+var DASH_ONLY_RE = /^(?:—|-|–|none|n\x65nhum|n\/a)\b/i;
+var ALTERNATIVE_PREFIX_RE = /^(?:alternativas?(?:\s+d\x65scartad[ao]s?)?|alternatives?(?:\s+discarded)?|d\x65scartad[ao]s?|discarded)\b/i;
+var INLINE_REVIEW_TAG_RE = /\[(approved|aprovad[ao]|needs-review|revisar)([\]:])/gi;
+var PENDING_TAG_RE = /\(pending:/gi;
+var TIER_WORD_RE = /\b(?:junior|mid|senior)\b/gi;
+var CONFLICT_RE = /(conflit|conflict|cherry-pick)/i;
+var RESULT_CODES = /* @__PURE__ */ new Set(["COMPLETED", "INTERRUPTED", "BLOCKED", "WAITING-ON-OWNER"]);
+function cleanValue(raw) {
+  return raw.trim();
+}
+function isEmptyDash(raw) {
+  const t = raw.trim();
+  if (t === "" || t === "\u2014" || t === "-" || t === "\u2013") return true;
+  return DASH_ONLY_RE.test(t) && !SHA_WITH_DIGIT_RE.test(t);
+}
+function stripOptionalDashNote(raw) {
+  const t = raw.trim();
+  if (t === "" || t === "\u2014" || t === "-" || t === "\u2013") return null;
+  if (/^(?:—|-|–)(?:[ \t]+\(.*\))?$/.test(t)) return null;
+  if (/^(?:none|n\x65nhum|n\/a)(?:[ \t]+\(.*\))?$/i.test(t)) return null;
+  return t;
+}
+function parseRunLogFilename(name) {
+  const base = name.split(/[\\/]/).pop();
+  const m = RUN_FILE_RE.exec(base);
+  if (!m) return null;
+  return { date: m[1], sequence: m[2] === void 0 ? 1 : parseInt(m[2], 10) };
+}
+function compareRunLogNames(a, b) {
+  const pa = parseRunLogFilename(a);
+  const pb = parseRunLogFilename(b);
+  if (pa && pb) {
+    if (pa.date !== pb.date) return pa.date < pb.date ? -1 : 1;
+    if (pa.sequence !== pb.sequence) return pa.sequence - pb.sequence;
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function parseClockMinutes(hhmm) {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+function diffClockMinutes(startHHMM, endHHMM) {
+  if (!startHHMM || !endHHMM) return null;
+  const a = parseClockMinutes(startHHMM);
+  const b = parseClockMinutes(endHHMM);
+  if (a === null || b === null) return null;
+  if (b >= a) return b - a;
+  const wrapped = b + 1440 - a;
+  return wrapped <= 720 ? wrapped : null;
+}
+function findQuantity(raw, fraction, isUnit) {
+  let at = 0;
+  while (at < raw.length) {
+    if (!isDigit(raw[at])) {
+      at++;
+      continue;
+    }
+    const start = at;
+    const wholeEnd = skipWhile(raw, at, isDigit);
+    const end2 = fraction && raw[wholeEnd] === "." && isDigit(raw[wholeEnd + 1]) ? skipWhile(raw, wholeEnd + 1, isDigit) : wholeEnd;
+    const unitAt = skipWhile(raw, end2, isSpace);
+    if (isUnit(unitAt)) return { value: raw.slice(start, end2), unitAt };
+    at = wholeEnd;
+  }
+  return null;
+}
+function hasWholeWordAt(raw, at, words) {
+  return words.some((word) => hasWordAt(raw, at, word) && !/\w/.test(raw.charAt(at + word.length)));
+}
+function parseExplicitDurationMinutes(raw) {
+  const hours = findQuantity(raw, false, (at) => hasWordAt(raw, at, "h"));
+  if (hours) {
+    const afterHour = hours.unitAt + 1;
+    const word = ["ours", "oras", "our", "ora"].find((w) => hasWordAt(raw, afterHour, w)) ?? "";
+    const minutesAt = skipWhile(raw, afterHour + word.length, isSpace);
+    const minutesEnd = skipWhile(raw, minutesAt, isDigit);
+    const hasMinutes = minutesEnd > minutesAt && hasWordAt(raw, skipWhile(raw, minutesEnd, isSpace), "m");
+    return Number(hours.value) * 60 + (hasMinutes ? Number(raw.slice(minutesAt, minutesEnd)) : 0);
+  }
+  const mins = findQuantity(raw, true, (at) => hasWordAt(raw, at, "min") || hasWholeWordAt(raw, at, ["m"]));
+  if (mins) return Math.round(Number(mins.value));
+  const secs = findQuantity(raw, true, (at) => hasWholeWordAt(raw, at, ["s", "sec", "second", "seconds"]));
+  if (secs) return Math.max(0, Math.round(Number(secs.value) / 60));
+  return null;
+}
+function extractConversationLinks(text3) {
+  const links = [];
+  let from = 0;
+  let idEnd = -1;
+  for (let at = text3.indexOf(CONVERSATION_SCHEME); at >= 0; at = text3.indexOf(CONVERSATION_SCHEME, at + 1)) {
+    const idStart = at + CONVERSATION_SCHEME.length;
+    if (idEnd < idStart) idEnd = skipWhile(text3, idStart, (ch) => ch !== ")" && !isSpace(ch));
+    if (idEnd === idStart || text3[idEnd] !== ")") continue;
+    const labelFrom = Math.max(from, text3.lastIndexOf("]", at - 1) + 1);
+    const open = text3.slice(labelFrom, at).indexOf("[");
+    if (open < 0 || labelFrom + open + 1 === at) continue;
+    const label = text3.slice(labelFrom + open + 1, at).trim();
+    const conversationId = text3.slice(idStart, idEnd).trim();
+    links.push({ label, conversationId, uri: `conversation://${conversationId}` });
+    from = idEnd + 1;
+    at = idEnd;
+  }
+  return links;
+}
+function findProgress(text3, from) {
+  let at = from;
+  while (at < text3.length) {
+    if (!isDigit(text3[at])) {
+      at++;
+      continue;
+    }
+    const doneEnd = skipWhile(text3, at, isDigit);
+    const wordAt = skipWhile(text3, doneEnd, isSpace);
+    const totalAt = skipWhile(text3, wordAt + 2, isSpace);
+    const totalEnd = skipWhile(text3, totalAt, isDigit);
+    const isWord = hasWordAt(text3, wordAt, "de") || hasWordAt(text3, wordAt, "of");
+    if (wordAt === doneEnd || !isWord || totalAt === wordAt + 2 || totalEnd === totalAt) {
+      at = doneEnd;
+      continue;
+    }
+    const done = Number(text3.slice(at, doneEnd));
+    const total = Number(text3.slice(totalAt, totalEnd));
+    const pct = readPercent(text3, skipWhile(text3, totalEnd, isSpace));
+    if (pct) return { snapshot: { done, total, pct: pct.value }, end: pct.end };
+    return { snapshot: { done, total, pct: total > 0 ? Math.round(done / total * 100) : 0 }, end: totalEnd };
+  }
+  return null;
+}
+function readPercent(text3, at) {
+  if (text3[at] !== "(") return null;
+  const start = skipWhile(text3, at + 1, isSpace);
+  const end2 = skipWhile(text3, start, isDigit);
+  const sign = skipWhile(text3, end2, isSpace);
+  const close = skipWhile(text3, sign + 1, isSpace);
+  if (end2 === start || text3[sign] !== "%" || text3[close] !== ")") return null;
+  return { value: Number(text3.slice(start, end2)), end: close + 1 };
+}
+function parseProgressSnapshot(text3) {
+  return findProgress(text3, 0)?.snapshot ?? null;
+}
+function splitTopLevelSemicolon(raw) {
+  const segments = [];
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  let inCode = false;
+  let start = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === "`") {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) continue;
+    if (ch === "(") parenDepth++;
+    else if (ch === ")" && parenDepth > 0) parenDepth--;
+    else if (ch === "[") bracketDepth++;
+    else if (ch === "]" && bracketDepth > 0) bracketDepth--;
+    else if (ch === ";" && parenDepth === 0 && bracketDepth === 0) {
+      const piece = raw.slice(start, i).trim();
+      if (piece) segments.push(piece);
+      start = i + 1;
+    }
+  }
+  const tail = raw.slice(start).trim();
+  if (tail) segments.push(tail);
+  const merged = [];
+  for (const seg of segments) {
+    if (merged.length > 0 && ALTERNATIVE_PREFIX_RE.test(seg)) {
+      merged[merged.length - 1] = `${merged[merged.length - 1]}; ${seg}`;
+    } else {
+      merged.push(seg);
+    }
+  }
+  return merged;
+}
+function normalizeReviewTag(tag) {
+  const lower = tag.toLowerCase();
+  if (lower === "approved" || lower.startsWith("aprovad")) return "approved";
+  return "needs-review";
+}
+function findInlineReviewTag(text3) {
+  for (const m of text3.matchAll(INLINE_REVIEW_TAG_RE)) {
+    const noteAt = m.index + m[0].length;
+    if (m[2] === "]") return { start: m.index, end: noteAt, word: m[1], note: null };
+    const close = text3.indexOf("]", noteAt);
+    if (close < 0) return null;
+    if (close > noteAt) return { start: m.index, end: close + 1, word: m[1], note: text3.slice(noteAt, close) };
+  }
+  return null;
+}
+function tightenFirstDash(text3) {
+  for (let dash = text3.indexOf("\u2014"); dash >= 0; dash = text3.indexOf("\u2014", dash + 1)) {
+    let start = dash;
+    while (isBlank(text3[start - 1])) start--;
+    if (start < dash) return `${text3.slice(0, start)} ${text3.slice(dash)}`;
+  }
+  return text3;
+}
+function parseDecisionSegment(raw, taskId, indexInTask, timestamp, line) {
+  let text3 = raw.replace(/^\[autopilot\]\s*/i, "").trim();
+  if (!text3 || isEmptyDash(text3)) return null;
+  let reviewStatus = "pending";
+  let reviewNote = null;
+  const tag = findInlineReviewTag(text3);
+  if (tag) {
+    reviewStatus = normalizeReviewTag(tag.word);
+    reviewNote = tag.note?.trim() || null;
+    text3 = tightenFirstDash((text3.slice(0, tag.start) + text3.slice(tag.end)).replace(/[ \t]{2,}/g, " ")).trim();
+  }
+  let rationale = null;
+  const dashIdx = text3.indexOf(" \u2014 ");
+  if (dashIdx > 0) {
+    const right = text3.slice(dashIdx + 3).trim();
+    if (right) rationale = right;
+  }
+  return {
+    id: `${taskId}#${indexInTask}`,
+    taskId,
+    text: text3,
+    rationale,
+    reviewStatus,
+    reviewNote,
+    timestamp,
+    line
+  };
+}
+function normalizeModelName(raw) {
+  const lower = raw.trim().toLowerCase();
+  if (lower === "flash-lite") return "flash_lite";
+  return lower;
+}
+function tierFromModel(model) {
+  if (model === "flash_lite" || model === "haiku") return "junior";
+  if (model === "flash" || model === "sonnet") return "mid";
+  if (model === "pro" || model === "opus") return "senior";
+  return null;
+}
+function parenthesized(raw) {
+  const groups = [];
+  for (let open = raw.indexOf("("); open >= 0; ) {
+    const close = raw.indexOf(")", open + 1);
+    if (close < 0) break;
+    if (close > open + 1) groups.push(raw.slice(open + 1, close));
+    open = raw.indexOf("(", close + 1);
+  }
+  return groups;
+}
+function parseTierAndModel(raw) {
+  const tierMatch = /\b(junior|mid|senior)\b/i.exec(raw);
+  const tier = tierMatch?.[1] ? tierMatch[1].toLowerCase() : null;
+  let model = null;
+  for (const group of parenthesized(raw)) {
+    const inner = group.trim();
+    if (/^(?:resume|r\x65tomada|\d+[\u00aaa]?\s+sess\u00e3o|\d+(?:st|nd|rd|th)\s+session)$/i.test(inner)) {
+      continue;
+    }
+    const tokenMatch = /^([a-zA-Z0-9_.-]+)$/.exec(inner);
+    if (tokenMatch) {
+      model = normalizeModelName(tokenMatch[1]);
+      break;
+    }
+    const knownInParens = /\b(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(inner);
+    if (knownInParens) {
+      model = normalizeModelName(knownInParens[1]);
+      break;
+    }
+  }
+  if (model === null) {
+    const arrowMatch = /(?:→|p\x61ra|to)\s+(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(raw);
+    if (arrowMatch?.[1]) {
+      model = normalizeModelName(arrowMatch[1]);
+    }
+  }
+  return { tier, model };
+}
+function reasonAfterTier(esc) {
+  const lastLine = Math.max(...["\n", "\r", "\u2028", "\u2029"].map((ch) => esc.lastIndexOf(ch))) + 1;
+  let seen = -1;
+  for (const m of esc.matchAll(TIER_WORD_RE)) {
+    const colon = esc.indexOf(":", m.index + m[0].length);
+    if (colon < 0) return null;
+    if (colon === seen) continue;
+    seen = colon;
+    const reasonAt = Math.max(colon + 1, lastLine);
+    if (reasonAt < esc.length && esc.slice(colon + 1, reasonAt).trim() === "") return esc.slice(reasonAt).trim();
+  }
+  return null;
+}
+function parseEscalation(rawEsc, rawTier) {
+  const esc = rawEsc.trim();
+  const tierLine = rawTier.trim();
+  const escStartsWithDash = /^(?:—|-|–)/.test(esc);
+  if (!esc && !/(?:escalad|escalat|→)/i.test(tierLine)) return null;
+  if (escStartsWithDash && !/(?:escalad|escalat|→)/i.test(tierLine)) {
+    return { escalated: false, fromTier: null, toTier: null, toModel: null, reason: null, raw: esc };
+  }
+  const hasVerb = /(?:escalou|escalad[ao]|escalated|relan\u00e7ad[ao]|relaunched)/i.test(`${esc} ${tierLine}`);
+  const explicitlyNegated = /(?:n\u00e3o\s+escala|does\s+not\s+escalate|not\s+escalated)/i.test(esc);
+  if (!hasVerb || escStartsWithDash && explicitlyNegated) {
+    return {
+      escalated: false,
+      fromTier: null,
+      toTier: null,
+      toModel: null,
+      reason: escStartsWithDash ? null : esc || null,
+      raw: esc || tierLine
+    };
+  }
+  const fromMatch = /(?:escalou\s+d\x65|escalad[ao]\s+d\x65|escalated\s+from)\s+(junior|mid|senior)\b/i.exec(esc);
+  const tierFallback = /\b(junior|mid|senior)\b/i.exec(tierLine);
+  const fromTier = fromMatch?.[1] ? fromMatch[1].toLowerCase() : tierFallback?.[1] ? tierFallback[1].toLowerCase() : null;
+  const toMatch = /(?:p\x61ra|to|em)\s+(junior|mid|senior|flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(`${esc} ${tierLine}`);
+  let toTier = null;
+  let toModel = null;
+  if (toMatch) {
+    const val = normalizeModelName(toMatch[1]);
+    if (val === "junior" || val === "mid" || val === "senior") {
+      toTier = val;
+    } else {
+      toModel = val;
+      toTier = tierFromModel(val);
+    }
+  } else {
+    toTier = "senior";
+  }
+  let reason = null;
+  const tierReason = reasonAfterTier(esc);
+  if (tierReason !== null) {
+    reason = tierReason;
+  } else if (esc && !escStartsWithDash) {
+    reason = esc;
+  }
+  return {
+    escalated: true,
+    fromTier,
+    toTier,
+    toModel,
+    reason,
+    raw: esc || tierLine
+  };
+}
+function extractShas(text3) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const m of text3.matchAll(SHA_WITH_DIGIT_RE)) {
+    const sha = m[0];
+    if (!seen.has(sha)) {
+      seen.add(sha);
+      out.push(sha);
+    }
+  }
+  return out;
+}
+function matchNamedCommit(part) {
+  const head = /^([A-Za-z0-9._-]+)[ \t]+([0-9a-f]{7,40})/i.exec(part);
+  if (!head) return null;
+  const tail = part.slice(head[0].length);
+  if (tail === "") return { hash: head[2], repo: head[1], message: null };
+  const message2 = isBlank(tail[0]) ? afterSeparator(tail, DASHES) : null;
+  if (message2 === null || !isBlank(message2[0]) || message2.length < 2) return null;
+  return { hash: head[2], repo: head[1], message: message2.trim() || null };
+}
+function parseCommitsField(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed || isEmptyDash(trimmed)) return [];
+  const commits = [];
+  const seen = /* @__PURE__ */ new Set();
+  const parts = trimmed.split(/[;\n]+/).map((p) => p.trim()).filter(Boolean);
+  for (const part of parts) {
+    const named = matchNamedCommit(part);
+    if (named && /\d/.test(named.hash)) {
+      if (!seen.has(named.hash)) {
+        seen.add(named.hash);
+        commits.push({ ...named, raw: part });
+      }
+      continue;
+    }
+    for (const sub of part.split(",").map((s) => s.trim())) {
+      const bare = /^([0-9a-f]{7,40})(?:[ \t]+\(([^)]+)\))?$/i.exec(sub);
+      if (bare && /\d/.test(bare[1])) {
+        const hash = bare[1];
+        if (!seen.has(hash)) {
+          seen.add(hash);
+          commits.push({ hash, repo: null, message: null, raw: sub });
+        }
+        continue;
+      }
+      for (const sha of extractShas(sub)) {
+        if (!seen.has(sha)) {
+          seen.add(sha);
+          commits.push({ hash: sha, repo: null, message: null, raw: sub });
+        }
+      }
+    }
+  }
+  return commits;
+}
+function parseCancelledField(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed || isEmptyDash(trimmed)) return [];
+  const items = [];
+  for (const part of trimmed.split(/[;\n]+/).map((s) => s.trim()).filter(Boolean)) {
+    if (isEmptyDash(part)) continue;
+    const m = /^(F\d+-\d+(?:\.\d+)*)[ \t]*(?:→|->)[ \t]*(F\d+-\d+(?:\.\d+)*)/i.exec(part);
+    const tail = m ? part.slice(m[0].length) : "";
+    const reason = tail === "" ? "" : afterSeparator(tail, DASHES);
+    if (m && (tail === "" || reason)) {
+      items.push({
+        id: m[1],
+        replacement: m[2],
+        reason: reason?.trim() || null,
+        raw: part
+      });
+    } else {
+      const idM = TASK_ID_RE.exec(part);
+      if (idM) {
+        items.push({ id: idM[0], replacement: null, reason: part, raw: part });
+      }
+    }
+  }
+  return items;
+}
+function pendingTagValue(text3) {
+  for (const m of text3.matchAll(PENDING_TAG_RE)) {
+    const start = m.index + m[0].length;
+    const close = text3.indexOf(")", start);
+    if (close < 0) return void 0;
+    if (close > start) return text3.slice(start, close).trim();
+  }
+  return void 0;
+}
+function parseConflictFromEntry(entry, rawCommits) {
+  const combined = `${entry.waitingOnOwner ?? ""} ${entry.surprises ?? ""} ${rawCommits}`;
+  if (!CONFLICT_RE.test(combined)) return null;
+  let branch = null;
+  const branchTag = /\bbranch:([^\s,;)]+)/i.exec(combined);
+  if (branchTag?.[1]) {
+    branch = branchTag[1];
+  } else {
+    const waitRef = /(?:integrar|integrate)[ \t]+([^\s,;)]+)/i.exec(entry.waitingOnOwner ?? "");
+    const candidate = pendingTagValue(entry.surprises ?? "") ?? waitRef?.[1]?.trim() ?? "";
+    if (candidate && !/^[0-9a-f]{7,40}$/i.test(candidate)) {
+      branch = candidate;
+    }
+  }
+  const files = [];
+  const filesMatch = /(?:merge\s+conflict\s+in|conflito\s+em)[ \t]+([^(;\n]+)/i.exec(entry.surprises ?? "");
+  if (filesMatch?.[1]) {
+    for (const token of filesMatch[1].split(",").map((s) => s.trim())) {
+      if (token && !token.includes(" ") && (token.includes("/") || token.includes("."))) {
+        files.push(token);
+      }
+    }
+  }
+  const commitSet = new Set(entry.commits.map((c) => c.hash));
+  for (const sha of extractShas(combined)) commitSet.add(sha);
+  const detail = entry.surprises ?? entry.waitingOnOwner ?? rawCommits;
+  return {
+    taskId: entry.taskId,
+    branch,
+    commits: [...commitSet],
+    files,
+    detail,
+    timestamp: entry.timestamp,
+    line: entry.line
+  };
+}
+function parsePreflightLines(lines) {
+  const preflight = {
+    parallel: null,
+    workspaceMode: "inherit",
+    decisionMode: null,
+    conductor: null,
+    progressStart: null,
+    ownerBoundary: [],
+    settledInPreflight: []
+  };
+  let activeList = null;
+  for (const line of lines) {
+    if (/^[ \t]{2,}[-*][ \t]+/.test(line) && activeList) {
+      const item = line.replace(/^[ \t]*[-*][ \t]+/, "").trim();
+      if (item && !isEmptyDash(item)) {
+        if (activeList === "owner") preflight.ownerBoundary.push(item);
+        else preflight.settledInPreflight.push(item);
+      }
+      continue;
+    }
+    if (!/^[-*][ \t]+/.test(line)) {
+      activeList = null;
+      continue;
+    }
+    const body2 = line.replace(/^[-*][ \t]+/, "");
+    if (/(?:^|[·•])[ \t]*(?:Paralelo|Parallelism|Parallel):/i.test(body2)) {
+      activeList = null;
+      const pMatch = /(?:Paralelo|Parallelism|Parallel):[ \t]*(\d+)/i.exec(body2);
+      if (pMatch?.[1]) preflight.parallel = Number(pMatch[1]);
+      const wsMatch = /Workspace:[ \t]*(inherit|share)\b/i.exec(body2);
+      if (wsMatch?.[1]) preflight.workspaceMode = wsMatch[1].toLowerCase();
+      const decMatch = /(?:Decis\u00f5es|Decisions):[ \t]*(prepare|decide)\b/i.exec(body2);
+      if (decMatch?.[1]) preflight.decisionMode = decMatch[1].toLowerCase();
+      continue;
+    }
+    if (/^(?:Condutora|Conductor):/i.test(body2)) {
+      activeList = null;
+      const links = extractConversationLinks(body2);
+      if (links[0]) preflight.conductor = links[0];
+      continue;
+    }
+    if (/^(?:Progresso\s+no\s+in\u00edcio|Starting\s+progress|Progress\s+at\s+the\s+start):/i.test(body2)) {
+      activeList = null;
+      preflight.progressStart = parseProgressSnapshot(body2);
+      continue;
+    }
+    const ownerM = /^(?:Fronteira\s+do\s+dono|Owner\s+boundary):(.*)$/i.exec(body2);
+    if (ownerM) {
+      activeList = "owner";
+      const val = ownerM[1].trim();
+      if (val && !isEmptyDash(val)) preflight.ownerBoundary.push(val);
+      continue;
+    }
+    const settledM = /^(?:Resolvidas\s+no\s+pr\u00e9-voo|Settled\s+in(?:\s+the)?\s+preflight):(.*)$/i.exec(body2);
+    if (settledM) {
+      activeList = "settled";
+      const val = settledM[1].trim();
+      if (val && !isEmptyDash(val)) preflight.settledInPreflight.push(val);
+      continue;
+    }
+    activeList = null;
+  }
+  return preflight;
+}
+function parseClosingLines(lines) {
+  const closing = {
+    progressBefore: null,
+    progressAfter: null,
+    ownerDecisions: [],
+    waitingTasks: [],
+    pendingPush: { branch: null, commits: [], rawLines: [] },
+    shareConflicts: [],
+    surprises: []
+  };
+  let sub = null;
+  for (const [i, line] of lines.entries()) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const headingCheck = trimmed.replace(/^[-*][ \t]+/, "");
+    if (/^###[ \t]+(?:Imprevistos|Surprises)\b/i.test(trimmed) || /^\*\*(?:Imprevistos|Surprises)\*\*/i.test(headingCheck)) {
+      sub = "surprises";
+      continue;
+    }
+    if (/^\*\*(?:Decis\u00f5es|Decisions)\s+\[autopilot\]/i.test(headingCheck)) {
+      sub = "decisions";
+      continue;
+    }
+    if (/^\*\*(?:Tasks\s+\u00e0\s+espera|Tasks\s+waiting)/i.test(headingCheck)) {
+      sub = "waiting";
+      continue;
+    }
+    if (/^\*\*Commits\s+(?:por\s+fazer|esperando|waiting)/i.test(headingCheck)) {
+      sub = "push";
+      continue;
+    }
+    if (/^\*\*(?:Conflitos|Share\s+conflicts|Conflicts)/i.test(headingCheck)) {
+      sub = "conflicts";
+      continue;
+    }
+    if (/^###[ \t]+/.test(trimmed)) {
+      sub = null;
+      continue;
+    }
+    if (sub === null && /^[-*][ \t]+(?:Progresso|Progress):/i.test(trimmed)) {
+      const first = findProgress(trimmed, 0);
+      if (first) {
+        closing.progressBefore = first.snapshot;
+        closing.progressAfter = findProgress(trimmed, first.end)?.snapshot ?? closing.progressBefore;
+      }
+      continue;
+    }
+    if (!/^[-*][ \t]+/.test(trimmed)) continue;
+    const item = trimmed.replace(/^[-*][ \t]+/, "").trim();
+    if (!item) continue;
+    if (sub === "decisions") {
+      const idM = /^F\d+-\d+(?:\.\d+)*/.exec(item);
+      const decisionText = idM ? afterSeparator(item.slice(idM[0].length), DASHES) : null;
+      if (idM && decisionText) {
+        const dec = parseDecisionSegment(
+          decisionText.slice(skipWhile(decisionText, 0, isBlank)),
+          idM[0],
+          closing.ownerDecisions.length + 1,
+          null,
+          i + 1
+        );
+        if (dec) closing.ownerDecisions.push(dec);
+      }
+    } else if (sub === "waiting") {
+      if (!isEmptyDash(item)) closing.waitingTasks.push(item);
+    } else if (sub === "push") {
+      if (stripOptionalDashNote(item) === null && extractShas(item).length === 0) continue;
+      closing.pendingPush.rawLines.push(item);
+      const branchM = /\bbranch[ \t]+([A-Za-z0-9._/-]+)/i.exec(item);
+      if (branchM && !closing.pendingPush.branch) closing.pendingPush.branch = branchM[1];
+      for (const c of parseCommitsField(item)) {
+        if (!closing.pendingPush.commits.some((existing) => existing.hash === c.hash)) {
+          closing.pendingPush.commits.push(c);
+        }
+      }
+    } else if (sub === "conflicts") {
+      if (!isEmptyDash(item)) {
+        const tid = TASK_ID_RE.exec(item)?.[0] ?? "unknown";
+        closing.shareConflicts.push({
+          taskId: tid,
+          branch: /\bbranch:([^\s,;)]+)/i.exec(item)?.[1] ?? null,
+          commits: extractShas(item),
+          files: [],
+          detail: item,
+          timestamp: null,
+          line: i + 1
+        });
+      }
+    } else if (sub === "surprises") {
+      if (!isEmptyDash(item)) closing.surprises.push(item);
+    }
+  }
+  return closing;
+}
+function buildWaves(entries) {
+  const waves = [];
+  for (const entry of entries) {
+    const prev = waves[waves.length - 1];
+    if (prev && entry.timestamp !== null && prev.endedAt === entry.timestamp) {
+      prev.taskIds.push(entry.taskId);
+      if (entry.launchedAt && (!prev.startedAt || entry.launchedAt < prev.startedAt)) {
+        prev.startedAt = entry.launchedAt;
+      }
+    } else {
+      waves.push({
+        index: waves.length + 1,
+        startedAt: entry.launchedAt,
+        endedAt: entry.timestamp,
+        durationMinutes: null,
+        taskIds: [entry.taskId]
+      });
+    }
+  }
+  for (const [i, w] of waves.entries()) {
+    const prevEnded = i > 0 ? waves[i - 1].endedAt : null;
+    const startRef = w.startedAt ?? prevEnded;
+    if (w.startedAt === null && prevEnded !== null) w.startedAt = prevEnded;
+    w.durationMinutes = diffClockMinutes(startRef, w.endedAt);
+  }
+  return waves;
+}
+function readReviewComments(text3) {
+  const comments = [];
+  let idEnd = -1;
+  let statusAt = -1;
+  let status;
+  let close = -1;
+  for (let at = text3.indexOf("<!--"); at >= 0; at = text3.indexOf("<!--", at + 4)) {
+    const key = skipWhile(text3, at + 4, isSpace);
+    if (!hasWordAt(text3, key, "pr-review:")) continue;
+    const idStart = skipWhile(text3, key + 10, isSpace);
+    if (idEnd <= idStart) {
+      idEnd = skipWhile(text3, idStart, (ch) => !isSpace(ch));
+      const wordAt = skipWhile(text3, idEnd, isSpace);
+      statusAt = wordAt;
+      status = REVIEW_STATUSES.find((word) => hasWordAt(text3, wordAt, word));
+    }
+    if (idEnd === idStart || statusAt === idEnd || !status) continue;
+    const noteAt = statusAt + status.length;
+    if (close < noteAt) close = text3.indexOf(">", noteAt);
+    if (close < 0) break;
+    if (close - 2 < noteAt || !text3.startsWith("--", close - 2)) continue;
+    const note = text3.slice(noteAt, close - 2);
+    if (note !== "" && !isSpace(note[0])) continue;
+    comments.push({ id: text3.slice(idStart, idEnd), status, note: note.trim() || null });
+    at = close - 3;
+  }
+  return comments;
+}
+function parseRunJournal(text3, file = "") {
+  const normalizedLines = text3.split("\n").map((l) => l.replace(/\r$/, ""));
+  const fileMeta = file ? parseRunLogFilename(file) : null;
+  let title = null;
+  let section3 = "none";
+  const preflightLines = [];
+  const closingLines = [];
+  const reviewOverrides = /* @__PURE__ */ new Map();
+  for (const comment of readReviewComments(text3)) {
+    reviewOverrides.set(comment.id, { status: comment.status, note: comment.note });
+  }
+  const launchByTask = /* @__PURE__ */ new Map();
+  const entries = [];
+  const conflicts = [];
+  let currentEntry = null;
+  let currentRawTier = "";
+  let currentRawEscalation = "";
+  let currentRawCommits = "";
+  let activeEntryField = null;
+  const finalizeEntry = () => {
+    if (!currentEntry) return;
+    currentEntry.escalation = parseEscalation(currentRawEscalation, currentRawTier);
+    const conflict = parseConflictFromEntry(currentEntry, currentRawCommits);
+    if (conflict) conflicts.push(conflict);
+    entries.push(currentEntry);
+    currentEntry = null;
+    currentRawTier = "";
+    currentRawEscalation = "";
+    currentRawCommits = "";
+    activeEntryField = null;
+  };
+  let dateFromTitle = null;
+  for (const [i, line] of normalizedLines.entries()) {
+    const lineNo = i + 1;
+    if (title === null && line.startsWith("# ")) {
+      title = line.slice(2).trim();
+      const dm = /(\d{4}-\d{2}-\d{2})\b/.exec(title);
+      if (dm) dateFromTitle = dm[1];
+      continue;
+    }
+    if (/^## Preflight\b/i.test(line)) {
+      finalizeEntry();
+      section3 = "preflight";
+      continue;
+    }
+    if (/^## Tasks\b/i.test(line)) {
+      finalizeEntry();
+      section3 = "tasks";
+      continue;
+    }
+    if (/^## Closing\b/i.test(line)) {
+      finalizeEntry();
+      section3 = "closing";
+      continue;
+    }
+    if (/^## Handoff(?![A-Za-z0-9_])/i.test(line)) {
+      finalizeEntry();
+      section3 = "handoff";
+      continue;
+    }
+    if (/^## (?:Review|Revis\u00e3o)\b/i.test(line)) {
+      finalizeEntry();
+      section3 = "review";
+      continue;
+    }
+    if (section3 === "preflight") {
+      preflightLines.push(line);
+      continue;
+    }
+    if (section3 === "closing") {
+      closingLines.push(line);
+      continue;
+    }
+    if (section3 === "review") {
+      const reviewLine = line.trim();
+      const rm = REVIEW_LINE_HEAD_RE.exec(reviewLine);
+      const noteTail = rm ? reviewLine.slice(rm[0].length) : "";
+      const note = noteTail === "" ? "" : afterSeparator(noteTail, "\u2014-:");
+      if (rm && note !== null) {
+        reviewOverrides.set(rm[1], {
+          status: rm[2].toLowerCase(),
+          note: note.trim() || null
+        });
+      }
+      continue;
+    }
+    if (section3 !== "tasks") continue;
+    const entryMatch = TASK_ENTRY_HEAD_RE.exec(line);
+    const entryTail = entryMatch ? line.slice(entryMatch[0].length) : "";
+    const entryResult = entryTail === "" ? "" : afterSeparator(entryTail, DASHES);
+    if (entryMatch && entryResult !== null) {
+      finalizeEntry();
+      const timestamp = entryMatch[1] ?? null;
+      const taskId = entryMatch[2];
+      const rawResult = entryResult.trim();
+      const upper = rawResult.toUpperCase();
+      const result = RESULT_CODES.has(upper) ? upper : "UNKNOWN";
+      const launchedAt = launchByTask.get(taskId) ?? null;
+      if (launchedAt) launchByTask.delete(taskId);
+      currentEntry = {
+        taskId,
+        timestamp,
+        launchedAt,
+        durationMinutes: diffClockMinutes(launchedAt, timestamp),
+        result,
+        rawResult,
+        line: lineNo,
+        conversation: null,
+        tier: null,
+        model: null,
+        done: null,
+        decisions: [],
+        waitingOnOwner: null,
+        commits: [],
+        cancelled: [],
+        surprises: null,
+        escalation: null
+      };
+      continue;
+    }
+    if (!currentEntry) {
+      const launchLine = line.trim();
+      const lm = LAUNCH_HEAD_RE.exec(launchLine);
+      const launched = lm ? launchLine.slice(lm[0].length) : "";
+      if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
+        for (const idMatch of launched.matchAll(new RegExp(TASK_ID_RE.source, "g"))) {
+          launchByTask.set(idMatch[0], lm[1]);
+        }
+      }
+      continue;
+    }
+    if (/^[ \t]{2,}[-*][ \t]+/.test(line) && activeEntryField) {
+      const subItem = line.replace(/^[ \t]*[-*][ \t]+/, "").trim();
+      if (activeEntryField === "decisions") {
+        const dec = parseDecisionSegment(subItem, currentEntry.taskId, currentEntry.decisions.length + 1, currentEntry.timestamp, lineNo);
+        if (dec) currentEntry.decisions.push(dec);
+      } else {
+        for (const c of parseCommitsField(subItem)) {
+          if (!currentEntry.commits.some((existing) => existing.hash === c.hash)) currentEntry.commits.push(c);
+        }
+        currentRawCommits = `${currentRawCommits} ${subItem}`.trim();
+      }
+      continue;
+    }
+    if (!/^[-*][ \t]+/.test(line)) {
+      activeEntryField = null;
+      continue;
+    }
+    const fieldLine = line.replace(/^[-*][ \t]+/, "");
+    const colon = fieldLine.indexOf(":");
+    if (colon < 0) {
+      activeEntryField = null;
+      continue;
+    }
+    const label = fieldLine.slice(0, colon).trim();
+    const value = cleanValue(fieldLine.slice(colon + 1));
+    if (/^(?:Conversa|Conversation|Sess\u00e3o|Session)$/i.test(label)) {
+      activeEntryField = null;
+      const links = extractConversationLinks(value);
+      if (links[0]) currentEntry.conversation = links[0];
+    } else if (/^(?:N\u00edvel|Tier)$/i.test(label)) {
+      activeEntryField = null;
+      currentRawTier = value;
+      const parsed = parseTierAndModel(value);
+      currentEntry.tier = parsed.tier;
+      currentEntry.model = parsed.model;
+    } else if (/^(?:Feito|Done)$/i.test(label)) {
+      activeEntryField = null;
+      currentEntry.done = stripOptionalDashNote(value);
+    } else if (/^(?:Decis\u00f5es(?:\s+\[autopilot\])?|Decisions(?:\s+\[autopilot\])?)$/i.test(label)) {
+      activeEntryField = "decisions";
+      if (value && !isEmptyDash(value)) {
+        for (const seg of splitTopLevelSemicolon(value)) {
+          const dec = parseDecisionSegment(seg, currentEntry.taskId, currentEntry.decisions.length + 1, currentEntry.timestamp, lineNo);
+          if (dec) currentEntry.decisions.push(dec);
+        }
+      }
+    } else if (/^(?:Espera\s+do\s+dono|Waiting\s+on\s+owner)$/i.test(label)) {
+      activeEntryField = null;
+      currentEntry.waitingOnOwner = stripOptionalDashNote(value);
+    } else if (/^Commits$/i.test(label)) {
+      activeEntryField = "commits";
+      currentRawCommits = value;
+      for (const c of parseCommitsField(value)) {
+        if (!currentEntry.commits.some((existing) => existing.hash === c.hash)) currentEntry.commits.push(c);
+      }
+    } else if (/^(?:Canceladas|Cancelled)$/i.test(label)) {
+      activeEntryField = null;
+      currentEntry.cancelled.push(...parseCancelledField(value));
+    } else if (/^(?:Imprevistos|Surprises)$/i.test(label)) {
+      activeEntryField = null;
+      currentEntry.surprises = stripOptionalDashNote(value);
+    } else if (/^(?:Escalada|Escalation)$/i.test(label)) {
+      activeEntryField = null;
+      currentRawEscalation = value;
+    } else if (/^(?:Dura\u00e7\u00e3o|Duration)$/i.test(label)) {
+      activeEntryField = null;
+      const explicitMin = parseExplicitDurationMinutes(value);
+      if (explicitMin !== null) currentEntry.durationMinutes = explicitMin;
+    } else {
+      activeEntryField = null;
+    }
+  }
+  finalizeEntry();
+  const decisions = [];
+  for (const e of entries) {
+    for (const d of e.decisions) {
+      const override = reviewOverrides.get(d.id);
+      if (override) {
+        d.reviewStatus = override.status;
+        if (override.note !== null) d.reviewNote = override.note;
+      }
+      decisions.push(d);
+    }
+  }
+  const hasClosing = /^## Closing\b/m.test(text3.replace(/\r/g, ""));
+  const closing = hasClosing ? parseClosingLines(closingLines) : null;
+  if (closing) {
+    for (const cConf of closing.shareConflicts) {
+      if (!conflicts.some((existing) => existing.taskId === cConf.taskId && existing.detail === cConf.detail)) {
+        conflicts.push(cConf);
+      }
+    }
+  }
+  const allCommits = [];
+  const seenCommit = /* @__PURE__ */ new Set();
+  for (const e of entries) {
+    for (const c of e.commits) {
+      if (!seenCommit.has(c.hash)) {
+        seenCommit.add(c.hash);
+        allCommits.push(c);
+      }
+    }
+  }
+  const pendingPush = closing ? closing.pendingPush : { branch: null, commits: [], rawLines: [] };
+  return {
+    file,
+    date: fileMeta?.date ?? dateFromTitle,
+    sequence: fileMeta?.sequence ?? 1,
+    title,
+    open: !hasClosing,
+    handoff: lastHandoff(text3),
+    preflight: parsePreflightLines(preflightLines),
+    entries,
+    waves: buildWaves(entries),
+    decisions,
+    conflicts,
+    pendingPush,
+    allCommits,
+    closing
+  };
+}
+
 // core/reader/src/inbox.ts
 var RECOMMENDED_PAREN_RE = /\((?:recomendad[ao]|recommended)\)/i;
 var RECOMMENDED_WORD_RE = /\b(?:recomendad[ao]|recommended)\b[.:]?/i;
@@ -2305,7 +3304,7 @@ function extractWaitingOnOwner(nextStep) {
 function normalizeOptionId(raw) {
   return slugify(raw);
 }
-var DASHES = "\u2014\u2013-";
+var DASHES2 = "\u2014\u2013-";
 function afterLabelSeparator(tail, separators) {
   const at = skipWhile(tail, 0, isBlank);
   if (tail[at] !== "(") return afterSeparator(tail, separators);
@@ -2317,11 +3316,11 @@ function parseParenChoice(cleaned) {
   if (!head) return null;
   const tail = cleaned.slice(head[0].length);
   if (hasLineBreak(tail)) return null;
-  return { label: head[0], rest: afterSeparator(tail, `${DASHES}:`) ?? tail };
+  return { label: head[0], rest: afterSeparator(tail, `${DASHES2}:`) ?? tail };
 }
 function parseNamedChoice(cleaned) {
   const head = /^(?:Option|Op\u00e7\u00e3o)[ \t]+[a-z0-9]+/i.exec(cleaned);
-  const rest = head ? afterLabelSeparator(cleaned.slice(head[0].length), `:${DASHES}.`) : null;
+  const rest = head ? afterLabelSeparator(cleaned.slice(head[0].length), `:${DASHES2}.`) : null;
   return head && rest !== null ? { label: head[0], rest } : null;
 }
 function parseLetterChoice(cleaned) {
@@ -3200,6 +4199,11 @@ function skillPrompt(action, plugin = "plan-relay") {
 function languagePrompt(action, language) {
   return skillPrompt(action, pluginForLanguage(language));
 }
+var SCREEN_TOOLS = { graph: "show_plan_graph", "run-summary": "show_run_summary" };
+function screenPrompt(screen, plan, language) {
+  const key = screen === "graph" ? "screen.graphPrompt" : "screen.runSummaryPrompt";
+  return stringsFor(language).t(key, plan, SCREEN_TOOLS[screen]);
+}
 
 // core/panel/src/plan-notice.ts
 function tasks(n, t) {
@@ -3278,6 +4282,35 @@ function ownerInboxView(planId, planName, items, strings2 = stringsFor()) {
   };
 }
 
+// core/panel/src/run-view.ts
+function runJournalReviewView(journal, strings2 = stringsFor()) {
+  if (journal === null) return null;
+  const decisions = journal.decisions.map((d) => ({ ...d }));
+  const pendingDecisionsCount = decisions.filter((d) => d.reviewStatus === "pending").length;
+  const approvedDecisionsCount = decisions.filter((d) => d.reviewStatus === "approved").length;
+  const needsReviewDecisionsCount = decisions.filter((d) => d.reviewStatus === "needs-review").length;
+  return {
+    file: journal.file,
+    date: journal.date,
+    open: journal.open,
+    statusLabel: strings2.t(journal.open ? "journal.open" : "journal.closed"),
+    handoff: journal.handoff,
+    workspaceMode: journal.preflight.workspaceMode,
+    decisionMode: journal.preflight.decisionMode,
+    decisions,
+    pendingDecisionsCount,
+    approvedDecisionsCount,
+    needsReviewDecisionsCount,
+    conflicts: journal.conflicts.map((c) => ({ ...c, commits: [...c.commits], files: [...c.files] })),
+    pendingPush: {
+      branch: journal.pendingPush.branch,
+      count: journal.pendingPush.commits.length,
+      commits: journal.pendingPush.commits.map((c) => ({ ...c })),
+      rawLines: [...journal.pendingPush.rawLines]
+    }
+  };
+}
+
 // hosts/claude-mod/src/data/inbox.ts
 async function readInbox(files, base, status) {
   try {
@@ -3296,6 +4329,46 @@ function inboxMessage(inboxes, strings2) {
   }
   const sum = (pick) => views.reduce((n, v) => n + pick(v), 0);
   return { views, errors, total: sum((v) => v.total), decisions: sum((v) => v.decisions), humans: sum((v) => v.humans) };
+}
+
+// hosts/claude-mod/src/data/run.ts
+async function readLatestJournal(files, planFolder) {
+  try {
+    const notes = files.join(planFolder, "notes");
+    const names = (await files.list(notes) ?? []).filter((e) => !e.directory && parseRunLogFilename(e.name) !== null).map((e) => e.name).sort(compareRunLogNames);
+    const latest = names.at(-1);
+    if (latest === void 0) return null;
+    const text3 = await files.read(files.join(notes, latest));
+    return text3 === void 0 ? null : parseRunJournal(text3, `notes/${latest}`);
+  } catch {
+    return null;
+  }
+}
+function escalationText(e) {
+  const tiers = e.fromTier !== null && e.toTier !== null ? `${e.fromTier} \u2192 ${e.toTier}` : "";
+  const text3 = [tiers, e.reason ?? ""].filter((part) => part !== "").join(" \xB7 ");
+  return text3 === "" ? e.raw : text3;
+}
+function runReview(journal, strings2) {
+  const view = runJournalReviewView(journal, strings2);
+  return {
+    view,
+    tasks: journal.entries.map((e) => ({
+      taskId: e.taskId,
+      result: e.result,
+      resultLabel: strings2.t(`run.result-${e.result}`),
+      tier: e.tier,
+      model: e.model
+    })),
+    escalations: journal.entries.flatMap(
+      (e) => e.escalation?.escalated === true ? [{ taskId: e.taskId, text: escalationText(e.escalation) }] : []
+    )
+  };
+}
+function runMessage(runs, strings2) {
+  const out = /* @__PURE__ */ new Map();
+  for (const r of runs) if (r.journal !== null) out.set(r.folder, runReview(r.journal, strings2));
+  return out;
 }
 
 // hosts/claude-mod/src/data/load.ts
@@ -3322,7 +4395,13 @@ async function readPlans(files, root) {
       return "error" in p ? { ...base, error: p.error } : await readInbox(files, base, p.status);
     })
   );
-  return { plans, ideas, inbox };
+  const runs = await Promise.all(
+    plans.map(async (p) => ({
+      folder: p.folder,
+      journal: "error" in p ? null : await readLatestJournal(files, p.folder)
+    }))
+  );
+  return { plans, ideas, inbox, runs };
 }
 function hourMinute(d) {
   const two = (n) => String(n).padStart(2, "0");
@@ -3415,6 +4494,15 @@ function confirmBody(el, x, redraw) {
 // hosts/claude-mod/src/actions/prompt.ts
 function errorText2(error) {
   return error instanceof Error ? error.message : String(error);
+}
+function askScreen(submit, screen, plan, strings2, notify) {
+  const text3 = screenPrompt(screen, plan, strings2.language);
+  const failed = (why) => notify(strings2.t("mod.promptFailed", text3, why));
+  notify(strings2.t("mod.screenSent"));
+  submit({ text: text3 }).then(
+    (result) => result.drop === void 0 ? void 0 : failed(result.drop),
+    (error) => failed(errorText2(error))
+  );
 }
 function runAction(run, action, strings2, notify) {
   const { command, args } = skillCommand(action, pluginForLanguage(strings2.language));
@@ -3845,8 +4933,16 @@ function planActions(c, p) {
   return row(c, `plan-actions:${p.id}`, [
     button(c, key, c.x.t("panel.runPlan"), run, true),
     button(c, `copy-plan:${p.id}`, c.x.t("panel.menuCopy"), (surface) => copyTo(c, action, surface)),
+    ...screenButtons(c, p),
     deleteButton
   ]);
+}
+function screenButtons(c, p) {
+  if (c.agent.surface !== "desktop") return [];
+  const ask = (screen) => askScreen(c.agent.submit, screen, p.name, c.x, notifier(c.agent.redraw));
+  const graph = button(c, `screen-graph:${p.id}`, c.x.t("mod.screenGraph"), () => ask("graph"));
+  if (p.log === void 0) return [graph];
+  return [graph, button(c, `screen-run-summary:${p.id}`, c.x.t("mod.screenRunSummary"), () => ask("run-summary"))];
 }
 function questionsNotice(x, i) {
   return i.questions === null ? x.t("notice.ideaQuestionsUnknown", i.title) : x.t("notice.ideaQuestions", i.title, i.questions);
@@ -4224,14 +5320,14 @@ function section(el, r, s, s0, x, act, back) {
     label: `${open ? OPEN_MARK : CLOSED_MARK} ${TASK_GLYPHS[s.group]} ${x.t(s.label)} (${items.length})`,
     onPress: () => act((st) => toggleNowSection(st, p.id, s.group))
   });
-  const rows = [];
+  const rows2 = [];
   if (open) {
     const list = `now:${s.group}`;
     const shown = Math.max(s0.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
-    rows.push(...items.slice(0, shown).map((i) => taskRow(el, p, i.task, x, act, back)));
+    rows2.push(...items.slice(0, shown).map((i) => taskRow(el, p, i.task, x, act, back)));
     const rest = items.length - shown;
     if (rest > 0)
-      rows.push(
+      rows2.push(
         el.Button({
           key: `more:${p.id}:${s.group}`,
           label: x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
@@ -4239,7 +5335,7 @@ function section(el, r, s, s0, x, act, back) {
         })
       );
   }
-  return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head, ...rows] });
+  return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head, ...rows2] });
 }
 function card2(el, r, s, x, act, back) {
   const p = r.plan;
@@ -4345,8 +5441,88 @@ function nowBody(el, s, layout, x, act) {
   });
 }
 
-// hosts/claude-mod/src/pane/plans.ts
+// hosts/claude-mod/src/pane/run-review.ts
 var SEPARATOR2 = " \xB7 ";
+function runKey(plan) {
+  return `${plan}\0run`;
+}
+function rows(c, plan, review) {
+  const { Box, Text } = c.el;
+  const { view } = review;
+  const line = (key, text3, dim = false) => Text({ key: `${key}:${plan}`, wrap: "wrap", ...dim ? { dimColor: true } : {}, children: text3 });
+  const sections = [
+    {
+      id: "tasks",
+      title: c.x.t("run.tasks", review.tasks.length),
+      items: review.tasks.map(
+        (t, i) => line(`run-task:${i}`, [t.taskId, t.resultLabel, ...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR2))
+      )
+    },
+    {
+      id: "decisions",
+      title: c.x.t("run.decisions", view.decisions.length),
+      items: view.decisions.map(
+        (d) => Box({
+          key: `run-decision:${d.id}:${plan}`,
+          flexDirection: "column",
+          children: [
+            Text({
+              key: `run-decision-head:${d.id}:${plan}`,
+              bold: true,
+              children: `${d.taskId}${SEPARATOR2}${c.x.t(`run.review-${d.reviewStatus}`)}`
+            }),
+            line(`run-decision-text:${d.id}`, d.text),
+            ...d.reviewNote ? [line(`run-decision-note:${d.id}`, d.reviewNote, true)] : []
+          ]
+        })
+      )
+    },
+    {
+      id: "escalations",
+      title: c.x.t("run.escalations", review.escalations.length),
+      items: review.escalations.map((e, i) => line(`run-escalation:${i}`, `${e.taskId}${SEPARATOR2}${e.text}`))
+    },
+    {
+      id: "conflicts",
+      title: c.x.t("run.conflicts", view.conflicts.length),
+      items: view.conflicts.map(
+        (k, i) => line(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR2}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
+      )
+    },
+    {
+      id: "pushes",
+      title: c.x.t("run.pendingPush", view.pendingPush.count),
+      items: view.pendingPush.commits.map((k, i) => line(`run-push:${i}`, k.message === null ? k.raw : `${k.hash} \u2014 ${k.message}`))
+    }
+  ];
+  return sections.filter((s) => s.items.length > 0);
+}
+function runReviewRows(c, p, review) {
+  if (review === void 0) return [];
+  const { Box, Button, Text } = c.el;
+  const { view } = review;
+  const opened = new Set(c.s.openPhases[runKey(p.id)] ?? []);
+  const head = Text({
+    key: `run-head:${p.id}`,
+    bold: true,
+    wrap: "wrap",
+    children: [c.x.t("run.title"), view.date ?? view.file, view.statusLabel].join(SEPARATOR2)
+  });
+  const lists = rows(c, p.id, review).map((r) => {
+    const open = c.layout === "wide" || opened.has(r.id);
+    const title = c.layout === "wide" ? Text({ key: `run-title:${r.id}:${p.id}`, bold: true, children: r.title }) : Button({
+      key: `run-toggle:${r.id}:${p.id}`,
+      label: `${open ? OPEN_MARK : CLOSED_MARK} ${r.title}`,
+      onPress: () => c.act((st) => togglePhase(st, runKey(p.id), r.id))
+    });
+    return Box({ key: `run-section:${r.id}:${p.id}`, flexDirection: "column", children: [title, ...open ? r.items : []] });
+  });
+  return [Box({ key: `run:${p.id}`, flexDirection: "column", marginTop: 1, children: [head, ...lists] })];
+}
+
+// hosts/claude-mod/src/pane/plans.ts
+var SEPARATOR3 = " \xB7 ";
+var NO_RUNS = /* @__PURE__ */ new Map();
 var ALL = ALL_PLANS;
 var COUNTER_STATES = ["in-progress", "owner", "available", "blocked", "draft"];
 var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
@@ -4382,7 +5558,7 @@ function taskRow2(c, plan, t, flat) {
     ...c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true } : {},
     onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } }))
   });
-  const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR2) })] : [];
+  const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR3) })] : [];
   const depth = flat ? 0 : Math.min(t.depth, 2);
   return Box({
     key: `row:${plan}:${t.id}`,
@@ -4393,17 +5569,17 @@ function taskRow2(c, plan, t, flat) {
 }
 function taskList(c, plan, list, tasks2, flat) {
   const shown = Math.max(c.s.pages[pageKey(plan, list)] ?? PER_PAGE, PER_PAGE);
-  const rows = tasks2.slice(0, shown).map((t) => taskRow2(c, plan, t, flat));
+  const rows2 = tasks2.slice(0, shown).map((t) => taskRow2(c, plan, t, flat));
   const rest = tasks2.length - shown;
   if (rest > 0)
-    rows.push(
+    rows2.push(
       c.el.Button({
         key: `more:${plan}:${list}`,
         label: c.x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
         onPress: () => c.act((st) => showMore(st, plan, list))
       })
     );
-  return rows;
+  return rows2;
 }
 function section2(c, key, open, text3, toggle, body2) {
   const head = c.el.Button({ key, label: `${open ? OPEN_MARK : CLOSED_MARK} ${text3}`, onPress: () => c.act(toggle) });
@@ -4414,7 +5590,7 @@ function phaseSection(c, p, f, opened, inBlock) {
   if (c.active && tasks2.length === 0) return void 0;
   const counters = COUNTER_STATES.filter((g) => (f.counts[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]}${f.counts[g]}`).join(" ");
   const num = f.abandoned ? c.x.t("panel.abandonedPhase") : `${f.done}/${f.total}`;
-  const text3 = [`${inBlock ? "" : `${phaseGlyph(f)} `}${f.title}`, ...counters ? [counters] : [], num].join(SEPARATOR2);
+  const text3 = [`${inBlock ? "" : `${phaseGlyph(f)} `}${f.title}`, ...counters ? [counters] : [], num].join(SEPARATOR3);
   return section2(
     c,
     `phase:${p.id}:${f.dir}`,
@@ -4435,7 +5611,7 @@ function phaseBlock(c, p, block, phases, opened) {
       c,
       `phase:${p.id}:${block}`,
       opened.has(block),
-      `${glyph} ${title}${SEPARATOR2}${c.x.t("panel.nTasks", n)}`,
+      `${glyph} ${title}${SEPARATOR3}${c.x.t("panel.nTasks", n)}`,
       (st) => togglePhase(st, p.id, block),
       () => phases.map((f) => phaseSection(c, p, f, opened, true)).filter((e) => e !== void 0)
     )
@@ -4472,7 +5648,7 @@ function progressText(p, x) {
   const n = /* @__PURE__ */ new Map();
   for (const t of p.tasks) n.set(t.group, (n.get(t.group) ?? 0) + 1);
   const legend = LEGEND_STATES.filter((g) => (n.get(g) ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n.get(g)} ${x.t(`group.${g}`)}`);
-  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR2);
+  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR3);
 }
 function card3(c, p) {
   const { Box, Button, Text } = c.el;
@@ -4505,7 +5681,7 @@ function card3(c, p) {
     ...p.error === void 0 ? {} : { borderColor: "error" },
     paddingX: 1,
     marginTop: 1,
-    children: [head, ...actions, summary, ...tree]
+    children: [head, ...actions, summary, ...expanded ? runReviewRows(c, p, c.runs.get(p.id)) : [], ...tree]
   });
 }
 function fieldSelect(c, field, values, chosen) {
@@ -4603,7 +5779,7 @@ function bar2(c, plans, layout) {
     ]
   });
 }
-function plansBody(el, s, layout, x, act, agent) {
+function plansBody(el, s, layout, x, act, agent, runs = NO_RUNS) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "plans", flexDirection: "column", children: [] });
   const plans = s.last.plans;
@@ -4613,7 +5789,7 @@ function plansBody(el, s, layout, x, act, agent) {
       flexDirection: "column",
       children: [Text({ key: "empty", dimColor: true, children: x.t("panel.empty", "agent_plans/") })]
     });
-  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent };
+  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent, layout, runs };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResult") })] : [];
   return Box({
@@ -4639,6 +5815,7 @@ var PaneStates = class {
   inboxSaved = false;
   last;
   lastInbox;
+  lastRuns = /* @__PURE__ */ new Map();
   loading = false;
   constructor(deps) {
     this.deps = deps;
@@ -4658,6 +5835,10 @@ var PaneStates = class {
     this.of(id);
     return { active: this.inboxTabs.get(id) === true, message: this.lastInbox };
   }
+  /** The reviews of each plan's last run, from the last reading; none before the first one. */
+  runsOf() {
+    return this.lastRuns;
+  }
   /** The panes known, by id. */
   ids() {
     return [...this.states.keys()];
@@ -4673,10 +5854,11 @@ var PaneStates = class {
     }
     if (this.states.size > 0) this.deps.invalidate();
   }
-  /** A reading arrived: every pane receives it and its inbox, the read is over, and the panes draw again once. */
-  status(message2, inbox) {
+  /** A reading arrived: every pane receives it, its inbox and its run reviews, the read is over, and the panes draw again once. */
+  status(message2, inbox, runs) {
     this.last = message2;
     this.lastInbox = inbox;
+    this.lastRuns = runs ?? /* @__PURE__ */ new Map();
     this.loading = false;
     for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message2), { type: "loading", active: false }));
     this.deps.invalidate();
@@ -4718,11 +5900,12 @@ var PaneStates = class {
 // hosts/claude-mod/src/pane/shell.ts
 var TITLE = "Plan Relay";
 var NO_INBOX = { active: false, message: void 0 };
+var NO_RUNS2 = /* @__PURE__ */ new Map();
 function tabText(label, count, ofOwner, active, x) {
   const owner = ofOwner > 0 ? ` \xB7 ${x.t("tabs.ofOwner", ofOwner)}` : "";
   return `${active ? `${ACTIVE_MARK} ` : ""}${label} (${count})${owner}`;
 }
-function body(el, s, label, layout, x, actions) {
+function body(el, s, label, layout, x, actions, runs) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
   const { act, agent } = actions;
   const asked = confirmBody(el, x, agent.redraw);
@@ -4730,12 +5913,12 @@ function body(el, s, label, layout, x, actions) {
   let row2;
   if (asked) row2 = asked;
   else if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === "plans") row2 = plansBody(el, s, layout, x, act, agent);
+  else if (s.tab === "plans") row2 = plansBody(el, s, layout, x, act, agent, runs);
   else if (s.tab === "now") row2 = nowBody(el, s, layout, x, act);
   else row2 = ideasBody(el, s, layout, x, act, agent);
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row2] });
 }
-function shell(el, s, layout, x, actions, inbox = NO_INBOX) {
+function shell(el, s, layout, x, actions, inbox = NO_INBOX, runs = NO_RUNS2) {
   const { Box, Text, Button } = el;
   const labels = { [INBOX_TAB]: x.t("inbox.tab"), ...tabLabels(x) };
   const { counters: panel, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
@@ -4776,7 +5959,7 @@ function shell(el, s, layout, x, actions, inbox = NO_INBOX) {
     flexDirection: "column",
     marginTop: 1,
     children: [Text({ key: "tab-title", bold: true, children: labels[INBOX_TAB] }), ...noticeRows(el), inboxBody(el, inbox.message, x)]
-  }) : body(el, s, labels[s.tab], layout, x, actions);
+  }) : body(el, s, labels[s.tab], layout, x, actions, runs);
   const tree = Box({ key: "pane", flexDirection: "column", children: [top, shown] });
   drawn();
   return tree;
@@ -4996,6 +6179,7 @@ function hostApi($) {
       $.ui.log(text3, { to: "debug" });
     },
     run: (input) => $.command.run(input),
+    submit: (input) => $.prompt.submit(input),
     exec: (argv, init) => $.process.run(argv, init),
     copy: (args) => $.ui.copy(args)
   };
@@ -5014,7 +6198,11 @@ function paneHost(strings2) {
     panes.setLoading(true, reason === "button");
     try {
       const reading = await readPlans(modFiles(host.fs), await host.root());
-      panes.status(statusMessage(reading, new Date(await host.now()), strings2), inboxMessage(reading.inbox, strings2));
+      panes.status(
+        statusMessage(reading, new Date(await host.now()), strings2),
+        inboxMessage(reading.inbox, strings2),
+        runMessage(reading.runs, strings2)
+      );
     } catch (error) {
       host.log(`read (${reason}): ${message(error)}`);
       panes.setLoading(false, true);
@@ -5087,9 +6275,12 @@ function registerPane(on, strings2) {
         selectTab: (tab) => host.panes.selectTab(id, tab),
         refresh: () => host.refreshNow(),
         act: (transition) => host.panes.change(id, transition),
-        // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
+        // The press handlers take this render's closures of `$.command.run`, `$.prompt.submit`, `$.ui.copy` and
+        // `$.process.run`, never `$`, and the render's surface.
         agent: {
           run: api.run,
+          submit: api.submit,
+          surface: e.surface,
           copy: api.copy,
           redraw: api.invalidate,
           exec: api.exec,
@@ -5098,7 +6289,8 @@ function registerPane(on, strings2) {
           reload: () => host.refreshNow()
         }
       },
-      host.panes.inboxOf(id)
+      host.panes.inboxOf(id),
+      host.panes.runsOf()
     );
   });
   on("ui.close", (_$, e, next) => {
