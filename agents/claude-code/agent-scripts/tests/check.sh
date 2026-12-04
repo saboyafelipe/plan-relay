@@ -65,8 +65,13 @@ claude_version() { printf '%s (Claude Code)\n' "$1" > "$tmp/version.txt"; }
 # minimum <text>: the first line of the package's hooks/plan-relay-mod.min-version
 minimum() { mkdir -p "$tmp/package/hooks" && printf '%s\n' "$1" > "$tmp/package/hooks/plan-relay-mod.min-version"; }
 
-# run <PATH> [args]: output in $tmp/out, exit code in rc
-run() { p=$1; shift; env -i HOME="$tmp/home" PATH="$p" sh "$script" "$@" > "$tmp/out" 2>"$tmp/err"; rc=$?; }
+# run <PATH> [args]: output in $tmp/out, exit code in rc. It runs in $tmp/project (the project
+# root, where check.sh looks for .claude/settings*.json); $extra_env adds NAME=value words to
+# the environment (simple values, split on spaces).
+mkdir -p "$tmp/project" "$tmp/home" || exit 2
+extra_env=
+# shellcheck disable=SC2086 # extra_env is a list of NAME=value words
+run() { p=$1; shift; (cd "$tmp/project" && env -i HOME="$tmp/home" PATH="$p" $extra_env sh "$script" "$@") > "$tmp/out" 2>"$tmp/err"; rc=$?; }
 field() { "$jq" -r "$1" "$tmp/out" 2>/dev/null; }
 status() { field ".checks[] | select(.id == \"$1\") | .status"; }
 required() { field ".checks[] | select(.id == \"$1\") | .required"; }
@@ -252,6 +257,72 @@ run "$nojq" --json
 check "without jq the panel check still runs" "$(panel)" "ok"
 check "nothing on stderr" "$(cat "$tmp/err")" ""
 
+section "check.sh — node on the PATH (node)"
+node_detail() { field '.checks[] | select(.id == "node") | .detail'; }
+run "$full" --json
+check "without node → node missing, optional" "$(status node) $(required node)" "missing false"
+check "the detail says the screens fall back to text and how to install" "$(node_detail | grep -c -e 'nodejs\.org')" "1"
+check "node missing does not bring ok down" "$(field .ok) $rc" "true 0"
+withnode="$tmp/withnode"; base "$withnode"; bin "$withnode" jq git; fake_claude "$withnode"
+printf '#!/bin/sh\necho v22.0.0\n' > "$withnode/node"; chmod +x "$withnode/node"
+run "$withnode" --json
+check "with node → node ok, the path in the detail" "$(status node) $(node_detail)" "ok $withnode/node"
+run "$nocli" --json
+check "without claude the node check still runs" "$(status node)" "missing"
+run "$nojq" --json
+check "without jq the node check still runs" "$(status node)" "missing"
+check "node right after plugin-current" "$(field '[.checks[].id] | (index("node") - index("plugin-current"))')" "1"
+
+section "check.sh — Workflow turned off (workflow-disabled)"
+wf() { status workflow-disabled; }
+wf_detail() { field '.checks[] | select(.id == "workflow-disabled") | .detail'; }
+run "$full" --json
+check "nothing turns it off → ok, optional" "$(wf) $(required workflow-disabled)" "ok false"
+check "workflow-disabled right after node" "$(field '[.checks[].id] | (index("workflow-disabled") - index("node"))')" "1"
+for value in 1 true TRUE yes on; do
+  extra_env="CLAUDE_CODE_DISABLE_WORKFLOWS=$value"; run "$full" --json
+  check "CLAUDE_CODE_DISABLE_WORKFLOWS=$value → warning" "$(wf)" "warning"
+done
+check "the detail names the variable and the fallback" "$(wf_detail | grep -c 'CLAUDE_CODE_DISABLE_WORKFLOWS.*subagent')" "1"
+check "a warning does not bring ok down" "$(field .ok) $rc" "true 0"
+for value in 0 false ""; do
+  extra_env="CLAUDE_CODE_DISABLE_WORKFLOWS=$value"; run "$full" --json
+  check "CLAUDE_CODE_DISABLE_WORKFLOWS='$value' → ok" "$(wf)" "ok"
+done
+extra_env=
+mkdir -p "$tmp/home/.claude" "$tmp/project/.claude" "$tmp/config" || exit 1
+printf '{\n  "model": "x",\n  "disableWorkflows": true\n}\n' > "$tmp/home/.claude/settings.json"
+run "$full" --json
+check "user settings with disableWorkflows: true → warning" "$(wf)" "warning"
+check "the detail says which file" "$(wf_detail | grep -c 'home/.claude/settings.json')" "1"
+run "$nojq" --json
+check "without jq the settings are still read" "$(wf)" "warning"
+printf '{"disableWorkflows":false}\n' > "$tmp/project/.claude/settings.json"
+run "$full" --json
+check "project settings with false win over the user's true → ok" "$(wf)" "ok"
+printf '{ "disableWorkflows" : true }\n' > "$tmp/project/.claude/settings.local.json"
+run "$full" --json
+check "local project settings with true win over the project's false → warning" "$(wf) $(wf_detail | grep -c 'settings.local.json')" "warning 1"
+rm -f "$tmp/home/.claude/settings.json" "$tmp/project/.claude/settings.local.json"
+run "$full" --json
+check "project false and nothing else → ok" "$(wf)" "ok"
+printf '{"disableWorkflows": true}\n' > "$tmp/project/.claude/settings.json"
+run "$full" --json
+check "project settings with true → warning, the detail names the file" "$(wf) $(wf_detail | grep -c 'project/.claude/settings.json')" "warning 1"
+rm -f "$tmp/project/.claude/settings.json"
+printf '{"disableWorkflows": true}\n' > "$tmp/config/settings.json"
+extra_env="CLAUDE_CONFIG_DIR=$tmp/config"; run "$full" --json
+check "CLAUDE_CONFIG_DIR moves the user settings" "$(wf) $(wf_detail | grep -c 'config/settings.json')" "warning 1"
+extra_env=; run "$full" --json
+check "without CLAUDE_CONFIG_DIR the moved file is not read" "$(wf)" "ok"
+printf 'not json "disableWorkflows" maybe\n' > "$tmp/project/.claude/settings.json"
+run "$full" --json
+check "a settings file that does not say true or false → ok, JSON still valid" "$(wf) $(valid)" "ok yes"
+rm -rf "$tmp/project/.claude" "$tmp/home/.claude" "$tmp/config"
+run "$nocli" --json
+check "without claude the Workflow check still runs" "$(wf)" "ok"
+check "nothing on stderr" "$(cat "$tmp/err")" ""
+
 section "check.sh — system"
 if path_wins uname; then
   win="$tmp/win"; bin "$win" sh sed awk jq git
@@ -274,7 +345,7 @@ fi
 section "check.sh — text"
 run "$nojq"
 check "without --json: exit code 1 when a required one is missing" "$rc" "1"
-check "one line per check, with the id" "$(grep -c -E '^ *(ok|missing|warning|unknown) ' "$tmp/out")" "9"
+check "one line per check, with the id" "$(grep -c -E '^ *(ok|missing|warning|unknown) ' "$tmp/out")" "11"
 check "at the end, what is missing and how to fix it" "$(grep -c 'brew install jq' "$tmp/out")" "1"
 run "$full"
 check "everything up to date: exit code 0" "$rc" "0"
@@ -292,7 +363,8 @@ check "the check.sh source has the language marker" "$(grep -cx "language='x-tes
 details() { env -i HOME="$tmp/home" PATH="$1" sh "$checkx" --json | "$jq" -r '.checks[] | select(.id | startswith("agent") or startswith("plugin")) | .detail' | sed 's/ .*//' | tr '\n' ' '; }
 check "without claude: the agent details in x-test" "$(details "$nocli")" "x-test:agentcheck.noCli x-test:agentcheck.noCliLogin x-test:agentcheck.noCliPlugin x-test:agentcheck.noCliVersions "
 check "without jq: the plugin details in x-test" "$(env -i HOME="$tmp/home" PATH="$nojq" sh "$checkx" --json | "$jq" -r '.checks[] | select(.id | startswith("plugin")) | .detail' | sed 's/ .*//' | tr '\n' ' ')" "x-test:agentcheck.noJqList x-test:agentcheck.noJqVersions "
-check "text: check.sh's role and verdict in x-test, with the agent" "$(env -i HOME="$tmp/home" PATH="$nocli" sh "$checkx" | grep -c -e 'x-test:check.optional' -e '^x-test:check.missing$' -e '^  agent-cli: x-test:agentcheck.noCli$')" "10"
+check "text: check.sh's role and verdict in x-test, with the agent" "$(env -i HOME="$tmp/home" PATH="$nocli" sh "$checkx" | grep -c -e 'x-test:check.optional' -e '^x-test:check.missing$' -e '^  agent-cli: x-test:agentcheck.noCli$')" "12"
+check "node and workflow-disabled details in x-test" "$(env -i HOME="$tmp/home" PATH="$nocli" CLAUDE_CODE_DISABLE_WORKFLOWS=1 sh "$checkx" --json | "$jq" -r '.checks[] | select(.id == "node" or .id == "workflow-disabled") | .detail' | sed 's/ .*//' | tr '\n' ' ')" "x-test:agentcheck.noNode x-test:agentcheck.workflowOffEnv "
 
 check "no HOME touched" "$(ls -A "$tmp/home" 2>/dev/null)" ""
 

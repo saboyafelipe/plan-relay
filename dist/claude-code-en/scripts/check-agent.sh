@@ -2,8 +2,9 @@
 # Claude Code checks for check.sh (sourced with "." by check.sh, in the same package folder;
 # it does not run on its own). Defines check_agent(), which uses check.sh's add, here and
 # jq_path.
-# ids: agent-cli, panel-version, agent-auth, plugin, plugin-current. Reads "claude plugin list --json" with jq,
-# only if there is jq.
+# ids: agent-cli, panel-version, agent-auth, plugin, plugin-current, node, workflow-disabled.
+# Reads "claude plugin list --json" with jq, only if there is jq. Unlike check.sh, it reads
+# the user's Claude Code settings (only to see whether Workflow is turned off).
 # Strings: the block below appends the table of the agentcheck. area to check.sh's, in its
 # language.
 
@@ -43,6 +44,10 @@ agentcheck.panelBelow	x-test:agentcheck.panelBelow {0} {1}
 agentcheck.panelNoMin	x-test:agentcheck.panelNoMin
 agentcheck.panelNoVersion	x-test:agentcheck.panelNoVersion {0}
 agentcheck.noCliPanel	x-test:agentcheck.noCliPanel
+agentcheck.noNode	x-test:agentcheck.noNode
+agentcheck.workflowOn	x-test:agentcheck.workflowOn
+agentcheck.workflowOffEnv	x-test:agentcheck.workflowOffEnv {0}
+agentcheck.workflowOffSettings	x-test:agentcheck.workflowOffSettings {0}
 ' ;;
   pt-BR) msg_joined_table='agentcheck.loginOk	com login
 agentcheck.loginOkMethod	com login ({0})
@@ -70,6 +75,10 @@ agentcheck.panelBelow	Claude Code {0} abaixo de {1}: o painel do Plan Relay não
 agentcheck.panelNoMin	não foi possível ler a versão mínima do painel no pacote (hooks/plan-relay-mod.min-version); é esperado fora de um pacote gerado
 agentcheck.panelNoVersion	claude --version não imprimiu uma versão, então não há como comparar com o mínimo do painel {0}
 agentcheck.noCliPanel	sem o CLI claude, não há como comparar a versão dele com o mínimo do painel
+agentcheck.noNode	node não está no PATH; o servidor MCP do plugin (as telas do grafo do plano e do resumo do run) não sobe, e o agente responde em texto; o resto do plugin funciona. Instale o Node.js: https://nodejs.org
+agentcheck.workflowOn	não desligado (sem CLAUDE_CODE_DISABLE_WORKFLOWS, sem disableWorkflows nas configurações do usuário ou do projeto)
+agentcheck.workflowOffEnv	desligado por CLAUDE_CODE_DISABLE_WORKFLOWS={0}; o /plan-relay:run usa o modo de subagentes. Para religar: remova a variável
+agentcheck.workflowOffSettings	desligado por "disableWorkflows": true em {0}; o /plan-relay:run usa o modo de subagentes. Para religar: remova a chave ou mude para false
 ' ;;
   *) msg_joined_table='agentcheck.loginOk	logged in
 agentcheck.loginOkMethod	logged in ({0})
@@ -97,6 +106,10 @@ agentcheck.panelBelow	Claude Code {0} is below {1}: the Plan Relay panel does no
 agentcheck.panelNoMin	the panel minimum version could not be read from the package (hooks/plan-relay-mod.min-version); this is expected outside a built package
 agentcheck.panelNoVersion	claude --version did not print a version, so it cannot be compared with the panel minimum {0}
 agentcheck.noCliPanel	without the claude CLI, there is no way to compare its version with the panel minimum
+agentcheck.noNode	node is not on the PATH; the plugin'\''s MCP server (the plan graph and run summary screens) does not start, so the agent answers in text; the rest of the plugin works. Install Node.js: https://nodejs.org
+agentcheck.workflowOn	not turned off (no CLAUDE_CODE_DISABLE_WORKFLOWS, no disableWorkflows in the user or project settings)
+agentcheck.workflowOffEnv	turned off by CLAUDE_CODE_DISABLE_WORKFLOWS={0}; /plan-relay:run uses subagent mode. To turn it back on: unset the variable
+agentcheck.workflowOffSettings	turned off by "disableWorkflows": true in {0}; /plan-relay:run uses subagent mode. To turn it back on: remove the key or set it to false
 ' ;;
 esac
 MSG_TABLE="$MSG_TABLE
@@ -152,8 +165,48 @@ check_panel_version() {
   fi
 }
 
-# shellcheck disable=SC2154 # here and jq_path come from the check.sh that sources this file
+# node: the plugin's MCP server (the plan graph and run summary screens) runs on node, which
+# Claude Code does not ship on the PATH. Without it the server does not start and the agent
+# answers in text; nothing else needs it, so it is never required.
+check_node() {
+  if node_path=$(command -v node); then add node ok false "$node_path"
+  else add node missing false "$(msg agentcheck.noNode)"
+  fi
+}
+
+# workflow-disabled: Workflow is turned off by CLAUDE_CODE_DISABLE_WORKFLOWS (truthy: 1, true,
+# yes, on, in any case) or by "disableWorkflows" in the settings. The settings are read only,
+# in Claude Code's order of precedence: the project's .claude/settings.local.json, then
+# .claude/settings.json (the project is the current folder, where the skills run this script),
+# then the user's settings.json in $CLAUDE_CONFIG_DIR or ~/.claude. The first file that says
+# true or false decides. Managed settings are not read. Turned off, /plan-relay:run uses
+# subagent mode, so it is a warning, never required. Without jq: the value is read with sed.
+check_workflows() {
+  case "${CLAUDE_CODE_DISABLE_WORKFLOWS-}" in
+    1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn])
+      add workflow-disabled warning false "$(msg agentcheck.workflowOffEnv "$CLAUDE_CODE_DISABLE_WORKFLOWS")"
+      return ;;
+  esac
+  for settings_file in "$PWD/.claude/settings.local.json" "$PWD/.claude/settings.json" "${CLAUDE_CONFIG_DIR:-${HOME-}/.claude}/settings.json"; do
+    [ -f "$settings_file" ] || continue
+    settings_value=$(sed -n -e 's/.*"disableWorkflows"[[:space:]]*:[[:space:]]*true.*/true/p' \
+      -e 's/.*"disableWorkflows"[[:space:]]*:[[:space:]]*false.*/false/p' "$settings_file" 2>/dev/null | sed -n 1p)
+    case "$settings_value" in
+      true) add workflow-disabled warning false "$(msg agentcheck.workflowOffSettings "$settings_file")"; return ;;
+      false) break ;;
+    esac
+  done
+  add workflow-disabled ok false "$(msg agentcheck.workflowOn)"
+}
+
 check_agent() {
+  check_plugin
+  check_node
+  check_workflows
+}
+
+# shellcheck disable=SC2154 # here and jq_path come from the check.sh that sources this file
+check_plugin() {
   plugin_name=$(sed -n 's/^ *"name": *"\([^"]*\)".*/\1/p' "$here/../.claude-plugin/plugin.json" 2>/dev/null | sed -n 1p)
   # outside a package (the adapter source) the manifest name is still the build placeholder
   case "$plugin_name" in ''|'{{'*) plugin_name=plan-relay ;; esac

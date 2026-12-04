@@ -198,6 +198,8 @@
   "environment.configuredCliMissing": "o binário configurado não existe ou não é executável: {0}",
   "environment.noCli": "sem o CLI {0}, não há como saber",
   "environment.panelVersionUnchecked": "a versão mínima do painel é conferida pelo check do plugin, não aqui",
+  "environment.nodeMissing": "node não está no PATH; o servidor MCP do plugin (as telas do grafo do plano e do resumo do run) não sobe, e o agente responde em texto. Instale o Node.js: https://nodejs.org",
+  "environment.workflowUnchecked": "se o Workflow está desligado, quem confere é o check do plugin, na sessão do agente, não aqui",
   "environment.authOk": "com login",
   "environment.authOkMethod": "com login ({0})",
   "environment.authMissing": "o CLI {0} está sem login; uma sessão nova (a de um trabalhador, a de um teste isolado) para no pedido de login. Entre com: {0} auth login",

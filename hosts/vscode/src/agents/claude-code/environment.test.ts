@@ -29,8 +29,18 @@ describe('Claude Code checks', () => {
       ['agent-auth', false],
       ['plugin', false],
       ['plugin-current', false],
+      ['node', false],
+      ['workflow-disabled', false],
     ]);
-    expect(status(v)).toEqual({ 'agent-cli': 'ok', 'panel-version': 'unknown', 'agent-auth': 'ok', plugin: 'ok', 'plugin-current': 'ok' });
+    expect(status(v)).toEqual({
+      'agent-cli': 'ok',
+      'panel-version': 'unknown',
+      'agent-auth': 'ok',
+      plugin: 'ok',
+      'plugin-current': 'ok',
+      node: 'missing',
+      'workflow-disabled': 'unknown',
+    });
     expect(v[0]?.detail).toBe('/bin/claude');
     expect(v[2]?.detail).toContain('claude.ai');
     expect(JSON.stringify(v)).not.toMatch(/x@y\.z|Org/);
@@ -54,8 +64,19 @@ describe('Claude Code checks', () => {
       'agent-auth': 'unknown',
       plugin: 'unknown',
       'plugin-current': 'unknown',
+      node: 'missing',
+      'workflow-disabled': 'unknown',
     });
     expect(d.calls).toEqual([]);
+  });
+
+  it('node on the PATH (the MCP server of the screens): ok with the path; missing says how to install, both optional', async () => {
+    const withNode = deps({ search: (name) => (name === 'claude' ? '/bin/claude' : name === 'node' ? '/bin/node' : undefined) });
+    const found = (await claudeCodeChecks('/p', { state: 'not-installed' }, withNode)).find((c) => c.id === 'node');
+    expect(found).toEqual({ id: 'node', status: 'ok', required: false, detail: '/bin/node' });
+    const missing = (await claudeCodeChecks('/p', { state: 'not-installed' }, deps())).find((c) => c.id === 'node');
+    expect(missing?.status).toBe('missing');
+    expect(missing?.detail).toContain('nodejs.org');
   });
 
   it('configured binary that does not exist: agent-cli missing with the path', async () => {
