@@ -1421,7 +1421,8 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
       reportText: report && typeof report.reportText === 'string' ? report.reportText : '',
       verified: null
     }
-    if (valid && out.action === 'relaunch') addSurprise(entry, `relaunched: ${out.reason}`)
+    // The reason of a valid report is its result and its own surprises, already in the entry.
+    if (valid && out.action === 'relaunch') addSurprise(entry, `relaunched after ${result}`)
     if (valid && r.spot && oneLine(report.branch) !== r.spot.branch) {
       addSurprise(entry, `the worker reported the branch ${oneLine(report.branch) || '(none)'}, not ${r.spot.branch}`)
     }

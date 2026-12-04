@@ -555,6 +555,7 @@ console.log('the loop, with fake agents');
   check('the relaunch prompt is the resume one', w[1].prompt.includes('This is a resume'), true);
   check('two entries: the failure and the escalated run', result.entries.map((e) => `${e.result} ${e.escalation}`), ['INTERRUPTED —', 'COMPLETED escalated from mid: INTERRUPTED: context limit']);
   check('nothing waits for the owner', result.waitingOnOwner, []);
+  check('the failed entry says it was relaunched without repeating its own surprises', result.entries[0].surprises, 'context limit; relaunched after INTERRUPTED');
 }
 
 {
