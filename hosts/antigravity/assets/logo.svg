@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="pr-grad" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06b6d4" />
+      <stop offset="100%" stop-color="#3b82f6" />
+    </linearGradient>
+    <linearGradient id="pr-tint" x1="18" y1="16" x2="88" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.16" />
+    </linearGradient>
+  </defs>
+  <rect x="18" y="16" width="68" height="88" rx="12" fill="url(#pr-tint)" />
+  <path
+    d="M 86 40 V 28 A 12 12 0 0 0 74 16 H 30 A 12 12 0 0 0 18 28 V 92 A 12 12 0 0 0 30 104 H 74 A 12 12 0 0 0 86 92 V 86"
+    stroke="url(#pr-grad)"
+    stroke-width="8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M 34 38 H 68 M 34 56 H 56"
+    stroke="url(#pr-grad)"
+    stroke-width="7"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 38 80 H 64 L 104 48"
+    stroke="url(#pr-grad)"
+    stroke-width="8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="38" cy="80" r="9" fill="url(#pr-grad)" />
+  <circle cx="64" cy="80" r="9" fill="url(#pr-grad)" />
+  <circle cx="104" cy="48" r="11" fill="url(#pr-grad)" />
+  <circle cx="104" cy="48" r="4" fill="#ecfeff" />
+</svg>
