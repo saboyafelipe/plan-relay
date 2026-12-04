@@ -1,6 +1,6 @@
 // Pure server-side DAG builder and critical-path analyzer for `show_plan_graph`.
 import { basename, relative } from 'node:path';
-import type { Group, PlanStatus, TaskStatus, Tier } from '../../../core/reader/src/index.ts';
+import type { Group, PlanStatus, TaskStatus, Tier } from '../../../../core/reader/src/index.ts';
 import { planOverviewUri, planTaskUri } from './resources.ts';
 
 export interface GraphEdge {

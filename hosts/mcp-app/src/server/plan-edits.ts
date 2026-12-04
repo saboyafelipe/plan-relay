@@ -5,9 +5,9 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { Strings } from '../../../core/i18n/src/index.ts';
-import { stringsFor } from '../../../core/i18n/src/index.ts';
-import { errorText } from '../../../core/panel/src/error.ts';
+import type { Strings } from '../../../../core/i18n/src/index.ts';
+import { stringsFor } from '../../../../core/i18n/src/index.ts';
+import { errorText } from '../../../../core/panel/src/error.ts';
 import {
   errorMessage,
   giveUp,
@@ -26,8 +26,8 @@ import {
   type TaskStatus,
   type UpdateHumanInput,
   type Write,
-} from '../../../core/reader/src/index.ts';
-import { nodeFiles } from '../../../core/reader/src/node.ts';
+} from '../../../../core/reader/src/index.ts';
+import { nodeFiles } from '../../../../core/reader/src/node.ts';
 
 class LockBusy extends Error {
   constructor(readonly id: string) {

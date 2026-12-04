@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { stringsFor } from '../../../core/i18n/src/index.ts';
+import { stringsFor } from '../../../../core/i18n/src/index.ts';
 import {
   annotateAutopilotDecisionInText,
   applyAutopilotDecisionReview,
@@ -33,7 +33,7 @@ const SAMPLE_JOURNAL = [
   '- Nível: senior (pro)',
   '- Espera do dono: integrar branch:wf-f1-02',
   '- Commits: 99aabb1',
-  '- Imprevistos: conflito em hosts/antigravity/src/server.ts, hosts/antigravity/src/webview/main.ts (pending: wf-f1-02)',
+  '- Imprevistos: conflito em hosts/example/src/server.ts, hosts/example/src/webview/main.ts (pending: wf-f1-02)',
   '',
   '## Closing',
   '- Progresso: 1 de 4 (25 %) → 2 de 4 (50 %)',
@@ -201,7 +201,7 @@ describe('inspectGitPendingState', () => {
       if (joined === 'rev-parse --is-inside-work-tree') return { stdout: 'true\n', stderr: '' };
       if (joined === 'rev-parse --abbrev-ref HEAD') return { stdout: 'main\n', stderr: '' };
       if (joined === 'status --porcelain=v1') {
-        return { stdout: 'UU hosts/antigravity/src/server.ts\nAA docs/new.md\n M README.md\n', stderr: '' };
+        return { stdout: 'UU hosts/example/src/server.ts\nAA docs/new.md\n M README.md\n', stderr: '' };
       }
       if (joined === 'rev-parse --abbrev-ref --symbolic-full-name @{u}') return { stdout: 'origin/main\n', stderr: '' };
       if (joined === 'rev-list --count @{u}..HEAD') return { stdout: '1\n', stderr: '' };
@@ -211,7 +211,7 @@ describe('inspectGitPendingState', () => {
 
     const res = await inspectGitPendingState(tempRoot, { gitExec: fakeGit });
     expect(res.isGitRepo).toBe(true);
-    expect(res.unmergedFiles).toEqual(['hosts/antigravity/src/server.ts', 'docs/new.md']);
+    expect(res.unmergedFiles).toEqual(['hosts/example/src/server.ts', 'docs/new.md']);
     expect(res.dirtyCount).toBe(3);
     expect(res.aheadCount).toBe(1);
     expect(res.aheadCommits).toEqual([{ hash: 'abc1234', message: 'Local fix' }]);
@@ -277,7 +277,7 @@ describe('readRunReview and applyAutopilotDecisionReview', () => {
       taskId: 'F1-02',
       branch: 'wf-f1-02',
       commits: ['99aabb1'],
-      files: ['hosts/antigravity/src/server.ts', 'hosts/antigravity/src/webview/main.ts'],
+      files: ['hosts/example/src/server.ts', 'hosts/example/src/webview/main.ts'],
     });
     expect(initial.unpushedCommits.aheadCount).toBe(1);
     expect(initial.unpushedCommits.journalCommits.map((c) => c.hash)).toEqual(['a1b2c3d']);

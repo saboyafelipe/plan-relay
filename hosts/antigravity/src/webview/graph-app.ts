@@ -1,5 +1,5 @@
 // MCP App entrypoint for `ui://plan-relay/graph.html` (`show_plan_graph`).
-import { App } from '@modelcontextprotocol/ext-apps';
+import { App } from '../../../mcp-app/src/webview/sdk.ts';
 import { applyInlineTheme, extractInlineToolError, inlineStringsFor, openPlanFileViaHost, resolveInlineLocale } from './inline-host.ts';
 import { hasModelContextCapability } from './model-context.ts';
 import { asPlanGraphPayload, createPlanGraphView } from './plan-graph.ts';

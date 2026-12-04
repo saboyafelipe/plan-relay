@@ -13,8 +13,8 @@ import {
   type DiscoveredPlan,
   type PlanStatus,
   type ReaderError,
-} from '../../../core/reader/src/index.ts';
-import { nodeFiles } from '../../../core/reader/src/node.ts';
+} from '../../../../core/reader/src/index.ts';
+import { nodeFiles } from '../../../../core/reader/src/node.ts';
 
 export const RESOURCE_NOT_FOUND_CODE = -32002;
 const MARKDOWN_MIME = 'text/markdown';

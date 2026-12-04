@@ -1,5 +1,4 @@
-import { App, applyDocumentTheme, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
-import { z } from 'zod/v4';
+import { App, applyDocumentTheme, applyHostStyleVariables, type McpUiHostContext, z } from '../../../mcp-app/src/webview/sdk.ts';
 import { stringsFor, type Strings as CoreStrings } from '../../../../core/i18n/src/index.ts';
 import {
   bindPanel,

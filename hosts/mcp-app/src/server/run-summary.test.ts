@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { stringsFor } from '../../../core/i18n/src/index.ts';
+import { stringsFor } from '../../../../core/i18n/src/index.ts';
 import { buildRunSummaryPayload, formatRunSummaryText } from './run-summary.ts';
 
 describe('buildRunSummaryPayload', () => {

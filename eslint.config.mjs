@@ -14,6 +14,8 @@
 // - hosts/claude-mod runs inside Claude Code's hooks module environment, with no DOM and no Node: no
 //   editor API, nothing of hosts/vscode, no Node module, and of the panel only the DOM-free
 //   @plan-relay/panel/model, never the barrel.
+// - hosts/mcp-app is the MCP App server and screens that several hosts share: it never imports from
+//   hosts/antigravity (a host builds on it, not the other way round), and its webview runs in the browser.
 // The rule only sees static imports; architecture.test.ts covers `import('vscode')` and `require`.
 import tseslint from 'typescript-eslint';
 import { builtinModules } from 'node:module';
@@ -21,9 +23,12 @@ import { builtinModules } from 'node:module';
 const CORE = ['core/reader/**/*.ts', 'core/panel/**/*.ts', 'core/i18n/**/*.ts'];
 const BROWSER = ['core/panel/**/*.ts', 'core/i18n/**/*.ts'];
 const ANTIGRAVITY_WEBVIEW = ['hosts/antigravity/src/webview/**/*.ts'];
+const MCP_APP = ['hosts/mcp-app/src/**/*.ts'];
+const MCP_APP_WEBVIEW = ['hosts/mcp-app/src/webview/**/*.ts'];
 const READER_NODE = ['core/reader/src/node.ts', 'core/reader/src/testing/**/*.ts'];
-// Tests run in Node under vitest and may read fixtures from disk.
-const TESTS = ['**/*.test.ts'];
+// Tests run in Node under vitest and may read fixtures from disk. A *.suite.ts is a set of tests that
+// several hosts' test files run (hosts/mcp-app/src/server/generic-server.suite.ts).
+const TESTS = ['**/*.test.ts', '**/*.suite.ts'];
 
 const noVscode = {
   name: 'vscode',
@@ -72,11 +77,16 @@ const noRelativeReaderNode = {
   regex: 'core/reader/src/node(?:\\.ts)?$',
   message: 'The panel runs in the browser: take the reader without its Node side (core/reader/src/index.ts).',
 };
+const mcpAppNoAntigravity = {
+  // A relative path into hosts/antigravity, from anywhere in hosts/mcp-app.
+  regex: '(?:^|/)antigravity(?:/|$)',
+  message: 'hosts/mcp-app is shared by several hosts: it does not import from hosts/antigravity.',
+};
 
 export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/dist/**', '**/out/**'] },
   {
-    files: ['hosts/vscode/src/**/*.ts', ...MOD, 'hosts/antigravity/src/**/*.ts', ...CORE],
+    files: ['hosts/vscode/src/**/*.ts', ...MOD, ...MCP_APP, 'hosts/antigravity/src/**/*.ts', ...CORE],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       // Typed rules read each file's types through the TypeScript language service, which finds the
@@ -136,6 +146,29 @@ export default tseslint.config(
     files: ['core/panel/**/*.test.ts', 'core/i18n/**/*.test.ts', 'hosts/antigravity/src/webview/**/*.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { paths: [noVscode], patterns: [noVscodePattern] }],
+    },
+  },
+  {
+    files: MCP_APP,
+    ignores: MCP_APP_WEBVIEW,
+    rules: {
+      'no-restricted-imports': ['error', { paths: [noVscode], patterns: [noVscodePattern, mcpAppNoAntigravity] }],
+    },
+  },
+  {
+    files: MCP_APP_WEBVIEW,
+    ignores: TESTS,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [noVscode], patterns: [noVscodePattern, noNode, noReaderNode, noRelativeReaderNode, mcpAppNoAntigravity] },
+      ],
+    },
+  },
+  {
+    files: ['hosts/mcp-app/src/webview/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [noVscode], patterns: [noVscodePattern, mcpAppNoAntigravity] }],
     },
   },
   {

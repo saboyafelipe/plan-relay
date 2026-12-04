@@ -4,16 +4,16 @@ import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
-import type { Strings } from '../../../core/i18n/src/index.ts';
+import type { Strings } from '../../../../core/i18n/src/index.ts';
 import {
   runJournalReviewView,
   type AutopilotDecisionView,
   type JournalCommitView,
   type RunJournalReviewView,
   type ShareConflictView,
-} from '../../../core/panel/src/index.ts';
-import { parseRunJournal, parseRunLogFilename, type DecisionReviewStatus, type WorkspaceMode } from '../../../core/reader/src/index.ts';
-import { readPlanJournals } from '../../../core/reader/src/node.ts';
+} from '../../../../core/panel/src/index.ts';
+import { parseRunJournal, parseRunLogFilename, type DecisionReviewStatus, type WorkspaceMode } from '../../../../core/reader/src/index.ts';
+import { readPlanJournals } from '../../../../core/reader/src/node.ts';
 import { isInside } from './resources.ts';
 
 const DEFAULT_GIT_TIMEOUT_MS = 1500;

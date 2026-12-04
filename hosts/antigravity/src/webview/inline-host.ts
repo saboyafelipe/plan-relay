@@ -1,6 +1,5 @@
 // Shared browser-safe MCP App inline-host helpers (theming, locale lookup, and file opening).
-import { App, applyDocumentTheme, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
-import { z } from 'zod/v4';
+import { App, applyDocumentTheme, applyHostStyleVariables, type McpUiHostContext, z } from '../../../mcp-app/src/webview/sdk.ts';
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
 

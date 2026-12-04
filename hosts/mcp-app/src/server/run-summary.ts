@@ -1,7 +1,7 @@
 // Server-side payload builder for `show_run_summary`, combining before/after progress,
 // [autopilot] decisions, owner pending items, git ahead state, and local telemetry.
 import { basename, relative } from 'node:path';
-import { stringsFor, type Strings } from '../../../core/i18n/src/index.ts';
+import { stringsFor, type Strings } from '../../../../core/i18n/src/index.ts';
 import {
   ownerInboxView,
   runJournalReviewView,
@@ -10,7 +10,7 @@ import {
   type OwnerInboxView,
   type RunTelemetryView,
   type ShareConflictView,
-} from '../../../core/panel/src/index.ts';
+} from '../../../../core/panel/src/index.ts';
 import {
   type ConversationLink,
   type DecisionMode,
@@ -20,8 +20,8 @@ import {
   type RunResultCode,
   type TaskStatus,
   type WorkspaceMode,
-} from '../../../core/reader/src/index.ts';
-import { readPlanCommandSnapshot } from '../../../core/reader/src/node.ts';
+} from '../../../../core/reader/src/index.ts';
+import { readPlanCommandSnapshot } from '../../../../core/reader/src/node.ts';
 import { planLatestRunUri, planOverviewUri, planTaskUri } from './resources.ts';
 import { inspectGitPendingState, type GitExec, type UnpushedCommitsInfo } from './run-review.ts';
 

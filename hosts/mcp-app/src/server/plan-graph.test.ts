@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PlanStatus, TaskStatus } from '../../../core/reader/src/index.ts';
+import type { PlanStatus, TaskStatus } from '../../../../core/reader/src/index.ts';
 import { buildPlanGraphPayload, formatPlanGraphSummaryText } from './plan-graph.ts';
 
 function makeTask(overrides: Partial<TaskStatus> & { id: string }): TaskStatus {

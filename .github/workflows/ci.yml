@@ -61,12 +61,14 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             hosts/antigravity/package-lock.json
+            hosts/mcp-app/package-lock.json
 
       - run: npm ci --ignore-scripts
       - run: npm ci --ignore-scripts --prefix hosts/antigravity
+      - run: npm ci --ignore-scripts --prefix hosts/mcp-app
       # tsc -b: the project references reject a file in core/ that imports from hosts/ or from an undeclared package.
       - run: npm run typecheck
-      # ESLint and Prettier cover hosts/vscode/src, hosts/antigravity/src and the TypeScript in core/{reader,panel,i18n}; ESLint draws the
+      # ESLint and Prettier cover hosts/vscode/src, hosts/mcp-app/src, hosts/antigravity/src and the TypeScript in core/{reader,panel,i18n}; ESLint draws the
       # import boundary of each layer (vscode outside core/, Node modules outside core/panel, core/i18n and the browser side of core/reader).
       - run: npm run lint
       - run: npm run format:check
@@ -94,7 +96,7 @@ jobs:
 
   antigravity:
     name: Antigravity (tests, bundle)
-    # Kept outside the root workspaces so hosts/vscode stays isolated from hosts/antigravity runtime dependencies.
+    # Kept outside the root workspaces so hosts/vscode stays isolated from the runtime dependencies of hosts/mcp-app and hosts/antigravity.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,9 +110,12 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             hosts/antigravity/package-lock.json
+            hosts/mcp-app/package-lock.json
 
       - run: npm ci --ignore-scripts
       - run: npm ci --ignore-scripts --prefix hosts/antigravity
+      - run: npm ci --ignore-scripts --prefix hosts/mcp-app
+      - run: npm test --prefix hosts/mcp-app
       - run: npm test --prefix hosts/antigravity
       - run: npm run build --prefix hosts/antigravity
       - run: npm run package --prefix hosts/antigravity

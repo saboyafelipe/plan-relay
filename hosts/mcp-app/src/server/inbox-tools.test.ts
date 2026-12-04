@@ -3,17 +3,16 @@ import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { Client, InMemoryTransport } from './testing.ts';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { stringsFor } from '../../../core/i18n/src/index.ts';
-import { readStatus } from '../../../core/reader/src/index.ts';
-import { nodeFiles } from '../../../core/reader/src/node.ts';
+import { stringsFor } from '../../../../core/i18n/src/index.ts';
+import { readStatus } from '../../../../core/reader/src/index.ts';
+import { nodeFiles } from '../../../../core/reader/src/node.ts';
 import { applyResolveDecision, applyUpdateHuman } from './plan-edits.ts';
-import { createPlanRelayServer, type ServerOptions } from './server.ts';
+import { createMcpAppServer, type McpAppServerOptions as ServerOptions } from './index.ts';
 
 const execFileAsync = promisify(execFile);
-const TEMPLATE_DIR = resolve(import.meta.dirname, '..', '..', '..', 'core', 'template');
+const TEMPLATE_DIR = resolve(import.meta.dirname, '..', '..', '..', '..', 'core', 'template');
 
 interface InboxSnapshotPayload {
   plans: Array<{ id: string; name: string; done: number; total: number; tasks: Array<{ id: string; group: string; status: string }> }>;
@@ -144,10 +143,7 @@ async function createInboxPlan(
 }
 
 async function connectTestClient(options: ServerOptions) {
-  const instance = createPlanRelayServer({
-    conversationService: {},
-    ...options,
-  });
+  const instance = createMcpAppServer(options);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test-client', version: '0.1.0' });
   await Promise.all([instance.server.connect(serverTransport), client.connect(clientTransport)]);
