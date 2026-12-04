@@ -26,10 +26,11 @@ Com argumento (caminho relativo à raiz): ler cada `agent_plans/*/plan.json` com
 
 ## 1. Ler o plano e o repositório
 
-Ler o documento inteiro com `read_file` (ou usar a conversa). Ler `AGENTS.md`, `GEMINI.md` ou `CLAUDE.md` quando existirem: as convenções entram no protocolo do plano. Conferir cada arquivo ou comando que o plano cita; premissa falsa vira decisão em aberto.
+Iniciar `update_steps` com as etapas (Descoberta → Desenho → Aprovação → Geração → Validação) marcando a descoberta como `in_progress`, e atualizar `update_focus` a cada etapa. Ler o documento inteiro com `read_file` (ou usar a conversa). Ler `AGENTS.md`, `GEMINI.md` ou `CLAUDE.md` quando existirem: as convenções entram no protocolo do plano. Conferir cada arquivo ou comando que o plano cita; premissa falsa vira decisão em aberto.
 
 ## 2. Desenhar o mapa
 
+Avançar `update_steps` (descoberta `done`, desenho `in_progress`) e `update_focus` ao iniciar o desenho:
 - **Nome da pasta:** ASCII minúsculo com hífens, sem colidir com `agent_plans/<nome>/`.
 - **Fases:** em ordem de prioridade; fase 0 é fundação (decisões, pesquisas, dependências).
 - **Tasks:** cabem em 1–2 sessões, com `Type:` (`code`, `research`, `prototype`, `decision`, `human`, `review`), `Track:`, `Tier:` (`junior`, `mid`, `senior`, salvo `human`), `Repos:` quando cruzar repos, e `Blocked by:` só para bloqueios reais.
@@ -38,11 +39,16 @@ Ler o documento inteiro com `read_file` (ou usar a conversa). Ler `AGENTS.md`, `
 
 ## 3. Submeter o desenho
 
-Apresentar: pasta (`agent_plans/<nome>/`), fases e entregas, lista de tasks por fase (ID, título, tipo, bloqueado por), caminho crítico, rascunhos, língua e perfil proposto (e quantas perguntas restam se for uma ideia). Perguntar se o usuário aprova e **parar aqui até aprovação explícita**.
+Marcar desenho `done` e aprovação `in_progress` em `update_steps` e atualizar `update_focus`. Quando `<Artifact Directory Path>` estiver no contexto da sessão, criar um Artifact em `<Artifact Directory Path>/plan-map-<nome>.md` via `write_file` (`Overwrite: true`, `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: "Mapa proposto para <nome> com fases, caminho crítico e diagrama DAG" }`) contendo:
+- pasta (`agent_plans/<nome>/`), língua, perfil proposto e perguntas em aberto (se vier de uma ideia);
+- tabela de fases e entregas, além da lista de tasks por fase (ID, título, tipo, nível, `Blocked by:` e rascunhos);
+- caminho crítico e diagrama Mermaid `flowchart LR` das dependências `Blocked by:` (colocando rótulos com parênteses ou colchetes entre aspas e sem tags HTML).
+
+Manter a resposta no chat concisa apontando para o Artifact, destacando apenas pontos que pedem escolha (perfil, rascunhos ou perguntas em aberto), e pedir aprovação via botão **"Proceed"** ou resposta explícita (sem `<Artifact Directory Path>`, apresentar os dados diretamente no chat). **Parar aqui até aprovação explícita.**
 
 ## 4. Escrever a pasta
 
-`<língua>` é `pt-BR` ou `en`; `<modelo>` é `<plugin>/template` (`pt-BR`) ou `<plugin>/template/en` (`en`).
+Com aprovação confirmada, marcar aprovação `done` e geração `in_progress` em `update_steps` e atualizar `update_focus` antes de gerar os arquivos. `<língua>` é `pt-BR` ou `en`; `<modelo>` é `<plugin>/template` (`pt-BR`) ou `<plugin>/template/en` (`en`).
 
 1. Copiar scripts e `_template.md`:
    `sh <plugin>/template/copy.sh --lang <língua> agent_plans/<nome>`
@@ -68,7 +74,7 @@ Apresentar: pasta (`agent_plans/<nome>/`), fases e entregas, lista de tasks por 
 
 ## 5. Provar numa cópia
 
-Rodar `sh <plugin>/template/selftest.sh agent_plans/<nome>`. Se falhar, corrigir o mapa antes de entregar.
+Marcar geração `done` e validação `in_progress` em `update_steps` com `update_focus` na validação. Rodar `sh <plugin>/template/selftest.sh agent_plans/<nome>`. Se falhar, corrigir o mapa antes de entregar.
 Se a origem era uma ideia: marcar como `mapped` com `sh <plugin>/scripts/idea.sh map <arquivo-da-ideia> agent_plans/<nome>`.
 
-Mostrar o `sh agent_plans/<nome>/status.sh` e orientar os próximos comandos: `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <nome>` ou `{{AGENT_PLUGIN_SKILL_PREFIX}}run <nome>`.
+Ao passar `selftest.sh`, concluir `update_steps` (todos `done`), mostrar o `sh agent_plans/<nome>/status.sh`, opcionalmente focar o painel com `open_plan_relay` (`focusPlan: "<nome>"`, `tab: "plans"`) quando ajudar o dono a explorar o mapa criado, e orientar os próximos comandos: `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <nome>` ou `{{AGENT_PLUGIN_SKILL_PREFIX}}run <nome>`.

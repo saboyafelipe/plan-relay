@@ -29,18 +29,19 @@ Antes do primeiro comando, ler `<plugin>/COMMANDS.md` com `read_file` e segui-lo
    - `git rev-parse --is-inside-work-tree`
    - `git check-ignore -q <pasta>`
    - `git status --short`
-   Se `run.open` for `true`, ler o diário `run.log`, retomar com as respostas do `## Preflight` (`Paralelo`, `Workspace:` — padrão `inherit` se omitido em diários antigos — e `Decisões`) e ir ao passo 5.
+   Se `run.open` for `true`, ler o diário `run.log`, retomar com as respostas do `## Preflight` (`Paralelo`, `Workspace:` — padrão `inherit` se omitido em diários antigos —, `Decisões` e `Revisão:` — padrão `phase` em `full` e `off` em `lean` se omitido) e ir ao passo 5.
    Se `check.sh` devolver `"ok": false`, parar e mostrar o `detail` de cada verificação obrigatória que falhou.
 3. Ler as tasks livres (`available`) da primeira onda e as da fronteira do dono. Conferir a elegibilidade de `Workspace: "share"`: exige repositório git válido (`true`) e `<pasta>` fora do `.gitignore` (`git check-ignore -q <pasta>` com saída diferente de 0). Se `git status --short` tiver pendências, alertar no briefing que `share` exige working tree limpo antes de lançar (worktrees nascem do `HEAD` e edições locais bloqueiam `cherry-pick`).
-4. Escrever o briefing curto no chat (incluindo se `share` é elegível ou por que apenas `inherit` se aplica, e quantas tasks alcançáveis restam) e perguntar numa única chamada `{{AGENT_ASK_TOOL}}`:
+4. Quando `<Artifact Directory Path>` estiver no contexto da sessão, criar o Artifact de pré-voo `<Artifact Directory Path>/run-preflight-<nome>.md` via `write_file` (`Overwrite: true`, `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: "Pré-voo do piloto para <nome>: ondas elegíveis, modelos por tier e modos de execução" }`) resumindo ondas elegíveis (`available`), modelos por `Tier:` (`junior`/`mid`/`senior`), modos de execução (`workflow` vs `conversa`, elegibilidade de `share` vs `inherit` e estado do working tree, `prepare` vs `decide`, `review_mode`: `off | por fase | por task`) e fronteira do dono (`owner`/perguntas em aberto). Escrever um briefing conciso no chat apontando para o Artifact (ou apresentando os dados no chat se `<Artifact Directory Path>` não estiver disponível), informando quantas tasks alcançáveis restam e se `share` é elegível, e perguntar numa única chamada `{{AGENT_ASK_TOOL}}` (para o dono configurar as opções e confirmar com **"Proceed"** ou resposta antes de disparar a primeira onda):
    - **Execução:** `workflow` (`run_workflow` via `<plugin>/skills/run/workflow.py` — recomendado para planos grandes com 6 ou mais tasks restantes, mantendo o loop fora da janela de contexto do LLM) ou `conversa` (`invoke_subagent` onda a onda na conversa — recomendado para planos curtos ou acompanhamento passo a passo). Sempre responder ao `{{AGENT_ASK_TOOL}}` antes de chamar `run_workflow`, pois workflows não podem perguntar ao dono.
    - **Paralelo:** quantos subagentes ao mesmo tempo — `2 (Recommended)`, `1`, `3`.
    - **Isolamento (`Workspace`):** `inherit (Recommended)` (padrão seguro por `Repos:`, sem worktrees) ou `share` (um worktree isolado por trabalhador compartilhando o repositório local; permite paralelizar tasks do mesmo repo e integra commits na condutora). Incluir esta pergunta apenas quando `share` for elegível pelo passo 3; fora disso, assumir `inherit`.
    - **Decisões (`type: decision`):** `prepare (Recommended)` (levanta opções para o dono decidir no fim) ou `decide` (escolhe a recomendação e registra com `[autopilot]`).
+   - **Revisor (`review_mode`, em `workflow`):** `por fase (Recommended)` (padrão em planos `full`, mapeado para `"phase"` — revisor multi-turno persistente por fase), `por task` (mapeado para `"task"` — revisa cada worker concluído com até 1 rodada de correção antes de integrar em `share`) ou `off` (padrão em planos `lean` — sem revisor automático).
    - **Agora:** se houver tasks `owner` livres agora, quais resolver antes de largar (multi-select, com última opção «Nenhuma agora — adiar para o fim»).
    Terminar o turno e esperar a resposta do dono.
 5. Resolver ou adiar as tasks escolhidas em «Agora». Se o dono escolheu `share` com working tree sujo (`git status --short` não vazio), avisar para commitar ou limpar antes de seguir (sem `git add -A` nem descartar trabalho) ou confirmar troca para `inherit`.
-6. Ler `<plugin>/skills/run/JOURNAL.md` e criar/atualizar o diário em `<pasta>/notes/run-<AAAA-MM-DD>.md` com `## Preflight` registrando `Paralelo`, `Workspace: inherit|share` e `Decisões`.
+6. Ler `<plugin>/skills/run/JOURNAL.md` e criar/atualizar o diário em `<pasta>/notes/run-<AAAA-MM-DD>.md` com `## Preflight` registrando `Paralelo`, `Workspace: inherit|share`, `Decisões`, `Revisão: off|phase|task` e o link `[condutora](conversation://<conversation-id>)` com o `Conversation ID:` da sessão atual. Se a tool MCP `pr_annotate_conversation` estiver disponível, chamá-la com `plan`, `pinned: true` e o `conversationId` da sessão atual (sem `taskId`) para rotular, agrupar e fixar a conversa da condutora.
 
 ## 2. Ciclo
 
@@ -49,9 +50,9 @@ Se o dono escolheu **`workflow`** no pré-voo (ou em planos grandes com 6 ou mai
 1. Chamar `run_workflow` uma vez com:
    - `ScriptPath`: `"<plugin>/skills/run/workflow.py"`
    - `Description`: `"Conduzir <pasta> em modo <inherit|share>"`
-   - `Args`: objeto JSON com `plan_folder` (`"<pasta>"`), `plugin_root` (`"<plugin>"`), `parallel_limit` (número inteiro do pré-voo), `workspace_mode` (`"inherit"` ou `"share"`), `decision_mode` (`"prepare"` ou `"decide"`), e opcionalmente `smoke_command` (ex.: `["npm", "test"]` quando houver suíte de fumaça rápida para validar integrações concorrentes em `share`).
-2. Encerrar o turno e aguardar a notificação do `run_workflow`. O script executa o loop determinístico fora do contexto do LLM (`summary.sh` → `task.sh claim` + entrada inicial no `## Log` para compatibilidade com o hook `Stop` → `parallel` com `type_name="self"` e schema `finish`, isolando exceções com `try/except` e escalando uma única vez para `{{AGENT_TIER_SENIOR}}` → integração `cherry-pick` em `share` com `--abort` em conflitos → `map.sh` → entradas em `notes/run-*.md`). Em `decision_mode: "prepare"`, tasks `decision` (bem como `human` e bloqueadas) ficam na fronteira do dono sem serem lançadas; em `"decide"`, são lançadas normalmente.
-3. Ao receber o resumo JSON do `run_workflow`: conferir eventuais `conflicts` (que podem ser resolvidos manualmente com o dono ou via `conflitos-de-merge` se triviais), `regressions`, `blocked_dirty_tree` e `waiting_on_owner`, e seguir para `3. Fecho`.
+   - `Args`: objeto JSON com `plan_folder` (`"<pasta>"`), `plugin_root` (`"<plugin>"`), `parallel_limit` (número inteiro do pré-voo), `workspace_mode` (`"inherit"` ou `"share"`), `decision_mode` (`"prepare"` ou `"decide"`), `review_mode` (`"off"`, `"phase"` ou `"task"`, padrão `"phase"` em `full` e `"off"` em `lean`), e opcionalmente `smoke_command` (ex.: `["npm", "test"]` quando houver suíte de fumaça rápida para validar integrações concorrentes em `share`).
+2. Encerrar o turno e aguardar a notificação do `run_workflow`. O script executa o loop determinístico fora do contexto do LLM (`summary.sh` → `task.sh claim` + entrada inicial no `## Log` para compatibilidade com o hook `Stop` → `parallel` com `type_name="self"` e schema `finish`, isolando exceções com `try/except`, minerando erros via `await trajectory(...)` ao escalar uma única vez para `{{AGENT_TIER_SENIOR}}` ou investigar regressão de fumaça → revisor persistente por fase via `reviewer = agent(...)` com ciclo limitado `Worker → Reviewer → Fix` antes do `cherry-pick` em `share` no modo `"task"` ou ao fechar cada fase no modo `"phase"` → `map.sh` → entradas em `notes/run-*.md`). Em `decision_mode: "prepare"`, tasks `decision` (bem como `human` e bloqueadas) ficam na fronteira do dono sem serem lançadas; em `"decide"`, são lançadas normalmente.
+3. Ao receber o resumo JSON do `run_workflow`: conferir eventuais `conflicts` (que podem ser resolvidos manualmente com o dono ou via `conflitos-de-merge` se triviais), `regressions`, `reviews`, `blocked_dirty_tree` e `waiting_on_owner`, e seguir para `3. Fecho`.
 
 Se o dono escolheu **`conversa`** (ou em retomada de corrida manual passo a passo), repetir até a condição de parada:
 
@@ -59,6 +60,7 @@ Se o dono escolheu **`conversa`** (ou em retomada de corrida manual passo a pass
    - No modo `inherit`: pegar os primeiros IDs de `parallel` (evita `Repos:` compartilhados entre si e com tasks `in-progress`).
    - No modo `share`: pegar as primeiras tasks de `tasks[]` com `group` igual a `available` (já ordenadas por maior `unblocks`), **mesmo que compartilhem `Repos:`**.
    - Em ambos os modos, quando `Decisões` for `prepare` ou `decide`, incluir tasks `owner` de `type` `decision`.
+   - Atualizar `update_focus` com o estado macro da onda (ex.: onda ativa e trabalhadores em execução) e `update_steps` refletindo as tasks da onda ativa (marcando múltiplas como `in_progress` em paralelo enquanto rodam, e as seguintes da fila imediata como `pending`).
 2. **Reclamar e lançar**, uma a uma:
    - `sh <pasta>/task.sh claim <ID>` no workspace principal (se recusar, anotar no diário e seguir para a próxima). No modo `share`, commitar esse `claim` localmente no branch ativo antes de criar o worktree para que o worker já enxergue `Status: in-progress` e o branch principal siga limpo para a integração (`git add <arquivo-da-task>` e `git commit -m "<plano>: claim <ID>"`, em chamadas separadas; se recusado pelo sistema de permissões, parar com `Waiting on owner:`).
    - Lançar subagente via `invoke_subagent`:
@@ -67,7 +69,7 @@ Se o dono escolheu **`conversa`** (ou em retomada de corrida manual passo a pass
      - `Role`: `<ID> Worker`
      - `Workspace`: `"inherit"` ou `"share"` (conforme `## Preflight`).
      - `Prompt`: o conteúdo de `<plugin>/skills/run/WORKER.md` abaixo da linha `---`, com `{{PLAN}}`, `{{FOLDER}}`, `{{PLUGIN}}`, `{{ID}}`, `{{DECISION_MODE}}`, `{{WORKSPACE_MODE}}` e `{{RESUME}}` preenchidos.
-   - Registrar o lançamento no diário.
+   - Registrar o lançamento no diário (guardando o `conversationId` retornado por `invoke_subagent` para gravar `[worker <ID>](conversation://<conversation-id>)` nas entradas e tabelas do diário).
 3. **Esperar.** Encerrar o turno sem chamar mais ferramentas: o Antigravity acorda a condutora automaticamente quando cada subagente responder. Nunca fazer polling em loop.
 4. **Recolher** cada relatório:
    - **No modo `share`, integrar entregas antes de conferir `Status: done`:**
@@ -78,7 +80,8 @@ Se o dono escolheu **`conversa`** (ou em retomada de corrida manual passo a pass
    - Conferir o cabeçalho da task no workspace principal com `read_file`: `RESULT: COMPLETED` exige `Status: done`.
    - Conferir `CANCELLED:` (se diferente de `—`): `Status: cancelled` + `Replaced by:`.
    - Rodar `sh <pasta>/map.sh`.
-   - Registrar a entrada no diário (`### <HH:MM> <ID> - <RESULT>`).
+   - Registrar a entrada no diário (`### <HH:MM> <ID> - <RESULT>`) incluindo `[worker <ID>](conversation://<conversation-id>)` (com o `conversationId` retornado por `invoke_subagent`, também nas tabelas do diário quando houver).
+   - Atualizar `update_steps` com o desfecho da task (`done` quando fechada, `failed` se bloqueada/interrompida em definitivo) e `update_focus` ao fechar a onda ou iniciar a próxima.
    - **Retomada / escalada:** se `RESULT: INTERRUPTED`, ou se `BLOCKED` sem ação em `WAITING-ON-OWNER:` numa task abaixo de `senior`, relançar uma vez em modo retomada escalando o `Model` para `{{AGENT_TIER_SENIOR}}`. Em `share`, integrar os commits parciais limpos ou copiar `NEXT-STEP` para o `## Log` (com commit do arquivo da task) antes de relançar, para o novo worktree não recomeçar do zero; com conflito pendente, não relançar. Segunda falha → `BLOCKED`.
    - `WAITING-ON-OWNER` e `BLOCKED` finais ficam `in-progress` com `Next step: Waiting on owner:` no `## Log` do workspace principal e saem desta corrida (em `share`, se a atualização do `## Log` não veio integrada por commit, gravá-la no arquivo da task no workspace principal para manter consistência com o hook `Stop`).
 
@@ -88,4 +91,4 @@ Se o dono escolheu **`conversa`** (ou em retomada de corrida manual passo a pass
 
 1. Rodar `sh <plugin>/scripts/summary.sh <pasta>` e `sh <plugin>/scripts/boundary.sh <pasta>`.
 2. Escrever `## Closing` no diário (progresso antes/depois, **Para o dono**: decisões `[autopilot]`, tasks à espera do dono com ação concreta, commits por fazer push, eventuais branches/hashes de worktrees `share` com conflito pendente, e imprevistos) e remover qualquer `## Handoff` antigo do diário.
-3. Se o painel estiver aberto, chamar `open_plan_relay` para atualizar a visualização, e entregar o resumo final ao dono.
+3. Chamar `show_run_summary` com `plan` para renderizar o card visual inline de fechamento no chat (progresso antes/depois, decisões `[autopilot]`, pendências do dono e telemetria local), e `show_plan_graph` se o dono pedir visão do grafo de dependências; se o painel estiver aberto (ou para destacar o plano atualizado ao dono), chamar `open_plan_relay` com `focusPlan` e `tab: "plans"` (e `focusTaskId` se houver uma task específica esperando o dono) para atualizar a visualização, e entregar o resumo final ao dono.

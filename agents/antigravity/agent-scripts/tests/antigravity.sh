@@ -11,7 +11,7 @@ adapter=$(dirname "$scripts")
 root=$(cd "$adapter/../.." && pwd) || exit 2
 # shellcheck source=tools/tests/lib.sh
 . "$root/tools/tests/lib.sh"
-suite_start agents/antigravity/agent-scripts/tests/antigravity.sh 90 jq git
+suite_start agents/antigravity/agent-scripts/tests/antigravity.sh 150 jq git
 jq=$(command -v jq)
 
 hook_sh="$scripts/plugin-path.sh"
@@ -69,6 +69,46 @@ nojq_hook="$tmp/nojq-hook"; base "$nojq_hook"
 out=$(printf '{"workspacePaths":["%s"]}\n' "$ws_two" | env -i HOME="$tmp/home" PATH="$nojq_hook" PLUGIN_ROOT=/plug PLUGIN_DATA="$tmp/nojq-data" sh "$hook_sh" 2>"$tmp/hook.err")
 rc=$?
 check "without jq + PLUGIN_DATA: still exits 0 without stderr" "$rc $(cat "$tmp/hook.err")" "0 "
+
+# Workspace with no agent_plans/ emits only plugin root (1 injectStep).
+check "workspace without agent_plans/: injectSteps length is 1" "$(printf '{"workspacePaths":["%s"]}\n' "$ws_one" | PLUGIN_ROOT=/plug sh "$hook_sh" | "$jq" -r '.injectSteps | length')" "1"
+
+# Workspace with active plans, completed plan, and _ideas folder.
+ws_plans="$tmp/ws-plans"
+mkdir -p "$ws_plans/agent_plans/_ideas" \
+  "$ws_plans/agent_plans/demo-active/phase-1-core" \
+  "$ws_plans/agent_plans/demo-ready/phase-1-core" \
+  "$ws_plans/agent_plans/demo-done/phase-1-core" || exit 2
+printf '# idea\n' > "$ws_plans/agent_plans/_ideas/sample.md"
+printf '{"contract":1,"name":"demo-active"}\n' > "$ws_plans/agent_plans/demo-active/plan.json"
+printf '{"contract":1,"name":"demo-ready"}\n' > "$ws_plans/agent_plans/demo-ready/plan.json"
+printf '{"contract":1,"name":"demo-done"}\n' > "$ws_plans/agent_plans/demo-done/plan.json"
+printf 'Status: done\n# F1-01 - One\n' > "$ws_plans/agent_plans/demo-active/phase-1-core/F1-01-one.md"
+printf 'Status: done\n# F1-02 - Two\n' > "$ws_plans/agent_plans/demo-active/phase-1-core/F1-02-two.md"
+printf 'Status: in-progress\n# F1-03 - Three\n' > "$ws_plans/agent_plans/demo-active/phase-1-core/F1-03-three.md"
+printf 'Status: ready\n# F1-04 - Four\n' > "$ws_plans/agent_plans/demo-active/phase-1-core/F1-04-four.md"
+printf 'Status: cancelled\n# F1-05 - Five\n' > "$ws_plans/agent_plans/demo-active/phase-1-core/F1-05-five.md"
+printf 'Status: abandoned\n# F1-06 - Six\n' > "$ws_plans/agent_plans/demo-active/phase-1-core/F1-06-six.md"
+printf 'Status: done\n# F1-01 - Done\n' > "$ws_plans/agent_plans/demo-ready/phase-1-core/F1-01-done.md"
+printf 'Status: ready\n# F1-02 - Ready\n' > "$ws_plans/agent_plans/demo-ready/phase-1-core/F1-02-ready.md"
+printf 'Status: done\n# F1-01 - Finished\n' > "$ws_plans/agent_plans/demo-done/phase-1-core/F1-01-finished.md"
+
+out=$(printf '{"workspacePaths":["%s"]}\n' "$ws_plans" | PLUGIN_ROOT=/plug sh "$hook_sh" 2>"$tmp/hook.err")
+rc=$?
+check "active plans without PLUGIN_DATA: exit 0 and empty stderr" "$rc:$(cat "$tmp/hook.err")" "0:"
+check "active plans: injectSteps[0] keeps plugin root contract" "$(extract_root_msg "$out")" "plan-relay plugin root: /plug"
+check "active plans: injectSteps length is 2" "$(printf '%s' "$out" | "$jq" -r '.injectSteps | length')" "2"
+summary_msg=$(printf '%s' "$out" | "$jq" -r '.injectSteps[1].systemMessage.systemMessage' 2>/dev/null)
+check "active plans: emits demo-active summary" "$(printf '%s\n' "$summary_msg" | grep -cx 'Plan Relay: demo-active (2/4 done, 1 in-progress: F1-03)')" "1"
+check "active plans: emits demo-ready summary" "$(printf '%s\n' "$summary_msg" | grep -cx 'Plan Relay: demo-ready (1/2 done)')" "1"
+check "active plans: skips completed plan and _ideas" "$(printf '%s\n' "$summary_msg" | grep -cE 'demo-done|_ideas')" "0"
+
+# Workspace with only a completed plan stays silent beyond plugin root.
+ws_done_only="$tmp/ws-done-only"
+mkdir -p "$ws_done_only/agent_plans/finished/phase-1-core" || exit 2
+printf '{"contract":1,"name":"finished"}\n' > "$ws_done_only/agent_plans/finished/plan.json"
+printf 'Status: done\n# F1-01 - Finished\n' > "$ws_done_only/agent_plans/finished/phase-1-core/F1-01-finished.md"
+check "completed-only plan: injectSteps length is 1" "$(printf '{"workspacePaths":["%s"]}\n' "$ws_done_only" | PLUGIN_ROOT=/plug sh "$hook_sh" | "$jq" -r '.injectSteps | length')" "1"
 
 check "hooks.json runs ./scripts/plugin-path.sh on SessionStart" "$("$jq" -r '."plan-relay-root".SessionStart[0].command' "$hooks_json")" "sh ./scripts/plugin-path.sh"
 
@@ -150,6 +190,10 @@ check "hooks.json is valid JSON" "$("$jq" -e 'type == "object"' "$hooks_json" >/
 check "hooks.json has PreToolUse groups with matcher and hooks" "$("$jq" -r '[."plan-relay-guardrails".PreToolUse[]? | select((.matcher | type == "string") and (.hooks | type == "array") and (.hooks[0].command == "sh ./scripts/guard-task-status.sh"))] | length' "$hooks_json")" "6"
 check "hooks.json PreToolUse covers write_file, edit_file, write_to_file, replace_file_content, multi_replace_file_content, run_command" "$("$jq" -r '[."plan-relay-guardrails".PreToolUse[]?.matcher] | join(" ")' "$hooks_json")" "write_file edit_file write_to_file replace_file_content multi_replace_file_content run_command"
 check "hooks.json has flat Stop handler running stop-check-next-step.sh" "$("$jq" -r '."plan-relay-guardrails".Stop | (type == "array" and .[0].command == "sh ./scripts/stop-check-next-step.sh" and (.[0] | has("matcher") | not))' "$hooks_json")" "true"
+check "hooks.json has flat PreInvocation handler running context-hook.sh" "$("$jq" -r '."plan-relay-context".PreInvocation | (type == "array" and .[0].command == "sh ./scripts/context-hook.sh" and (.[0] | has("matcher") | not))' "$hooks_json")" "true"
+check "hooks.json has flat PreInvocation handler running bridge-register.sh --hook" "$("$jq" -r '."plan-relay-bridge".PreInvocation | (type == "array" and .[0].command == "sh ./scripts/bridge-register.sh --hook" and (.[0] | has("matcher") | not))' "$hooks_json")" "true"
+check "hooks.json has PostToolUse groups with matcher and hooks" "$("$jq" -r '[."plan-relay-sync".PostToolUse[]? | select((.matcher | type == "string") and (.hooks | type == "array") and (.hooks[0].command == "sh ./scripts/post-task-sync.sh") and (.hooks[0].timeout == 5))] | length' "$hooks_json")" "6"
+check "hooks.json PostToolUse covers write_file, edit_file, write_to_file, replace_file_content, multi_replace_file_content, run_command" "$("$jq" -r '[."plan-relay-sync".PostToolUse[]?.matcher] | join(" ")' "$hooks_json")" "write_file edit_file write_to_file replace_file_content multi_replace_file_content run_command"
 
 printf '%s\n' "guard-task-status.sh (PreToolUse)"
 
@@ -443,6 +487,114 @@ mkdir -p "$empty_ws" || exit 2
 run_stop "$(jq_stop NO_TOOL_CALL false "$empty_ws" "$empty_ws")"
 check "stop in workspace without agent_plans/ -> {}" "$rc $out" "0 {}"
 
+printf '%s\n' "context-hook.sh (PreInvocation)"
+
+ctx_sh="$scripts/context-hook.sh"
+ctx_ws="$tmp/ctx-ws"
+ctx_noplan="$tmp/ctx-noplan"
+mkdir -p "$ctx_ws/agent_plans" "$ctx_noplan" || exit 2
+ctx_tr_small="$tmp/ctx-small.jsonl"
+ctx_tr_big="$tmp/ctx-big.jsonl"
+printf '{"step":1}\n' > "$ctx_tr_small"
+awk 'BEGIN { s = sprintf("%1023s", ""); gsub(/ /, "x", s); for (i = 0; i < 600; i++) printf "%s\n", s }' > "$ctx_tr_big"
+
+jq_preinv() {
+  # shellcheck disable=SC2016 # jq variables ($c, $t, $n, $ws, $cwd), not shell expansion
+  "$jq" -nc --arg c "$1" --arg t "$2" --argjson n "$3" --arg ws "$4" --arg cwd "$5" \
+    '{conversationId:$c,transcriptPath:$t,invocationNum:$n,workspacePaths:[$ws],cwd:$cwd,hookEventName:"PreInvocation"}'
+}
+run_ctx() {
+  out=$(printf '%s\n' "$1" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$2" PLAN_RELAY_CONTEXT_LIMIT="$3" sh "$ctx_sh" 2>"$tmp/ctx.err")
+  rc=$?
+}
+ctx_sys() { printf '%s' "$1" | "$jq" -r '.injectSteps[0].systemMessage.systemMessage // ""' 2>/dev/null; }
+ctx_md() { printf '%s' "$1" | "$jq" -r '.injectSteps[0].systemMessage.metadata.user_markdown // ""' 2>/dev/null; }
+
+out=$(jq_preinv "conv-nojq" "$ctx_tr_big" 45 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$nojq_guard" PLUGIN_DATA="$tmp/ctx-d-nojq" sh "$ctx_sh" 2>"$tmp/ctx.err")
+rc=$?
+check "context-hook without jq: exit 0, {} and empty stderr" "$rc $out $(cat "$tmp/ctx.err")" "0 {} "
+
+run_ctx "" "$tmp/ctx-d0" ""
+check "context-hook empty stdin: exit 0, {} and empty stderr" "$rc $out $(cat "$tmp/ctx.err")" "0 {} "
+
+run_ctx "not-json" "$tmp/ctx-d0" ""
+check "context-hook invalid JSON: exit 0, {} and empty stderr" "$rc $out $(cat "$tmp/ctx.err")" "0 {} "
+
+run_ctx "$(jq_preinv "conv-noplan" "$ctx_tr_big" 50 "$ctx_noplan" "$ctx_noplan")" "$tmp/ctx-d-noplan" ""
+check "context-hook without agent_plans/ -> {} and no data dir" "$rc:$out:$([ -d "$tmp/ctx-d-noplan" ] && printf yes || printf no)" "0:{}:no"
+
+run_ctx "$(jq_preinv "conv-below" "$ctx_tr_small" 10 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d1" ""
+check "context-hook below thresholds (small transcript and inv 10) -> {}" "$rc:$out:$(cat "$tmp/ctx.err")" "0:{}:"
+
+run_ctx "$(jq_preinv "conv-size" "$ctx_tr_big" 3 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d2" ""
+check "context-hook transcript >= 600 KB -> injects systemMessage and user_markdown" \
+  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(printf '%s' "$(ctx_md "$out")" | grep -c 'handoff')" "0:1:1"
+check "context-hook size trigger: nothing on stderr" "$(cat "$tmp/ctx.err")" ""
+
+run_ctx "$(jq_preinv "conv-size" "$ctx_tr_big" 4 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d2" ""
+check "context-hook cooldown on consecutive turn (inv 4 after 3) -> {}" "$rc:$out" "0:{}"
+
+run_ctx "$(jq_preinv "conv-inv" "$ctx_tr_small" 40 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d3" ""
+check "context-hook invocationNum >= 40 -> injects systemMessage and user_markdown" \
+  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(printf '%s' "$(ctx_md "$out")" | grep -c 'handoff')" "0:1:1"
+
+run_ctx "$(jq_preinv "conv-inv" "$ctx_tr_small" 41 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d3" ""
+check "context-hook cooldown at inv 41 -> {}" "$rc:$out" "0:{}"
+run_ctx "$(jq_preinv "conv-inv" "$ctx_tr_small" 49 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d3" ""
+check "context-hook cooldown at inv 49 -> {}" "$rc:$out" "0:{}"
+run_ctx "$(jq_preinv "conv-inv" "$ctx_tr_small" 50 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d3" ""
+check "context-hook re-warns after cooldown at inv 50 -> injects" \
+  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff')" "0:1"
+
+ctx_tr_2k="$tmp/ctx-2k.jsonl"
+awk 'BEGIN { s = sprintf("%1023s", ""); gsub(/ /, "x", s); printf "%s\n%s\n", s, s }' > "$ctx_tr_2k"
+run_ctx "$(jq_preinv "conv-ovr-size" "$ctx_tr_small" 2 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d4" "2"
+check "PLAN_RELAY_CONTEXT_LIMIT=2 below 2 KB -> {}" "$rc:$out" "0:{}"
+run_ctx "$(jq_preinv "conv-ovr-size" "$ctx_tr_2k" 2 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d4" "2"
+check "PLAN_RELAY_CONTEXT_LIMIT=2 at 2 KB -> warns" "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff')" "0:1"
+
+run_ctx "$(jq_preinv "conv-ovr-pair" "$ctx_tr_small" 4 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d5" "50KB:5"
+check "PLAN_RELAY_CONTEXT_LIMIT=50KB:5 at inv 4 -> {}" "$rc:$out" "0:{}"
+run_ctx "$(jq_preinv "conv-ovr-pair" "$ctx_tr_small" 5 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d5" "50KB:5"
+check "PLAN_RELAY_CONTEXT_LIMIT=50KB:5 at inv 5 -> warns" "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff')" "0:1"
+
+run_ctx "$(jq_preinv "conv-ovr-inv" "$ctx_tr_small" 6 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d6" ":6"
+check "PLAN_RELAY_CONTEXT_LIMIT=:6 at inv 6 -> warns" "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff')" "0:1"
+
+run_ctx "$(jq_preinv "conv-bad-limit" "$ctx_tr_small" 10 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d7" "abc"
+check "invalid PLAN_RELAY_CONTEXT_LIMIT falls back to defaults silently" "$rc:$out:$(cat "$tmp/ctx.err")" "0:{}:"
+
+ctx_esc="$tmp/ctx-esc"; mkdir -p "$ctx_esc" || exit 2
+run_ctx "$(jq_preinv "../out/escaped" "$ctx_tr_small" 40 "$ctx_ws" "$ctx_ws")" "$ctx_esc/data" ""
+check "conversationId with ../ stays inside data folder" "$(ls "$ctx_esc") $(ls "$ctx_esc/data")" "data context-outescaped"
+
+mkdir -p "$tmp/ctx-x" "$tmp/ctx-en" "$tmp/ctx-pt" || exit 2
+sed "s/^language='{{PACKAGE_LANGUAGE}}'\$/language='x-test'/" "$ctx_sh" > "$tmp/ctx-x/context-hook.sh"
+sed -e "s/^language='{{PACKAGE_LANGUAGE}}'\$/language='en'/" -e 's|{{AGENT_PLUGIN_SKILL_PREFIX}}|/plan-relay:|g' "$ctx_sh" > "$tmp/ctx-en/context-hook.sh"
+sed -e "s/^language='{{PACKAGE_LANGUAGE}}'\$/language='pt-BR'/" -e 's|{{AGENT_PLUGIN_SKILL_PREFIX}}|/plan-relay:|g' "$ctx_sh" > "$tmp/ctx-pt/context-hook.sh"
+check "context-hook.sh has PACKAGE_LANGUAGE marker" "$(grep -cx "language='x-test'" "$tmp/ctx-x/context-hook.sh")" "1"
+
+out=$(jq_preinv "conv-x" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/ctx-dx" sh "$tmp/ctx-x/context-hook.sh")
+check "x-test: systemMessage and user_markdown come from i18n table" \
+  "$(ctx_sys "$out" | cut -d' ' -f1):$(ctx_md "$out" | cut -d' ' -f1)" \
+  "x-test:contextHook.system:x-test:contextHook.userMarkdown"
+
+out=$(jq_preinv "conv-en" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/ctx-den" sh "$tmp/ctx-en/context-hook.sh")
+check "en: systemMessage and user_markdown use /plan-relay:handoff" \
+  "$(ctx_sys "$out" | grep -c '/plan-relay:handoff'):$(ctx_md "$out" | grep -c '/plan-relay:handoff')" "1:1"
+
+out=$(jq_preinv "conv-pt" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/ctx-dpt" sh "$tmp/ctx-pt/context-hook.sh")
+check "pt-BR: systemMessage and user_markdown use pt-BR text and /plan-relay:handoff" \
+  "$(ctx_sys "$out" | grep -c 'Limiar de contexto'):$(ctx_md "$out" | grep -c '/plan-relay:handoff')" "1:1"
+
+# Cleanup of context-* marks older than 7 days
+ctx_clean="$tmp/ctx-clean"; mkdir -p "$ctx_clean" || exit 2
+: > "$ctx_clean/context-old-conv"; touch -t 202001010000 "$ctx_clean/context-old-conv"
+: > "$ctx_clean/workspace.json"; touch -t 202001010000 "$ctx_clean/workspace.json"
+run_ctx "$(jq_preinv "conv-new" "$ctx_tr_small" 40 "$ctx_ws" "$ctx_ws")" "$ctx_clean" ""
+check "context-hook cleans old context-* marks while keeping workspace.json" \
+  "$([ -e "$ctx_clean/context-old-conv" ] && printf yes || printf no):$([ -e "$ctx_clean/workspace.json" ] && printf yes || printf no)" "no:yes"
+
 printf '%s\n' "run skill (Workspace: share and literal commands)"
 
 run_skill="$adapter/skills/run/SKILL.md"
@@ -468,8 +620,60 @@ check "run journal keeps contract headings and adds Workspace: inherit|share" "$
 check "run journal keeps prepare|decide contract marker" "$(has_match "$run_journal" 'prepare|decide')" "yes"
 
 check "run skill documents run_workflow ScriptPath and Args" "$(grep -F 'ScriptPath' "$run_skill" | grep -q 'skills/run/workflow\.py' && grep -F 'Args' "$run_skill" | grep -q 'parallel_limit' && printf yes || printf no)" "yes"
+check "run skill documents review_mode in preflight and Args (pt-BR and en)" "$(has_match "$run_skill" 'review_mode'):$(has_match "$run_skill" 'por fase (Recommended)'):$(has_match "$adapter/en/skills/run/SKILL.md" 'review_mode'):$(has_match "$adapter/en/skills/run/SKILL.md" 'per phase (Recommended)')" "yes:yes:yes:yes"
 check "run skill documents ask_question preflight before run_workflow" "$(grep -F '{{AGENT_ASK_TOOL}}' "$run_skill" | grep -q 'run_workflow' && printf yes || printf no)" "yes"
 check "run worker mentions finish tool for run_workflow" "$(has_match "$run_worker" 'finish')" "yes"
+
+for s in plan run map refine; do
+  check "$s pt-BR skill documents update_steps and update_focus" "$(has_match "$adapter/skills/$s/SKILL.md" 'update_steps'):$(has_match "$adapter/skills/$s/SKILL.md" 'update_focus')" "yes:yes"
+  check "$s en skill documents update_steps and update_focus" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'update_steps'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'update_focus')" "yes:yes"
+done
+check "run pt-BR skill documents parallel in_progress in update_steps" "$(grep -F 'update_steps' "$run_skill" | grep -q 'in_progress' && printf yes || printf no)" "yes"
+check "run en skill documents parallel in_progress in update_steps" "$(grep -F 'update_steps' "$adapter/en/skills/run/SKILL.md" | grep -q 'in_progress' && printf yes || printf no)" "yes"
+for s in plan run; do
+  check "$s pt-BR skill documents pr_annotate_conversation" "$(has_match "$adapter/skills/$s/SKILL.md" 'pr_annotate_conversation')" "yes"
+  check "$s en skill documents pr_annotate_conversation" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'pr_annotate_conversation')" "yes"
+done
+check "run pt-BR and en skills document pinned: true for conductor conversation" "$(has_match "$run_skill" 'pinned: true'):$(has_match "$adapter/en/skills/run/SKILL.md" 'pinned: true')" "yes:yes"
+for s in plan run; do
+  check "$s pt-BR skill documents conversation:// links" "$(has_match "$adapter/skills/$s/SKILL.md" 'conversation://')" "yes"
+  check "$s en skill documents conversation:// links" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'conversation://')" "yes"
+done
+check "run JOURNAL.md pt-BR and en document conversation:// links" "$(has_match "$run_journal" 'conversation://'):$(has_match "$adapter/en/skills/run/JOURNAL.md" 'conversation://')" "yes:yes"
+check "run WORKER.md pt-BR and en document conversation:// links" "$(has_match "$run_worker" 'conversation://'):$(has_match "$adapter/en/skills/run/WORKER.md" 'conversation://')" "yes:yes"
+for s in map run refine; do
+  check "$s pt-BR skill documents RequestFeedback ArtifactMetadata" "$(has_match "$adapter/skills/$s/SKILL.md" 'ArtifactMetadata'):$(has_match "$adapter/skills/$s/SKILL.md" 'UserFacing: true'):$(has_match "$adapter/skills/$s/SKILL.md" 'RequestFeedback: true')" "yes:yes:yes"
+  check "$s en skill documents RequestFeedback ArtifactMetadata" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'ArtifactMetadata'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'UserFacing: true'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'RequestFeedback: true')" "yes:yes:yes"
+done
+check "map pt-BR and en skills document plan-map artifact and Mermaid flowchart LR" "$(has_match "$adapter/skills/map/SKILL.md" 'plan-map-'):$(has_match "$adapter/skills/map/SKILL.md" 'flowchart LR'):$(has_match "$adapter/en/skills/map/SKILL.md" 'plan-map-'):$(has_match "$adapter/en/skills/map/SKILL.md" 'flowchart LR')" "yes:yes:yes:yes"
+check "run pt-BR and en skills document run-preflight artifact" "$(has_match "$adapter/skills/run/SKILL.md" 'run-preflight-'):$(has_match "$adapter/en/skills/run/SKILL.md" 'run-preflight-')" "yes:yes"
+check "refine pt-BR and en skills document idea-ready artifact" "$(has_match "$adapter/skills/refine/SKILL.md" 'idea-ready-'):$(has_match "$adapter/en/skills/refine/SKILL.md" 'idea-ready-')" "yes:yes"
+for s in plan run; do
+  check "$s pt-BR skill documents show_run_summary and show_plan_graph" "$(has_match "$adapter/skills/$s/SKILL.md" 'show_run_summary'):$(has_match "$adapter/skills/$s/SKILL.md" 'show_plan_graph')" "yes:yes"
+  check "$s en skill documents show_run_summary and show_plan_graph" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'show_run_summary'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'show_plan_graph')" "yes:yes"
+done
+
+sched_pt="$adapter/skills/schedule/SKILL.md"
+sched_en="$adapter/en/skills/schedule/SKILL.md"
+check "schedule pt-BR and en skills document scheduled sidecar schema, CRON_TZ, and dashboard link" \
+  "$(has_match "$sched_pt" '"builtin": "schedule"'):$(has_match "$sched_pt" '"restart_policy": "always"'):$(has_match "$sched_pt" 'CRON_TZ='):$(has_match "$sched_pt" 'sidecar://dashboard'):$(has_match "$sched_en" '"builtin": "schedule"'):$(has_match "$sched_en" '"restart_policy": "always"'):$(has_match "$sched_en" 'CRON_TZ='):$(has_match "$sched_en" 'sidecar://dashboard')" \
+  "yes:yes:yes:yes:yes:yes:yes:yes"
+check "schedule pt-BR and en skills use ask tool, calibrate agent_permissions, and forbid editing user_config.json" \
+  "$(has_match "$sched_pt" '{{AGENT_ASK_TOOL}}'):$(has_match "$sched_pt" 'agent_permissions'):$(has_match "$sched_pt" 'user_config.json'):$(has_match "$sched_en" '{{AGENT_ASK_TOOL}}'):$(has_match "$sched_en" 'agent_permissions'):$(has_match "$sched_en" 'user_config.json')" \
+  "yes:yes:yes:yes:yes:yes"
+
+check "run WORKER.md pt-BR and en document browser visual verification and BROWSER_HOST_FACTS" \
+  "$(has_match "$run_worker" 'BROWSER_HOST_FACTS'):$(has_match "$run_worker" 'IsDaemon'):$(has_match "$adapter/en/skills/run/WORKER.md" 'BROWSER_HOST_FACTS'):$(has_match "$adapter/en/skills/run/WORKER.md" 'IsDaemon')" \
+  "yes:yes:yes:yes"
+check "agents/worker.md pt-BR and en document browser visual verification rule" \
+  "$(has_match "$adapter/agents/worker.md" 'BROWSER_HOST_FACTS'):$(has_match "$adapter/agents/worker.md" '## Done when'):$(has_match "$adapter/en/agents/worker.md" 'BROWSER_HOST_FACTS'):$(has_match "$adapter/en/agents/worker.md" '## Done when')" \
+  "yes:yes:yes:yes"
+check "docs/autopilot.md and docs/autopilot.pt-BR.md document browser visual verification convention" \
+  "$(has_match "$root/docs/autopilot.md" '[browser]'):$(has_match "$root/docs/autopilot.md" 'BROWSER_HOST_FACTS'):$(has_match "$root/docs/autopilot.pt-BR.md" '[browser]'):$(has_match "$root/docs/autopilot.pt-BR.md" 'BROWSER_HOST_FACTS')" \
+  "yes:yes:yes:yes"
+check "workflow.py defines visual verification detection and checklist helpers" \
+  "$(has_match "$adapter/skills/run/workflow.py" '_extract_visual_verification_items'):$(has_match "$adapter/skills/run/workflow.py" '_extract_visual_evidence'):$(has_match "$adapter/skills/run/workflow.py" '_build_visual_checklist_block')" \
+  "yes:yes:yes"
 
 # Verify COMMANDS.md literal-command rule across antigravity run skill and COMMANDS.md.
 # shellcheck disable=SC2016 # awk patterns inspect literal $, $( ), backticks, and shell operators in Markdown
@@ -512,8 +716,8 @@ literal_findings=$(awk '
         printf "%s:%d:%s\n", FILENAME, FNR, span
     }
   }
-' "$adapter/COMMANDS.md" "$adapter/agents/"*.md "$adapter/skills/"*/*.md "$adapter/en/COMMANDS.md" "$adapter/en/agents/"*.md "$adapter/en/skills/"*/*.md)
-check "all pt-BR and en adapter skills, worker and COMMANDS.md use only literal single commands" "$literal_findings" ""
+' "$adapter/COMMANDS.md" "$adapter/agents/"*.md "$adapter/rules/"*.md "$adapter/skills/"*/*.md "$adapter/en/COMMANDS.md" "$adapter/en/agents/"*.md "$adapter/en/rules/"*.md "$adapter/en/skills/"*/*.md)
+check "all pt-BR and en adapter skills, rules, worker and COMMANDS.md use only literal single commands" "$literal_findings" ""
 
 printf '%s\n' "bridge-register.sh"
 
@@ -645,6 +849,120 @@ if command -v node >/dev/null 2>&1; then
   check "check.sh --json triggers bridge-register.sh cleanly with valid JSON stdout" "$rc:$bg_rc:$(printf '%s' "$out" | "$jq" -r '.ok' 2>/dev/null):$(cat "$tmp/check-bridge.err")" "0:0:true:"
   check "check.sh --json delivered bridge payload" "$("$jq" -r '[.address,.token,.projectId] | join("|")' "$tmp/bridge.out" 2>/dev/null)" "localhost:52962|tok-check-456|proj-check"
   rm -f "$live_pipe"
+
+  # PreInvocation hook mode (--hook): outputs {}, throttles redundant runs, reconnects after MCP restart.
+  hook_dir="$tmp/bridge-hook-rt"
+  mkdir -p "$hook_dir" || exit 2
+  chmod 700 "$hook_dir"
+
+  out=$(printf '{"invocationNum":1,"workspacePaths":["%s"]}\n' "$bridge_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_BRIDGE_DIR="$hook_dir" sh "$bridge_sh" --hook 2>"$tmp/bridge.err")
+  check "bridge-register --hook without ANTIGRAVITY_* outputs {} silently" "$?:$out:$(cat "$tmp/bridge.err")" "0:{}:$(printf '')"
+
+  out=$(printf '{"invocationNum":1,"workspacePaths":["%s"]}\n' "$bridge_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_BRIDGE_DIR="$tmp/no-such-bridge-dir" ANTIGRAVITY_LS_ADDRESS="localhost:52963" ANTIGRAVITY_CSRF_TOKEN="tok-hook" sh "$bridge_sh" --hook 2>"$tmp/bridge.err")
+  check "bridge-register --hook with missing bridge dir outputs {} silently" "$?:$out:$(cat "$tmp/bridge.err")" "0:{}:$(printf '')"
+
+  out=$(printf '{"invocationNum":1,"workspacePaths":["%s"]}\n' "$bridge_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_BRIDGE_DIR="$hook_dir" ANTIGRAVITY_LS_ADDRESS="localhost:52963" ANTIGRAVITY_CSRF_TOKEN="tok-hook" sh "$bridge_sh" --hook 2>"$tmp/bridge.err")
+  check "bridge-register --hook with no FIFO pipe outputs {} silently" "$?:$out:$(cat "$tmp/bridge.err")" "0:{}:$(printf '')"
+
+  hook_pipe_1="$hook_dir/bridge-50001.pipe"
+  mkfifo -m 0600 "$hook_pipe_1" || exit 2
+  rm -f "$tmp/fifo.ready" "$tmp/hook1.out"
+  node -e '
+    const fs = require("node:fs");
+    const [pipePath, readyPath, outPath] = process.argv.slice(1);
+    const rd = fs.openSync(pipePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    fs.writeFileSync(readyPath, "ready");
+    const chunk = Buffer.alloc(4096);
+    const deadlineAt = Date.now() + 2500;
+    let buf = "";
+    const poll = () => {
+      for (;;) {
+        try {
+          const n = fs.readSync(rd, chunk, 0, chunk.length, null);
+          if (n === 0) break;
+          buf += chunk.subarray(0, n).toString("utf8");
+        } catch (err) {
+          if (err && err.code === "EAGAIN") break;
+          try { fs.closeSync(rd); } catch {}
+          process.exit(1);
+        }
+      }
+      if (Date.now() >= deadlineAt) {
+        fs.writeFileSync(outPath, buf);
+        try { fs.closeSync(rd); } catch {}
+        process.exit(0);
+      }
+      setTimeout(poll, 20);
+    };
+    poll();
+  ' "$hook_pipe_1" "$tmp/fifo.ready" "$tmp/hook1.out" &
+  bg_pid=$!
+  n=0
+  while [ ! -f "$tmp/fifo.ready" ] && [ "$n" -lt 100 ]; do
+    sleep 0.05
+    n=$((n + 1))
+  done
+  out1=$(printf '{"invocationNum":1,"workspacePaths":["%s"]}\n' "$bridge_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_BRIDGE_DIR="$hook_dir" ANTIGRAVITY_LS_ADDRESS="localhost:52963" ANTIGRAVITY_CSRF_TOKEN="tok-hook-1" ANTIGRAVITY_PROJECT_ID="proj-hook" sh "$bridge_sh" --hook 2>"$tmp/bridge.err")
+  rc1=$?
+  out2=$(printf '{"invocationNum":2,"workspacePaths":["%s"]}\n' "$bridge_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_BRIDGE_DIR="$hook_dir" ANTIGRAVITY_LS_ADDRESS="localhost:52963" ANTIGRAVITY_CSRF_TOKEN="tok-hook-1" ANTIGRAVITY_PROJECT_ID="proj-hook" sh "$bridge_sh" --hook 2>>"$tmp/bridge.err")
+  rc2=$?
+  wait "$bg_pid"
+  bg_rc=$?
+  line_count=$(grep -c . "$tmp/hook1.out" 2>/dev/null)
+  check "bridge-register --hook delivers once and throttles identical repeat invocation" "$rc1:$rc2:$bg_rc:$out1:$out2:$line_count:$(cat "$tmp/bridge.err")" "0:0:0:{}:{}:1:"
+  check "bridge-register --hook extracts workspacePaths[0] from stdin" "$("$jq" -r '[.address,.token,.projectId,.workspaceDir] | join("|")' "$tmp/hook1.out" 2>/dev/null)" "localhost:52963|tok-hook-1|proj-hook|$bridge_ws"
+  rm -f "$hook_pipe_1"
+
+  # Restart simulation: new FIFO pipe with different PID/inode triggers immediate reconnect.
+  hook_pipe_2="$hook_dir/bridge-50002.pipe"
+  mkfifo -m 0600 "$hook_pipe_2" || exit 2
+  rm -f "$tmp/fifo.ready" "$tmp/hook2.out"
+  node -e '
+    const fs = require("node:fs");
+    const [pipePath, readyPath, outPath] = process.argv.slice(1);
+    const rd = fs.openSync(pipePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    fs.writeFileSync(readyPath, "ready");
+    const chunk = Buffer.alloc(4096);
+    const deadlineAt = Date.now() + 5000;
+    let buf = "";
+    const poll = () => {
+      for (;;) {
+        try {
+          const n = fs.readSync(rd, chunk, 0, chunk.length, null);
+          if (n === 0) break;
+          buf += chunk.subarray(0, n).toString("utf8");
+          if (buf.includes("\n")) {
+            fs.writeFileSync(outPath, buf.split("\n")[0]);
+            try { fs.closeSync(rd); } catch {}
+            process.exit(0);
+          }
+        } catch (err) {
+          if (err && err.code === "EAGAIN") break;
+          try { fs.closeSync(rd); } catch {}
+          process.exit(1);
+        }
+      }
+      if (Date.now() >= deadlineAt) {
+        try { fs.closeSync(rd); } catch {}
+        process.exit(1);
+      }
+      setTimeout(poll, 20);
+    };
+    poll();
+  ' "$hook_pipe_2" "$tmp/fifo.ready" "$tmp/hook2.out" &
+  bg_pid=$!
+  n=0
+  while [ ! -f "$tmp/fifo.ready" ] && [ "$n" -lt 100 ]; do
+    sleep 0.05
+    n=$((n + 1))
+  done
+  out3=$(printf '{"invocationNum":3,"workspacePaths":["%s"]}\n' "$bridge_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_BRIDGE_DIR="$hook_dir" ANTIGRAVITY_LS_ADDRESS="localhost:52963" ANTIGRAVITY_CSRF_TOKEN="tok-hook-1" ANTIGRAVITY_PROJECT_ID="proj-hook" sh "$bridge_sh" --hook 2>"$tmp/bridge.err")
+  rc3=$?
+  wait "$bg_pid"
+  bg_rc=$?
+  check "bridge-register --hook reconnects automatically when MCP pipe restarts" "$rc3:$bg_rc:$out3:$(cat "$tmp/bridge.err")" "0:0:{}:"
+  check "bridge-register --hook restarted pipe received valid payload" "$("$jq" -r '.token' "$tmp/hook2.out" 2>/dev/null)" "tok-hook-1"
+  rm -f "$hook_pipe_2"
 else
   skip "bridge-register live FIFO delivery" "node not on PATH"
 fi
@@ -657,13 +975,19 @@ if [ -f "$installer" ] && command -v node >/dev/null 2>&1; then
   mkdir -p "$fake_dist" || exit 2
   printf '// fake server\n' > "$fake_dist/server.mjs"
   printf '<!DOCTYPE html><html></html>\n' > "$fake_dist/panel.html"
+  printf '<!DOCTYPE html><html></html>\n' > "$fake_dist/graph.html"
+  printf '<!DOCTYPE html><html></html>\n' > "$fake_dist/run-summary.html"
 
   inst_en="$tmp/inst-en"
   inst_pt="$tmp/inst-pt"
   node "$installer" --lang en --dist-dir "$fake_dist" --dest "$inst_en" >"$tmp/inst-en.out" 2>"$tmp/inst-en.err"
   check "install-plugin.mjs --lang en exits 0 silently on stderr" "$?:$(cat "$tmp/inst-en.err")" "0:"
   check "installed --lang en sets PACKAGE_LANGUAGE=en in check.sh" "$(grep -cx "language='en'" "$inst_en/scripts/check.sh")" "1"
+  check "installed --lang en sets PACKAGE_LANGUAGE=en and prefix in context-hook.sh" "$(grep -cx "language='en'" "$inst_en/scripts/context-hook.sh"):$(has_match "$inst_en/scripts/context-hook.sh" '/plan-relay:handoff')" "1:yes"
   check "installed --lang en overlays English SKILL.md" "$(has_match "$inst_en/skills/run/SKILL.md" 'conductor')" "yes"
+  check "installed --lang en packages English schedule skill with placeholders filled" "$(has_match "$inst_en/skills/schedule/SKILL.md" 'ask_question'):$(has_match "$inst_en/skills/schedule/SKILL.md" '/plan-relay:run'):$(has_match "$inst_en/skills/schedule/SKILL.md" 'Daily digest')" "yes:yes:yes"
+  check "installed --lang en plugin.json caps suggestedPrompts at 3 and lists schedule" "$("$jq" -r '(.suggestedPrompts | length <= 3) and (.description | contains("schedule"))' "$inst_en/plugin.json")" "true"
+  check "installed --lang en packages English rules/AGENTS.md" "$(has_match "$inst_en/rules/AGENTS.md" 'Plan Relay Rules'):$(has_match "$inst_en/rules/AGENTS.md" '/plan-relay:plan'):$(has_match "$inst_en/rules/AGENTS.md" 'task.sh'):$(has_match "$inst_en/rules/AGENTS.md" 'Next step:')" "yes:yes:yes:yes"
   check "installed --lang en leaves zero {{AGENT_*}} or {{PACKAGE_LANGUAGE}} markers" "$(grep -rn -E '\{\{(AGENT_[A-Z0-9_]*|PACKAGE_LANGUAGE)\}\}' "$inst_en" | wc -l | tr -d ' ')" "0"
   sh "$root/tools/tests/no-pt-in-en.sh" "$inst_en" >"$tmp/nopt.out" 2>&1
   check "installed --lang en passes tools/tests/no-pt-in-en.sh" "$?:$(cat "$tmp/nopt.out")" "0:"
@@ -671,12 +995,250 @@ if [ -f "$installer" ] && command -v node >/dev/null 2>&1; then
   node "$installer" --lang pt-BR --dist-dir "$fake_dist" --dest "$inst_pt" >"$tmp/inst-pt.out" 2>"$tmp/inst-pt.err"
   check "install-plugin.mjs --lang pt-BR exits 0 silently on stderr" "$?:$(cat "$tmp/inst-pt.err")" "0:"
   check "installed --lang pt-BR sets PACKAGE_LANGUAGE=pt-BR in check.sh" "$(grep -cx "language='pt-BR'" "$inst_pt/scripts/check.sh")" "1"
+  check "installed --lang pt-BR sets PACKAGE_LANGUAGE=pt-BR and prefix in context-hook.sh" "$(grep -cx "language='pt-BR'" "$inst_pt/scripts/context-hook.sh"):$(has_match "$inst_pt/scripts/context-hook.sh" '/plan-relay:handoff')" "1:yes"
   check "installed --lang pt-BR keeps pt-BR SKILL.md" "$(has_match "$inst_pt/skills/run/SKILL.md" 'condutora')" "yes"
+  check "installed --lang pt-BR keeps pt-BR schedule skill with placeholders filled" "$(has_match "$inst_pt/skills/schedule/SKILL.md" 'ask_question'):$(has_match "$inst_pt/skills/schedule/SKILL.md" '/plan-relay:run'):$(has_match "$inst_pt/skills/schedule/SKILL.md" 'Digest diário')" "yes:yes:yes"
+  check "installed --lang pt-BR packages pt-BR rules/AGENTS.md" "$(has_match "$inst_pt/rules/AGENTS.md" 'Regras do Plan Relay'):$(has_match "$inst_pt/rules/AGENTS.md" '/plan-relay:plan'):$(has_match "$inst_pt/rules/AGENTS.md" 'task.sh'):$(has_match "$inst_pt/rules/AGENTS.md" 'Next step:')" "yes:yes:yes:yes"
+
+  inst_auto="$tmp/inst-auto"
+  node "$installer" --dist-dir "$fake_dist" --dest "$inst_auto" >"$tmp/inst-auto.out" 2>"$tmp/inst-auto.err"
+  check "install-plugin.mjs default (--lang auto) exits 0 silently on stderr" "$?:$(cat "$tmp/inst-auto.err")" "0:"
+  check "installed --lang auto leaves zero {{AGENT_*}} or {{PACKAGE_LANGUAGE}} markers" "$(grep -rn -E '\{\{(AGENT_[A-Z0-9_]*|PACKAGE_LANGUAGE)\}\}' "$inst_auto" | wc -l | tr -d ' ')" "0"
+  check "installed --lang auto includes LICENSE and gradient assets/logo.svg" "$([ -f "$inst_auto/LICENSE" ] && printf yes || printf no):$(has_match "$inst_auto/assets/logo.svg" '#06b6d4'):$(has_match "$inst_auto/assets/logo.svg" '#3b82f6')" "yes:yes:yes"
+  check "installed --lang auto plugin.json strictly uses documented keys and caps suggestedPrompts at 3" "$("$jq" -r '(keys - ["name","displayName","version","description","author","homepage","repository","logo","suggestedPrompts","disabled"] | length == 0) and (.logo == "assets/logo.svg") and (.suggestedPrompts | length <= 3)' "$inst_auto/plugin.json")" "true"
+  check "installed --lang auto bundles locales/pt-BR templates and skills" "$([ -f "$inst_auto/locales/pt-BR/COMMANDS.md" ] && printf yes || printf no):$([ -f "$inst_auto/locales/pt-BR/rules/AGENTS.md" ] && printf yes || printf no):$([ -f "$inst_auto/locales/pt-BR/skills/schedule/SKILL.md" ] && printf yes || printf no):$(has_match "$inst_auto/locales/pt-BR/skills/run/WORKER.md" 'locales/pt-BR/COMMANDS.md'):$([ -f "$inst_auto/locales/pt-BR/skills/run/JOURNAL.md" ] && printf yes || printf no)" "yes:yes:yes:yes:yes"
+  check "installed --lang auto combines EN and pt-BR descriptions in SKILL.md and worker.md" "$(has_match "$inst_auto/skills/plan/SKILL.md" 'Entry point'):$(has_match "$inst_auto/skills/plan/SKILL.md" 'Ponto de entrada'):$(has_match "$inst_auto/skills/schedule/SKILL.md" 'daily plan digest'):$(has_match "$inst_auto/skills/schedule/SKILL.md" 'digest diário'):$(has_match "$inst_auto/agents/worker.md" 'Worker for /plan-relay:run'):$(has_match "$inst_auto/agents/worker.md" 'Trabalhador do /plan-relay:run')" "yes:yes:yes:yes:yes:yes"
+  check "installed --lang auto sets language='auto' in context-hook.sh and workflow.py" "$(grep -cx "language='auto'" "$inst_auto/scripts/context-hook.sh"):$(grep -cx 'PACKAGE_LANGUAGE = "auto"' "$inst_auto/skills/run/workflow.py")" "1:1"
+
+  mkdir -p "$tmp/auto-ws-pt/agent_plans/p1" "$tmp/auto-ws-en/agent_plans/p2" || exit 2
+  printf '{"language":"pt-BR"}\n' > "$tmp/auto-ws-pt/agent_plans/p1/plan.json"
+  printf '{"language":"en"}\n' > "$tmp/auto-ws-en/agent_plans/p2/plan.json"
+  touch "$tmp/auto-tr"
+  auto_ctx_pt=$(jq -nc --arg tr "$tmp/auto-tr" --arg ws "$tmp/auto-ws-pt" '{conversationId:"conv-auto-pt",transcriptPath:$tr,invocationNum:42,workspacePaths:[$ws]}' | env -i HOME="$tmp/home" PATH="$PATH" LANG=en_US.UTF-8 PLUGIN_DATA="$tmp/auto-ctx-data-pt" sh "$inst_auto/scripts/context-hook.sh" 2>"$tmp/auto-ctx-pt.err")
+  auto_ctx_en=$(jq -nc --arg tr "$tmp/auto-tr" --arg ws "$tmp/auto-ws-en" '{conversationId:"conv-auto-en",transcriptPath:$tr,invocationNum:42,workspacePaths:[$ws]}' | env -i HOME="$tmp/home" PATH="$PATH" LANG=pt_BR.UTF-8 PLUGIN_DATA="$tmp/auto-ctx-data-en" sh "$inst_auto/scripts/context-hook.sh" 2>"$tmp/auto-ctx-en.err")
+  auto_ctx_override=$(jq -nc --arg tr "$tmp/auto-tr" --arg ws "$tmp/auto-ws-pt" '{conversationId:"conv-auto-ov",transcriptPath:$tr,invocationNum:42,workspacePaths:[$ws]}' | env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_LANG=en PLUGIN_DATA="$tmp/auto-ctx-data-ov" sh "$inst_auto/scripts/context-hook.sh" 2>"$tmp/auto-ctx-ov.err")
+  check "installed --lang auto context-hook.sh detects pt-BR/en plan language and PLAN_RELAY_LANG override" "$(printf '%s' "$auto_ctx_pt" | grep -q 'Limiar de contexto' && printf yes || printf no):$(printf '%s' "$auto_ctx_en" | grep -q 'Context threshold reached' && printf yes || printf no):$(printf '%s' "$auto_ctx_override" | grep -q 'Context threshold reached' && printf yes || printf no)" "yes:yes:yes"
+
+  env -i HOME="$tmp/home" PATH="$PATH" LANG=en_US.UTF-8 sh "$inst_auto/scripts/summary.sh" "$tmp/auto-ws-pt/agent_plans/p1" >/dev/null 2>"$tmp/auto-sum-pt.err"
+  env -i HOME="$tmp/home" PATH="$PATH" LANG=pt_BR.UTF-8 sh "$inst_auto/scripts/summary.sh" "$tmp/auto-ws-en/agent_plans/p2" >/dev/null 2>"$tmp/auto-sum-en.err"
+  env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_LANG=pt-BR LC_ALL=C.UTF-8 sh "$inst_auto/scripts/boundary.sh" "$tmp/no-plan" >/dev/null 2>"$tmp/auto-bnd-pt.err"
+  check "installed --lang auto shell scripts detect plan.json and PLAN_RELAY_LANG dynamically" "$(has_match "$tmp/auto-sum-pt.err" 'Uso: sh summary.sh'):$(has_match "$tmp/auto-sum-en.err" 'Usage: sh summary.sh'):$(has_match "$tmp/auto-bnd-pt.err" 'Uso: sh boundary.sh')" "yes:yes:yes"
+
+  packager="$root/hosts/antigravity/package-plugin.mjs"
+  if [ -f "$packager" ]; then
+    pkg_out="$tmp/pkg-out"
+    mkdir -p "$pkg_out" || exit 2
+    node "$packager" --dist-dir "$fake_dist" --out-dir "$pkg_out" >"$tmp/packager.out" 2>"$tmp/packager.err"
+    check "package-plugin.mjs exits 0 silently on stderr" "$?:$(cat "$tmp/packager.err")" "0:"
+    pkg_ver=$("$jq" -r '.version' "$root/hosts/antigravity/package.json")
+    pkg_tar="$pkg_out/plan-relay-antigravity-$pkg_ver.tar.gz"
+    tar -tzf "$pkg_tar" > "$tmp/pkg-files"
+    check "package-plugin.mjs writes a single unified tarball" "$([ -f "$pkg_tar" ] && printf yes || printf no):$([ ! -f "$pkg_out/plan-relay-antigravity-en-$pkg_ver.tar.gz" ] && [ ! -f "$pkg_out/plan-relay-antigravity-pt-BR-$pkg_ver.tar.gz" ] && printf yes || printf no)" "yes:yes"
+    check "package-plugin.mjs unified tarball includes manifest, license, logo, docs, skills, locales, and scripts" "$(grep -cx 'plan-relay/plugin.json' "$tmp/pkg-files"):$(grep -cx 'plan-relay/LICENSE' "$tmp/pkg-files"):$(grep -cx 'plan-relay/assets/logo.svg' "$tmp/pkg-files"):$(grep -cx 'plan-relay/rules/AGENTS.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/skills/schedule/SKILL.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/locales/pt-BR/skills/schedule/SKILL.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/locales/pt-BR/skills/run/WORKER.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/locales/pt-BR/skills/run/JOURNAL.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/scripts/context-hook.sh' "$tmp/pkg-files"):$(grep -cx 'plan-relay/scripts/post-task-sync.sh' "$tmp/pkg-files"):$(grep -cx 'plan-relay/dist/graph.html' "$tmp/pkg-files"):$(grep -cx 'plan-relay/dist/run-summary.html' "$tmp/pkg-files")" "1:1:1:1:1:1:1:1:1:1:1:1"
+  fi
 
   node "$installer" --lang fr --dist-dir "$fake_dist" --dest "$tmp/inst-bad" >/dev/null 2>"$tmp/inst-bad.err"
   check "install-plugin.mjs rejects unsupported --lang" "$?" "1"
 else
   skip "install-plugin.mjs (--lang en|pt-BR)" "node not on PATH"
+fi
+
+printf '%s\n' "post-task-sync.sh (PostToolUse)"
+
+post_sh="$scripts/post-task-sync.sh"
+post_ws="$tmp/post-ws"
+post_plan="$post_ws/agent_plans/demo"
+post_phase="$post_plan/phase-1-core"
+post_bridge="$tmp/post-bridge"
+mkdir -p "$post_phase" "$post_bridge" || exit 2
+chmod 700 "$post_bridge"
+printf '{"contract":1,"name":"demo","language":"en"}\n' > "$post_plan/plan.json"
+printf '# Phase 1 - Core\n' > "$post_phase/PHASE.md"
+cp "$root/core/template/task.sh" "$root/core/template/map.sh" "$post_plan/" || exit 2
+cat > "$post_phase/F1-01-base.md" << 'EOF'
+Status: ready
+Type: code
+Track: core
+
+# F1-01 - Base
+
+## Done when
+- [ ] Verify
+EOF
+
+run_post() {
+  out=$(printf '%s\n' "$1" | env -i HOME="$tmp/home" PATH="$PATH" PLAN_RELAY_BRIDGE_DIR="$post_bridge" PLAN_RELAY_NODE="$(command -v node 2>/dev/null)" sh "$post_sh" 2>"$tmp/post.err")
+  rc=$?
+}
+
+out=$(printf '{"toolCall":{"name":"write_file","args":{"Path":"%s"}}}\n' "$post_phase/F1-01-base.md" | env -i HOME="$tmp/home" PATH="$nojq_guard" sh "$post_sh" 2>"$tmp/post.err")
+rc=$?
+check "post-task-sync without jq: exit 0, {} and empty stderr" "$rc:$out:$(cat "$tmp/post.err")" "0:{}:"
+
+run_post ""
+check "post-task-sync empty stdin: exit 0, {} and empty stderr" "$rc:$out:$(cat "$tmp/post.err")" "0:{}:"
+
+# Early exit outside agent_plans/ (D07) leaves MAP.md absent and emits {} silently.
+# shellcheck disable=SC2016 # jq variables ($p, $ws), not shell expansion
+p_outside=$("$jq" -nc --arg p "$post_ws/src/app.ts" --arg ws "$post_ws" '{toolCall:{name:"write_file",args:{Path:$p}},workspacePaths:[$ws],cwd:$ws}')
+run_post "$p_outside"
+check "post-task-sync outside agent_plans/ -> {} silently and no MAP.md" "$rc:$out:$(cat "$tmp/post.err"):$([ -e "$post_plan/MAP.md" ] && printf yes || printf no)" "0:{}::no"
+
+# Relative path under src/agent_plans/ or inside workspace subdir is ignored.
+# shellcheck disable=SC2016 # jq variables ($p, $ws), not shell expansion
+p_nested=$("$jq" -nc --arg p "src/agent_plans/fake/F1-01.md" --arg ws "$post_ws" '{toolCall:{name:"write_file",args:{Path:$p}},workspacePaths:[$ws],cwd:$ws}')
+run_post "$p_nested"
+check "post-task-sync nested src/agent_plans/ -> {} silently" "$rc:$out:$(cat "$tmp/post.err")" "0:{}:"
+
+# Non-mutating commands in agent_plans/ (status.sh, giveup preview, git commit) do not trigger map.sh.
+for skip_cmd in \
+  "sh agent_plans/demo/status.sh --json" \
+  "sh agent_plans/demo/task.sh giveup F1-01 --json" \
+  "git commit -m \"agent_plans/demo/task.sh close F1-01\""; do
+  # shellcheck disable=SC2016 # jq variables ($c, $ws), not shell expansion
+  p_skip_cmd=$("$jq" -nc --arg c "$skip_cmd" --arg ws "$post_ws" '{toolCall:{name:"run_command",args:{CommandLine:$c}},workspacePaths:[$ws],cwd:$ws}')
+  run_post "$p_skip_cmd"
+  check "post-task-sync ignores non-mutating command ($skip_cmd)" "$rc:$out:$(cat "$tmp/post.err"):$([ -e "$post_plan/MAP.md" ] && printf yes || printf no)" "0:{}::no"
+done
+
+# Failed tool call (error present) does not trigger map.sh.
+# shellcheck disable=SC2016 # jq variables ($p, $ws), not shell expansion
+p_err=$("$jq" -nc --arg p "$post_phase/F1-01-base.md" --arg ws "$post_ws" '{toolCall:{name:"write_file",args:{Path:$p}},error:"denied",workspacePaths:[$ws],cwd:$ws}')
+run_post "$p_err"
+check "post-task-sync with error field -> {} silently and no MAP.md" "$rc:$out:$(cat "$tmp/post.err"):$([ -e "$post_plan/MAP.md" ] && printf yes || printf no)" "0:{}::no"
+
+# Creating/editing a valid task file runs map.sh automatically without warnings.
+cat > "$post_phase/F1-02-added.md" << 'EOF'
+Status: ready
+Type: code
+Track: hooks
+Blocked by: F1-01
+
+# F1-02 - Added task
+
+## Done when
+- [ ] Done
+EOF
+# shellcheck disable=SC2016 # jq variables ($p, $ws), not shell expansion
+p_task_write=$("$jq" -nc --arg p "$post_phase/F1-02-added.md" --arg ws "$post_ws" '{toolCall:{name:"write_file",args:{Path:$p}},workspacePaths:[$ws],cwd:$ws}')
+run_post "$p_task_write"
+check "post-task-sync valid task write -> {} silently and updates MAP.md" "$rc:$out:$(cat "$tmp/post.err"):$(grep -c 'F1-02' "$post_plan/MAP.md" 2>/dev/null):$(grep -c 'F1-01 → F1-02' "$post_plan/MAP.md" 2>/dev/null)" "0:{}::2:1"
+
+# Header validation warnings on corrupted headers (missing Status:, Status: not on line 1, invalid Status:, missing Type:).
+cat > "$post_phase/F1-03-bad-order.md" << 'EOF'
+Type: code
+Status: ready
+
+# F1-03 - Bad order
+EOF
+# shellcheck disable=SC2016 # jq variables ($p, $ws), not shell expansion
+run_post "$("$jq" -nc --arg p "agent_plans/demo/phase-1-core/F1-03-bad-order.md" --arg ws "$post_ws" '{toolCall:{name:"edit_file",args:{Path:$p}},workspacePaths:[$ws],cwd:$ws}')"
+check "post-task-sync warns when Status: is not on line 1" "$rc:$out:$(grep -c 'Status:' "$tmp/post.err")" "0:{}:1"
+
+cat > "$post_phase/F1-04-no-type.md" << 'EOF'
+Status: ready
+
+# F1-04 - Missing Type
+EOF
+# shellcheck disable=SC2016 # jq variables ($p, $ws), not shell expansion
+run_post "$("$jq" -nc --arg p "$post_phase/F1-04-no-type.md" --arg ws "$post_ws" '{toolCall:{name:"write_file",args:{Path:$p}},workspacePaths:[$ws],cwd:$ws}')"
+check "post-task-sync warns when Type: is missing" "$rc:$out:$(grep -c 'Type:' "$tmp/post.err")" "0:{}:1"
+
+cat > "$post_phase/F1-05-no-status.md" << 'EOF'
+Type: code
+
+# F1-05 - Missing Status
+EOF
+# shellcheck disable=SC2016 # jq variables ($p, $ws), not shell expansion
+run_post "$("$jq" -nc --arg p "$post_phase/F1-05-no-status.md" --arg ws "$post_ws" '{toolCall:{name:"write_file",args:{Path:$p}},workspacePaths:[$ws],cwd:$ws}')"
+check "post-task-sync warns when Status: is missing" "$rc:$out:$(grep -c 'Status:' "$tmp/post.err")" "0:{}:1"
+rm -f "$post_phase/F1-03-bad-order.md" "$post_phase/F1-04-no-type.md" "$post_phase/F1-05-no-status.md"
+
+# Stale FIFO without reader (ENXIO) does not block.
+stale_post_pipe="$post_bridge/bridge-999997.pipe"
+mkfifo -m 0600 "$stale_post_pipe" || exit 2
+run_post "$p_task_write"
+check "post-task-sync does not block on stale FIFO (ENXIO)" "$rc:$out:$(cat "$tmp/post.err")" "0:{}:"
+rm -f "$stale_post_pipe"
+
+if command -v node >/dev/null 2>&1; then
+  post_pipe="$post_bridge/bridge-60001.pipe"
+  mkfifo -m 0600 "$post_pipe" || exit 2
+  rm -f "$tmp/fifo.ready" "$tmp/post-refresh.out"
+  node -e '
+    const fs = require("node:fs");
+    const [pipePath, readyPath, outPath] = process.argv.slice(1);
+    const rd = fs.openSync(pipePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    fs.writeFileSync(readyPath, "ready");
+    const chunk = Buffer.alloc(4096);
+    const deadlineAt = Date.now() + 5000;
+    let buf = "";
+    const poll = () => {
+      for (;;) {
+        try {
+          const n = fs.readSync(rd, chunk, 0, chunk.length, null);
+          if (n === 0) break;
+          buf += chunk.subarray(0, n).toString("utf8");
+          if (buf.split("\n").filter(Boolean).length >= 4) {
+            fs.writeFileSync(outPath, buf);
+            try { fs.closeSync(rd); } catch {}
+            process.exit(0);
+          }
+        } catch (err) {
+          if (err && err.code === "EAGAIN") break;
+          try { fs.closeSync(rd); } catch {}
+          process.exit(1);
+        }
+      }
+      if (Date.now() >= deadlineAt) {
+        fs.writeFileSync(outPath, buf);
+        try { fs.closeSync(rd); } catch {}
+        process.exit(1);
+      }
+      setTimeout(poll, 20);
+    };
+    poll();
+  ' "$post_pipe" "$tmp/fifo.ready" "$tmp/post-refresh.out" &
+  bg_pid=$!
+  n=0
+  while [ ! -f "$tmp/fifo.ready" ] && [ "$n" -lt 100 ]; do
+    sleep 0.05
+    n=$((n + 1))
+  done
+
+  # 1) Outside agent_plans/ must NOT send any refresh signal.
+  run_post "$p_outside"
+  check "post-task-sync outside agent_plans/ with live FIFO -> {} silently" "$rc:$out:$(cat "$tmp/post.err")" "0:{}:"
+
+  # 2) task.sh cancel -> runs map.sh and sends refresh signal.
+  sh "$post_plan/task.sh" cancel F1-02 --reason "replaced in test" >/dev/null 2>&1 || exit 2
+  # shellcheck disable=SC2016 # jq variables ($c, $ws), not shell expansion
+  run_post "$("$jq" -nc --arg c 'sh agent_plans/demo/task.sh cancel F1-02 --reason "replaced in test"' --arg ws "$post_ws" '{toolCall:{name:"run_command",args:{CommandLine:$c}},workspacePaths:[$ws],cwd:$ws}')"
+  check "post-task-sync task.sh cancel -> {} silently and removes cancelled F1-02 from critical path" "$rc:$out:$(cat "$tmp/post.err"):$(grep -c 'F1-01 → F1-02' "$post_plan/MAP.md" 2>/dev/null)" "0:{}::0"
+
+  # 3) task.sh giveup --yes -> runs map.sh and sends refresh signal.
+  sh "$post_plan/task.sh" giveup F1-01 --reason "owner dropped" --yes >/dev/null 2>&1 || exit 2
+  # shellcheck disable=SC2016 # jq variables ($c, $ws), not shell expansion
+  run_post "$("$jq" -nc --arg c 'sh agent_plans/demo/task.sh giveup F1-01 --reason "owner dropped" --yes' --arg ws "$post_ws" '{toolCall:{name:"run_command",args:{CommandLine:$c}},workspacePaths:[$ws],cwd:$ws}')"
+  check "post-task-sync task.sh giveup --yes -> {} silently" "$rc:$out:$(cat "$tmp/post.err")" "0:{}:"
+
+  # 4) task.sh reopen -> runs map.sh and sends refresh signal.
+  sh "$post_plan/task.sh" reopen F1-01 >/dev/null 2>&1 || exit 2
+  # shellcheck disable=SC2016 # jq variables ($c, $ws), not shell expansion
+  run_post "$("$jq" -nc --arg c 'sh agent_plans/demo/task.sh reopen F1-01' --arg ws "$post_ws" '{toolCall:{name:"run_command",args:{CommandLine:$c}},workspacePaths:[$ws],cwd:$ws}')"
+  check "post-task-sync task.sh reopen -> {} silently" "$rc:$out:$(cat "$tmp/post.err")" "0:{}:"
+
+  # 5) task.sh close -> sends refresh signal.
+  # shellcheck disable=SC2016 # jq variables ($c, $ws), not shell expansion
+  run_post "$("$jq" -nc --arg c 'sh agent_plans/demo/task.sh close F1-01' --arg ws "$post_ws" '{toolCall:{name:"run_command",args:{CommandLine:$c}},workspacePaths:[$ws],cwd:$ws}')"
+  check "post-task-sync task.sh close -> {} silently" "$rc:$out:$(cat "$tmp/post.err")" "0:{}:"
+
+  wait "$bg_pid"
+  bg_rc=$?
+  refresh_lines=$(grep -c '"type":"refresh"' "$tmp/post-refresh.out" 2>/dev/null)
+  first_ws=$(sed -n '1p' "$tmp/post-refresh.out" | "$jq" -r '.workspace // ""' 2>/dev/null)
+  check "post-task-sync delivered 4 refresh signals on live FIFO with workspace" "$bg_rc:$refresh_lines:$first_ws" "0:4:$post_ws"
+  rm -f "$post_pipe"
 fi
 
 printf '%s\n' "run workflow.py (run_workflow orchestrator)"
@@ -774,6 +1336,7 @@ def make_primitives(ws_dir, handler):
     logs = []
     phases = []
     calls = []
+    reviewer_turns = []
 
     class FakeAgent:
         def __init__(self, prompt=None, schema=None, role=None, type_name="self", workspace="inherit", model=None):
@@ -796,6 +1359,10 @@ def make_primitives(ws_dir, handler):
                 "prompt": self.prompt,
             })
             return handler(self).__await__()
+
+        async def __call__(self, prompt, schema=None):
+            reviewer_turns.append({"role": self.role, "model": self.model, "prompt": prompt})
+            return {"approved": True, "summary": "ok", "issues": []}
 
     async def fake_parallel(items, fn):
         coros = [fn(item) for item in items]
@@ -1063,6 +1630,13 @@ asyncio.run(run_tests())
 PYEOF
   )
   check "workflow.py behavioral suite (inherit, share, decide/prepare, parallel fault isolation, escalation, conflict abort)" "$wf_behavior:$(cat "$tmp/wf-behav.err")" "all_ok:"
+
+  if [ -f "$here/test_workflow.py" ]; then
+    python3 -B -m py_compile "$here/test_workflow.py" 2>"$tmp/wf-unit-compile.err"
+    check "test_workflow.py compiles cleanly with py_compile" "$?:$(cat "$tmp/wf-unit-compile.err")" "0:"
+    python3 -B "$here/test_workflow.py" >"$tmp/wf-unit.out" 2>"$tmp/wf-unit.err"
+    check "workflow.py Python unit and reviewer/trajectory orchestration suite passes" "$?" "0"
+  fi
 else
   skip "workflow.py checks" "python3 or workflow.py missing"
 fi

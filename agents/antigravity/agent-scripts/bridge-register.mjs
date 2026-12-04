@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { closeSync, constants, lstatSync, openSync, readdirSync, writeSync } from 'node:fs';
+import { closeSync, constants, lstatSync, openSync, readdirSync, readFileSync, statSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -11,17 +11,56 @@ function cleanValue(value) {
   return trimmed;
 }
 
-function parseWorkspaceArg(argv) {
+function isExistingDir(dirPath) {
+  try {
+    return statSync(dirPath).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function parseCliArgs(argv) {
+  let workspace;
+  let stdinWorkspace = false;
+  let refresh = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--workspace' && i + 1 < argv.length) {
-      return cleanValue(argv[i + 1]);
-    }
-    if (arg.startsWith('--workspace=')) {
-      return cleanValue(arg.slice('--workspace='.length));
+      workspace = cleanValue(argv[i + 1]);
+      i += 1;
+    } else if (arg.startsWith('--workspace=')) {
+      workspace = cleanValue(arg.slice('--workspace='.length));
+    } else if (arg === '--stdin-workspace') {
+      stdinWorkspace = true;
+    } else if (arg === '--refresh') {
+      refresh = true;
     }
   }
-  return undefined;
+  return { workspace, stdinWorkspace, refresh };
+}
+
+function readWorkspaceFromStdin() {
+  try {
+    const raw = readFileSync(0, 'utf8');
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+    const candidates = [];
+    if (Array.isArray(parsed.workspacePaths)) {
+      for (const item of parsed.workspacePaths) {
+        const clean = cleanValue(item);
+        if (clean) candidates.push(clean);
+      }
+    }
+    const cwd = cleanValue(parsed.cwd);
+    if (cwd) candidates.push(cwd);
+    for (const candidate of candidates) {
+      if (isExistingDir(candidate)) return candidate;
+    }
+    return candidates[0];
+  } catch {
+    return undefined;
+  }
 }
 
 function resolveWorkspaceDir(explicit) {
@@ -49,12 +88,33 @@ function resolveBridgeDir() {
 }
 
 function main() {
-  const address = cleanValue(process.env.ANTIGRAVITY_LS_ADDRESS);
-  const token = cleanValue(process.env.ANTIGRAVITY_CSRF_TOKEN);
-  if (!address || !token) return;
+  const parsedArgs = parseCliArgs(process.argv.slice(2));
+  const explicitWorkspace = parsedArgs.workspace ?? (parsedArgs.stdinWorkspace ? readWorkspaceFromStdin() : undefined);
 
-  const projectId = cleanValue(process.env.ANTIGRAVITY_PROJECT_ID);
-  const workspaceDir = resolveWorkspaceDir(parseWorkspaceArg(process.argv.slice(2)));
+  let payload;
+  if (parsedArgs.refresh) {
+    const refreshWorkspace = explicitWorkspace ? resolve(explicitWorkspace) : undefined;
+    payload =
+      JSON.stringify({
+        type: 'refresh',
+        ...(refreshWorkspace ? { workspace: refreshWorkspace } : {}),
+      }) + '\n';
+  } else {
+    const address = cleanValue(process.env.ANTIGRAVITY_LS_ADDRESS);
+    const token = cleanValue(process.env.ANTIGRAVITY_CSRF_TOKEN);
+    if (!address || !token) return;
+
+    const projectId = cleanValue(process.env.ANTIGRAVITY_PROJECT_ID);
+    const workspaceDir = resolveWorkspaceDir(explicitWorkspace);
+    payload =
+      JSON.stringify({
+        address,
+        token,
+        ...(projectId ? { projectId } : {}),
+        ...(workspaceDir ? { workspaceDir } : {}),
+      }) + '\n';
+  }
+
   const bridgeDir = resolveBridgeDir();
   const uid = typeof process.getuid === 'function' ? process.getuid() : undefined;
 
@@ -74,14 +134,6 @@ function main() {
   } catch {
     return;
   }
-
-  const payload =
-    JSON.stringify({
-      address,
-      token,
-      ...(projectId ? { projectId } : {}),
-      ...(workspaceDir ? { workspaceDir } : {}),
-    }) + '\n';
 
   for (const name of entries) {
     if (!/^bridge-\d+\.pipe$/.test(name)) continue;

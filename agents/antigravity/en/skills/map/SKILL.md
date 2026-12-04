@@ -26,10 +26,11 @@ With an argument (path relative to the root): read each `agent_plans/*/plan.json
 
 ## 1. Read the plan and the repository
 
-Read the whole document with `read_file` (or use the conversation). Read `AGENTS.md`, `GEMINI.md` or `CLAUDE.md` when they exist: the conventions go into the plan's protocol. Check each file or command that the plan cites; a false premise becomes an open decision.
+Start `update_steps` with the workflow stages (Discovery → Design → Approval → Generation → Validation) marking discovery `in_progress`, and update `update_focus` at each stage. Read the whole document with `read_file` (or use the conversation). Read `AGENTS.md`, `GEMINI.md` or `CLAUDE.md` when they exist: the conventions go into the plan's protocol. Check each file or command that the plan cites; a false premise becomes an open decision.
 
 ## 2. Design the map
 
+Advance `update_steps` (discovery `done`, design `in_progress`) and `update_focus` when starting map design:
 - **Folder name:** lowercase ASCII with hyphens, without colliding with `agent_plans/<name>/`.
 - **Phases:** in order of priority; phase 0 is foundation (decisions, research, dependencies).
 - **Tasks:** fit in 1–2 sessions, with `Type:` (`code`, `research`, `prototype`, `decision`, `human`, `review`), `Track:`, `Tier:` (`junior`, `mid`, `senior`, except `human`), `Repos:` when crossing repos, and `Blocked by:` only for genuine blockers.
@@ -38,11 +39,16 @@ Read the whole document with `read_file` (or use the conversation). Read `AGENTS
 
 ## 3. Submit the design
 
-Present: folder (`agent_plans/<name>/`), phases and deliverables, list of tasks per phase (ID, title, type, blocked by), critical path, drafts, language and proposed profile (and how many questions remain if it is an idea). Ask whether the user approves and **stop here until explicit approval**.
+Mark design `done` and approval `in_progress` in `update_steps` and update `update_focus`. When `<Artifact Directory Path>` is present in the session context, create an Artifact at `<Artifact Directory Path>/plan-map-<name>.md` via `write_file` (`Overwrite: true`, `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: "Proposed plan map for <name> with phases, critical path, and DAG diagram" }`) containing:
+- target folder (`agent_plans/<name>/`), language, proposed profile, and remaining open questions (if from an idea);
+- table of phases and deliverables, plus the task list per phase (ID, title, type, tier, `Blocked by:`, and drafts);
+- critical path and a Mermaid `flowchart LR` diagram of the `Blocked by:` dependencies (quoting node labels that contain parentheses or brackets, with no HTML tags).
+
+Keep the chat reply concise pointing to the Artifact, highlighting only items that need input (proposed profile, drafts, or open questions), and ask for approval via the **"Proceed"** button or an explicit reply (without `<Artifact Directory Path>`, present those details directly in chat). **Stop here until explicit approval.**
 
 ## 4. Write the folder
 
-`<language>` is `pt-BR` or `en`; `<template>` is `<plugin>/template` (`pt-BR`) or `<plugin>/template/en` (`en`).
+Once approved, mark approval `done` and generation `in_progress` in `update_steps` and update `update_focus` before generating files. `<language>` is `pt-BR` or `en`; `<template>` is `<plugin>/template` (`pt-BR`) or `<plugin>/template/en` (`en`).
 
 1. Copy scripts and `_template.md`:
    `sh <plugin>/template/copy.sh --lang <language> agent_plans/<name>`
@@ -68,7 +74,7 @@ Present: folder (`agent_plans/<name>/`), phases and deliverables, list of tasks 
 
 ## 5. Prove it on a copy
 
-Run `sh <plugin>/template/selftest.sh agent_plans/<name>`. If it fails, fix the map before delivering.
+Mark generation `done` and validation `in_progress` in `update_steps` with `update_focus` on validation. Run `sh <plugin>/template/selftest.sh agent_plans/<name>`. If it fails, fix the map before delivering.
 If the source was an idea: mark as `mapped` with `sh <plugin>/scripts/idea.sh map <idea-file> agent_plans/<name>`.
 
-Show `sh agent_plans/<name>/status.sh` and guide the next commands: `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <name>` or `{{AGENT_PLUGIN_SKILL_PREFIX}}run <name>`.
+Once `selftest.sh` passes, mark all `update_steps` items `done`, show `sh agent_plans/<name>/status.sh`, optionally focus the panel with `open_plan_relay` (`focusPlan: "<name>"`, `tab: "plans"`) when it helps the owner inspect the new map, and guide the next commands: `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <name>` or `{{AGENT_PLUGIN_SKILL_PREFIX}}run <name>`.

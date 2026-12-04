@@ -7,12 +7,14 @@
 
 ## Preflight
 - Parallelism: <n> · Workspace: inherit|share · Decisions: prepare|decide
+- Conductor: [conductor](conversation://<conversation-id>) | —
 - Starting progress: <done> of <total> (<pct> %)
 - Owner boundary: <ID — expected action>, one per line
 - Settled in preflight: <ID — result>
 
 ## Tasks
 ### <HH:MM> <ID> - <RESULT>
+- Conversation: [worker <ID>](conversation://<conversation-id>) | —
 - Tier: <tier> (<model>)
 - Done: …
 - Decisions [autopilot]: …
@@ -23,4 +25,4 @@
 - Escalation: escalated from <tier>: <reason> | —
 ```
 
-On resume, if an older `## Preflight` omits `Workspace:`, `inherit` applies. In `share` mode, `- Commits:` records the integrated hashes (or the pending branch/hashes when integration aborts on conflict, together with `Waiting on owner:`).
+On resume, if an older `## Preflight` omits `Workspace:`, `inherit` applies. In `share` mode, `- Commits:` records the integrated hashes (or the pending branch/hashes when integration aborts on conflict, together with `Waiting on owner:`). Whenever the conductor's `Conversation ID:` or a `conversationId` returned by `invoke_subagent` is available, record the clickable link `[<label>](conversation://<conversation-id>)` in `## Preflight`, in `## Tasks` entries, and in journal tables (e.g., `[conductor](conversation://<conversation-id>)` or `[worker <ID>](conversation://<conversation-id>)`).
