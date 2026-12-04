@@ -4,8 +4,11 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { DONE_BLOCK, ABANDONED_BLOCK, ideasView, pageKey, planView, type PanelState } from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
+import { parseOwnerTask } from '@plan-relay/reader';
+import { inboxMessage } from '../data/inbox';
 import { fakeAgent } from '../testing/agent';
 import { fakeElements, nodeOf, walk } from '../testing/ui';
+import { inboxBody } from './inbox';
 import { plansBody } from './plans';
 import { PaneStates } from './state';
 
@@ -55,5 +58,23 @@ describe('performance with the large plan', () => {
     expect(byDefault.ms).toBeLessThan(250);
     expect(allOpen.ms).toBeLessThan(1000);
     expect(searching.ms).toBeLessThan(250);
+  });
+});
+
+describe('performance with many plans', () => {
+  it('the Inbox draws a card per task waiting on you, 40 plans of a decision and a checklist; the numbers print', () => {
+    const decision = 'Status: ready\nType: decision\n\n# F0-01 - Pick\n\n## Options\n\n- **A** (recommended): one.\n- **B**: two.\n';
+    const human = 'Status: in-progress\nType: human\n\n# F0-02 - Do\n\n## Steps\n\n1. Go.\n\n## Done when\n\n- [x] One\n- [ ] Two\n';
+    const inboxes = Array.from({ length: 40 }, (_, p) => ({
+      name: `plan-${p}`,
+      folder: `/home/dev/project/agent_plans/plan-${p}`,
+      items: [parseOwnerTask(decision, { id: 'F0-01', file: 'a.md' }), parseOwnerTask(human, { id: 'F0-02', file: 'b.md' })],
+    }));
+    const message = inboxMessage(inboxes, x);
+    const drawn = timed(() => inboxBody(fakeElements(), message, x));
+    const cards = walk(nodeOf(inboxBody(fakeElements(), message, x))).filter((w) => String(w.node.props.key).startsWith('inbox-card:'));
+    expect(cards).toHaveLength(80);
+    console.info(`Inbox tab, 40 plans: ${drawn.count} elements in ${drawn.ms} ms (best of 5)`);
+    expect(drawn.ms).toBeLessThan(250);
   });
 });

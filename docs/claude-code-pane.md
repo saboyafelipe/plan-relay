@@ -2,7 +2,7 @@
 
 # The pane in Claude Code
 
-The "Plan Relay" pane shows the plans of the project inside Claude Code, in the terminal and in the Code tab of the Desktop app. It has the same tabs as the [VS Code panel](../hosts/vscode/README.md) (Now, Plans, Ideas), the same filters and the same rules, because both read the plans with the same code. What changes is what the Claude Code interface can draw and do. For where the pane appears and the minimum version, see the [README](../README.md).
+The "Plan Relay" pane shows the plans of the project inside Claude Code, in the terminal and in the Code tab of the Desktop app. It has the same tabs as the [VS Code panel](../hosts/vscode/README.md) (Now, Plans, Ideas), the same filters and the same rules, because both read the plans with the same code. Before them comes a tab of the pane alone, "Inbox": the `decision` and `human` tasks of every plan that wait on you, with the options of each decision (the recommended one said in words) and the steps and checklist of each `human` task, read only. What changes is what the Claude Code interface can draw and do. For where the pane appears and the minimum version, see the [README](../README.md).
 
 ## How it refreshes
 

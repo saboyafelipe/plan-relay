@@ -7,6 +7,7 @@ import type { RunCommand } from './actions/prompt';
 import type { RunProcess } from './actions/write';
 import { fingerprint } from './data/fingerprint';
 import { modFiles, type ModFs } from './data/files';
+import { inboxMessage } from './data/inbox';
 import { readPlans, statusMessage } from './data/load';
 import type { Dollar, On, Surface, TimerCall } from './mod-api';
 import { outcomeOf, shouldOpen, type OpenSettled, type Trigger } from './open';
@@ -136,7 +137,7 @@ function paneHost(strings: Strings) {
     panes.setLoading(true, reason === 'button');
     try {
       const reading = await readPlans(modFiles(host.fs), await host.root());
-      panes.status(statusMessage(reading, new Date(await host.now()), strings));
+      panes.status(statusMessage(reading, new Date(await host.now()), strings), inboxMessage(reading.inbox, strings));
     } catch (error) {
       host.log(`read (${reason}): ${message(error)}`);
       panes.setLoading(false, true);
@@ -216,21 +217,28 @@ export function registerPane(on: On, strings: Strings): void {
     const api = hostApi($);
     host.start(api);
     const id = e.requestId;
-    return shell($.ui.resolve(e), host.panes.of(id), layoutOf(e.viewport), strings, {
-      selectTab: (tab) => host.panes.selectTab(id, tab),
-      refresh: () => host.refreshNow(),
-      act: (transition) => host.panes.change(id, transition),
-      // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
-      agent: {
-        run: api.run,
-        copy: api.copy,
-        redraw: api.invalidate,
-        exec: api.exec,
-        root: api.root,
-        fs: api.fs,
-        reload: () => host.refreshNow(),
+    return shell(
+      $.ui.resolve(e),
+      host.panes.of(id),
+      layoutOf(e.viewport),
+      strings,
+      {
+        selectTab: (tab) => host.panes.selectTab(id, tab),
+        refresh: () => host.refreshNow(),
+        act: (transition) => host.panes.change(id, transition),
+        // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
+        agent: {
+          run: api.run,
+          copy: api.copy,
+          redraw: api.invalidate,
+          exec: api.exec,
+          root: api.root,
+          fs: api.fs,
+          reload: () => host.refreshNow(),
+        },
       },
-    });
+      host.panes.inboxOf(id),
+    );
   });
 
   // The pane closing stops its schedule; next(e) lets it close.

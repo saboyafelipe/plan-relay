@@ -1,9 +1,9 @@
 // The pane's accessibility, by the four checks of testing/a11y.ts over the tree each view draws. Each view adds its
 // cases here.
 import { stringsFor } from '@plan-relay/i18n';
-import type { Tab } from '@plan-relay/panel/model';
 import type { Dollar } from './mod-api';
 import { IDEA_GLYPHS, TASK_GLYPHS } from './pane/glyphs';
+import type { ModTab } from './pane/state';
 import { DEBOUNCE_MS, POLL_MS } from './refresh';
 import { PANE_ID, registerPane } from './register';
 import { actionProblems, clockProblems, colorless, colorOnlyProblems, themeProblems } from './testing/a11y';
@@ -60,7 +60,7 @@ describe('the shell', () => {
 
   it('each state reads apart without color: each tab active, reading or not, a plan read or not', async () => {
     const states: Record<string, UiNode> = {};
-    for (const tab of ['now', 'plans', 'ideas'] as Tab[]) {
+    for (const tab of ['inbox', 'now', 'plans', 'ideas'] as ModTab[]) {
       const pane = await mounted(broken);
       press(await pane.draw(), `tab-${tab}`);
       states[`tab ${tab}`] = await pane.draw();
@@ -155,6 +155,51 @@ describe('the Now tab', () => {
     (search?.props.onInput as (v: string) => void)('zzz');
     states['nothing found'] = await drawAt();
     expect(pane.redraws.count).toBeGreaterThan(0);
+    expect(colorOnlyProblems(states)).toEqual([]);
+  });
+});
+
+describe('the Inbox tab', () => {
+  /** Two plans with a decision and a human task waiting on you, and a plan that could not be read. */
+  const owner = () => ({
+    ...twoPlans(),
+    ...broken,
+    [`${PLAN}/phase-0-base/F0-05-keys.md`]:
+      'Status: in-progress\nType: human\nTrack: base\n\n# F0-05 - Keys\n\n## Steps\n\n1. Make them.\n\n## Done when\n\n- [x] Made\n- [ ] Stored\n',
+    [`${PLAN}/phase-0-base/F0-03-serve.md`]:
+      'Status: ready\nType: decision\nTrack: base\n\n# F0-03 - Serve\n\n## Options\n\n- **Hot** (recommended): now.\n- **Cold**: later.\n',
+  });
+
+  it.each(['narrow', 'wide'] as const)('%s: no action to key, theme colors only, and the error reads without color', async (width) => {
+    const pane = await mounted(owner());
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await pane.hookOf('ui.render')(
+          pane.$,
+          { surface: 'terminal', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    press(await drawAt(), 'tab-inbox');
+    const tree = await drawAt();
+    expect(textOf(tree)).toContain('F0-03 Serve');
+    expect(textOf(tree)).toContain('F0-05 Keys');
+    expect(textOf(colorless(byKey(tree, 'inbox') as UiNode))).toContain('⚠ broken');
+    expect(allChecks(tree)).toEqual([]);
+  });
+
+  it('each state reads apart without color: empty, with cards, with a plan in error', async () => {
+    const states: Record<string, UiNode> = {};
+    for (const [name, files] of [
+      ['empty', smallPlan()],
+      ['cards', twoPlans()],
+      ['error', owner()],
+    ] as const) {
+      const pane = await mounted(files);
+      press(await pane.draw(), 'tab-inbox');
+      states[name] = await pane.draw();
+    }
     expect(colorOnlyProblems(states)).toEqual([]);
   });
 });

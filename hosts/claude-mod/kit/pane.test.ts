@@ -12,6 +12,8 @@ const OTHER = `${ROOT}/agent_plans/garden`;
 const FILES: Record<string, string> = {
   [`${PLAN}/plan.json`]: '{"contract":1,"name":"recipes","source":null,"created":"2026-11-13T15:00Z"}',
   [`${PLAN}/phase-0-base/F0-01-setup.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Setup\n',
+  [`${PLAN}/phase-0-base/F0-02-oven.md`]:
+    'Status: ready\nType: decision\nTrack: base\n\n# F0-02 - Pick the oven\n\n## Options\n\n- **Gas** (recommended): fast.\n- **Electric**: even.\n',
   [`${OTHER}/plan.json`]: '{"contract":1,"name":"garden","source":null,"created":"2026-11-13T15:00Z"}',
   [`${OTHER}/phase-0-base/F0-01-dig.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Dig\n',
 };
@@ -109,6 +111,21 @@ test('the Now tab draws its search Input, plan Select and group chips on every s
     expect(await ui.find({ type: 'Input' })).toBeDefined();
     expect(await ui.find({ type: 'Select' })).toBeDefined();
     expect(await ui.find({ type: 'Button', text: /free/ })).toBeDefined();
+    await ui.unmount();
+  }
+});
+
+test('the Inbox tab shows the decision waiting on the owner with its options on every surface', async ($, on) => {
+  stubHost(on);
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    expect(await ui.find({ type: 'Button', text: /Inbox \(1\)/ })).toBeDefined();
+    await ui.press({ key: 'tab-inbox' });
+    expect(await ui.find({ type: 'Text', text: /F0-02 Pick the oven/ })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: /Gas \(recommended\)/ })).toBeDefined();
+    // The tab is saved: going back to Plans leaves the next surface as this one started.
+    await ui.press({ key: 'tab-plans' });
     await ui.unmount();
   }
 });

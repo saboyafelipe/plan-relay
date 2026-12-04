@@ -2,7 +2,7 @@
 
 # O pane no Claude Code
 
-O pane «Plan Relay» mostra os planos do projeto dentro do Claude Code, no terminal e na aba Code do aplicativo Desktop. Ele tem as mesmas abas do [painel do VS Code](../hosts/vscode/README.pt-BR.md) (Agora, Planos, Ideias), os mesmos filtros e as mesmas regras, porque os dois leem os planos com o mesmo código. O que muda é o que a interface do Claude Code sabe desenhar e fazer. Para saber onde o pane aparece e qual é a versão mínima, veja o [README](../README.pt-BR.md).
+O pane «Plan Relay» mostra os planos do projeto dentro do Claude Code, no terminal e na aba Code do aplicativo Desktop. Ele tem as mesmas abas do [painel do VS Code](../hosts/vscode/README.pt-BR.md) (Agora, Planos, Ideias), os mesmos filtros e as mesmas regras, porque os dois leem os planos com o mesmo código. Antes delas vem uma aba só do pane, «Caixa do dono»: as tasks `decision` e `human` de todos os planos que esperam por você, com as opções de cada decisão (a recomendada dita por escrito) e os passos e o checklist de cada `human`, só para leitura. O que muda é o que a interface do Claude Code sabe desenhar e fazer. Para saber onde o pane aparece e qual é a versão mínima, veja o [README](../README.pt-BR.md).
 
 ## Como se atualiza
 

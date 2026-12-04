@@ -657,5 +657,13 @@
   "journal.closed": "fechado",
   "journal.pendingDecisions": "{0} decisão(ões) para revisar",
   "journal.conflicts": "{0} conflito(s) em share",
-  "journal.pendingPush": "{0} commit(s) aguardando push"
+  "journal.pendingPush": "{0} commit(s) aguardando push",
+  "inbox.tab": "Caixa do dono",
+  "inbox.kindDecision": "decisão",
+  "inbox.kindHuman": "checklist",
+  "inbox.recommendation": "Recomendação: {0}",
+  "inbox.steps": "Passos",
+  "inbox.checklist": "Pronto quando",
+  "inbox.cost": "Custo: {0}",
+  "inbox.consequence": "Consequência: {0}"
 }

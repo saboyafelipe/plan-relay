@@ -13,6 +13,7 @@ import {
   type PlanStatus,
   type ReaderError,
 } from '@plan-relay/reader';
+import { readInbox, type PlanInbox } from './inbox';
 
 interface Base {
   workspaceFolder: string;
@@ -25,6 +26,8 @@ export type LoadedPlan = (Base & { status: PlanStatus }) | (Base & { error: Read
 export interface Reading {
   plans: LoadedPlan[];
   ideas: DiscoveredIdea[];
+  /** The owner inbox of each plan, in the order of `plans`; a plan in error has its error here too. */
+  inbox: PlanInbox[];
 }
 
 /** The idea actions this host handles; the buttons of the ideas come with their actions. */
@@ -50,7 +53,13 @@ async function loadPlans(files: Files, root: string): Promise<LoadedPlan[]> {
 export async function readPlans(files: Files, root: string): Promise<Reading> {
   // `discoverIdeas` never rejects: an unreadable idea becomes `invalid`.
   const [plans, ideas] = await Promise.all([loadPlans(files, root), discoverIdeas(files, [root])]);
-  return { plans, ideas };
+  const inbox = await Promise.all(
+    plans.map(async (p): Promise<PlanInbox> => {
+      const base = { name: p.name, folder: p.folder };
+      return 'error' in p ? { ...base, error: p.error } : await readInbox(files, base, p.status);
+    }),
+  );
+  return { plans, ideas, inbox };
 }
 
 function hourMinute(d: Date): string {

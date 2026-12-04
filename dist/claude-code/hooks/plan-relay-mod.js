@@ -658,7 +658,15 @@ var pt_BR_default = {
   "journal.closed": "fechado",
   "journal.pendingDecisions": "{0} decis\xE3o(\xF5es) para revisar",
   "journal.conflicts": "{0} conflito(s) em share",
-  "journal.pendingPush": "{0} commit(s) aguardando push"
+  "journal.pendingPush": "{0} commit(s) aguardando push",
+  "inbox.tab": "Caixa do dono",
+  "inbox.kindDecision": "decis\xE3o",
+  "inbox.kindHuman": "checklist",
+  "inbox.recommendation": "Recomenda\xE7\xE3o: {0}",
+  "inbox.steps": "Passos",
+  "inbox.checklist": "Pronto quando",
+  "inbox.cost": "Custo: {0}",
+  "inbox.consequence": "Consequ\xEAncia: {0}"
 };
 
 // core/i18n/en.json
@@ -1321,7 +1329,15 @@ var en_default = {
   "journal.closed": "closed",
   "journal.pendingDecisions": "{0} decision(s) to review",
   "journal.conflicts": "{0} share conflict(s)",
-  "journal.pendingPush": "{0} commit(s) waiting for push"
+  "journal.pendingPush": "{0} commit(s) waiting for push",
+  "inbox.tab": "Inbox",
+  "inbox.kindDecision": "decision",
+  "inbox.kindHuman": "checklist",
+  "inbox.recommendation": "Recommendation: {0}",
+  "inbox.steps": "Steps",
+  "inbox.checklist": "Done when",
+  "inbox.cost": "Cost: {0}",
+  "inbox.consequence": "Consequence: {0}"
 };
 
 // core/i18n/src/index.ts
@@ -1619,10 +1635,32 @@ function errorMessage(error) {
 function isRecord(x) {
   return typeof x === "object" && x !== null && !Array.isArray(x);
 }
+function isBlank(ch) {
+  return ch === " " || ch === "	";
+}
+function skipWhile(text3, from, test) {
+  let at = from;
+  while (at < text3.length && test(text3[at])) at++;
+  return at;
+}
 function stripEnd(text3, chars) {
   let end2 = text3.length;
   while (end2 > 0 && chars.includes(text3[end2 - 1])) end2--;
   return text3.slice(0, end2);
+}
+function hasLineBreak(text3) {
+  return /[\n\r\u2028\u2029]/.test(text3);
+}
+function afterSeparator(tail, separators) {
+  const at = skipWhile(tail, 0, isBlank);
+  const separator = tail[at];
+  if (separator === void 0 || !separators.includes(separator)) return null;
+  const rest = tail.slice(at + 1);
+  return hasLineBreak(rest) ? null : rest;
+}
+function slugify(input) {
+  const dashed = input.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  return dashed.slice(dashed.startsWith("-") ? 1 : 0, dashed.endsWith("-") ? -1 : void 0);
 }
 
 // core/reader/src/contract.ts
@@ -2190,6 +2228,484 @@ function reopenClosure(tasks2, id) {
   return [root, ...fellWith];
 }
 
+// core/reader/src/inbox.ts
+var RECOMMENDED_PAREN_RE = /\((?:recomendad[ao]|recommended)\)/i;
+var RECOMMENDED_WORD_RE = /\b(?:recomendad[ao]|recommended)\b[.:]?/i;
+var WAITING_PREFIX_RE = /^Waiting\s+on\s+owner:[ \t]*/i;
+var OPTIONS_SECTION_RE = /^##[ \t]+(?:As[ \t]+op\u00e7\u00f5es|Op\u00e7\u00f5es(?:\s+preparadas)?|Options|Prepared\s+options)\b/i;
+var STEPS_SECTION_RE = /^##[ \t]+(?:Passos|Steps|Roteiro|Runbook|Script)\b/i;
+var GOAL_SECTION_RE = /^##[ \t]+(?:Objetivo|Goal)\b/i;
+var DONE_WHEN_RE = /^##[ \t]+Done\s+when\b/i;
+var CHECKBOX_RE = /^([ \t]*)[-*][ \t]+\[([ xX])\][ \t]+(.*)$/;
+var LIST_ITEM_RE = /^[ \t]*(?:[-*]|\d+\.)[ \t]+(.+)$/;
+var METADATA_FIELD_RE = /(?:^|[.;\s])(Custo|Cost|Consequ\u00eancias?|Consequences?|Raz\u00e3o|Reason):[ \t]*/gi;
+function splitSections(text3) {
+  const rawLines = text3.split("\n").map((l) => l.replace(/\r$/, ""));
+  let title = "";
+  let titleIdx = -1;
+  for (const [i, line] of rawLines.entries()) {
+    if (line.startsWith("# ")) {
+      title = line.slice(2).trim();
+      titleIdx = i;
+      break;
+    }
+  }
+  const sections = [];
+  let current2 = null;
+  const start = titleIdx >= 0 ? titleIdx + 1 : 0;
+  for (const [i, line] of rawLines.entries()) {
+    if (i < start) continue;
+    if (line.startsWith("## ")) {
+      current2 = { heading: line, lines: [] };
+      sections.push(current2);
+    } else if (current2) {
+      current2.lines.push({ text: line, lineNo: i + 1 });
+    }
+  }
+  return { title, sections };
+}
+function dropClosedComments(line) {
+  let out = "";
+  let from = 0;
+  for (; ; ) {
+    const open = line.indexOf("<!--", from);
+    const close = open < 0 ? -1 : line.indexOf("-->", open + 4);
+    if (close < 0) return out + line.slice(from);
+    out += line.slice(from, open);
+    from = close + 3;
+  }
+}
+function stripComments(lines) {
+  const out = [];
+  let inComment = false;
+  for (const item of lines) {
+    let line = item.text;
+    if (inComment) {
+      const end2 = line.indexOf("-->");
+      if (end2 < 0) continue;
+      line = line.slice(end2 + 3);
+      inComment = false;
+    }
+    line = dropClosedComments(line);
+    const open = line.indexOf("<!--");
+    if (open >= 0) {
+      line = line.slice(0, open);
+      inComment = true;
+    }
+    out.push({ text: line, lineNo: item.lineNo });
+  }
+  return out;
+}
+function extractWaitingOnOwner(nextStep) {
+  if (!nextStep) return null;
+  if (!WAITING_PREFIX_RE.test(nextStep)) return null;
+  const trimmed = nextStep.replace(WAITING_PREFIX_RE, "").trim();
+  return trimmed || null;
+}
+function normalizeOptionId(raw) {
+  return slugify(raw);
+}
+var DASHES = "\u2014\u2013-";
+function afterLabelSeparator(tail, separators) {
+  const at = skipWhile(tail, 0, isBlank);
+  if (tail[at] !== "(") return afterSeparator(tail, separators);
+  const close = tail.indexOf(")", at + 1);
+  return close < 0 ? null : afterSeparator(tail.slice(close + 1), separators);
+}
+function parseParenChoice(cleaned) {
+  const head = /^\([a-z0-9]+\)/i.exec(cleaned);
+  if (!head) return null;
+  const tail = cleaned.slice(head[0].length);
+  if (hasLineBreak(tail)) return null;
+  return { label: head[0], rest: afterSeparator(tail, `${DASHES}:`) ?? tail };
+}
+function parseNamedChoice(cleaned) {
+  const head = /^(?:Option|Op\u00e7\u00e3o)[ \t]+[a-z0-9]+/i.exec(cleaned);
+  const rest = head ? afterLabelSeparator(cleaned.slice(head[0].length), `:${DASHES}.`) : null;
+  return head && rest !== null ? { label: head[0], rest } : null;
+}
+function parseLetterChoice(cleaned) {
+  const head = /^(?:[A-Z]|\d+)/.exec(cleaned);
+  const rest = head ? afterLabelSeparator(cleaned.slice(head[0].length), ".:\u2014\u2013") : null;
+  return head && rest !== null && isBlank(rest[0]) ? { label: head[0], rest } : null;
+}
+function parseLabelledChoice(cleaned) {
+  const at = cleaned.search(/[:\u2014\u2013]/);
+  if (at < 1 || cleaned[at] === "\u2013") return null;
+  if (stripEnd(cleaned.slice(0, at), " 	").length > 40) return null;
+  const rest = cleaned.slice(at + 1);
+  if (!isBlank(rest[0]) || rest.length < 2 || hasLineBreak(rest)) return null;
+  return { label: cleaned.slice(0, at), rest };
+}
+function splitOptionMetadata(text3) {
+  const matches = [...text3.matchAll(METADATA_FIELD_RE)];
+  const [first] = matches;
+  if (!first) {
+    return { description: text3.trim(), cost: null, consequence: null };
+  }
+  const description = text3.slice(0, first.index).trim();
+  let cost = null;
+  let consequence = null;
+  for (const [i, m] of matches.entries()) {
+    const key = m[1].toLowerCase();
+    const valStart = m.index + m[0].length;
+    const nextMatch = matches[i + 1];
+    const nextStart = nextMatch ? nextMatch.index : text3.length;
+    const val = text3.slice(valStart, nextStart).trim().replace(/[.;]+$/, "").trim();
+    if (!val) continue;
+    if (key === "custo" || key === "cost") {
+      cost = val;
+    } else if (consequence === null) {
+      consequence = val;
+    }
+  }
+  return { description: description || text3.trim(), cost, consequence };
+}
+function parseOptionLine(rawItem) {
+  const cleaned = rawItem.trim();
+  let recommended = RECOMMENDED_PAREN_RE.test(cleaned);
+  let label = "";
+  let rest = cleaned;
+  const boldPrefix = /^\*\*([^*]+)\*\*[.:]?(.*)$/.exec(cleaned);
+  if (boldPrefix) {
+    let rawLabel = stripEnd(boldPrefix[1].trim(), ".:").trim();
+    if (RECOMMENDED_PAREN_RE.test(rawLabel)) {
+      recommended = true;
+      rawLabel = rawLabel.replace(RECOMMENDED_PAREN_RE, "").trim();
+    }
+    label = stripEnd(rawLabel, ".:").trim();
+    rest = boldPrefix[2].trim();
+  } else {
+    const choice = parseParenChoice(cleaned) ?? parseNamedChoice(cleaned) ?? parseLetterChoice(cleaned);
+    const labelled = choice ? null : parseLabelledChoice(cleaned);
+    if (choice) {
+      label = choice.label;
+      rest = choice.rest.trim();
+    } else if (labelled) {
+      label = labelled.label.replace(RECOMMENDED_PAREN_RE, "").trim();
+      rest = labelled.rest.trim();
+    } else {
+      label = cleaned.replace(RECOMMENDED_PAREN_RE, "").trim();
+      rest = label;
+    }
+  }
+  if (!recommended && RECOMMENDED_WORD_RE.test(rest.slice(0, 32))) recommended = true;
+  const cleanRest = rest.replace(RECOMMENDED_PAREN_RE, "").replace(/^[ \t]*(?:—|–|-|:)[ \t]*/, "").replace(/[ \t]{2,}/g, " ").trim();
+  const meta = splitOptionMetadata(cleanRest || label);
+  return {
+    rawId: label,
+    label,
+    description: meta.description,
+    cost: meta.cost,
+    consequence: meta.consequence,
+    recommended
+  };
+}
+function finalizeOptions(rawItems) {
+  const seen = /* @__PURE__ */ new Map();
+  const out = [];
+  for (const [i, rawItem] of rawItems.entries()) {
+    const raw = rawItem.trim();
+    if (!raw) continue;
+    const parsed = parseOptionLine(raw);
+    const baseId = normalizeOptionId(parsed.rawId) || `option-${i + 1}`;
+    const count = (seen.get(baseId) ?? 0) + 1;
+    seen.set(baseId, count);
+    const id = count === 1 ? baseId : `${baseId}-${count}`;
+    out.push({
+      id,
+      label: parsed.label,
+      description: parsed.description,
+      cost: parsed.cost,
+      consequence: parsed.consequence,
+      recommended: parsed.recommended
+    });
+  }
+  return out;
+}
+function splitInlineChoices(text3) {
+  const normalized = text3.trim();
+  const bySemi = normalized.split(";").map((s) => s.trim()).filter(Boolean);
+  if (bySemi.length >= 2) {
+    return bySemi;
+  }
+  const parenMatches = [...normalized.matchAll(/\([a-z0-9]+\)[ \t]+/gi)];
+  if (parenMatches.length >= 2) {
+    const chunks = [];
+    for (const [i, cur] of parenMatches.entries()) {
+      const next = parenMatches[i + 1];
+      const end2 = next ? next.index : normalized.length;
+      const chunk = normalized.slice(cur.index, end2).replace(/[, \t]+(?:ou|or)?[ \t]*$/i, "").trim();
+      if (chunk) chunks.push(chunk);
+    }
+    return chunks;
+  }
+  return [];
+}
+function extractRecommendationText(lines) {
+  for (const item of [...lines].reverse()) {
+    const trimmed = item.text.trim();
+    const recM = /^[-*]?[ \t]*(?:Recomenda\u00e7\u00e3o|Recommendation):[ \t]*(.+)$/i.exec(trimmed);
+    if (recM?.[1]) return recM[1].trim();
+  }
+  return null;
+}
+function markRecommendedFromText(options, recommendation) {
+  if (options.length === 0) return recommendation;
+  const already = options.find((o) => o.recommended);
+  if (already) return recommendation ?? already.label;
+  if (!recommendation) return null;
+  const recNorm = normalizeOptionId(recommendation);
+  for (const opt of options) {
+    const optNorm = normalizeOptionId(opt.label);
+    if (recNorm === opt.id || recNorm === optNorm || recNorm.startsWith(`${opt.id}-`) || recommendation.includes(opt.label)) {
+      opt.recommended = true;
+      return recommendation;
+    }
+  }
+  return recommendation;
+}
+function extractOptionsFromLog(logSection) {
+  if (!logSection) return { options: [], recommendation: null };
+  const lines = stripComments(logSection.lines);
+  let currentSession = [];
+  const sessions = [currentSession];
+  for (const l of lines) {
+    if (l.text.startsWith("### ")) {
+      currentSession = [l];
+      sessions.push(currentSession);
+    } else {
+      currentSession.push(l);
+    }
+  }
+  for (const session of [...sessions].reverse()) {
+    const recommendation = extractRecommendationText(session);
+    const collectedRaw = [];
+    let inOptionsList = false;
+    for (const item of session) {
+      const line = item.text;
+      const trimmed = line.trim();
+      const optHeader = /^[-*][ \t]+(?:Op\u00e7\u00f5es|Options)(?:[ \t]+[^:]{1,30})?:[ \t]*(.*)$/i.exec(trimmed);
+      if (optHeader) {
+        const inline = optHeader[1].trim();
+        if (inline) {
+          const split = splitInlineChoices(inline);
+          collectedRaw.push(...split.length >= 2 ? split : [inline]);
+          inOptionsList = false;
+        } else {
+          inOptionsList = true;
+        }
+        continue;
+      }
+      if (inOptionsList) {
+        if (/^[ \t]{2,}[-*][ \t]+/.test(line)) {
+          const val = line.replace(/^[ \t]*[-*][ \t]+/, "").trim();
+          if (val) collectedRaw.push(val);
+          continue;
+        }
+        if (trimmed === "") continue;
+        inOptionsList = false;
+      }
+    }
+    if (collectedRaw.length > 0) {
+      const options = finalizeOptions(collectedRaw);
+      const finalRec = markRecommendedFromText(options, recommendation);
+      return { options, recommendation: finalRec };
+    }
+  }
+  return { options: [], recommendation: extractRecommendationText(lines) };
+}
+function extractOptionsFromBody(sections) {
+  for (const sec of sections) {
+    if (!OPTIONS_SECTION_RE.test(sec.heading)) continue;
+    const lines = stripComments(sec.lines);
+    const rawItems = [];
+    for (const l of lines) {
+      const m = /^[ \t]*[-*][ \t]+(.+)$/.exec(l.text);
+      if (m?.[1]) rawItems.push(m[1].trim());
+    }
+    if (rawItems.length > 0) {
+      const options = finalizeOptions(rawItems);
+      const rec = markRecommendedFromText(options, extractRecommendationText(lines));
+      return { options, recommendation: rec };
+    }
+  }
+  return { options: [], recommendation: null };
+}
+function extractGoal(sections) {
+  const goalSec = sections.find((s) => GOAL_SECTION_RE.test(s.heading));
+  if (!goalSec) return null;
+  const paragraphs = [];
+  let buf = [];
+  for (const { text: text3 } of stripComments(goalSec.lines)) {
+    const trimmed = text3.trim();
+    if (!trimmed) {
+      if (buf.length > 0) {
+        paragraphs.push(buf.join(" "));
+        buf = [];
+      }
+    } else {
+      buf.push(trimmed);
+    }
+  }
+  if (buf.length > 0) paragraphs.push(buf.join(" "));
+  return paragraphs[0] ?? null;
+}
+function parseDecisionDetails(text3) {
+  const header = readHeader(text3);
+  const waitingOnOwner = extractWaitingOnOwner(header.next_step);
+  const { title, sections } = splitSections(text3);
+  const goal = extractGoal(sections);
+  const prompt = waitingOnOwner ?? goal ?? (title || null);
+  const logSec = sections.find((s) => /^##[ \t]+Log\b/i.test(s.heading));
+  const fromLog = extractOptionsFromLog(logSec);
+  if (fromLog.options.length > 0) {
+    return {
+      prompt,
+      options: fromLog.options,
+      recommendation: fromLog.recommendation,
+      prepared: true,
+      allowCustom: true,
+      source: "log",
+      waitingOnOwner
+    };
+  }
+  const fromBody = extractOptionsFromBody(sections);
+  if (fromBody.options.length > 0) {
+    return {
+      prompt,
+      options: fromBody.options,
+      recommendation: fromBody.recommendation,
+      prepared: true,
+      allowCustom: true,
+      source: "body",
+      waitingOnOwner
+    };
+  }
+  if (waitingOnOwner) {
+    const inline = splitInlineChoices(waitingOnOwner);
+    if (inline.length >= 2) {
+      const options = finalizeOptions(inline);
+      const rec = markRecommendedFromText(options, fromLog.recommendation);
+      return {
+        prompt,
+        options,
+        recommendation: rec,
+        prepared: true,
+        allowCustom: true,
+        source: "next-step",
+        waitingOnOwner
+      };
+    }
+  }
+  return {
+    prompt,
+    options: [],
+    recommendation: fromLog.recommendation,
+    prepared: waitingOnOwner !== null,
+    allowCustom: true,
+    source: "none",
+    waitingOnOwner
+  };
+}
+function parseHumanDetails(text3) {
+  const header = readHeader(text3);
+  const waitingOnOwner = extractWaitingOnOwner(header.next_step);
+  const { sections } = splitSections(text3);
+  const goal = extractGoal(sections);
+  const steps = [];
+  for (const sec of sections) {
+    if (!STEPS_SECTION_RE.test(sec.heading)) continue;
+    for (const { text: line } of stripComments(sec.lines)) {
+      const m = LIST_ITEM_RE.exec(line);
+      if (m?.[1]) {
+        const clean = m[1].trim();
+        if (clean && !/^<[^>]+>$/.test(clean)) steps.push(clean);
+      }
+    }
+  }
+  const checklist = [];
+  for (const sec of sections) {
+    if (!DONE_WHEN_RE.test(sec.heading)) continue;
+    for (const { text: line, lineNo } of sec.lines) {
+      const m = CHECKBOX_RE.exec(line);
+      if (!m) continue;
+      checklist.push({
+        index: checklist.length,
+        text: m[3].trim(),
+        checked: m[2].toLowerCase() === "x",
+        line: lineNo,
+        indented: m[1].length > 0
+      });
+    }
+  }
+  const checkedCount = checklist.filter((c) => c.checked).length;
+  const totalCount = checklist.length;
+  const remainingCount = totalCount - checkedCount;
+  const readyToClose = !checklist.some((c) => !c.checked && !c.indented);
+  return {
+    goal,
+    steps,
+    checklist,
+    checkedCount,
+    totalCount,
+    remainingCount,
+    readyToClose,
+    waitingOnOwner
+  };
+}
+function parseOwnerTask(text3, meta) {
+  const header = readHeader(text3);
+  const kind = (meta.type ?? header.type) === "human" ? "human" : "decision";
+  const status = meta.status ?? header.status;
+  const title = meta.title ?? header.title;
+  const slash = meta.file.indexOf("/");
+  const phase = slash < 0 ? "" : meta.file.slice(0, slash);
+  const waitingOnOwner = extractWaitingOnOwner(header.next_step);
+  const base = {
+    id: meta.id,
+    title,
+    file: meta.file,
+    kind,
+    status,
+    inProgress: status === "in-progress",
+    phase,
+    unblocks: meta.unblocks ?? 0,
+    blockedBy: [...meta.blockedBy ?? header.blocked_by],
+    waitingOnOwner
+  };
+  if (kind === "decision") {
+    base.decision = parseDecisionDetails(text3);
+  } else {
+    base.human = parseHumanDetails(text3);
+  }
+  return base;
+}
+async function readPlanInboxFromFiles(files, planFolder, preloadedStatus) {
+  const status = preloadedStatus ?? await readStatus(files, planFolder);
+  if ("error" in status) return status;
+  const eligible = status.tasks.filter(
+    (t) => (t.type === "decision" || t.type === "human") && (t.group === "owner" || t.group === "in-progress")
+  );
+  const items = await Promise.all(
+    eligible.map(async (t) => {
+      const text3 = await files.read(files.join(planFolder, t.file)) ?? "";
+      return parseOwnerTask(text3, {
+        id: t.id,
+        title: t.title,
+        type: t.type,
+        status: t.status,
+        file: t.file,
+        unblocks: t.unblocks,
+        blockedBy: t.blocked_by
+      });
+    })
+  );
+  const decisions = items.filter((i) => i.kind === "decision").length;
+  const humans = items.filter((i) => i.kind === "human").length;
+  return { items, decisions, humans };
+}
+
 // core/reader/src/inbox-edit.ts
 var CLEAR_NEXT_STEP = `${["Next", "step:"].join(" ")} \u2014`;
 
@@ -2701,6 +3217,87 @@ function planNotice(name, action, status, strings2 = stringsFor(), trash = strin
   return { strong: true, text: text3, detail: t("notice.workRunning", list, trash) };
 }
 
+// core/panel/src/inbox.ts
+function checklistProgressLabel(checked, total, strings2 = stringsFor()) {
+  if (total > 0 && checked >= total) return strings2.t("inbox.readyToClose");
+  return strings2.t("inbox.checklistProgress", checked, total);
+}
+function inboxSummaryText(view, strings2 = stringsFor()) {
+  if (view.total === 0) return strings2.t("inbox.empty");
+  return strings2.t("inbox.summary", view.total, view.decisions, view.humans);
+}
+function ownerInboxView(planId, planName, items, strings2 = stringsFor()) {
+  const mapped = items.map((item) => {
+    const viewItem = {
+      id: item.id,
+      title: item.title,
+      file: item.file,
+      kind: item.kind,
+      status: item.status,
+      inProgress: item.inProgress,
+      phase: item.phase,
+      unblocks: item.unblocks,
+      blockedBy: [...item.blockedBy],
+      waitingOnOwner: item.waitingOnOwner
+    };
+    if (item.decision) {
+      viewItem.decision = {
+        prompt: item.decision.prompt,
+        recommendation: item.decision.recommendation,
+        prepared: item.decision.prepared,
+        allowCustom: item.decision.allowCustom,
+        source: item.decision.source,
+        options: item.decision.options.map((o) => ({ ...o }))
+      };
+    }
+    if (item.human) {
+      viewItem.human = {
+        goal: item.human.goal,
+        steps: [...item.human.steps],
+        checklist: item.human.checklist.map((c) => ({ ...c })),
+        checkedCount: item.human.checkedCount,
+        totalCount: item.human.totalCount,
+        remainingCount: item.human.remainingCount,
+        readyToClose: item.human.readyToClose,
+        progressLabel: checklistProgressLabel(item.human.checkedCount, item.human.totalCount, strings2)
+      };
+    }
+    return viewItem;
+  });
+  const decisions = mapped.filter((i) => i.kind === "decision").length;
+  const humans = mapped.filter((i) => i.kind === "human").length;
+  const total = mapped.length;
+  return {
+    planId,
+    planName,
+    total,
+    decisions,
+    humans,
+    summaryLabel: inboxSummaryText({ total, decisions, humans }, strings2),
+    items: mapped
+  };
+}
+
+// hosts/claude-mod/src/data/inbox.ts
+async function readInbox(files, base, status) {
+  try {
+    const { items } = await readPlanInboxFromFiles(files, base.folder, status);
+    return { ...base, items };
+  } catch (e) {
+    return { ...base, error: readerError("exception", errorMessage(e)) };
+  }
+}
+function inboxMessage(inboxes, strings2) {
+  const views = [];
+  const errors = [];
+  for (const p of inboxes) {
+    if ("error" in p) errors.push({ id: p.folder, name: p.name, error: errorText(p.error, strings2) });
+    else views.push(ownerInboxView(p.folder, p.name, p.items, strings2));
+  }
+  const sum = (pick) => views.reduce((n, v) => n + pick(v), 0);
+  return { views, errors, total: sum((v) => v.total), decisions: sum((v) => v.decisions), humans: sum((v) => v.humans) };
+}
+
 // hosts/claude-mod/src/data/load.ts
 var IDEA_ACTIONS2 = [];
 async function loadPlans(files, root) {
@@ -2719,7 +3316,13 @@ async function loadPlans(files, root) {
 }
 async function readPlans(files, root) {
   const [plans, ideas] = await Promise.all([loadPlans(files, root), discoverIdeas(files, [root])]);
-  return { plans, ideas };
+  const inbox = await Promise.all(
+    plans.map(async (p) => {
+      const base = { name: p.name, folder: p.folder };
+      return "error" in p ? { ...base, error: p.error } : await readInbox(files, base, p.status);
+    })
+  );
+  return { plans, ideas, inbox };
 }
 function hourMinute(d) {
   const two = (n) => String(n).padStart(2, "0");
@@ -3510,6 +4113,78 @@ function ideasBody(el, s, layout, x, act, agent) {
   });
 }
 
+// hosts/claude-mod/src/pane/inbox.ts
+function optionText(o, x) {
+  const head = `${o.label}${o.recommended ? ` (${x.t("inbox.recommended")})` : ""}`;
+  const parts = [
+    ...o.description && o.description !== o.label ? [`${head} \u2014 ${o.description}`] : [head],
+    ...o.cost ? [x.t("inbox.cost", o.cost)] : [],
+    ...o.consequence ? [x.t("inbox.consequence", o.consequence)] : []
+  ];
+  return parts.join(" \xB7 ");
+}
+function decisionRows(el, key, t, d, x) {
+  const { Text } = el;
+  const prompt = d.prompt && d.prompt !== t.title && d.prompt !== `${t.id} - ${t.title}` ? [Text({ key: `inbox-prompt:${key}`, wrap: "wrap", children: d.prompt })] : [];
+  const options = d.options.length === 0 ? [Text({ key: `inbox-no-options:${key}`, dimColor: true, children: x.t("inbox.noOptions") })] : d.options.map((o) => Text({ key: `inbox-option:${key}:${o.id}`, wrap: "wrap", children: optionText(o, x) }));
+  const recommendation = d.recommendation ? [Text({ key: `inbox-recommendation:${key}`, wrap: "wrap", children: x.t("inbox.recommendation", d.recommendation) })] : [];
+  return [...prompt, ...options, ...recommendation];
+}
+function humanRows(el, key, h, x) {
+  const { Box, Text } = el;
+  const goal = h.goal ? [Text({ key: `inbox-goal:${key}`, wrap: "wrap", children: h.goal })] : [];
+  const steps = h.steps.length === 0 ? [] : [
+    Box({
+      key: `inbox-steps:${key}`,
+      flexDirection: "column",
+      children: [
+        Text({ key: `inbox-steps-title:${key}`, bold: true, children: x.t("inbox.steps") }),
+        ...h.steps.map((step, i) => Text({ key: `inbox-step:${key}:${i}`, wrap: "wrap", children: `${i + 1}. ${step}` }))
+      ]
+    })
+  ];
+  const checklist = h.totalCount === 0 ? [] : [
+    Text({ key: `inbox-progress:${key}`, bold: true, children: `${x.t("inbox.checklist")} \xB7 ${h.progressLabel}` }),
+    ...h.checklist.map(
+      (c) => Text({
+        key: `inbox-check:${key}:${c.index}`,
+        wrap: "wrap",
+        ...c.checked ? { dimColor: true } : {},
+        children: `${c.indented ? "  " : ""}[${c.checked ? "x" : " "}] ${c.text}`
+      })
+    )
+  ];
+  return [...goal, ...steps, ...checklist];
+}
+function card(el, plan, t, x) {
+  const { Box, Text } = el;
+  const key = `${plan.planId}:${t.id}`;
+  const glyph = TASK_GLYPHS[t.inProgress ? "in-progress" : "owner"];
+  const kind = x.t(t.kind === "decision" ? "inbox.kindDecision" : "inbox.kindHuman");
+  const where = [plan.planName, kind, ...t.inProgress ? [x.t("group.in-progress")] : []].join(" \xB7 ");
+  return Box({
+    key: `inbox-card:${key}`,
+    flexDirection: "column",
+    marginTop: 1,
+    children: [
+      Text({ key: `inbox-title:${key}`, bold: true, wrap: "wrap", children: `${glyph} ${t.id} ${t.title}` }),
+      Text({ key: `inbox-where:${key}`, dimColor: true, children: where }),
+      ...t.decision ? decisionRows(el, key, t, t.decision, x) : [],
+      ...t.human ? humanRows(el, key, t.human, x) : []
+    ]
+  });
+}
+function inboxBody(el, inbox, x) {
+  const { Box, Text } = el;
+  if (inbox === void 0) return Box({ key: "inbox", flexDirection: "column", children: [] });
+  const summary = Text({ key: "inbox-summary", children: inboxSummaryText(inbox, x) });
+  const errors = inbox.errors.map(
+    (e) => Text({ key: `inbox-error:${e.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${e.name}: ${e.error}` })
+  );
+  const cards = inbox.views.flatMap((plan) => plan.items.map((t) => card(el, plan, t, x)));
+  return Box({ key: "inbox", flexDirection: "column", children: [summary, ...errors, ...cards] });
+}
+
 // hosts/claude-mod/src/pane/now.ts
 var NOW_GROUPS = ["in-progress", "available", "owner", "blocked"];
 var ALL_PLANS = "*";
@@ -3566,7 +4241,7 @@ function section(el, r, s, s0, x, act, back) {
   }
   return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head, ...rows] });
 }
-function card(el, r, s, x, act, back) {
+function card2(el, r, s, x, act, back) {
   const p = r.plan;
   const marks = [];
   if (p.badge !== void 0) marks.push(el.Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(p.badge, x) }));
@@ -3666,7 +4341,7 @@ function nowBody(el, s, layout, x, act) {
   return Box({
     key: "now",
     flexDirection: "column",
-    children: [bar3, ...notice, ...view.plans.map((r) => card(el, r, s, x, act, back))]
+    children: [bar3, ...notice, ...view.plans.map((r) => card2(el, r, s, x, act, back))]
   });
 }
 
@@ -3799,7 +4474,7 @@ function progressText(p, x) {
   const legend = LEGEND_STATES.filter((g) => (n.get(g) ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n.get(g)} ${x.t(`group.${g}`)}`);
   return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR2);
 }
-function card2(c, p) {
+function card3(c, p) {
   const { Box, Button, Text } = c.el;
   const expanded = c.active || c.s.expanded.includes(p.id);
   const badge = p.error !== void 0 ? "error" : p.badge;
@@ -3944,12 +4619,105 @@ function plansBody(el, s, layout, x, act, agent) {
   return Box({
     key: "plans",
     flexDirection: "column",
-    children: [bar2(c, plans, layout), ...visible.map((p) => card2(c, p)), ...noResult]
+    children: [bar2(c, plans, layout), ...visible.map((p) => card3(c, p)), ...noResult]
   });
 }
 
+// hosts/claude-mod/src/pane/state.ts
+var STORE_KEY = "panel";
+var INBOX_TAB = "inbox";
+var MOD_TABS = [INBOX_TAB, ...TABS];
+function savedOf(s) {
+  const { last: _last, ...saved } = toSaved(s);
+  return saved;
+}
+var PaneStates = class {
+  deps;
+  states = /* @__PURE__ */ new Map();
+  inboxTabs = /* @__PURE__ */ new Map();
+  saved = readSaved(void 0);
+  inboxSaved = false;
+  last;
+  lastInbox;
+  loading = false;
+  constructor(deps) {
+    this.deps = deps;
+  }
+  /** The state of the pane `id`; a pane not seen yet starts from the saved choices and the last reading. */
+  of(id) {
+    let s = this.states.get(id);
+    if (!s) {
+      s = this.fresh();
+      this.states.set(id, s);
+      this.inboxTabs.set(id, this.inboxSaved);
+    }
+    return s;
+  }
+  /** The inbox part of the pane `id`; a pane not seen yet starts from the saved choice and the last reading. */
+  inboxOf(id) {
+    this.of(id);
+    return { active: this.inboxTabs.get(id) === true, message: this.lastInbox };
+  }
+  /** The panes known, by id. */
+  ids() {
+    return [...this.states.keys()];
+  }
+  /** What the store held: the UI choices of every pane come from it, the reading stays. Nothing held, nothing changes. */
+  restore(raw) {
+    if (raw === void 0) return;
+    this.saved = readSaved(raw);
+    this.inboxSaved = typeof raw === "object" && raw !== null && raw.inbox === true;
+    for (const id of this.states.keys()) {
+      this.states.set(id, this.fresh());
+      this.inboxTabs.set(id, this.inboxSaved);
+    }
+    if (this.states.size > 0) this.deps.invalidate();
+  }
+  /** A reading arrived: every pane receives it and its inbox, the read is over, and the panes draw again once. */
+  status(message2, inbox) {
+    this.last = message2;
+    this.lastInbox = inbox;
+    this.loading = false;
+    for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message2), { type: "loading", active: false }));
+    this.deps.invalidate();
+  }
+  /** A read started or ended without a reading; draws again only when asked (the button), so a read draws once. */
+  setLoading(active, redraw) {
+    this.loading = active;
+    for (const [id, s] of this.states) this.states.set(id, receive(s, { type: "loading", active }));
+    if (redraw) this.deps.invalidate();
+  }
+  /** The inbox tab shows the mod's inbox over the panel's state, which stays as it was; a panel tab leaves it. */
+  selectTab(id, tab) {
+    this.of(id);
+    this.inboxTabs.set(id, tab === INBOX_TAB);
+    if (tab === INBOX_TAB) this.change(id, (s) => s);
+    else this.change(id, (s) => selectTab(s, tab));
+  }
+  /** The pane closed: its state goes; the saved choices stay for the next one. */
+  forget(id) {
+    this.states.delete(id);
+    this.inboxTabs.delete(id);
+  }
+  /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */
+  change(id, transition) {
+    const next = transition(this.of(id));
+    this.states.set(id, next);
+    this.saved = savedOf(next);
+    this.inboxSaved = this.inboxTabs.get(id) === true;
+    this.deps.persist(this.inboxSaved ? { ...this.saved, inbox: true } : this.saved);
+    this.deps.invalidate();
+  }
+  fresh() {
+    const s = fromSaved(this.saved);
+    const withLast = this.last ? receive(s, this.last) : s;
+    return { ...withLast, loading: this.loading };
+  }
+};
+
 // hosts/claude-mod/src/pane/shell.ts
 var TITLE = "Plan Relay";
+var NO_INBOX = { active: false, message: void 0 };
 function tabText(label, count, ofOwner, active, x) {
   const owner = ofOwner > 0 ? ` \xB7 ${x.t("tabs.ofOwner", ofOwner)}` : "";
   return `${active ? `${ACTIVE_MARK} ` : ""}${label} (${count})${owner}`;
@@ -3967,15 +4735,17 @@ function body(el, s, label, layout, x, actions) {
   else row2 = ideasBody(el, s, layout, x, act, agent);
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row2] });
 }
-function shell(el, s, layout, x, actions) {
+function shell(el, s, layout, x, actions, inbox = NO_INBOX) {
   const { Box, Text, Button } = el;
-  const labels = tabLabels(x);
-  const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
-  const tabs = TABS.map(
+  const labels = { [INBOX_TAB]: x.t("inbox.tab"), ...tabLabels(x) };
+  const { counters: panel, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
+  const counters = { [INBOX_TAB]: inbox.message?.total ?? 0, ...panel };
+  const active = inbox.active ? INBOX_TAB : s.tab;
+  const tabs = MOD_TABS.map(
     (tab) => Button({
       key: `tab-${tab}`,
-      label: tabText(labels[tab], counters[tab], tab === "now" ? ofOwner : 0, tab === s.tab, x),
-      ...tab === s.tab ? { variant: "primary", autoFocus: true } : {},
+      label: tabText(labels[tab], counters[tab], tab === "now" ? ofOwner : 0, tab === active, x),
+      ...tab === active ? { variant: "primary", autoFocus: true } : {},
       onPress: () => {
         dropConfirmation();
         clearNotice();
@@ -4001,80 +4771,16 @@ function shell(el, s, layout, x, actions) {
       Box({ key: "actions", flexDirection: "row", columnGap: 1, children: [refresh, ...updated] })
     ]
   });
-  const tree = Box({ key: "pane", flexDirection: "column", children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
+  const shown = inbox.active ? Box({
+    key: "body",
+    flexDirection: "column",
+    marginTop: 1,
+    children: [Text({ key: "tab-title", bold: true, children: labels[INBOX_TAB] }), ...noticeRows(el), inboxBody(el, inbox.message, x)]
+  }) : body(el, s, labels[s.tab], layout, x, actions);
+  const tree = Box({ key: "pane", flexDirection: "column", children: [top, shown] });
   drawn();
   return tree;
 }
-
-// hosts/claude-mod/src/pane/state.ts
-var STORE_KEY = "panel";
-function savedOf(s) {
-  const { last: _last, ...saved } = toSaved(s);
-  return saved;
-}
-var PaneStates = class {
-  deps;
-  states = /* @__PURE__ */ new Map();
-  saved = readSaved(void 0);
-  last;
-  loading = false;
-  constructor(deps) {
-    this.deps = deps;
-  }
-  /** The state of the pane `id`; a pane not seen yet starts from the saved choices and the last reading. */
-  of(id) {
-    let s = this.states.get(id);
-    if (!s) {
-      s = this.fresh();
-      this.states.set(id, s);
-    }
-    return s;
-  }
-  /** The panes known, by id. */
-  ids() {
-    return [...this.states.keys()];
-  }
-  /** What the store held: the UI choices of every pane come from it, the reading stays. Nothing held, nothing changes. */
-  restore(raw) {
-    if (raw === void 0) return;
-    this.saved = readSaved(raw);
-    for (const id of this.states.keys()) this.states.set(id, this.fresh());
-    if (this.states.size > 0) this.deps.invalidate();
-  }
-  /** A reading arrived: every pane receives it, the read is over, and the panes draw again once. */
-  status(message2) {
-    this.last = message2;
-    this.loading = false;
-    for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message2), { type: "loading", active: false }));
-    this.deps.invalidate();
-  }
-  /** A read started or ended without a reading; draws again only when asked (the button), so a read draws once. */
-  setLoading(active, redraw) {
-    this.loading = active;
-    for (const [id, s] of this.states) this.states.set(id, receive(s, { type: "loading", active }));
-    if (redraw) this.deps.invalidate();
-  }
-  selectTab(id, tab) {
-    this.change(id, (s) => selectTab(s, tab));
-  }
-  /** The pane closed: its state goes; the saved choices stay for the next one. */
-  forget(id) {
-    this.states.delete(id);
-  }
-  /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */
-  change(id, transition) {
-    const next = transition(this.of(id));
-    this.states.set(id, next);
-    this.saved = savedOf(next);
-    this.deps.persist(this.saved);
-    this.deps.invalidate();
-  }
-  fresh() {
-    const s = fromSaved(this.saved);
-    const withLast = this.last ? receive(s, this.last) : s;
-    return { ...withLast, loading: this.loading };
-  }
-};
 
 // hosts/claude-mod/src/pane/width.ts
 var WIDE_FROM = 100;
@@ -4085,6 +4791,9 @@ function layoutOf(viewport) {
 // hosts/claude-mod/src/refresh.ts
 var POLL_MS = 6e4;
 var DEBOUNCE_MS = 500;
+var SIGNAL_MS = 2e3;
+var SIGNAL_FILE = "agent_plans/.plan-relay/changed";
+var POLL_TICKS = Math.max(1, Math.round(POLL_MS / SIGNAL_MS));
 function touchesPlans(call) {
   return Object.entries(call).some(
     ([name, value]) => name !== "tool" && name !== "tool_use_id" && typeof value === "string" && value.includes("agent_plans")
@@ -4095,37 +4804,50 @@ var Refresh = class {
   /** Bumped by start and stop: what an older run finishes with is dropped. */
   epoch = 0;
   started = false;
-  poll;
+  tick;
   debounce;
   loading = false;
   pending;
   /** The fingerprint taken with the last read. */
   baseline;
+  /** Ticks since the last fingerprint poll. */
+  ticks = 0;
+  /** A read of the stamp is under way: a tick meanwhile skips it. */
+  checking = false;
+  /** The stamp last read: undefined before the first read, null while the file is missing. */
+  stamp;
+  /** A new stamp arrived since the pane opened: the hook works, and the fingerprint poll stops. */
+  live = false;
   constructor(deps) {
     this.deps = deps;
   }
   get isStarted() {
     return this.started;
   }
-  /** The pane opened: reads at once and starts the poll. A second start does nothing. */
+  /** The pane opened: reads at once, takes the stamp already there, and starts the tick. A second start does nothing. */
   start() {
     if (this.started) return;
     this.started = true;
     this.epoch++;
-    this.poll = this.deps.clock.every(POLL_MS, () => void this.onPoll());
+    this.tick = this.deps.clock.every(SIGNAL_MS, () => this.onTick());
     this.run("open");
+    void this.checkSignal();
   }
-  /** The pane closed: the poll and the debounce stop, and requests do nothing until the next start. */
+  /** The pane closed: the tick and the debounce stop, and requests do nothing until the next start. */
   stop() {
     if (!this.started) return;
     this.started = false;
     this.epoch++;
-    this.poll?.cancel();
-    this.poll = void 0;
+    this.tick?.cancel();
+    this.tick = void 0;
     this.debounce?.cancel();
     this.debounce = void 0;
     this.loading = false;
     this.pending = void 0;
+    this.ticks = 0;
+    this.checking = false;
+    this.stamp = void 0;
+    this.live = false;
   }
   /** A session event: reads after the debounce, events close together giving one read. */
   request(reason) {
@@ -4142,6 +4864,35 @@ var Refresh = class {
     this.debounce?.cancel();
     this.debounce = void 0;
     this.run(reason);
+  }
+  onTick() {
+    if (!this.started) return;
+    this.ticks++;
+    if (this.ticks >= POLL_TICKS) {
+      this.ticks = 0;
+      if (!this.live) void this.onPoll();
+    }
+    void this.checkSignal();
+  }
+  /** Reads the stamp; a stamp other than the last one asks for a read, through the debounce that folds a burst. */
+  async checkSignal() {
+    const signal = this.deps.signal;
+    if (!signal || this.checking) return;
+    this.checking = true;
+    const epoch = this.epoch;
+    let text3;
+    try {
+      text3 = await signal();
+    } catch {
+      text3 = null;
+    }
+    if (epoch !== this.epoch) return;
+    this.checking = false;
+    const previous = this.stamp;
+    this.stamp = text3;
+    if (previous === void 0 || text3 === null || text3 === previous) return;
+    this.live = true;
+    this.request("event");
   }
   async onPoll() {
     if (!this.started || this.loading) return;
@@ -4263,7 +5014,7 @@ function paneHost(strings2) {
     panes.setLoading(true, reason === "button");
     try {
       const reading = await readPlans(modFiles(host.fs), await host.root());
-      panes.status(statusMessage(reading, new Date(await host.now()), strings2));
+      panes.status(statusMessage(reading, new Date(await host.now()), strings2), inboxMessage(reading.inbox, strings2));
     } catch (error) {
       host.log(`read (${reason}): ${message(error)}`);
       panes.setLoading(false, true);
@@ -4285,6 +5036,8 @@ function paneHost(strings2) {
       refresh = new Refresh({
         clock: { after: host.after, every: host.every },
         fingerprint: async () => fingerprint(host.fs, await host.root()),
+        // The stamp of the plugin's FileChanged hook; the tick reads it, and a new one asks for a read.
+        signal: async () => host.fs.read(`${(await host.root()).replace(/\/+$/, "")}/${SIGNAL_FILE}`),
         read: (reason) => read(host, reason)
       });
       void restore(host);
@@ -4325,21 +5078,28 @@ function registerPane(on, strings2) {
     const api = hostApi($);
     host.start(api);
     const id = e.requestId;
-    return shell($.ui.resolve(e), host.panes.of(id), layoutOf(e.viewport), strings2, {
-      selectTab: (tab) => host.panes.selectTab(id, tab),
-      refresh: () => host.refreshNow(),
-      act: (transition) => host.panes.change(id, transition),
-      // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
-      agent: {
-        run: api.run,
-        copy: api.copy,
-        redraw: api.invalidate,
-        exec: api.exec,
-        root: api.root,
-        fs: api.fs,
-        reload: () => host.refreshNow()
-      }
-    });
+    return shell(
+      $.ui.resolve(e),
+      host.panes.of(id),
+      layoutOf(e.viewport),
+      strings2,
+      {
+        selectTab: (tab) => host.panes.selectTab(id, tab),
+        refresh: () => host.refreshNow(),
+        act: (transition) => host.panes.change(id, transition),
+        // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
+        agent: {
+          run: api.run,
+          copy: api.copy,
+          redraw: api.invalidate,
+          exec: api.exec,
+          root: api.root,
+          fs: api.fs,
+          reload: () => host.refreshNow()
+        }
+      },
+      host.panes.inboxOf(id)
+    );
   });
   on("ui.close", (_$, e, next) => {
     if (e.id === PANE_ID) host.stop(e.id);

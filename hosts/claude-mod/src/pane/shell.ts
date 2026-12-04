@@ -1,25 +1,31 @@
-// The pane's shell: the Now, Plans and Ideas tabs as Buttons with the counters the VS Code panel shows, «Refresh» (marked
-// while a read runs), the time of the last read, the notice of the last action, and the body of
-// the active tab: an inline confirmation, else a task's detail, else the tab's own body.
+// The pane's shell: the mod's Inbox tab, then the panel's Now, Plans and Ideas tabs, as Buttons with their counters (the
+// panel's ones as the VS Code panel shows them), «Refresh» (marked while a read runs), the time of the last read, the
+// notice of the last action, and the body of the active tab: the inbox, else an inline confirmation, else a task's
+// detail, else the tab's own body.
 import type { Strings } from '@plan-relay/i18n';
-import { TABS, tabCounters, tabLabels, type PanelState, type Tab } from '@plan-relay/panel/model';
+import { tabCounters, tabLabels, type PanelState } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
 import { confirmBody, drawn, dropConfirmation } from './confirm';
 import { openedTask, taskDetailBody } from './detail';
 import { ACTIVE_MARK } from './glyphs';
 import { ideasBody } from './ideas';
+import { inboxBody } from './inbox';
 import { clearNotice, noticeRows } from './notice';
 import { nowBody } from './now';
 import { plansBody } from './plans';
+import { INBOX_TAB, MOD_TABS, type InboxPane, type ModTab } from './state';
 import type { Layout } from './width';
 
 export const TITLE = 'Plan Relay';
 
 export { ACTIVE_MARK };
 
+/** No inbox tab shown and no inbox read: what a caller that does not pass one gets. */
+const NO_INBOX: InboxPane = { active: false, message: undefined };
+
 export interface ShellActions {
-  selectTab: (tab: Tab) => void;
+  selectTab: (tab: ModTab) => void;
   refresh: () => void;
   /** Applies a transition of the panel's state to this pane: a filter, a section, a page. */
   act: (transition: (s: PanelState) => PanelState) => void;
@@ -49,15 +55,24 @@ function body(el: Elements, s: PanelState, label: string, layout: Layout, x: Str
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...noticeRows(el), row] });
 }
 
-export function shell(el: Elements, s: PanelState, layout: Layout, x: Strings, actions: ShellActions): RenderElement {
+export function shell(
+  el: Elements,
+  s: PanelState,
+  layout: Layout,
+  x: Strings,
+  actions: ShellActions,
+  inbox: InboxPane = NO_INBOX,
+): RenderElement {
   const { Box, Text, Button } = el;
-  const labels = tabLabels(x);
-  const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
-  const tabs = TABS.map((tab) =>
+  const labels: Record<ModTab, string> = { [INBOX_TAB]: x.t('inbox.tab'), ...tabLabels(x) };
+  const { counters: panel, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
+  const counters: Record<ModTab, number> = { [INBOX_TAB]: inbox.message?.total ?? 0, ...panel };
+  const active: ModTab = inbox.active ? INBOX_TAB : s.tab;
+  const tabs = MOD_TABS.map((tab) =>
     Button({
       key: `tab-${tab}`,
-      label: tabText(labels[tab], counters[tab], tab === 'now' ? ofOwner : 0, tab === s.tab, x),
-      ...(tab === s.tab ? { variant: 'primary' as const, autoFocus: true as const } : {}),
+      label: tabText(labels[tab], counters[tab], tab === 'now' ? ofOwner : 0, tab === active, x),
+      ...(tab === active ? { variant: 'primary' as const, autoFocus: true as const } : {}),
       onPress: () => {
         dropConfirmation();
         clearNotice();
@@ -83,7 +98,15 @@ export function shell(el: Elements, s: PanelState, layout: Layout, x: Strings, a
       Box({ key: 'actions', flexDirection: 'row', columnGap: 1, children: [refresh, ...updated] }),
     ],
   });
-  const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
+  const shown = inbox.active
+    ? Box({
+        key: 'body',
+        flexDirection: 'column',
+        marginTop: 1,
+        children: [Text({ key: 'tab-title', bold: true, children: labels[INBOX_TAB] }), ...noticeRows(el), inboxBody(el, inbox.message, x)],
+      })
+    : body(el, s, labels[s.tab], layout, x, actions);
+  const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, shown] });
   drawn();
   return tree;
 }

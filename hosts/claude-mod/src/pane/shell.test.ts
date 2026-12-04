@@ -1,6 +1,8 @@
 import { stringsFor } from '@plan-relay/i18n';
-import { ideasView, planView, tabCounters, type StatusMessage } from '@plan-relay/panel/model';
+import { ideasView, planView, TABS, tabCounters, type StatusMessage } from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
+import { parseOwnerTask } from '@plan-relay/reader';
+import { inboxMessage, type InboxMessage } from '../data/inbox';
 import { fakeAgent } from '../testing/agent';
 import { byKey, byText, byType, fakeElements, nodeOf, press, textOf } from '../testing/ui';
 import { shell, type ShellActions } from './shell';
@@ -27,6 +29,11 @@ function status(): StatusMessage {
   return { type: 'status', plans: [broken, big], updated: '09:05', ideas };
 }
 
+function inbox(): InboxMessage {
+  const decision = parseOwnerTask('Status: ready\nType: decision\n\n# F0-01 - Pick\n', { id: 'F0-01', file: 'phase-0/F0-01-pick.md' });
+  return inboxMessage([{ name: 'big', folder: '/home/dev/project/agent_plans/big', items: [decision] }], x);
+}
+
 function setUp() {
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   const refreshed: number[] = [];
@@ -36,7 +43,7 @@ function setUp() {
     act: (transition) => panes.change('p', transition),
     agent: fakeAgent(),
   };
-  const draw = (layout: 'narrow' | 'wide' = 'wide') => nodeOf(shell(fakeElements(), panes.of('p'), layout, x, actions));
+  const draw = (layout: 'narrow' | 'wide' = 'wide') => nodeOf(shell(fakeElements(), panes.of('p'), layout, x, actions, panes.inboxOf('p')));
   return { panes, refreshed, draw };
 }
 
@@ -110,10 +117,37 @@ describe('shell', () => {
     expect(textOf(card ?? '')).toContain(`⚠ ${x.t('reader.notJson', 'plan.json', 'Unexpected token')}`);
   });
 
+  it('the Inbox tab comes first, with the count of what waits on you; the panel keeps its own tab list', () => {
+    const s = setUp();
+    const tree = s.draw();
+    const keys = byType(byKey(tree, 'tabs')!, 'Button').map((b) => b.props.key);
+    expect(keys).toEqual(['tab-inbox', 'tab-now', 'tab-plans', 'tab-ideas']);
+    expect(TABS).toEqual(['now', 'plans', 'ideas']);
+    expect(byKey(tree, 'tab-inbox')?.props.label).toBe('Inbox (0)');
+    s.panes.status(status(), inbox());
+    expect(byKey(s.draw(), 'tab-inbox')?.props.label).toBe('Inbox (1)');
+  });
+
+  it('pressing Inbox draws the inbox under its title; a panel tab goes back to the panel', () => {
+    const s = setUp();
+    s.panes.status(status(), inbox());
+    press(s.draw(), 'tab-inbox');
+    let tree = s.draw();
+    expect(byKey(tree, 'tab-inbox')?.props.label).toBe('▸ Inbox (1)');
+    expect(byKey(tree, 'tab-plans')?.props.label).toBe('Plans (2)');
+    expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Inbox');
+    expect(textOf(byKey(tree, 'inbox-summary') ?? '')).toBe(x.t('inbox.summary', 1, 1, 0));
+    expect(byKey(tree, 'inbox-card:/home/dev/project/agent_plans/big:F0-01')).toBeDefined();
+    press(tree, 'tab-plans');
+    tree = s.draw();
+    expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Plans');
+    expect(byKey(tree, 'inbox')).toBeUndefined();
+  });
+
   it('narrow stacks the tabs over the actions, wide puts them on one row', () => {
     const s = setUp();
     expect(byKey(s.draw('narrow'), 'top')?.props.flexDirection).toBe('column');
     expect(byKey(s.draw('wide'), 'top')?.props.flexDirection).toBe('row');
-    expect(byType(s.draw('narrow'), 'Button')).toHaveLength(4);
+    expect(byType(s.draw('narrow'), 'Button')).toHaveLength(5);
   });
 });

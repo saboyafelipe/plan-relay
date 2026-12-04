@@ -160,6 +160,10 @@ describe('panel model entry point', () => {
       'skillCommand',
       'languagePrompt',
       'openPlanPrompt',
+      // inbox.ts
+      'ownerInboxView',
+      'inboxSummaryText',
+      'checklistProgressLabel',
     ];
     expect(runtime.filter((name) => model[name] === undefined)).toEqual([]);
     expect(

@@ -657,5 +657,13 @@
   "journal.closed": "x-test:journal.closed",
   "journal.pendingDecisions": "x-test:journal.pendingDecisions {0}",
   "journal.conflicts": "x-test:journal.conflicts {0}",
-  "journal.pendingPush": "x-test:journal.pendingPush {0}"
+  "journal.pendingPush": "x-test:journal.pendingPush {0}",
+  "inbox.tab": "x-test:inbox.tab",
+  "inbox.kindDecision": "x-test:inbox.kindDecision",
+  "inbox.kindHuman": "x-test:inbox.kindHuman",
+  "inbox.recommendation": "x-test:inbox.recommendation {0}",
+  "inbox.steps": "x-test:inbox.steps",
+  "inbox.checklist": "x-test:inbox.checklist",
+  "inbox.cost": "x-test:inbox.cost {0}",
+  "inbox.consequence": "x-test:inbox.consequence {0}"
 }
