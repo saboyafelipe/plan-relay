@@ -342,8 +342,8 @@ check_skills() {
 
   printf '%s\n' "skills $l (one plan skill; the skill names)"
   # Real folders only: a temporary symbolic link outside git is not an adapter skill.
-  check "$l: the skills are check, handoff, idea, map, plan, refine and run" "$(find "$sk" -mindepth 1 -maxdepth 1 -type d | sed 's|.*/||' | sort | tr '\n' ' ')" "check handoff idea map plan refine run "
-  for n in check handoff idea map plan refine run; do
+  check "$l: the skills are check, handoff, idea, map, plan, refine, run and schedule" "$(find "$sk" -mindepth 1 -maxdepth 1 -type d | sed 's|.*/||' | sort | tr '\n' ' ')" "check handoff idea map plan refine run schedule "
+  for n in check handoff idea map plan refine run schedule; do
     check "$l: skills/$n/SKILL.md with name: $n" "$(sed -n '2,/^---$/p' "$sk/$n/SKILL.md" 2>/dev/null | grep -c "^name: $n\$")" "1"
   done
   check "$l: no skill cites the old names (mapear, conduzir)" "$(grep -rn -e 'plan-relay:''mapear' -e 'plan-relay:''conduzir' -e 'PREFIX}}''mapear' -e 'PREFIX}}''conduzir' "$sk" | wc -l | tr -d ' ')" "0"
@@ -505,9 +505,37 @@ check_skills() {
   check "$l: a tool another skill loads without a line in the check is caught" "$(grep -v -x -F -f "$tmp/check-tools" "$tmp/skill-tools" | tr '\n' ' ')" "NewNativeTool "
   rm -rf "$tmp/skills-red"
 
+  printf '%s\n' "schedule $l (the daily summary as a Desktop scheduled task, created only after the yes)"
+  sc="$sk/schedule/SKILL.md"
+  # schedule_prompt <file>: the prompt of the scheduled task, the ```text block of the skill
+  schedule_prompt() { sed -n '/^```text$/,/^```$/p' "$1"; }
+  case $l in
+    en) s_yes='only after the yes'; s_mode='permission mode'; s_never='never removes'; s_desktop='only in the Claude Desktop app' ;;
+    *) s_yes='só depois do sim'; s_mode='modo de permissão'; s_never='nunca remove'; s_desktop='só no app Claude Desktop' ;;
+  esac
+  check "$l: schedule/SKILL.md only by the user (disable-model-invocation: true)" "$(sed -n '2,/^---$/p' "$sc" 2>/dev/null | grep -cx 'disable-model-invocation: true')" "1"
+  check "$l: schedule/SKILL.md looks for the tool with ToolSearch (select:mcp__scheduled-tasks__create_scheduled_task)" "$(has "$sc" '`select:mcp__scheduled-tasks__create_scheduled_task`')" "yes"
+  check "$l: schedule/SKILL.md finds the tool by suffix too" "$(has "$sc" '`__create_scheduled_task`')" "yes"
+  check "$l: schedule/SKILL.md asks through {{AGENT_ASK_TOOL}}, without the tool name by hand" "$(has "$sc" '{{AGENT_ASK_TOOL}}')$(grep -c 'AskUserQuestion' "$sc")" "yes0"
+  check "$l: schedule/SKILL.md creates the task only after the yes" "$(grep '`create_scheduled_task`' "$sc" | grep -c "$s_yes" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: schedule/SKILL.md passes taskId, title, description, prompt and cronExpression" "$(for k in taskId title description prompt cronExpression; do has "$sc" "\`$k\`"; done | tr '\n' ' ')" "yes yes yes yes yes "
+  check "$l: schedule/SKILL.md says the permission mode the task was saved in" "$(has "$sc" "$s_mode")" "yes"
+  check "$l: schedule/SKILL.md says how to list and remove, and never removes by itself" "$(has "$sc" '`list_scheduled_tasks`')$(has "$sc" '`delete_scheduled_task`')$(has "$sc" "$s_never")" "yesyesyes"
+  check "$l: schedule/SKILL.md without the tool: Desktop only, and the summary by hand" "$(has "$sc" "$s_desktop")$(sed '/^```text$/,/^```$/d' "$sc" | grep -c "sh <plugin>/scripts/summary.sh agent_plans/$ph" | sed 's/^[1-9][0-9]*$/yes/')" "yesyes"
+  schedule_prompt "$sc" > "$tmp/schedule-prompt"
+  check "$l: schedule/SKILL.md has the task prompt in a text block" "$(grep -c . "$tmp/schedule-prompt" | awk '{ print ($1 >= 5) ? "yes" : $1 }')" "yes"
+  check "$l: the task prompt finds the plugin by the plan-relay plugin root: line" "$(has "$tmp/schedule-prompt" 'plan-relay plugin root:')" "yes"
+  check "$l: the task prompt runs summary.sh, and the plan's status.sh --json without the line" "$(grep -c "sh <plugin>/scripts/summary.sh agent_plans/$ph" "$tmp/schedule-prompt" | sed 's/^[1-9][0-9]*$/yes/')$(grep -c "sh agent_plans/$ph/status.sh --json" "$tmp/schedule-prompt" | sed 's/^[1-9][0-9]*$/yes/')" "yesyes"
+  check "$l: the task prompt calls no user-only skill (map, run)" "$(grep -c -e 'PREFIX}}run' -e 'PREFIX}}map' "$tmp/schedule-prompt")" "0"
+  check "$l: schedule/SKILL.md without an installed plugin path nor a machine path" "$(grep -c -e '\.claude/plugins' -e '/Users/' -e '/home/' "$sc")" "0"
+  rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
+  awk '{ print } /^```text$/ { print "Run {{AGENT_PLUGIN_SKILL_PREFIX}}run first." }' "$sc" > "$tmp/skills-red/schedule/SKILL.md"
+  check "$l: a user-only skill put in the task prompt is caught" "$(schedule_prompt "$tmp/skills-red/schedule/SKILL.md" | grep -c -e 'PREFIX}}run' -e 'PREFIX}}map')" "1"
+  rm -rf "$tmp/skills-red"
+
   printf '%s\n' "COMMANDS.md $l (the command rule in a single file)"
   check "$l: the text of the rule is only in COMMANDS.md" "$(rule_in "$a" "$a/COMMANDS.md" "$sk"/*/*.md)" "COMMANDS.md "
-  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md; do
+  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
     check "$l: skills/$f cites <plugin>/COMMANDS.md" "$(has "$sk/$f" '<plugin>/COMMANDS.md')" "yes"
   done
   check "$l: skills/run/WORKER.md cites {{PLUGIN}}/COMMANDS.md" "$(grep -c '{{PLUGIN}}/COMMANDS.md' "$tr_")" "1"
@@ -578,7 +606,7 @@ for g in "$root/dist/claude-code/skills" "$root/dist/claude-code-en/skills"; do
 done
 
 printf '%s\n' "literal-commands.sh"
-check "skills map, plan, run, handoff, check, idea and refine without compound commands" "$(sh "$here/literal-commands.sh" >/dev/null 2>&1; printf '%s' $?)" "0"
+check "skills map, plan, run, handoff, check, idea, refine and schedule without compound commands" "$(sh "$here/literal-commands.sh" >/dev/null 2>&1; printf '%s' $?)" "0"
 m="$tmp/skill.md"
 printf '# t\n\nTexto `status=ok|stop` e `sh <plugin>/scripts/a.sh --read 85`.\n\n```json\n{"a": "$(x)"}\n```\n' > "$m"
 check "literals, NAME=x output and a json block → passes" "$(sh "$here/literal-commands.sh" "$m" >/dev/null 2>&1; printf '%s' $?)" "0"
