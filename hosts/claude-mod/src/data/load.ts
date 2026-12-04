@@ -14,6 +14,7 @@ import {
   type ReaderError,
 } from '@plan-relay/reader';
 import { readInbox, type PlanInbox } from './inbox';
+import { readLatestJournal, type PlanRun } from './run';
 
 interface Base {
   workspaceFolder: string;
@@ -28,6 +29,8 @@ export interface Reading {
   ideas: DiscoveredIdea[];
   /** The owner inbox of each plan, in the order of `plans`; a plan in error has its error here too. */
   inbox: PlanInbox[];
+  /** The newest run journal of each plan, in the order of `plans`; `null` when a plan has none or is in error. */
+  runs: PlanRun[];
 }
 
 /** The idea actions this host handles; the buttons of the ideas come with their actions. */
@@ -59,7 +62,14 @@ export async function readPlans(files: Files, root: string): Promise<Reading> {
       return 'error' in p ? { ...base, error: p.error } : await readInbox(files, base, p.status);
     }),
   );
-  return { plans, ideas, inbox };
+  // `readLatestJournal` never rejects; a plan in error has no run to read.
+  const runs = await Promise.all(
+    plans.map(async (p): Promise<PlanRun> => ({
+      folder: p.folder,
+      journal: 'error' in p ? null : await readLatestJournal(files, p.folder),
+    })),
+  );
+  return { plans, ideas, inbox, runs };
 }
 
 function hourMinute(d: Date): string {

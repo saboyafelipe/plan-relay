@@ -6,6 +6,7 @@ import { discover, discoverIdeas, readStatus } from '@plan-relay/reader';
 import { nodeFiles } from '@plan-relay/reader/node';
 import { copyExample, temporaryFolder } from '@plan-relay/reader/testing';
 import { memoryFs } from '../testing/fs';
+import { JOURNAL } from '../testing/journal';
 import { modFiles } from './files';
 import { readPlans, statusMessage } from './load';
 
@@ -79,7 +80,30 @@ describe('readPlans', () => {
       plans: [],
       ideas: [],
       inbox: [],
+      runs: [],
     });
+  });
+
+  it('reads the newest journal of each plan, and none for a plan with no journal or in error', async () => {
+    mkdirSync(join(root, 'agent_plans', 'broken'));
+    writeFileSync(join(root, 'agent_plans', 'broken', 'plan.json'), '{ not json');
+    const planFolder = join(root, 'agent_plans', 'site-de-receitas');
+    const tree = treeOf(root);
+    const quiet = await readPlans(modFiles(memoryFs(tree)), root);
+    expect(quiet.runs.map((r) => [r.folder === planFolder, r.journal])).toEqual([
+      [false, null],
+      [true, null],
+    ]);
+
+    const fs = memoryFs({
+      ...tree,
+      [`${planFolder}/notes/run-2026-12-02.md`]: JOURNAL,
+      [`${planFolder}/notes/run-2026-12-03.md`]: JOURNAL,
+    });
+    const reading = await readPlans(modFiles(fs), root);
+    expect(reading.runs.map((r) => r.journal?.file ?? null)).toEqual([null, 'notes/run-2026-12-03.md']);
+    // The older journal is never read (the status read and this one both go to the newest).
+    expect(new Set(fs.readPaths.filter((p) => p.includes('/notes/run-')))).toEqual(new Set([`${planFolder}/notes/run-2026-12-03.md`]));
   });
 });
 

@@ -164,6 +164,8 @@ describe('panel model entry point', () => {
       'ownerInboxView',
       'inboxSummaryText',
       'checklistProgressLabel',
+      // run-view.ts
+      'runJournalReviewView',
     ];
     expect(runtime.filter((name) => model[name] === undefined)).toEqual([]);
     expect(

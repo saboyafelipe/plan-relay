@@ -14,14 +14,17 @@ const FILES: Record<string, string> = {
   [`${PLAN}/phase-0-base/F0-01-setup.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Setup\n',
   [`${PLAN}/phase-0-base/F0-02-oven.md`]:
     'Status: ready\nType: decision\nTrack: base\n\n# F0-02 - Pick the oven\n\n## Options\n\n- **Gas** (recommended): fast.\n- **Electric**: even.\n',
+  [`${PLAN}/notes/run-2026-12-03.md`]:
+    '# Autopilot - agent_plans/recipes - 2026-12-03\n\n## Preflight\n- Parallelism: 1 - Decisions: decide\n\n## Tasks\n### 09:10 F0-01 - COMPLETED\n- Tier: mid (flash)\n- Done: Set it up.\n- Decisions [autopilot]: Keep it small - fewer moving parts\n- Commits: -\n- Escalation: -\n\n## Closing\n- Progress: 0 of 2 (0 %) -> 1 of 2 (50 %)\n',
   [`${OTHER}/plan.json`]: '{"contract":1,"name":"garden","source":null,"created":"2026-11-13T15:00Z"}',
   [`${OTHER}/phase-0-base/F0-01-dig.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Dig\n',
 };
 
 const DIRS: Record<string, string[]> = {
   [`${ROOT}/agent_plans`]: ['recipes', 'garden'],
-  [PLAN]: ['phase-0-base'],
+  [PLAN]: ['phase-0-base', 'notes'],
   [OTHER]: ['phase-0-base'],
+  [`${PLAN}/notes`]: [],
   [`${PLAN}/phase-0-base`]: [],
   [`${OTHER}/phase-0-base`]: [],
 };
@@ -126,6 +129,20 @@ test('the Inbox tab shows the decision waiting on the owner with its options on 
     expect(await ui.find({ type: 'Text', text: /Gas \(recommended\)/ })).toBeDefined();
     // The tab is saved: going back to Plans leaves the next surface as this one started.
     await ui.press({ key: 'tab-plans' });
+    await ui.unmount();
+  }
+});
+
+test('an open plan card shows the review of its last run, read only, on every surface', async ($, on) => {
+  stubHost(on);
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: `card:${PLAN}` });
+    expect(await ui.find({ type: 'Text', text: /Last run/ })).toBeDefined();
+    expect(await ui.find({ text: /Tasks \(1\)/ })).toBeDefined();
+    expect(await ui.find({ text: /Autopilot decisions \(1\)/ })).toBeDefined();
+    await ui.press({ key: `card:${PLAN}` });
     await ui.unmount();
   }
 });

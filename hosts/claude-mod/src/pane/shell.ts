@@ -4,6 +4,7 @@
 // detail, else the tab's own body.
 import type { Strings } from '@plan-relay/i18n';
 import { tabCounters, tabLabels, type PanelState } from '@plan-relay/panel/model';
+import type { RunMessage } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
 import { confirmBody, drawn, dropConfirmation } from './confirm';
@@ -24,6 +25,9 @@ export { ACTIVE_MARK };
 /** No inbox tab shown and no inbox read: what a caller that does not pass one gets. */
 const NO_INBOX: InboxPane = { active: false, message: undefined };
 
+/** No run review read: what a caller that does not pass any gets. */
+const NO_RUNS: RunMessage = new Map();
+
 export interface ShellActions {
   selectTab: (tab: ModTab) => void;
   refresh: () => void;
@@ -39,7 +43,15 @@ export function tabText(label: string, count: number, ofOwner: number, active: b
   return `${active ? `${ACTIVE_MARK} ` : ''}${label} (${count})${owner}`;
 }
 
-function body(el: Elements, s: PanelState, label: string, layout: Layout, x: Strings, actions: ShellActions): RenderElement {
+function body(
+  el: Elements,
+  s: PanelState,
+  label: string,
+  layout: Layout,
+  x: Strings,
+  actions: ShellActions,
+  runs: RunMessage,
+): RenderElement {
   const title = el.Text({ key: 'tab-title', bold: true, children: label });
   const { act, agent } = actions;
   // A confirmation takes the place of the body; a task's detail, that of the list of Plans or Now it was opened from; a
@@ -49,7 +61,7 @@ function body(el: Elements, s: PanelState, label: string, layout: Layout, x: Str
   let row: RenderElement;
   if (asked) row = asked;
   else if (opened) row = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === 'plans') row = plansBody(el, s, layout, x, act, agent);
+  else if (s.tab === 'plans') row = plansBody(el, s, layout, x, act, agent, runs);
   else if (s.tab === 'now') row = nowBody(el, s, layout, x, act);
   else row = ideasBody(el, s, layout, x, act, agent);
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...noticeRows(el), row] });
@@ -62,6 +74,7 @@ export function shell(
   x: Strings,
   actions: ShellActions,
   inbox: InboxPane = NO_INBOX,
+  runs: RunMessage = NO_RUNS,
 ): RenderElement {
   const { Box, Text, Button } = el;
   const labels: Record<ModTab, string> = { [INBOX_TAB]: x.t('inbox.tab'), ...tabLabels(x) };
@@ -105,7 +118,7 @@ export function shell(
         marginTop: 1,
         children: [Text({ key: 'tab-title', bold: true, children: labels[INBOX_TAB] }), ...noticeRows(el), inboxBody(el, inbox.message, x)],
       })
-    : body(el, s, labels[s.tab], layout, x, actions);
+    : body(el, s, labels[s.tab], layout, x, actions, runs);
   const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, shown] });
   drawn();
   return tree;

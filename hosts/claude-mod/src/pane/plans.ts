@@ -38,14 +38,19 @@ import {
   type TaskRef,
   type TaskView,
 } from '@plan-relay/panel/model';
+import type { RunMessage } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
 import { planActions, type Agent } from './actions';
 import { takeTaskFocusBack } from './detail';
 import { ACTIVE_MARK, CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import { ALL_PLANS, type Act } from './now';
+import { runReviewRows } from './run-review';
 import type { Layout } from './width';
 
 const SEPARATOR = ' · ';
+
+/** No run review: what a caller that does not pass any gets. */
+const NO_RUNS: RunMessage = new Map();
 
 /** The Select's value for «all» in track and tier: a track or tier named `*` is not a thing. */
 const ALL = ALL_PLANS;
@@ -71,6 +76,9 @@ interface Ctx {
   back: TaskRef | undefined;
   /** What the card's action buttons call. */
   agent: Agent;
+  layout: Layout;
+  /** The review of each plan's last run, by plan. */
+  runs: RunMessage;
 }
 
 /** The glyph of a phase: done, abandoned, running, only drafts, or not running yet; its `done/total` says the rest. */
@@ -263,7 +271,7 @@ function card(c: Ctx, p: PlanView): RenderElement {
     ...(p.error === undefined ? {} : { borderColor: 'error' as const }),
     paddingX: 1,
     marginTop: 1,
-    children: [head, ...actions, summary, ...tree],
+    children: [head, ...actions, summary, ...(expanded ? runReviewRows(c, p, c.runs.get(p.id)) : []), ...tree],
   });
 }
 
@@ -372,7 +380,15 @@ function bar(c: Ctx, plans: readonly PlanView[], layout: Layout): RenderElement 
  * The body of the Plans tab: the bar and a card per plan; with no plan, one line; before the first read, nothing. With a
  * filter in effect, only the plans with a result, all open; when cleared, what the person had opened comes back.
  */
-export function plansBody(el: Elements, s: PanelState, layout: Layout, x: Strings, act: Act, agent: Agent): RenderElement {
+export function plansBody(
+  el: Elements,
+  s: PanelState,
+  layout: Layout,
+  x: Strings,
+  act: Act,
+  agent: Agent,
+  runs: RunMessage = NO_RUNS,
+): RenderElement {
   const { Box, Text } = el;
   if (s.last === undefined) return Box({ key: 'plans', flexDirection: 'column', children: [] });
   const plans = s.last.plans;
@@ -382,7 +398,7 @@ export function plansBody(el: Elements, s: PanelState, layout: Layout, x: String
       flexDirection: 'column',
       children: [Text({ key: 'empty', dimColor: true, children: x.t('panel.empty', 'agent_plans/') })],
     });
-  const c: Ctx = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent };
+  const c: Ctx = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent, layout, runs };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: 'no-result', dimColor: true, children: x.t('filter.noResult') })] : [];
   return Box({

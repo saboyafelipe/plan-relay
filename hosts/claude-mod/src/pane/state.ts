@@ -18,6 +18,7 @@ import {
   type Tab,
 } from '@plan-relay/panel/model';
 import type { InboxMessage } from '../data/inbox';
+import type { RunMessage } from '../data/run';
 
 /** The key of the saved state in `$.store`. */
 export const STORE_KEY = 'panel';
@@ -60,6 +61,7 @@ export class PaneStates {
   private inboxSaved = false;
   private last: StatusMessage | undefined;
   private lastInbox: InboxMessage | undefined;
+  private lastRuns: RunMessage = new Map();
   private loading = false;
 
   constructor(deps: PaneStatesDeps) {
@@ -83,6 +85,11 @@ export class PaneStates {
     return { active: this.inboxTabs.get(id) === true, message: this.lastInbox };
   }
 
+  /** The reviews of each plan's last run, from the last reading; none before the first one. */
+  runsOf(): RunMessage {
+    return this.lastRuns;
+  }
+
   /** The panes known, by id. */
   ids(): string[] {
     return [...this.states.keys()];
@@ -100,10 +107,11 @@ export class PaneStates {
     if (this.states.size > 0) this.deps.invalidate();
   }
 
-  /** A reading arrived: every pane receives it and its inbox, the read is over, and the panes draw again once. */
-  status(message: StatusMessage, inbox?: InboxMessage): void {
+  /** A reading arrived: every pane receives it, its inbox and its run reviews, the read is over, and the panes draw again once. */
+  status(message: StatusMessage, inbox?: InboxMessage, runs?: RunMessage): void {
     this.last = message;
     this.lastInbox = inbox;
+    this.lastRuns = runs ?? new Map();
     this.loading = false;
     for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message), { type: 'loading', active: false }));
     this.deps.invalidate();

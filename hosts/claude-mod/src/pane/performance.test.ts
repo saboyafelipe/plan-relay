@@ -4,8 +4,9 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { DONE_BLOCK, ABANDONED_BLOCK, ideasView, pageKey, planView, type PanelState } from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
-import { parseOwnerTask } from '@plan-relay/reader';
+import { parseOwnerTask, parseRunJournal } from '@plan-relay/reader';
 import { inboxMessage } from '../data/inbox';
+import { runReview } from '../data/run';
 import { fakeAgent } from '../testing/agent';
 import { fakeElements, nodeOf, walk } from '../testing/ui';
 import { inboxBody } from './inbox';
@@ -58,6 +59,37 @@ describe('performance with the large plan', () => {
     expect(byDefault.ms).toBeLessThan(250);
     expect(allOpen.ms).toBeLessThan(1000);
     expect(searching.ms).toBeLessThan(250);
+  });
+});
+
+describe('performance with a large run journal', () => {
+  it('the card of a plan with a 200-entry journal draws within the budget, wide and with every list open; the numbers print', () => {
+    const entries = Array.from(
+      { length: 200 },
+      (_, i) =>
+        `### 09:${String(i % 60).padStart(2, '0')} F${i}-01 - COMPLETED\n- Tier: mid (flash)\n- Done: Did it.\n- Decisions [autopilot]: Choice ${i} — because ${i}\n- Commits: plan-relay abc${i} — Change ${i}\n- Escalation: escalated from junior to mid: context\n`,
+    ).join('\n');
+    const journal = parseRunJournal(
+      `# Autopilot — agent_plans/big — 2026-12-03\n\n## Tasks\n${entries}\n## Closing\n- Progress: 0 of 200 → 200 of 200\n`,
+      'notes/run-2026-12-03.md',
+    );
+    expect(journal.entries).toHaveLength(200);
+    const runs = new Map([[PLAN, runReview(journal, x)]]);
+    const plan = planView({ folder: PLAN, name: 'big', status: largePlan() }, new Date(2026, 10, 17, 9, 5), x);
+    const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
+    panes.status({ type: 'status', plans: [plan], updated: '09:05', ideas: ideasView([], []) });
+    panes.change('p', (s) => ({ ...s, tab: 'plans', expanded: [PLAN] }));
+    const draw = (layout: 'narrow' | 'wide') => () =>
+      plansBody(fakeElements(), panes.of('p'), layout, x, () => undefined, fakeAgent(), runs);
+    const wide = timed(draw('wide'));
+    const narrow = timed(draw('narrow'));
+    const shown = walk(nodeOf(draw('wide')())).filter((w) => String(w.node.props.key).startsWith('run-task:')).length;
+    expect(shown).toBe(200);
+    console.info(
+      `Last run, 200 entries: wide ${wide.count} elements in ${wide.ms} ms; narrow ${narrow.count} elements in ${narrow.ms} ms (best of 5)`,
+    );
+    expect(wide.ms).toBeLessThan(250);
+    expect(narrow.ms).toBeLessThan(250);
   });
 });
 

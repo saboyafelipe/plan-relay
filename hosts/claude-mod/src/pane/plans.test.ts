@@ -11,7 +11,10 @@ import {
   type TaskView,
 } from '@plan-relay/panel/model';
 import { largePlan, PHASE_VIEW, TASK_VIEW } from '@plan-relay/panel/testing';
+import { parseRunJournal } from '@plan-relay/reader';
+import { runReview } from '../data/run';
 import { fakeAgent } from '../testing/agent';
+import { JOURNAL } from '../testing/journal';
 import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
 import { ACTIVE_MARK, CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import { phaseGlyph, plansBody, progressText } from './plans';
@@ -103,6 +106,33 @@ const keysOf = (tree: UiNode, prefix: string) =>
   walk(tree)
     .map((w) => w.node.props.key)
     .filter((k): k is string => typeof k === 'string' && k.startsWith(prefix));
+
+describe('the Last run section of a card', () => {
+  const runs = new Map([[ALPHA, runReview(parseRunJournal(JOURNAL, 'notes/run-2026-12-03.md'), x)]]);
+  const drawWith = (s: ReturnType<typeof setUp>, layout: 'narrow' | 'wide') =>
+    nodeOf(plansBody(fakeElements(), s.panes.of('p'), layout, x, (t) => s.panes.change('p', t), fakeAgent(), runs));
+
+  it('only an open card has it, under the progress and before the tree, and a plan with no journal has none', () => {
+    const s = setUp();
+    expect(byKey(drawWith(s, 'wide'), `run-head:${ALPHA}`)).toBeUndefined();
+    press(s.draw(), `card:${ALPHA}`);
+    press(s.draw(), `card:${BETA}`);
+    const tree = drawWith(s, 'wide');
+    const card = byKey(tree, `plan:${ALPHA}`);
+    const keys = (card?.children ?? []).map((c) => (typeof c === 'string' ? '' : String(c.props.key)));
+    expect(keys.indexOf(`progress:${ALPHA}`)).toBeLessThan(keys.indexOf(`run:${ALPHA}`));
+    expect(keys.indexOf(`run:${ALPHA}`)).toBeLessThan(keys.findIndex((k) => k.startsWith('sec:phase:')));
+    expect(byKey(tree, `run-head:${BETA}`)).toBeUndefined();
+  });
+
+  it('is drawn in the narrow layout too, with its lists collapsed', () => {
+    const s = setUp();
+    press(s.draw(), `card:${ALPHA}`);
+    const tree = drawWith(s, 'narrow');
+    expect(byKey(tree, `run-toggle:tasks:${ALPHA}`)).toBeDefined();
+    expect(byKey(tree, `run-task:0:${ALPHA}`)).toBeUndefined();
+  });
+});
 
 describe('before and without plans', () => {
   it('before the first read, nothing; with no plan, the empty line', () => {

@@ -102,6 +102,8 @@ describe('core/i18n', () => {
       'duration.shortD',
       'duration.shortDH',
       'inbox.kindHuman',
+      'run.tasks',
+      'run.branch',
     ];
     const same = Object.keys(ptBR).filter((c) => en[c as keyof typeof en] === ptBR[c as keyof typeof ptBR]);
     expect(same.filter((c) => !SAME.includes(c))).toEqual([]);

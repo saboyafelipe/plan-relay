@@ -9,6 +9,7 @@ import { fingerprint } from './data/fingerprint';
 import { modFiles, type ModFs } from './data/files';
 import { inboxMessage } from './data/inbox';
 import { readPlans, statusMessage } from './data/load';
+import { runMessage } from './data/run';
 import type { Dollar, On, Surface, TimerCall } from './mod-api';
 import { outcomeOf, shouldOpen, type OpenSettled, type Trigger } from './open';
 import { shell, TITLE } from './pane/shell';
@@ -137,7 +138,11 @@ function paneHost(strings: Strings) {
     panes.setLoading(true, reason === 'button');
     try {
       const reading = await readPlans(modFiles(host.fs), await host.root());
-      panes.status(statusMessage(reading, new Date(await host.now()), strings), inboxMessage(reading.inbox, strings));
+      panes.status(
+        statusMessage(reading, new Date(await host.now()), strings),
+        inboxMessage(reading.inbox, strings),
+        runMessage(reading.runs, strings),
+      );
     } catch (error) {
       host.log(`read (${reason}): ${message(error)}`);
       panes.setLoading(false, true);
@@ -238,6 +243,7 @@ export function registerPane(on: On, strings: Strings): void {
         },
       },
       host.panes.inboxOf(id),
+      host.panes.runsOf(),
     );
   });
 

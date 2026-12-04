@@ -97,6 +97,16 @@ describe('PaneStates', () => {
     expect([s.panes.inboxOf('a').message, s.panes.inboxOf('z').message]).toEqual([inbox, inbox]);
   });
 
+  it('the run reviews of a reading are kept for every render, and a reading without any leaves none', () => {
+    const s = setUp();
+    const runs = new Map([['/p', { view: {} as never, tasks: [], escalations: [] }]]);
+    expect(s.panes.runsOf().size).toBe(0);
+    s.panes.status(STATUS, undefined, runs);
+    expect(s.panes.runsOf()).toBe(runs);
+    s.panes.status(STATUS);
+    expect(s.panes.runsOf().size).toBe(0);
+  });
+
   it('a pane forgotten starts again from the saved choices', () => {
     const s = setUp();
     s.panes.selectTab('a', 'now');
