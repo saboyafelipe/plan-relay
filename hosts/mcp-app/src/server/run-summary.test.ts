@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { stringsFor } from '../../../../core/i18n/src/index.ts';
 import { buildRunSummaryPayload, formatRunSummaryText } from './run-summary.ts';
-import { WORKFLOW_JOURNAL } from './workflow-journal.fixture.ts';
+import { WORKFLOW_JOURNAL } from './testing/workflow-journal.ts';
 
 describe('buildRunSummaryPayload', () => {
   let tempRoot: string;
