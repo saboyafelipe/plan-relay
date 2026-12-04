@@ -29,8 +29,8 @@ agents/                                 ← the adapter for each coding agent
     skills/check/SKILL.md               ← /plan-relay:check: checks the environment through check.sh and says how to fix each gap
     skills/idea/SKILL.md                ← /plan-relay:idea: an idea in agent_plans/_ideas/<slug>.md, counted by scripts/idea.sh
     skills/refine/SKILL.md              ← /plan-relay:refine: sharpens an idea by questioning, in rounds, until it is ready
-    hooks/hooks.json                    ← SessionStart and SubagentStart → scripts/plugin-path.sh; PostToolUse → scripts/context-hook.sh; `modules` → the Claude Code mod bundle that tools/build.sh puts beside it
-    agent-scripts/                      ← window.sh, context-hook.sh, plugin-path.sh, check-agent.sh; in tests/, the suites, scenario-map.md and scenario-idea.md (validation scenarios for the map, idea and refine skills), left out of the package
+    hooks/hooks.json                    ← SessionStart and SubagentStart → scripts/plugin-path.sh; PostToolUse → scripts/context-hook.sh; PreToolUse → scripts/guard-task-status.sh; Stop → scripts/stop-check-next-step.sh; `modules` → the Claude Code mod bundle that tools/build.sh puts beside it
+    agent-scripts/                      ← window.sh, context-hook.sh, guard-task-status.sh, stop-check-next-step.sh, plugin-path.sh, check-agent.sh; in tests/, the suites, scenario-map.md and scenario-idea.md (validation scenarios for the map, idea and refine skills), left out of the package
   antigravity/                          ← what Antigravity uses
     agent.conf                          ← values of the {{AGENT_…}} markers for Antigravity
     agents/worker.md                    ← background worker role definition

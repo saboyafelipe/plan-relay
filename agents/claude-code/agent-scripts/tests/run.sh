@@ -254,6 +254,14 @@ printf '%s\n' "context-hook.sh"
 if sh "$here/context-hook.sh" >"$tmp/context-hook.out" 2>&1; then ok "context-hook.sh suite (tests/context-hook.sh)"
 else ko "context-hook.sh suite (tests/context-hook.sh):"; sed -n '/FAIL/p' "$tmp/context-hook.out"; fi
 
+printf '%s\n' "guard-task-status.sh"
+if sh "$here/guard-task-status.sh" >"$tmp/guard-task-status.out" 2>&1; then ok "guard-task-status.sh suite (tests/guard-task-status.sh)"
+else ko "guard-task-status.sh suite (tests/guard-task-status.sh):"; sed -n '/FAIL/p' "$tmp/guard-task-status.out"; fi
+
+printf '%s\n' "stop-check-next-step.sh"
+if sh "$here/stop-check-next-step.sh" >"$tmp/stop-check-next-step.out" 2>&1; then ok "stop-check-next-step.sh suite (tests/stop-check-next-step.sh)"
+else ko "stop-check-next-step.sh suite (tests/stop-check-next-step.sh):"; sed -n '/FAIL/p' "$tmp/stop-check-next-step.out"; fi
+
 printf '%s\n' "plugin-path.sh"
 if sh "$here/plugin-path.sh" >"$tmp/plugin-path.out" 2>&1; then ok "plugin-path.sh suite (tests/plugin-path.sh)"
 else ko "plugin-path.sh suite (tests/plugin-path.sh):"; sed -n '/FAIL/p' "$tmp/plugin-path.out"; fi
