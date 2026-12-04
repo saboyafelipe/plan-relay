@@ -27,6 +27,10 @@
 #                                    hosts/claude-mod/dist/plan-relay-mod.<language>.js (versioned; npm run build
 #                                    --workspace=hosts/claude-mod writes it)
 #   hooks/plan-relay-mod.min-version engines["claude-code"] of hosts/claude-mod/package.json, one line
+#   .mcp.json                        from the adapter: declares the plan-relay MCP server
+#   mcp/                             the MCP server bundle and its two screens, from hosts/mcp-app/dist/
+#                                    (plan-relay-mcp.mjs, graph.html, run-summary.html; versioned; node
+#                                    hosts/mcp-app/esbuild.mjs writes them)
 # The tests/ and testes/ folders stay out (suites and skill validation scenarios), and so does
 # the awk files of core/template/ (header.awk, plan-field.awk): tools/script-strings.sh already embeds them in the scripts.
 # Placeholders: each {{AGENT_<KEY>}} in any package file becomes the value of the key in
@@ -161,6 +165,17 @@ mod_bundle() {
     printf '%s\n' "$minimum" > "$1/hooks/plan-relay-mod.min-version" && chmod 644 "$1/hooks/plan-relay-mod.min-version"
 }
 
+# mcp_bundle <target>: the MCP server bundle and its screens (hosts/mcp-app/dist/, from esbuild.mjs; versioned, so the
+# build needs no Node) in mcp/, where the adapter's .mcp.json points. The same files go into both languages: the screens
+# pick their language at run time. Added last, like the mod: the placeholder passes never touch it.
+mcp_bundle() {
+  mkdir -p "$1/mcp" || return 1
+  for f in plan-relay-mcp.mjs graph.html run-summary.html; do
+    [ -f "$root/hosts/mcp-app/dist/$f" ] || { printf '%s\n' "build.sh: hosts/mcp-app/dist/$f is missing; run node hosts/mcp-app/esbuild.mjs" >&2; return 1; }
+    cp "$root/hosts/mcp-app/dist/$f" "$1/mcp/$f" && chmod 644 "$1/mcp/$f" || return 1
+  done
+}
+
 # assemble <target> <skills language: pt-BR|en> <plugin name>
 assemble() {
   mkdir -p "$1" &&
@@ -169,6 +184,7 @@ assemble() {
     copy_tree "$adapter/hooks" "$1/hooks" &&
     copy_tree "$adapter/skills" "$1/skills" &&
     cp "$adapter/COMMANDS.md" "$1/COMMANDS.md" && chmod 644 "$1/COMMANDS.md" &&
+    cp "$adapter/.mcp.json" "$1/.mcp.json" && chmod 644 "$1/.mcp.json" &&
     copy_tree "$root/core/template" "$1/template" &&
     plan_variants "$1/template" &&
     copy_tree "$root/core/scripts" "$1/scripts" &&
@@ -177,7 +193,7 @@ assemble() {
   package_mark "$1" PACKAGE_LANGUAGE "$2" || return 1
   fill_marks "$1" || return 1
   package_mark "$1" PLUGIN_NAME "$3" || return 1
-  mod_bundle "$1" "$2"
+  mod_bundle "$1" "$2" && mcp_bundle "$1"
 }
 
 # The packages: folder in dist/, skills language and plugin name. English is plan-relay, the name
@@ -273,6 +289,21 @@ if [ -f "$mod_script" ]; then
     fi
   else
     printf '%s\n' "build.sh: hosts/claude-mod/dist/ not compared with its sources (needs node and npm ci)" >&2
+  fi
+fi
+# The same for the MCP server bundle, built from hosts/mcp-app/src/ and core/; it also needs npm ci --prefix hosts/mcp-app
+# (the MCP SDK).
+mcp_script="$root/hosts/mcp-app/esbuild.mjs"
+if [ -f "$mcp_script" ]; then
+  if command -v node >/dev/null 2>&1 && [ -x "$root/node_modules/.bin/esbuild" ] && [ -d "$root/hosts/mcp-app/node_modules/@modelcontextprotocol/sdk" ]; then
+    if node "$mcp_script" --check; then
+      printf '%s\n' "build.sh: hosts/mcp-app/dist/ up to date with its sources"
+    else
+      printf '%s\n' "build.sh: hosts/mcp-app/dist/ is out of date; run node hosts/mcp-app/esbuild.mjs and then sh tools/build.sh" >&2
+      rc=1
+    fi
+  else
+    printf '%s\n' "build.sh: hosts/mcp-app/dist/ not compared with its sources (needs node, npm ci and npm ci --prefix hosts/mcp-app)" >&2
   fi
 fi
 exit "$rc"

@@ -36,7 +36,7 @@ import {
   type EditFailure,
 } from './plan-edits.ts';
 import { buildPlanGraphPayload, formatPlanGraphSummaryText } from './plan-graph.ts';
-import { isInside, registerPlanRelayResources } from './resources.ts';
+import { isInside, registerPlanRelayResources, type PlanRelayResourceRegistry } from './resources.ts';
 import { applyAutopilotDecisionReview, readRunReview, type GitExec } from './run-review.ts';
 import { buildRunSummaryPayload, formatRunSummaryText } from './run-summary.ts';
 import { createPlanWatcher, type PlanWatcher } from './watcher.ts';
@@ -79,7 +79,17 @@ export interface McpAppServerOptions {
   watchDebounceMs?: number;
   env?: NodeJS.ProcessEnv;
   gitExec?: GitExec;
+  /**
+   * `full` (the default) registers every shared tool, screen and resource. `screens` registers only the two read-only
+   * screen tools (`show_plan_graph`, `show_run_summary`) and their `ui://` screens, hidden until the client announces the
+   * MCP Apps extension in `initialize`; it keeps no state on disk and watches no folder.
+   */
+  profile?: 'full' | 'screens';
 }
+
+/** The extension a client announces in its `initialize` capabilities when it can render MCP Apps screens. */
+export const UI_EXTENSION_ID = 'io.modelcontextprotocol/ui';
+const SCREEN_TOOLS: ReadonlySet<string> = new Set(['show_plan_graph', 'show_run_summary']);
 
 type ToolError = { error: { isError: true; content: Array<{ type: 'text'; text: string }> } };
 
@@ -251,6 +261,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     ...(options.watchDebounceMs !== undefined ? { debounceMs: options.watchDebounceMs } : {}),
   });
   const extension: ServerExtension = extensionFactory ? extensionFactory({ dataDir, watcher }) : {};
+  const screensOnly = options.profile === 'screens';
   let lastResolvedFolders: string[] = [];
 
   function toolMeta(tool: string, base: Record<string, unknown>): Record<string, unknown> {
@@ -259,11 +270,12 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
   }
 
   async function resolveWorkspaceFoldersRaw(server: McpServer, explicit?: string): Promise<{ folders: string[]; recent: string[] }> {
-    const store = await readWorkspaceStore(workspaceStorePath);
+    // The screens profile remembers no workspace: one store shared by every project would point the next one at the last.
+    const store: WorkspaceStore = screensOnly ? { recent: [] } : await readWorkspaceStore(workspaceStorePath);
 
     if (explicit && explicit.trim().length > 0) {
       const resolved = resolve(explicit.trim());
-      if (await isDirectory(resolved)) {
+      if (!screensOnly && (await isDirectory(resolved))) {
         const updated = await saveActiveWorkspace(dataDir, workspaceStorePath, resolved);
         return { folders: [resolved], recent: updated.recent };
       }
@@ -295,7 +307,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
   async function resolveWorkspaceFolders(server: McpServer, explicit?: string): Promise<{ folders: string[]; recent: string[] }> {
     const resolved = await resolveWorkspaceFoldersRaw(server, explicit);
     lastResolvedFolders = resolved.folders;
-    watcher.syncWorkspaces(resolved.folders);
+    if (!screensOnly) watcher.syncWorkspaces(resolved.folders);
     return resolved;
   }
 
@@ -473,8 +485,31 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
 
   const server = new McpServer({ name: 'plan-relay', version: '0.1.0' }, { capabilities: { resources: {}, tools: {} } });
 
-  function registerUiResource(name: string, uri: string, title: string, description: string, filePath: string): void {
-    server.registerResource(
+  // The screens profile drops what is not a read-only screen, and hides the screens until the client shows it can draw
+  // them: a client without MCP Apps would only spend context on tools it cannot render.
+  const hiddenUntilUi: Array<{ enable(): void }> = [];
+  function profiled<T extends { enable(): void; disable(): void; remove(): void }>(isScreen: boolean, registered: T): T {
+    if (!screensOnly) return registered;
+    if (!isScreen) {
+      registered.remove();
+    } else {
+      registered.disable();
+      hiddenUntilUi.push(registered);
+    }
+    return registered;
+  }
+  const registerTool: McpServer['registerTool'] = (name, config, cb) =>
+    profiled(SCREEN_TOOLS.has(name), server.registerTool(name, config, cb));
+  if (screensOnly) {
+    server.server.oninitialized = () => {
+      const capabilities = server.server.getClientCapabilities() as { extensions?: Record<string, unknown> } | undefined;
+      if (capabilities?.extensions?.[UI_EXTENSION_ID] === undefined) return;
+      for (const registered of hiddenUntilUi) registered.enable();
+    };
+  }
+
+  function registerUiResource(name: string, uri: string, title: string, description: string, filePath: string, isScreen = true): void {
+    const registered = server.registerResource(
       name,
       uri,
       {
@@ -496,9 +531,10 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
         };
       },
     );
+    profiled(isScreen, registered);
   }
 
-  registerUiResource('plan-relay-panel', APP_URI, 'Plan Relay Panel', 'Interactive Plan Relay control panel', htmlPath);
+  registerUiResource('plan-relay-panel', APP_URI, 'Plan Relay Panel', 'Interactive Plan Relay control panel', htmlPath, false);
   registerUiResource(
     'plan-relay-graph',
     GRAPH_APP_URI,
@@ -514,9 +550,11 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     runSummaryHtmlPath,
   );
 
-  const resourceRegistry = registerPlanRelayResources(server, async () => (await resolveWorkspaceFolders(server)).folders);
+  const resourceRegistry: PlanRelayResourceRegistry = screensOnly
+    ? { syncResourceList: () => Promise.resolve(false) }
+    : registerPlanRelayResources(server, async () => (await resolveWorkspaceFolders(server)).folders);
 
-  server.registerTool(
+  registerTool(
     'open_plan_relay',
     {
       title: 'Plan Relay',
@@ -548,7 +586,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_status',
     {
       title: 'Refresh Plan Relay status',
@@ -581,7 +619,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_poll_revision',
     {
       title: 'Poll Plan Relay revision',
@@ -606,7 +644,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_set_workspace',
     {
       title: 'Set active workspace directory',
@@ -634,7 +672,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_load_state',
     {
       title: 'Load Plan Relay UI state',
@@ -659,7 +697,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_save_state',
     {
       title: 'Save Plan Relay UI state',
@@ -679,7 +717,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_resolve_file',
     {
       title: 'Resolve file URI',
@@ -725,7 +763,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_create_idea',
     {
       title: 'Create Plan Relay idea',
@@ -775,7 +813,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_delete_plan',
     {
       title: 'Delete plan folder',
@@ -799,7 +837,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_give_up_preview',
     {
       title: 'Preview task give-up',
@@ -825,7 +863,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_give_up_apply',
     {
       title: 'Apply task give-up',
@@ -857,7 +895,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_reopen_preview',
     {
       title: 'Preview task reopen',
@@ -883,7 +921,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_reopen_apply',
     {
       title: 'Apply task reopen',
@@ -914,7 +952,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_inbox_resolve_decision',
     {
       title: 'Resolve Owner Inbox decision task',
@@ -969,7 +1007,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_inbox_update_human',
     {
       title: 'Update or close Owner Inbox human checklist task',
@@ -1020,7 +1058,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_run_review',
     {
       title: 'Read autopilot run review',
@@ -1053,7 +1091,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'pr_review_autopilot_decision',
     {
       title: 'Update autopilot decision review status',
@@ -1104,7 +1142,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'show_plan_graph',
     {
       title: 'Plan Dependency Graph',
@@ -1148,7 +1186,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     },
   );
 
-  server.registerTool(
+  registerTool(
     'show_run_summary',
     {
       title: 'Autopilot Run Summary',

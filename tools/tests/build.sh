@@ -21,11 +21,12 @@ root=$(dirname "$(dirname "$here")")
 suite_start tools/tests/build.sh 600
 
 r="$tmp/repo"
-mkdir -p "$r/agents/claude-code" "$r/tools" "$r/hosts/claude-mod" || exit 1
+mkdir -p "$r/agents/claude-code" "$r/tools" "$r/hosts/claude-mod" "$r/hosts/mcp-app" || exit 1
 cp -R "$root/core" "$r/core" || exit 1
-cp -R "$root/agents/claude-code/.claude-plugin" "$root/agents/claude-code/agents" "$root/agents/claude-code/hooks" "$root/agents/claude-code/skills" "$root/agents/claude-code/agent-scripts" "$root/agents/claude-code/agent.conf" "$root/agents/claude-code/COMMANDS.md" "$root/agents/claude-code/en" "$r/agents/claude-code/" || exit 1
+cp -R "$root/agents/claude-code/.claude-plugin" "$root/agents/claude-code/agents" "$root/agents/claude-code/hooks" "$root/agents/claude-code/skills" "$root/agents/claude-code/agent-scripts" "$root/agents/claude-code/agent.conf" "$root/agents/claude-code/COMMANDS.md" "$root/agents/claude-code/.mcp.json" "$root/agents/claude-code/en" "$r/agents/claude-code/" || exit 1
 cp "$root/tools/build.sh" "$root/tools/script-strings.sh" "$r/tools/" || exit 1
 cp -R "$root/hosts/claude-mod/dist" "$root/hosts/claude-mod/package.json" "$r/hosts/claude-mod/" || exit 1
+cp -R "$root/hosts/mcp-app/dist" "$r/hosts/mcp-app/" || exit 1
 build="$r/tools/build.sh"
 pkg="$r/dist/claude-code"
 
@@ -51,7 +52,7 @@ intact() {
 printf '%s\n' "tools/build.sh"
 check "build on a copy exits 0" "$(exit_of sh "$build")" "0"
 check "good build: no temporary folder left in dist/" "$(leftovers)" "0"
-expected=".claude-plugin/icon.png .claude-plugin/plugin.json COMMANDS.md agents/worker.md hooks/hooks.json hooks/plan-relay-mod.js hooks/plan-relay-mod.min-version scripts/boundary.sh scripts/check-agent.sh scripts/check.sh scripts/context-hook.sh scripts/guard-task-status.sh scripts/idea.sh scripts/plugin-path.sh scripts/precompact-handoff.sh scripts/stop-check-next-step.sh scripts/summary.sh scripts/window.sh scripts/worker-report-check.sh skills/check/SKILL.md skills/handoff/SKILL.md skills/idea/SKILL.md skills/map/SKILL.md skills/plan/SKILL.md skills/refine/SKILL.md skills/run/JOURNAL.md skills/run/LOOP.md skills/run/OPTIONAL.md skills/run/SKILL.md skills/run/WORKER.md template/PHASE.md template/README.md template/_template.md template/copy.sh template/en/PHASE.md template/en/README.md template/en/_template.md template/en/idea.md template/en/map.sh template/en/status.sh template/en/task.sh template/idea.md template/map.sh template/profile.sh template/selftest.sh template/status.sh template/task.sh "
+expected=".claude-plugin/icon.png .claude-plugin/plugin.json .mcp.json COMMANDS.md agents/worker.md hooks/hooks.json hooks/plan-relay-mod.js hooks/plan-relay-mod.min-version mcp/graph.html mcp/plan-relay-mcp.mjs mcp/run-summary.html scripts/boundary.sh scripts/check-agent.sh scripts/check.sh scripts/context-hook.sh scripts/guard-task-status.sh scripts/idea.sh scripts/plugin-path.sh scripts/precompact-handoff.sh scripts/stop-check-next-step.sh scripts/summary.sh scripts/window.sh scripts/worker-report-check.sh skills/check/SKILL.md skills/handoff/SKILL.md skills/idea/SKILL.md skills/map/SKILL.md skills/plan/SKILL.md skills/refine/SKILL.md skills/run/JOURNAL.md skills/run/LOOP.md skills/run/OPTIONAL.md skills/run/SKILL.md skills/run/WORKER.md template/PHASE.md template/README.md template/_template.md template/copy.sh template/en/PHASE.md template/en/README.md template/en/_template.md template/en/idea.md template/en/map.sh template/en/status.sh template/en/task.sh template/idea.md template/map.sh template/profile.sh template/selftest.sh template/status.sh template/task.sh "
 check "generated tree: the adapter + core/template + core/scripts + agent-scripts" "$(tree)" "$expected"
 check "no tests/ or testes/ folder nor validation scenario (scenario-*, cenario-*) in the package" "$(cd "$pkg" && find . -name tests -o -name testes -o -iname 'scenario*' -o -iname 'scenario*' | wc -l | tr -d ' ')" "0"
 # The map skill scenario lives with the suites; none goes back into the skills.
@@ -92,8 +93,10 @@ check "en: plugin.json equal to pt-BR's except the description and the name" "$(
 check "en: plugin name plan-relay" "$(name_of "$en/.claude-plugin/plugin.json")" "plan-relay"
 check "pt-BR: plugin name plan-relay-pt-br" "$(name_of "$pkg/.claude-plugin/plugin.json")" "plan-relay-pt-br"
 check "no {{PLUGIN_NAME}} left in the packages" "$(grep -rl '{{PLUGIN_NAME}}' "$pkg" "$en" | wc -l | tr -d ' ')" "0"
-check "en: skills cite /plan-relay:, never the pt-BR prefix" "$(grep -rl '/plan-relay:' "$en/skills" | wc -l | tr -d ' ' | sed 's/^[1-9][0-9]*$/yes/')$(grep -rl --exclude=plan-relay-mod.js 'plan-relay-pt-br' "$en" | wc -l | tr -d ' ')" "yes0"
-check "pt-BR: skills cite /plan-relay-pt-br:, never the English prefix" "$(grep -rl '/plan-relay-pt-br:' "$pkg/skills" | wc -l | tr -d ' ' | sed 's/^[1-9][0-9]*$/yes/')$(grep -rl '/plan-relay:' "$pkg" | wc -l | tr -d ' ')" "yes0"
+# mcp/ is the same in both packages: its screens carry the whole shared string table and pick the plugin name of the
+# plan's language at run time, so both prefixes are in them.
+check "en: skills cite /plan-relay:, never the pt-BR prefix" "$(grep -rl '/plan-relay:' "$en/skills" | wc -l | tr -d ' ' | sed 's/^[1-9][0-9]*$/yes/')$(grep -rl --exclude=plan-relay-mod.js --exclude-dir=mcp 'plan-relay-pt-br' "$en" | wc -l | tr -d ' ')" "yes0"
+check "pt-BR: skills cite /plan-relay-pt-br:, never the English prefix" "$(grep -rl '/plan-relay-pt-br:' "$pkg/skills" | wc -l | tr -d ' ' | sed 's/^[1-9][0-9]*$/yes/')$(grep -rl --exclude-dir=mcp '/plan-relay:' "$pkg" | wc -l | tr -d ' ')" "yes0"
 check "run launches the worker agent of its own package" "$(grep -c 'subagent_type: plan-relay-pt-br:worker' "$pkg/skills/run/SKILL.md")$(grep -c 'subagent_type: plan-relay:worker' "$en/skills/run/SKILL.md")" "11"
 check "context-hook.sh points at the handoff skill of its own package" "$(grep -c '/plan-relay-pt-br:handoff' "$pkg/scripts/context-hook.sh" | sed 's/^[1-9][0-9]*$/yes/')$(grep -c '/plan-relay:handoff' "$en/scripts/context-hook.sh" | sed 's/^[1-9][0-9]*$/yes/')" "yesyes"
 check "en: template/ equal to pt-BR's, except the scripts' language (the template goes in both languages into both)" "$(exit_of same_but_language "$pkg/template" "$en/template")" "0"
@@ -182,6 +185,28 @@ check "a missing bundle: build exits 1" "$(exit_of sh "$build")" "1"
 check "the refusal names the bundle" "$(sh "$build" 2>&1 | grep -c 'plan-relay-mod.en.js')" "1"
 intact "missing bundle"
 mv "$tmp/en-bundle.js" "$mod/dist/plan-relay-mod.en.js"
+
+printf '%s\n' "the MCP server bundle"
+mcp="$r/hosts/mcp-app"
+sh "$build" >/dev/null 2>&1
+for f in plan-relay-mcp.mjs graph.html run-summary.html; do
+  check "both packages carry mcp/$f, byte for byte" "$(exit_of cmp "$mcp/dist/$f" "$pkg/mcp/$f")$(exit_of cmp "$mcp/dist/$f" "$en/mcp/$f")" "00"
+done
+check "both packages carry the adapter's .mcp.json" "$(exit_of cmp "$r/agents/claude-code/.mcp.json" "$pkg/.mcp.json")$(exit_of cmp "$r/agents/claude-code/.mcp.json" "$en/.mcp.json")" "00"
+# shellcheck disable=SC2016 # the ${CLAUDE_PLUGIN_ROOT} in single quotes is literal on purpose: Claude Code expands it
+check ".mcp.json declares the plan-relay server on the bundle, through \${CLAUDE_PLUGIN_ROOT}" "$(grep -c -e '"plan-relay": {' -e '"${CLAUDE_PLUGIN_ROOT}/mcp/plan-relay-mcp.mjs"' "$pkg/.mcp.json")" "2"
+cp "$mcp/dist/plan-relay-mcp.mjs" "$tmp/server-bundle.mjs"
+printf '// old\n' >> "$mcp/dist/plan-relay-mcp.mjs"
+check "--check with a server bundle newer than the package exits 1" "$(exit_of sh "$build" --check)" "1"
+check "--check names the server bundle of both packages" "$(sh "$build" --check 2>&1 | grep -c 'mcp/plan-relay-mcp.mjs')" "2"
+cp "$tmp/server-bundle.mjs" "$mcp/dist/plan-relay-mcp.mjs"
+check "--check with the bundle restored exits 0" "$(exit_of sh "$build" --check)" "0"
+snapshot
+mv "$mcp/dist/graph.html" "$tmp/graph.html"
+check "a missing screen: build exits 1" "$(exit_of sh "$build")" "1"
+check "the refusal names the screen" "$(sh "$build" 2>&1 | grep -c 'hosts/mcp-app/dist/graph.html')" "1"
+intact "missing screen"
+mv "$tmp/graph.html" "$mcp/dist/graph.html"
 
 printf '%s\n' "neutral core/ and {{AGENT_…}} placeholders"
 # Regular files only: a run's temporary links (outside git) do not count.

@@ -31,6 +31,7 @@ agents/                                 ← the adapter for each coding agent
     skills/refine/SKILL.md              ← /plan-relay:refine: sharpens an idea by questioning, in rounds, until it is ready
     hooks/hooks.json                    ← SessionStart and SubagentStart → scripts/plugin-path.sh; PostToolUse → scripts/context-hook.sh; PreToolUse → scripts/guard-task-status.sh; Stop → scripts/stop-check-next-step.sh; PreCompact and SessionStart `compact` → scripts/precompact-handoff.sh; SubagentStop → scripts/worker-report-check.sh; `modules` → the Claude Code mod bundle that tools/build.sh puts beside it
     agent-scripts/                      ← window.sh, context-hook.sh, guard-task-status.sh, stop-check-next-step.sh, precompact-handoff.sh, worker-report-check.sh, plugin-path.sh, check-agent.sh; in tests/, the suites, scenario-map.md and scenario-idea.md (validation scenarios for the map, idea and refine skills), left out of the package
+    .mcp.json                           ← declares the `plan-relay` MCP server: `node ${CLAUDE_PLUGIN_ROOT}/mcp/plan-relay-mcp.mjs`, the bundle that tools/build.sh puts in mcp/
   antigravity/                          ← what Antigravity uses
     agent.conf                          ← values of the {{AGENT_…}} markers for Antigravity
     agents/worker.md                    ← background worker role definition
@@ -55,8 +56,10 @@ hosts/                                  ← one package per panel host (editor o
   mcp-app/                              ← the shared MCP App server that app hosts build on (own package-lock.json outside root workspaces); imports from no other host
     package.json, package-lock.json     ← vitest script + MCP SDK/ext-apps/zod runtime dependencies, the only copy the app hosts bundle
     tsconfig*.json, vitest.config.mts   ← solution project references (server, webview without Node types, tests)
-    src/server/                         ← createMcpAppServer and its extension hooks, plan-relay:// resources, watcher, plan edits, graph and run summary, and generic-server.suite.ts (the contract tests each host runs on its composed server)
+    src/server/                         ← createMcpAppServer and its extension hooks, plan-relay:// resources, watcher, plan edits, graph and run summary, and generic-server.suite.ts (the contract tests each host runs on its composed server); main.ts is the stdio entry of the Claude Code plugin (profile `screens`: only show_plan_graph and show_run_summary, and only for a client that announces the MCP Apps extension)
     src/webview/                        ← the browser side; sdk.ts reexports the MCP Apps SDK for the hosts' webviews
+    esbuild.mjs                         ← `node hosts/mcp-app/esbuild.mjs` bundles main.ts and the two screens into dist/ (versioned); `--check` rebuilds in memory and fails when a file is stale, which `sh tools/build.sh --check` runs when `npm ci` and `npm ci --prefix hosts/mcp-app` have been done
+    dist/                               ← plan-relay-mcp.mjs, graph.html and run-summary.html, copied by tools/build.sh into mcp/ of each Claude Code package
   antigravity/                          ← Antigravity MCP App + unified plugin installer (own package-lock.json outside root workspaces, with no dependency of its own)
     package.json, package-lock.json     ← build, vitest, and install-plugin{,:en,:pt-br} scripts; the MCP SDK comes through hosts/mcp-app
     tsconfig*.json, vitest.config.mts   ← solution project references (server, webview without Node types, tests)
@@ -133,6 +136,8 @@ Edit the source (`core/`, `agents/claude-code/`), never `dist/`, and generate bo
 ```sh
 sh tools/build.sh
 ```
+
+The two bundles the build copies are versioned, so the build needs no Node. After a change in their sources, rebuild them first: `npm run build --workspace=hosts/claude-mod` for the mod (`hosts/claude-mod/src/`, `core/`), and `node hosts/mcp-app/esbuild.mjs` for the MCP server and its screens (`hosts/mcp-app/src/`, `core/`); `sh tools/build.sh --check` names the stale one.
 
 The installed plugin reads its package (`dist/claude-code-en/` or `dist/claude-code/`) straight from the folder: after the build, the change reaches the next Claude Code session without `plugin update`. A session that is already open does not see the change; open a new one. CI rejects an outdated package (`sh tools/build.sh --check`).
 
