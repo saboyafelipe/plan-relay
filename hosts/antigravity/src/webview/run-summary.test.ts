@@ -1,0 +1,300 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import barEn from './i18n/en.json';
+import barPtBR from './i18n/pt-BR.json';
+import type { ModelContextContentBlock } from './model-context.ts';
+import { asRunSummaryPayload, createRunSummaryView, type RunSummaryViewData } from './run-summary.ts';
+
+function makeSummaryData(overrides: Partial<RunSummaryViewData> = {}): RunSummaryViewData {
+  return {
+    kind: 'run-summary',
+    plan: '/ws/agent_plans/demo',
+    planName: 'demo',
+    planRelativePath: 'agent_plans/demo',
+    planResourceUri: 'plan-relay://plan/demo/plan.md',
+    latestRunResourceUri: 'plan-relay://plan/demo/run/latest',
+    language: 'en',
+    locale: 'en',
+    hasJournal: true,
+    journalFile: 'notes/run-2026-12-03.md',
+    journalOpen: false,
+    journalDate: '2026-12-03',
+    handoff: null,
+    workspaceMode: 'share',
+    decisionMode: 'decide',
+    parallelLimit: 2,
+    conductor: { label: 'conductor', conversationId: 'conv-cond', uri: 'conversation://conv-cond' },
+    progressBefore: { done: 2, total: 6, pct: 33 },
+    progressAfter: { done: 5, total: 6, pct: 83 },
+    progressCurrent: { done: 5, total: 6, pct: 83 },
+    deltaDone: 3,
+    latestOutcomes: {
+      COMPLETED: 3,
+      INTERRUPTED: 1,
+      BLOCKED: 1,
+      'WAITING-ON-OWNER': 0,
+      UNKNOWN: 0,
+    },
+    executions: [],
+    autopilotDecisions: [
+      {
+        id: 'F1-01#1',
+        taskId: 'F1-01',
+        text: 'Keep parser browser-safe — shared by webview',
+        rationale: 'shared by webview',
+        reviewStatus: 'pending',
+        reviewNote: null,
+        timestamp: '10:00',
+        line: 14,
+      },
+      {
+        id: 'F1-02#1',
+        taskId: 'F1-02',
+        text: 'Cache layout — already approved',
+        rationale: 'already approved',
+        reviewStatus: 'approved',
+        reviewNote: null,
+        timestamp: '10:15',
+        line: 20,
+      },
+    ],
+    decisionCounts: { total: 2, pending: 1, approved: 1, needsReview: 0 },
+    waitingTasks: [
+      {
+        taskId: 'F1-03',
+        title: 'Resolve conflict',
+        file: 'phase-1-core/F1-03-conflict.md',
+        action: 'resolve conflict in src/server.ts',
+        source: 'journal',
+        result: 'BLOCKED',
+        conversation: { label: 'worker F1-03', conversationId: 'conv-w3', uri: 'conversation://conv-w3' },
+        resourceUri: 'plan-relay://plan/demo/task/F1-03',
+      },
+    ],
+    ownerInbox: {
+      planId: '/ws/agent_plans/demo',
+      planName: 'demo',
+      total: 1,
+      decisions: 1,
+      humans: 0,
+      summaryLabel: '1 item(s) waiting on you (1 decision, 0 checklist)',
+      items: [
+        {
+          id: 'F1-04',
+          kind: 'decision',
+          title: 'Choose storage backend',
+          file: 'phase-1-core/F1-04-storage.md',
+          status: 'ready',
+          inProgress: false,
+          phase: 'phase-1-core',
+          unblocks: 1,
+          blockedBy: [],
+          waitingOnOwner: null,
+        },
+      ],
+    },
+    shareConflicts: [
+      {
+        taskId: 'F1-03',
+        branch: 'wf-f1-03',
+        commits: ['99aabb1'],
+        files: ['hosts/antigravity/src/server.ts'],
+        detail: 'merge conflict in hosts/antigravity/src/server.ts',
+        timestamp: '10:20',
+        line: 30,
+      },
+    ],
+    unpushedCommits: {
+      branch: 'main',
+      journalCommits: [{ hash: 'a1b2c3d', repo: 'plan-relay', message: 'Add cards', raw: 'a1b2c3d' }],
+      journalRawLines: ['a1b2c3d'],
+      gitAvailable: true,
+      isGitRepo: true,
+      hasUpstream: true,
+      upstream: 'origin/main',
+      gitBranch: 'main',
+      aheadCount: 2,
+      aheadCommits: [
+        { hash: 'a1b2c3d', message: 'Add cards' },
+        { hash: 'b2c3d4e', message: 'Add tests' },
+      ],
+      unmergedFiles: [],
+      dirtyCount: 0,
+    },
+    surprises: ['F1-03 hit conflict on server.ts'],
+    telemetry: {
+      totalRuns: 2,
+      openRuns: 0,
+      totalExecutions: 5,
+      uniqueTasks: 4,
+      outcomes: { COMPLETED: 3, INTERRUPTED: 1, BLOCKED: 1, 'WAITING-ON-OWNER': 0, UNKNOWN: 0 },
+      models: [
+        { model: 'flash_lite', label: 'flash_lite', count: 2, pct: 40 },
+        { model: 'flash', label: 'flash', count: 2, pct: 40 },
+        { model: 'pro', label: 'pro', count: 1, pct: 20 },
+        { model: 'other', label: 'other', count: 0, pct: 0 },
+      ],
+      byModel: { flash_lite: 2, flash: 2, pro: 1 },
+      escalationCount: 1,
+      tasksEscalated: 1,
+      escalationRatePct: 20,
+      taskEscalationRatePct: 25,
+      escalationRateLabel: '20%',
+      averageTaskMinutes: 6,
+      averageWaveMinutes: 11,
+      averageTaskDurationLabel: '6 min',
+      averageWaveDurationLabel: '11 min',
+      totalTaskMinutes: 30,
+      summaryLabel: '2 run(s) · 5 execution(s) · escalation 20% · avg task 6 min',
+    },
+    ...overrides,
+  };
+}
+
+describe('run-summary webview component', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<main id="summary-root"></main>';
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('validates payloads and renders progress delta, model telemetry, decisions, and owner pending items', async () => {
+    expect(asRunSummaryPayload(null)).toBeUndefined();
+    expect(asRunSummaryPayload({ kind: 'wrong' })).toBeUndefined();
+
+    const data = makeSummaryData();
+    expect(asRunSummaryPayload(data)).toEqual(data);
+
+    const root = document.getElementById('summary-root')!;
+    const updateModelContext = vi.fn(async (_params: { content: ModelContextContentBlock[] }) => ({}));
+    const onReviewDecision = vi.fn(async () => ({
+      decisions: data.autopilotDecisions.map((d) => (d.id === 'F1-01#1' ? { ...d, reviewStatus: 'approved' as const } : d)),
+    }));
+    const onOpenFile = vi.fn(async () => undefined);
+
+    const view = createRunSummaryView({
+      root,
+      getStrings: (locale) => (locale === 'pt-BR' ? barPtBR : barEn),
+      canUpdateModelContext: () => true,
+      updateModelContext,
+      canCallTools: () => true,
+      onReviewDecision,
+      onOpenFile,
+    });
+
+    view.setData(data);
+
+    expect(root.textContent).toContain('demo');
+    expect(root.textContent).toContain('2/6 (33%) → 5/6 (83%)');
+    expect(root.textContent).toContain('+3 task(s)');
+    expect(root.textContent).toContain('flash_lite');
+    expect(root.textContent).toContain('flash');
+    expect(root.textContent).toContain('pro');
+    expect(root.textContent).toContain('20%');
+    expect(root.textContent).toContain('6 min');
+
+    // Attach latest run log via resource_link.
+    const attachRunBtn = root.querySelector<HTMLButtonElement>('[data-ag-action="attach-run"]')!;
+    attachRunBtn.click();
+    await Promise.resolve();
+    expect(updateModelContext).toHaveBeenCalledWith({
+      content: [
+        { type: 'text', text: expect.stringContaining('demo') as string },
+        {
+          type: 'resource_link',
+          uri: 'plan-relay://plan/demo/run/latest',
+          name: 'demo — notes/run-2026-12-03.md',
+          description: expect.stringContaining(['agent_plans', 'demo', 'notes', 'run-2026-12-03.md'].join('/')) as string,
+          mimeType: 'text/markdown',
+        },
+      ],
+    });
+
+    // Switch to Decisions tab and approve F1-01#1.
+    root.querySelector<HTMLButtonElement>('[data-ag-tab="decisions"]')?.click();
+    const approveBtn = root.querySelector<HTMLButtonElement>('[data-ag-action="approve-decision"][data-decision-id="F1-01#1"]')!;
+    expect(approveBtn).not.toBeNull();
+    approveBtn.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(onReviewDecision).toHaveBeenCalledWith({
+      plan: '/ws/agent_plans/demo',
+      decisionId: 'F1-01#1',
+      status: 'approved',
+      journalFile: 'notes/run-2026-12-03.md',
+    });
+    expect(root.textContent).toContain('0 pending · 2 approved');
+
+    // Switch to Owner & Git tab and verify waiting task, inbox, conflict, and unpushed commits.
+    root.querySelector<HTMLButtonElement>('[data-ag-tab="owner"]')?.click();
+    expect(root.textContent).toContain('F1-03');
+    expect(root.textContent).toContain('F1-04');
+    expect(root.textContent).toContain('wf-f1-03');
+    expect(root.textContent).toContain('a1b2c3d');
+
+    root.querySelector<HTMLButtonElement>('[data-ag-action="open-waiting"][data-task-id="F1-03"]')?.click();
+    expect(onOpenFile).toHaveBeenCalledWith('/ws/agent_plans/demo', 'phase-1-core/F1-03-conflict.md');
+
+    view.dispose();
+  });
+
+  it('handles zero-journal plans in pt-BR and hides attach controls when unsupported', () => {
+    const root = document.getElementById('summary-root')!;
+    const view = createRunSummaryView({
+      root,
+      getStrings: (locale) => (locale === 'pt-BR' ? barPtBR : barEn),
+      canUpdateModelContext: () => false,
+      updateModelContext: vi.fn(async () => ({})),
+      canCallTools: () => false,
+    });
+
+    view.setData(
+      makeSummaryData({
+        locale: 'pt-BR',
+        hasJournal: false,
+        journalFile: null,
+        latestRunResourceUri: null,
+        progressBefore: null,
+        progressAfter: { done: 0, total: 2, pct: 0 },
+        deltaDone: 0,
+        autopilotDecisions: [],
+        decisionCounts: { total: 0, pending: 0, approved: 0, needsReview: 0 },
+        waitingTasks: [],
+        ownerInbox: {
+          planId: '/ws/agent_plans/demo',
+          planName: 'demo',
+          total: 0,
+          decisions: 0,
+          humans: 0,
+          summaryLabel: '',
+          items: [],
+        },
+        shareConflicts: [],
+        unpushedCommits: {
+          branch: null,
+          journalCommits: [],
+          journalRawLines: [],
+          gitAvailable: false,
+          isGitRepo: false,
+          hasUpstream: false,
+          upstream: null,
+          gitBranch: null,
+          aheadCount: 0,
+          aheadCommits: [],
+          unmergedFiles: [],
+          dirtyCount: 0,
+        },
+        surprises: [],
+      }),
+    );
+
+    expect(root.textContent).toContain(barPtBR['summary.noJournal']);
+    expect(root.querySelector('[data-ag-action="attach-run"]')).toBeNull();
+
+    view.dispose();
+  });
+});

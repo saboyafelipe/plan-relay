@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringsFor } from '../../../../core/i18n/src/index.ts';
 import { bindPanel, planView, type HostChannel, type PlanView, type WebviewMessage } from '../../../../core/panel/src/index.ts';
 import type { GiveUpPreview } from '../../../../core/reader/src/index.ts';
-import { confirmDeletePlan, confirmGiveUp, confirmReopen, openModalDialog, showRefusalDialog } from './modal.ts';
+import { confirmDeletePlan, confirmGiveUp, confirmReopen, openModalDialog, openNewIdeaModal, showRefusalDialog } from './modal.ts';
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
 
@@ -708,6 +708,189 @@ describe('confirmGiveUp and confirmReopen', () => {
         expect(document.querySelector('dialog.ag-modal')).toBeNull();
       });
       expect(reopenApplied).toHaveBeenCalledTimes(1);
+    } finally {
+      binding.dispose();
+    }
+  });
+});
+
+describe('openNewIdeaModal', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    });
+    vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.innerHTML = '';
+  });
+
+  it('auto-suggests slug from title, respects manual slug edits, validates locally, and submits normalized payload', async () => {
+    const onCreate = vi
+      .fn()
+      .mockResolvedValueOnce({ error: barEn['ideaNew.alreadyExists'], isSlugError: true })
+      .mockResolvedValueOnce(undefined);
+
+    const pending = openNewIdeaModal({
+      strings: barEn,
+      onCreate,
+    });
+
+    const dialog = document.querySelector<HTMLDialogElement>('dialog.ag-modal.ag-modal-idea-new')!;
+    expect(dialog).not.toBeNull();
+
+    const titleInput = dialog.querySelector<HTMLInputElement>('[data-idea-field="title"]')!;
+    const slugInput = dialog.querySelector<HTMLInputElement>('[data-idea-field="slug"]')!;
+    const summaryInput = dialog.querySelector<HTMLTextAreaElement>('[data-idea-field="summary"]')!;
+    const questionsInput = dialog.querySelector<HTMLTextAreaElement>('[data-idea-field="questions"]')!;
+    const confirmBtn = dialog.querySelector<HTMLButtonElement>('[data-modal-action="confirm"]')!;
+
+    expect(document.activeElement).toBe(titleInput);
+
+    // Submitting with empty title fails locally and focuses titleInput.
+    confirmBtn.click();
+    await vi.waitFor(() => {
+      const alert = dialog.querySelector<HTMLElement>('[role="alert"]');
+      expect(alert?.hidden).toBe(false);
+      expect(alert?.textContent).toBe(barEn['ideaNew.titleRequired']);
+    });
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(titleInput);
+
+    // Typing title updates slug suggestion automatically.
+    titleInput.value = 'Exportar CSV (v2)!';
+    titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(slugInput.value).toBe('exportar-csv-v2');
+    expect(dialog.textContent).toContain('agent_plans/_ideas/exportar-csv-v2.md');
+
+    // Manual edit disables auto-overwrite when title changes again.
+    slugInput.value = 'custom-slug';
+    slugInput.dispatchEvent(new Event('input', { bubbles: true }));
+    titleInput.value = 'Another title';
+    titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(slugInput.value).toBe('custom-slug');
+
+    // Invalid slug refuses locally without calling onCreate.
+    slugInput.value = '../bad';
+    slugInput.dispatchEvent(new Event('input', { bubbles: true }));
+    confirmBtn.click();
+    await vi.waitFor(() => {
+      expect(dialog.querySelector<HTMLElement>('[role="alert"]')?.textContent).toBe(barEn['ideaNew.slugInvalid']);
+    });
+    expect(onCreate).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(slugInput);
+
+    // Fix slug, fill summary & questions; first server call returns collision error, keeping dialog open.
+    slugInput.value = 'custom-slug';
+    slugInput.dispatchEvent(new Event('input', { bubbles: true }));
+    summaryInput.value = '  Initial summary.  ';
+    questionsInput.value = '- Which format?\n\n2. Support filters?\n';
+    confirmBtn.click();
+
+    await vi.waitFor(() => {
+      expect(onCreate).toHaveBeenCalledTimes(1);
+      expect(dialog.querySelector<HTMLElement>('[role="alert"]')?.textContent).toBe(barEn['ideaNew.alreadyExists']);
+    });
+    expect(onCreate).toHaveBeenLastCalledWith({
+      title: 'Another title',
+      slug: 'custom-slug',
+      summary: 'Initial summary.',
+      questions: ['Which format?', 'Support filters?'],
+    });
+    expect(document.activeElement).toBe(slugInput);
+
+    // Retry with another slug succeeds and closes modal.
+    slugInput.value = 'custom-slug-2';
+    slugInput.dispatchEvent(new Event('input', { bubbles: true }));
+    confirmBtn.click();
+
+    await expect(pending).resolves.toBe(true);
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('dialog.ag-modal')).toBeNull();
+  });
+
+  it('integrates with bindPanel Ideas tab New idea button and refreshes the ideas list immediately', async () => {
+    const panel = document.createElement('main');
+    panel.id = 'panel';
+    document.body.appendChild(panel);
+
+    const coreStrings = stringsFor('en');
+    const listeners = new Set<(message: unknown) => void>();
+    const emit = (message: unknown) => {
+      for (const l of listeners) l(message);
+    };
+
+    const createdSpy = vi.fn(async (input: { title: string; slug: string }) => {
+      emit({
+        type: 'status',
+        plans: [],
+        updated: '15:00',
+        ideas: {
+          actions: ['refine', 'map', 'open', 'new'],
+          items: [
+            {
+              id: `/ws/agent_plans/_ideas/${input.slug}.md`,
+              title: input.title,
+              status: 'open',
+              questions: 1,
+            },
+          ],
+        },
+      });
+    });
+
+    const channel: HostChannel = {
+      send(message: WebviewMessage) {
+        if (message.type === 'ready') {
+          emit({ type: 'plugin', plugin: { state: 'active-user', scope: 'user' } });
+          emit({
+            type: 'status',
+            plans: [],
+            updated: '14:59',
+            ideas: { actions: ['refine', 'map', 'open', 'new'], items: [] },
+          });
+        } else if (message.type === 'ideaNew') {
+          void openNewIdeaModal({
+            strings: barEn,
+            onCreate: createdSpy,
+          });
+        }
+      },
+      onReceive(handle) {
+        listeners.add(handle);
+        return () => listeners.delete(handle);
+      },
+      readSaved: () => undefined,
+      save: () => {},
+    };
+
+    const binding = bindPanel(panel, channel, coreStrings, { actionsInRow: true });
+
+    try {
+      panel.querySelector<HTMLButtonElement>('[data-action="tab"][data-tab="ideas"]')?.click();
+      const newBtn = panel.querySelector<HTMLButtonElement>('[data-action="idea-new"]');
+      expect(newBtn).not.toBeNull();
+      newBtn!.click();
+
+      const dialog = document.querySelector<HTMLDialogElement>('dialog.ag-modal-idea-new')!;
+      expect(dialog).not.toBeNull();
+      const titleInput = dialog.querySelector<HTMLInputElement>('[data-idea-field="title"]')!;
+      titleInput.value = 'Quick idea';
+      titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+      dialog.querySelector<HTMLTextAreaElement>('[data-idea-field="questions"]')!.value = 'Ready yet?';
+      dialog.querySelector<HTMLButtonElement>('[data-modal-action="confirm"]')!.click();
+
+      await vi.waitFor(() => {
+        expect(document.querySelector('dialog.ag-modal')).toBeNull();
+      });
+      expect(createdSpy).toHaveBeenCalledTimes(1);
+      expect(panel.textContent).toContain('Quick idea');
+      expect(panel.textContent).toContain('quick-idea');
     } finally {
       binding.dispose();
     }
