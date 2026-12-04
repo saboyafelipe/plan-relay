@@ -44,6 +44,8 @@ For each question of the frontier:
 
 Ask the whole round at once through the `AskUserQuestion` tool, with only the questions that have options: the tool refuses the whole call when a question has fewer than two, and the person sees none. The open questions go in text, in the same answer, before the card, numbered; the answer comes in the chat and is recorded in step 3 with the others. If the tool limits how many questions fit in a call, use consecutive calls, recording (step 3) after each one. The person may answer "I don't know yet" or skip: the question stays open.
 
+**Preview.** Only when the tool's schema has the `preview` field per option; without it, the round goes on as above, with the consequence in the description. Use the preview in the questions whose options compare better side by side: a piece of structure (a folder tree, a header, a data schema), a list (the steps, the fields, the screens each option brings). Each preview is short, in markdown, and shows only what sets that option apart. Do not use it when the option fits in the label and one sentence of consequence (a name, yes or no, a number): there the preview repeats the description and only takes up space.
+
 **Without the structured question tool** (an agent that does not have it, or that goes on alone after a while): do not wait for the answer. Write the round's questions in the marked section, each with its options and the recommendation in the item itself, run `sh <plugin>/scripts/idea.sh sync <file>` and end the turn telling the person to answer in the chat or in the file; their next message continues at step 3.
 
 ## 3. Record

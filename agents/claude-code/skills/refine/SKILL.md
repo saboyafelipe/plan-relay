@@ -44,6 +44,8 @@ Para cada pergunta da fronteira:
 
 Fazer a ronda toda de uma vez pela ferramenta `{{AGENT_ASK_TOOL}}`, só com as perguntas que têm opções: a ferramenta recusa a chamada inteira quando uma pergunta tem menos de duas, e a pessoa não vê nenhuma. As perguntas abertas vão em texto, na mesma resposta, antes do cartão, numeradas; a resposta vem na conversa e se grava no passo 3 com as outras. Se a ferramenta limitar quantas perguntas cabem numa chamada, usar chamadas seguidas, gravando (passo 3) depois de cada uma. A pessoa pode responder «não sei agora» ou pular: a pergunta continua aberta.
 
+**Prévia.** Só quando o esquema da ferramenta traz o campo `preview` por opção; sem ele, a ronda segue como acima, com a consequência na descrição. Usar a prévia nas perguntas cujas opções se comparam melhor lado a lado: um trecho de estrutura (uma árvore de pastas, um cabeçalho, um esquema de dados), uma lista (os passos, os campos, as telas que cada opção traz). Cada prévia é curta, em markdown, e mostra só o que distingue aquela opção. Não usar quando a opção cabe no rótulo e numa frase de consequência (um nome, sim ou não, um número): aí a prévia repete a descrição e só ocupa espaço.
+
 **Sem a ferramenta de pergunta estruturada** (um agente que não a tem, ou que segue sozinho depois de um tempo): não esperar a resposta. Escrever as perguntas da ronda na seção marcada, cada uma com as opções e a recomendação no próprio item, rodar `sh <plugin>/scripts/idea.sh sync <arquivo>` e terminar o turno dizendo à pessoa para responder no chat ou no arquivo; a próxima mensagem dela continua no passo 3.
 
 ## 3. Gravar
