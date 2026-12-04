@@ -471,6 +471,40 @@ check_skills() {
   check "$l: a stop without its line is caught" "$(grep -c "^- \`window\`" "$tmp/skills-red/run/WORKFLOW.md")" "0"
   rm -rf "$tmp/skills-red"
 
+  printf '%s\n' "native resources $l (the check looks for each tool the skills use, and says the fallback)"
+  ck="$sk/check/SKILL.md"
+  # select_names <file>…: every tool name inside a select:<a>,<b> query, one per line
+  select_names() { grep -h -o 'select:[A-Za-z0-9_{}.,-]*' "$@" | sed 's/^select://' | tr ',' '\n' | grep . | sort -u; }
+  select_names "$ck" > "$tmp/check-tools"
+  check "$l: check/SKILL.md looks for at least six tools with select:" "$(grep -c 'select:' "$ck" | awk '{ print ($1 >= 6) ? "yes" : $1 }')" "yes"
+  for t in mcp__ccd_session__start_session EnterPlanMode ExitPlanMode AskUserQuestion Workflow 'mcp__plugin_{{PLUGIN_NAME}}_plan-relay__show_plan_graph' 'mcp__plugin_{{PLUGIN_NAME}}_plan-relay__show_run_summary' mcp__scheduled-tasks__create_scheduled_task PushNotification; do
+    check "$l: check/SKILL.md looks for $t" "$(grep -c -x -F "$t" "$tmp/check-tools")" "1"
+  done
+  # Every tool another skill loads with select: has its line in the check: a resource the
+  # skills start using without a line in the check is caught here.
+  select_names "$sk"/*/*.md > "$tmp/skill-tools"
+  check "$l: every select: tool of the other skills is in check/SKILL.md" "$(grep -v -x -F -f "$tmp/check-tools" "$tmp/skill-tools" | tr '\n' ' ')" ""
+  check "$l: check/SKILL.md finds the screens by suffix too" "$(has "$ck" '`__show_plan_graph`')$(has "$ck" '`__show_run_summary`')" "yesyes"
+  check "$l: check/SKILL.md reads the preview field of AskUserQuestion" "$(has "$ck" '`preview`')" "yes"
+  for h in PreCompact FileChanged Stop PreToolUse SubagentStop; do
+    check "$l: check/SKILL.md says the $h hook is always declared" "$(has "$ck" "\`$h\`")" "yes"
+  done
+  check "$l: check/SKILL.md has a row for the script ids node and workflow-disabled" "$(grep -c -e '^| `node`' -e '^| `workflow-disabled`' "$ck")" "2"
+  case $l in
+    en) g1='**Missing, and something does not work'; g2='**Missing, with a fallback' ;;
+    *) g1='**Falta e algo não funciona'; g2='**Falta e há reserva' ;;
+  esac
+  check "$l: check/SKILL.md answers with two groups: something does not work, and a fallback" "$(has "$ck" "$g1")$(has "$ck" "$g2")" "yesyes"
+  # Workflow turned off (check.sh's workflow-disabled): the run preflight says it in the
+  # briefing and uses subagent mode without the second card, with the tool or without it.
+  check "$l: run/WORKFLOW.md: workflow-disabled in warning counts as absent, said in the briefing" "$(grep '`workflow-disabled`' "$wf" | grep -c '`warning`' | awk '{ print ($1 >= 2) ? "yes" : $1 }')" "yes"
+  check "$l: run/SKILL.md: without the tool, workflow-disabled in warning still goes in the briefing" "$(grep 'select:Workflow' "$ru" | grep -c '`workflow-disabled`')" "1"
+  rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
+  printf '\nLoad it with `ToolSearch` `select:NewNativeTool`.\n' >> "$tmp/skills-red/run/SKILL.md"
+  select_names "$tmp/skills-red"/*/*.md > "$tmp/skill-tools"
+  check "$l: a tool another skill loads without a line in the check is caught" "$(grep -v -x -F -f "$tmp/check-tools" "$tmp/skill-tools" | tr '\n' ' ')" "NewNativeTool "
+  rm -rf "$tmp/skills-red"
+
   printf '%s\n' "COMMANDS.md $l (the command rule in a single file)"
   check "$l: the text of the rule is only in COMMANDS.md" "$(rule_in "$a" "$a/COMMANDS.md" "$sk"/*/*.md)" "COMMANDS.md "
   for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md; do

@@ -1,12 +1,12 @@
 ---
 name: check
-description: Confere o ambiente do plan-relay (jq, git, shell, CLI e login do agente, plugin instalado e em dia) e explica cada falta com o jeito de resolver, sem instalar nada sem perguntar. Usar quando perguntarem o que falta instalar, se o plugin está em dia ou por que o piloto não roda, e antes do primeiro piloto numa máquina nova.
+description: Confere o ambiente do plan-relay (jq, git, shell, CLI e login do agente, plugin instalado e em dia, node, Workflow) e cada recurso nativo do Claude Code que as skills usam, e explica cada falta com o jeito de resolver ou a reserva, sem instalar nada sem perguntar. Usar quando perguntarem o que falta instalar, se o plugin está em dia, que recursos nativos esta instalação tem ou por que o piloto não roda, e antes do primeiro piloto numa máquina nova.
 argument-hint: "(nada)"
 ---
 
 # Check — conferir o ambiente
 
-O ambiente se confere por um script só, `<plugin>/scripts/check.sh`, a mesma fonte do pré-voo do `/plan-relay-pt-br:run` e do painel. Esta skill roda o script, lê o JSON e explica. As verificações não se repetem aqui: o que o script não confere, a skill não afirma.
+O ambiente se confere em duas partes. O script `<plugin>/scripts/check.sh`, a mesma fonte do pré-voo do `/plan-relay-pt-br:run` e do painel, confere o que um script vê; esta skill o roda, lê o JSON e explica. A seção «Recursos nativos (só o agente)» confere o que só você vê: as ferramentas desta sessão. As verificações do script não se repetem aqui, e o que nenhuma das duas partes confere, a skill não afirma.
 
 ## Comandos
 
@@ -16,12 +16,31 @@ Antes do primeiro comando, ler `<plugin>/COMMANDS.md` e segui-lo em cada comando
 
 1. Rodar `sh <plugin>/scripts/check.sh --json` e ler a saída inteira. Código 0: nada obrigatório falta; 1: falta algo obrigatório; 2: uso errado (não deveria acontecer; mostrar o stderr).
 2. Ler o objeto: `ok` e, em `checks[]`, para cada item, `id`, `status` (`ok`, `missing`, `warning`, `unknown`), `required` e `detail`. Um `id` que esta skill não conhece mostra-se do mesmo jeito, pelo `detail`: ids novos podem aparecer.
-3. Responder, nesta ordem:
-   - **Uma linha de veredito:** «Tudo em dia» quando todo item está `ok`; «Nada obrigatório falta, mas há avisos» quando `ok` é `true` e algum item não está `ok`; «Falta o obrigatório» quando `ok` é `false`.
-   - **O que falta** (status `missing` ou `warning`), obrigatórios primeiro: o `id`, se é obrigatório ou opcional, o `detail` (que traz como resolver) e, em uma frase, o que deixa de funcionar sem isso — pela tabela abaixo.
+3. Conferir os recursos nativos, pela seção «Recursos nativos (só o agente)» abaixo.
+4. Responder, nesta ordem:
+   - **Uma linha de veredito:** «Tudo em dia» quando todo item está `ok` e todo recurso nativo está na sessão; «Nada obrigatório falta, mas há avisos» quando `ok` é `true` e algum item não está `ok` ou algum recurso falta; «Falta o obrigatório» quando `ok` é `false`.
+   - **Falta e algo não funciona** (status `missing` ou `warning` de todo id, menos `node` e `workflow-disabled`), obrigatórios primeiro: o `id`, se é obrigatório ou opcional, o `detail` (que traz como resolver) e, em uma frase, o que deixa de funcionar sem isso — pela tabela «O que cada verificação diz».
+   - **Falta e há reserva:** cada recurso nativo que falta na sessão e os ids `node` e `workflow-disabled` quando não estão `ok`, uma linha cada: o recurso, o `detail` quando vem do script e o que cai para a reserva — pela tabela dos recursos nativos. Nada quebra aqui: o plugin funciona como antes do recurso.
    - **O que não deu para saber** (status `unknown`): o `id` e o `detail`. `unknown` nunca é erro: diz que a verificação não tem como responder aqui (sem rede, sem o CLI, sem `jq`).
-   - **O que está em dia:** uma linha só, com os ids `ok`.
-4. Se algo faltar e o `detail` trouxer um comando de instalação ou de ativação, perguntar com `AskUserQuestion` se o usuário quer que você rode esse comando agora, um item por opção, mais «Não, eu resolvo». Nunca instalar, ativar, atualizar nem fazer login sem essa resposta. Login (`agent-auth`) é sempre do usuário: mostrar o comando e não rodá-lo. Depois de rodar o que ele escolheu, rodar o passo 1 de novo e mostrar só o que mudou.
+   - **O que está em dia:** uma linha só, com os ids `ok` e os recursos encontrados.
+   - **Sempre declarados:** a linha dos hooks, do fim da seção dos recursos nativos.
+5. Se algo faltar e o `detail` trouxer um comando de instalação ou de ativação, perguntar com `AskUserQuestion` se o usuário quer que você rode esse comando agora, um item por opção, mais «Não, eu resolvo». Nunca instalar, ativar, atualizar nem fazer login sem essa resposta. Login (`agent-auth`) é sempre do usuário: mostrar o comando e não rodá-lo. Depois de rodar o que ele escolheu, rodar o passo 1 de novo e mostrar só o que mudou.
+
+## Recursos nativos (só o agente)
+
+Para cada recurso, procurar a ferramenta na lista de ferramentas desta sessão, carregada ou adiada. Uma adiada carrega com `ToolSearch` e a consulta da tabela; os nomes podem ir numa consulta só (`select:<a>,<b>,…`). Presente: o recurso está. Ausente (fora da lista, e o `ToolSearch` não a devolve): o recurso falta, e vale a reserva. Um nome com prefixo de servidor (`mcp__…__`) procura-se também pelo sufixo, porque outro cliente ou outra versão pode dar outro prefixo; uma ferramenta que mudou de nome por inteiro conta como falta. Não chamar nenhuma dessas ferramentas: só conferir se existem.
+
+| Recurso | Procurar | Sem ele (reserva) |
+| :--- | :--- | :--- |
+| Ferramentas de sessão do app | `ToolSearch` `select:mcp__ccd_session__start_session` | o `/plan-relay-pt-br:plan` roda a task na sessão atual, sem abrir uma sessão própria. |
+| Plan mode | `ToolSearch` `select:EnterPlanMode,ExitPlanMode` (as duas) | o `/plan-relay-pt-br:map` apresenta o desenho em texto e espera a resposta na conversa. |
+| Prévia nos cards de pergunta | `ToolSearch` `select:AskUserQuestion`, e o campo `preview` por opção no esquema dela | o `/plan-relay-pt-br:map` e o `/plan-relay-pt-br:refine` mostram as opções em texto antes do card. |
+| Workflow | `ToolSearch` `select:Workflow`; o `workflow-disabled` do script diz se foi desligado | o `/plan-relay-pt-br:run` usa o modo de subagentes, com os trabalhadores em background. Ausente com `workflow-disabled` `ok`: a conta ou a versão não o tem (no plano Pro, liga-se em `/config`). |
+| Telas (MCP Apps) | `ToolSearch` `select:mcp__plugin_plan-relay-pt-br_plan-relay__show_plan_graph,mcp__plugin_plan-relay-pt-br_plan-relay__show_run_summary`, ou uma ferramenta cujo nome termina em `__show_plan_graph` ou `__show_run_summary` | o agente responde em texto (o grafo do plano, o resumo do run). Com `node` `missing`, a causa é ele; com `node` `ok`, este cliente não anuncia telas (o CLI no terminal não as tem). |
+| Tarefas agendadas | `ToolSearch` `select:mcp__scheduled-tasks__create_scheduled_task` | o resumo diário roda à mão (`summary.sh`); só o app Desktop tem tarefas agendadas. |
+| Notificação push | `ToolSearch` `select:PushNotification` | os avisos do piloto ficam no diário e na mensagem final dele. |
+
+**Sempre declarados, nunca detectados:** os hooks `PreCompact`, `FileChanged`, `Stop`, `PreToolUse` e `SubagentStop` vão no `hooks.json` do plugin para toda versão; uma versão que não conhece um evento o ignora, e os outros hooks rodam. Não há como saber daqui se rodam, por isso as reservas deles ficam sempre ligadas: o aviso de contexto por estimativa (no lugar do `PreCompact`) e o polling de um minuto do painel (no lugar do `FileChanged`). `Stop`, `PreToolUse` e `SubagentStop` são guardas: as regras das skills e do `task.sh` valem com ou sem eles. Dizer isso numa linha, sem contar como falta.
 
 ## O que cada verificação diz
 
@@ -35,5 +54,7 @@ Antes do primeiro comando, ler `<plugin>/COMMANDS.md` e segui-lo em cada comando
 | `agent-auth` | o CLI está instalado, mas uma sessão nova (a de um trabalhador, a de um teste isolado) para no pedido de login. |
 | `plugin` | as skills e o hook de contexto não estão nesta máquina; sem o hook, a condutora não recebe o aviso de limite. |
 | `plugin-current` | a versão instalada é mais velha que a pasta de origem: as skills em uso não são as do repositório. Depois de atualizar, abrir uma sessão nova. Ou a versão é a mesma, mas a cópia do cache (o `installPath` do `detail`) difere da pasta de origem: o CLI lê a origem, a Agents window do VS Code lê a cópia e mostra skills velhas. O `plugin update` não renova a cópia; reinstalar sim, com os dois comandos do `detail` (`uninstall` e `install`, no escopo que ele diz). Se depois disso o check ainda acusar a cópia, a saída é apagar a pasta do `installPath` e instalar de novo: apagar só com a confirmação da pessoa, nessa pasta e em nenhuma outra. |
+| `node` | há reserva: o servidor MCP do plugin não sobe, então as telas (grafo do plano, resumo do run) não aparecem e o agente responde em texto. Instalar o Node.js e abrir uma sessão nova. |
+| `workflow-disabled` | há reserva: `warning` quer dizer que o Workflow foi desligado (o `detail` diz por quê: a variável ou o arquivo de configurações); o `/plan-relay-pt-br:run` usa o modo de subagentes. Religar é escolha do usuário: mostrar como, sem editar as configurações dele. |
 
 Esta skill não escreve arquivo nenhum e não faz commit.

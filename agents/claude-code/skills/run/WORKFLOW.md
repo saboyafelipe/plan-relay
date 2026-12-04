@@ -7,12 +7,13 @@ O dono digitou `{{AGENT_PLUGIN_SKILL_PREFIX}}run`, e esta skill manda chamar `Wo
 ## Como se detecta e a reserva
 
 - **Como se detecta.** Procurar `Workflow` entre as ferramentas da sessão, carregadas ou adiadas; adiada, carregar o esquema por `ToolSearch` (`select:Workflow`, passo 2 do pré-voo). Ausente: a condutora de subagentes da seção «2. Ciclo», sem perguntar, e o segundo cartão abaixo não entra.
+- **Desligado.** O item `workflow-disabled` do `check.sh --json` (lido no passo 2 do pré-voo) com status `warning` quer dizer que o Workflow foi desligado pela variável ou pelas configurações: vale como ausente, mesmo que a ferramenta apareça. O briefing diz isso numa linha, com o `detail` do item, e o segundo cartão não entra.
 - **Reserva.** Chamada de `Workflow` que falha ou é recusada, ou resultado com `stop` `bad-args`: dizer isso numa linha (na resposta e no `## Tasks`), não tentar de novo e seguir a seção «2. Ciclo» do `SKILL.md` nesta sessão, no mesmo passo, com as respostas do pré-voo já dadas.
 
 ## Pré-voo
 
 1. **Espaço partilhado.** Numa raiz git, cada um na sua chamada: `git rev-parse --show-toplevel` (a raiz absoluta), `git branch --show-current` e `git status --porcelain`. O `share` só é elegível na branch `plan/<nome>` e sem mudança fora da pasta de topo do plano (`agent_plans/`). O script confere de novo antes da primeira onda e cai para `inherit`, dizendo por quê; nunca cria a branch nem faz stash.
-2. **Briefing**, no texto do passo 3 do `SKILL.md`:
+2. **Briefing**, no texto do passo 3 do `SKILL.md` (com o `workflow-disabled` em `warning`, só a linha «Workflow: desligado (<detail>); o run usa o modo de subagentes» e nenhuma das linhas abaixo):
    - o modo: o script roda o laço fora do contexto desta sessão, com revisor e, no `share`, teste de fumaça depois de cada integração;
    - fora de auto mode, o app pode pedir aprovação a cada chamada de `Workflow`; a chamada depois de uma espera da janela de 5 h chega sem ninguém para aprovar;
    - o tamanho da corrida: cada onda lança um leitor e um agente de claim (no `share`, também um de worktrees e um de integração), um trabalhador por task e os revisores. A diretriz padrão de tamanho do app é de menos de 10 agentes por workflow; num plano com mais tasks, aumentá-la em `/config` («Dynamic workflow size») se o app segurar a corrida;

@@ -7,12 +7,13 @@ The owner typed `{{AGENT_PLUGIN_SKILL_PREFIX}}run`, and this skill says to call 
 ## Detection and fallback
 
 - **Detection.** Look for `Workflow` among the session's tools, loaded or deferred; deferred, load its schema with `ToolSearch` (`select:Workflow`, step 2 of the preflight). Absent: the subagent conductor of section "2. Cycle", without asking, and the second card below does not go in.
+- **Turned off.** The item `workflow-disabled` of `check.sh --json` (read in step 2 of the preflight) with status `warning` means Workflow was turned off by the variable or by the settings: the same as absent, even if the tool shows up. The briefing says it in one line, with the item's `detail`, and the second card does not go in.
 - **Fallback.** A `Workflow` call that fails or is refused, or a result with `stop` `bad-args`: say so in one line (in the answer and in `## Tasks`), do not try again and go on with section "2. Cycle" of `SKILL.md` in this session, in the same step, with the preflight answers already given.
 
 ## Preflight
 
 1. **Shared workspace.** At a git root, each in its own call: `git rev-parse --show-toplevel` (the absolute root), `git branch --show-current` and `git status --porcelain`. `share` is eligible only on the branch `plan/<name>` with no change outside the top folder of the plan (`agent_plans/`). The script checks it again before the first wave and falls back to `inherit`, saying why; it never creates the branch nor stashes.
-2. **Briefing**, in the text of step 3 of `SKILL.md`:
+2. **Briefing**, in the text of step 3 of `SKILL.md` (with `workflow-disabled` in `warning`, only the line "Workflow: turned off (<detail>); the run uses subagent mode" and none of the lines below):
    - the mode: the script runs the loop out of this session's context, with a reviewer and, in `share`, a smoke test after each integration;
    - without auto mode, the app may ask for approval of each `Workflow` call; the call after a 5-hour wait comes with nobody there;
    - the size of the run: each wave launches a reader and a claim agent (in `share`, also a worktree agent and an integration agent), one worker per task and the reviewers. The default size guideline of the app is fewer than 10 agents per workflow; for a plan with more tasks, raise it in `/config` ("Dynamic workflow size") if the app holds the run back;

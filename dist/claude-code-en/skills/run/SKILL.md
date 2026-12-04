@@ -63,7 +63,7 @@ After the preflight the owner is away: a command refused during the run follows 
      - no `PushNotification`;
      - `agent-cli` or `plugin` other than `ok` in `check.sh`.
    - **Notifications:** in the same response, `ToolSearch` with `select:PushNotification` tells whether there are any.
-   - **Workflow:** in the same response, `ToolSearch` with `select:Workflow`, unless the tool is already loaded. With it, read `<plugin>/skills/run/WORKFLOW.md` and follow its "Preflight" in steps 2 to 5 (the shared workspace, the briefing lines, the second card, the journal header); without it, the subagent mode, with nothing in the briefing.
+   - **Workflow:** in the same response, `ToolSearch` with `select:Workflow`, unless the tool is already loaded. With it, read `<plugin>/skills/run/WORKFLOW.md` and follow its "Preflight" in steps 2 to 5 (the shared workspace, the briefing lines, the second card, the journal header); without it, the subagent mode, with nothing in the briefing — unless `workflow-disabled` in `check.sh` is `warning`: then one briefing line says Workflow is turned off, with that item's `detail`.
 
    Read the tasks available now (`available`: the first wave) and those on the owner's boundary, looking in their steps for the actions the boundary reserves for the owner.
 3. Write the briefing as text in the answer and, after it, in the same answer, ask in a single `AskUserQuestion`. The card does not replace the briefing: some hosts show only the question and each option's label, without the description or "Other" (the VS Code Agents window). So each option's label stands on its own, and a task goes into it with its ID and a short title.

@@ -63,7 +63,7 @@ Depois do pré-voo o dono está ausente: um comando recusado durante a corrida s
      - sem `PushNotification`;
      - `agent-cli` ou `plugin` fora de `ok` no `check.sh`.
    - **Notificação:** na mesma resposta, `ToolSearch` com `select:PushNotification` diz se há.
-   - **Workflow:** na mesma resposta, `ToolSearch` com `select:Workflow`, salvo se a ferramenta já estiver carregada. Com ela, ler `<plugin>/skills/run/WORKFLOW.md` e seguir o «Pré-voo» dele nos passos 2 a 5 (o espaço partilhado, as linhas do briefing, o segundo cartão, o cabeçalho do diário); sem ela, o modo de subagentes, sem nada no briefing.
+   - **Workflow:** na mesma resposta, `ToolSearch` com `select:Workflow`, salvo se a ferramenta já estiver carregada. Com ela, ler `<plugin>/skills/run/WORKFLOW.md` e seguir o «Pré-voo» dele nos passos 2 a 5 (o espaço partilhado, as linhas do briefing, o segundo cartão, o cabeçalho do diário); sem ela, o modo de subagentes, sem nada no briefing — salvo com o `workflow-disabled` do `check.sh` em `warning`: aí uma linha do briefing diz que o Workflow está desligado, com o `detail` desse item.
 
    Ler as tasks livres agora (`available`: a primeira onda) e as da fronteira do dono, procurando nos passos delas as ações que a fronteira reserva ao dono.
 3. Escrever o briefing como texto da resposta e, depois dele, na mesma resposta, perguntar num só `AskUserQuestion`. O cartão não substitui o briefing: há onde ele mostre só a pergunta e o rótulo de cada opção, sem a descrição nem «Other» (a Agents window do VS Code). Por isso o rótulo de cada opção se basta, e uma task entra nele com o ID e um título curto.
