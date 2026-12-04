@@ -4,7 +4,8 @@
 # COMMANDS.md and the map scenario outside the skills (the checks on the skill text run on
 # skills/ and en/skills/, through language-neutral anchors), that no skill cites a design
 # decision number or a task ID outside an example; and runs the suites of context-hook.sh
-# (tests/context-hook.sh), of plugin-path.sh (tests/plugin-path.sh) and of the package
+# (tests/context-hook.sh), of plugin-path.sh (tests/plugin-path.sh), of watch-plans.sh
+# (tests/watch-plans.sh) and of the package
 # check.sh, core's one with the check-agent.sh next door (tests/check.sh).
 # All the state lives in a temporary folder; nothing is read from or written to the real $HOME.
 # Usage: sh agents/claude-code/agent-scripts/tests/run.sh
@@ -273,6 +274,10 @@ else ko "worker-report-check.sh suite (tests/worker-report-check.sh):"; sed -n '
 printf '%s\n' "plugin-path.sh"
 if sh "$here/plugin-path.sh" >"$tmp/plugin-path.out" 2>&1; then ok "plugin-path.sh suite (tests/plugin-path.sh)"
 else ko "plugin-path.sh suite (tests/plugin-path.sh):"; sed -n '/FAIL/p' "$tmp/plugin-path.out"; fi
+
+printf '%s\n' "watch-plans.sh"
+if sh "$here/watch-plans.sh" >"$tmp/watch-plans.out" 2>&1; then ok "watch-plans.sh suite (tests/watch-plans.sh)"
+else ko "watch-plans.sh suite (tests/watch-plans.sh):"; sed -n '/FAIL/p' "$tmp/watch-plans.out"; fi
 
 printf '%s\n' "scenarios and agent.conf (once, outside the skill languages)"
 adapter=$(dirname "$scripts")

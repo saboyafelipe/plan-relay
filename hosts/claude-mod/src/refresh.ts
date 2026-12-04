@@ -1,11 +1,19 @@
 // When the pane reads the plans again: at once when it opens and on the «Refresh» button; after a short debounce on the
-// session's events (a turn ending, a tool touching agent_plans/); and on a one-minute poll that reads only when the
-// fingerprint of the folders changed (a worker or an editor outside the session). One read at a time: a request during
-// a read gives one more read at its end. The poll is the mod's only repeating timer; nothing redraws to animate.
+// session's events (a turn ending, a tool touching agent_plans/) and on a new stamp of the plugin's FileChanged hook
+// (a worker or an editor outside the session); and, until a stamp arrives, on a one-minute poll that reads only when
+// the fingerprint of the folders changed. One read at a time: a request during a read gives one more read at its end.
+// A single repeating timer ticks every two seconds: each tick reads the small stamp file, and every thirtieth tick is
+// the minute's fingerprint poll. Nothing redraws to animate.
 import type { Dollar, Timer } from './mod-api';
 
 export const POLL_MS = 60_000;
 export const DEBOUNCE_MS = 500;
+/** How often the stamp of the FileChanged hook is read: one small file, so a short interval costs little. */
+export const SIGNAL_MS = 2_000;
+/** The stamp the FileChanged hook writes, relative to the session's root: "<epoch seconds> <process> <path>". */
+export const SIGNAL_FILE = 'agent_plans/.plan-relay/changed';
+
+const POLL_TICKS = Math.max(1, Math.round(POLL_MS / SIGNAL_MS));
 
 /** Why a read ran: the pane opening, a session event, the poll, or the button. */
 export type RefreshReason = 'open' | 'event' | 'poll' | 'button';
@@ -16,6 +24,8 @@ export interface RefreshDeps {
   fingerprint: () => Promise<string>;
   /** Reads the plans and redraws once. Never called twice at the same time. */
   read: (reason: RefreshReason) => Promise<void>;
+  /** The text of the stamp file; rejects while it is missing. Without it, only the minute poll runs. */
+  signal?: () => Promise<string>;
 }
 
 /**
@@ -33,12 +43,20 @@ export class Refresh {
   /** Bumped by start and stop: what an older run finishes with is dropped. */
   private epoch = 0;
   private started = false;
-  private poll: Timer | undefined;
+  private tick: Timer | undefined;
   private debounce: Timer | undefined;
   private loading = false;
   private pending: RefreshReason | undefined;
   /** The fingerprint taken with the last read. */
   private baseline: string | undefined;
+  /** Ticks since the last fingerprint poll. */
+  private ticks = 0;
+  /** A read of the stamp is under way: a tick meanwhile skips it. */
+  private checking = false;
+  /** The stamp last read: undefined before the first read, null while the file is missing. */
+  private stamp: string | null | undefined;
+  /** A new stamp arrived since the pane opened: the hook works, and the fingerprint poll stops. */
+  private live = false;
 
   constructor(deps: RefreshDeps) {
     this.deps = deps;
@@ -48,26 +66,31 @@ export class Refresh {
     return this.started;
   }
 
-  /** The pane opened: reads at once and starts the poll. A second start does nothing. */
+  /** The pane opened: reads at once, takes the stamp already there, and starts the tick. A second start does nothing. */
   start(): void {
     if (this.started) return;
     this.started = true;
     this.epoch++;
-    this.poll = this.deps.clock.every(POLL_MS, () => void this.onPoll());
+    this.tick = this.deps.clock.every(SIGNAL_MS, () => this.onTick());
     this.run('open');
+    void this.checkSignal();
   }
 
-  /** The pane closed: the poll and the debounce stop, and requests do nothing until the next start. */
+  /** The pane closed: the tick and the debounce stop, and requests do nothing until the next start. */
   stop(): void {
     if (!this.started) return;
     this.started = false;
     this.epoch++;
-    this.poll?.cancel();
-    this.poll = undefined;
+    this.tick?.cancel();
+    this.tick = undefined;
     this.debounce?.cancel();
     this.debounce = undefined;
     this.loading = false;
     this.pending = undefined;
+    this.ticks = 0;
+    this.checking = false;
+    this.stamp = undefined;
+    this.live = false;
   }
 
   /** A session event: reads after the debounce, events close together giving one read. */
@@ -86,6 +109,37 @@ export class Refresh {
     this.debounce?.cancel();
     this.debounce = undefined;
     this.run(reason);
+  }
+
+  private onTick(): void {
+    if (!this.started) return;
+    this.ticks++;
+    if (this.ticks >= POLL_TICKS) {
+      this.ticks = 0;
+      if (!this.live) void this.onPoll();
+    }
+    void this.checkSignal();
+  }
+
+  /** Reads the stamp; a stamp other than the last one asks for a read, through the debounce that folds a burst. */
+  private async checkSignal(): Promise<void> {
+    const signal = this.deps.signal;
+    if (!signal || this.checking) return;
+    this.checking = true;
+    const epoch = this.epoch;
+    let text: string | null;
+    try {
+      text = await signal();
+    } catch {
+      text = null;
+    }
+    if (epoch !== this.epoch) return;
+    this.checking = false;
+    const previous = this.stamp;
+    this.stamp = text;
+    if (previous === undefined || text === null || text === previous) return;
+    this.live = true;
+    this.request('event');
   }
 
   private async onPoll(): Promise<void> {

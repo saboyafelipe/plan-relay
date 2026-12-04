@@ -6,7 +6,7 @@ The "Plan Relay" pane shows the plans of the project inside Claude Code, in the 
 
 ## How it refreshes
 
-After each turn and each tool call, every minute, and with the "Refresh" button. It reads only when a file of the plan changed. The tab and the filters you chose are kept for any project you open next.
+After each turn and each tool call, a few seconds after a file of `agent_plans/` changes (even by a worker or an editor outside the session), and with the "Refresh" button. The plugin's `FileChanged` hook leaves a stamp in `agent_plans/.plan-relay/`, a folder kept out of git, and the pane checks it every two seconds. Until a stamp arrives in the session, the pane checks the plan files every minute instead, and reads only when one changed. The tab and the filters you chose are kept for any project you open next.
 
 ## What differs from the VS Code panel
 
@@ -19,7 +19,7 @@ After each turn and each tool call, every minute, and with the "Refresh" button.
 - **Progress in text:** the stacked bar of a card is a line such as "40% · 4/10 · ● 4 done…", and the progress ring of a phase is a glyph (● done, ⌀ given up, ◐ in progress, ◌ drafts only, ○ not started) with "done/total".
 - **No hover hints:** what VS Code says in a tooltip is in the text or is not shown.
 - **Links as text:** "→ replacement" and the root of a give-up are text on the row; the buttons that go to them are in the detail.
-- **Fixed refresh:** every minute, only while the pane is open. VS Code has a setting for the interval and pauses while the view is hidden.
+- **Fixed refresh:** a stamp checked every two seconds, or every minute without the hook, only while the pane is open. VS Code has a setting for the interval and pauses while the view is hidden.
 
 ## Install one package
 

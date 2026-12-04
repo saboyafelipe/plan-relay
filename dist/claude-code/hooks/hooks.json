@@ -12,6 +12,15 @@
         ]
       },
       {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}\"/scripts/watch-plans.sh",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {
@@ -29,6 +38,17 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}\"/scripts/precompact-handoff.sh",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "FileChanged": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}\"/scripts/watch-plans.sh",
+            "timeout": 5
           }
         ]
       }

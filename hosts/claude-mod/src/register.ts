@@ -13,7 +13,7 @@ import { outcomeOf, shouldOpen, type OpenSettled, type Trigger } from './open';
 import { shell, TITLE } from './pane/shell';
 import { PaneStates, STORE_KEY } from './pane/state';
 import { layoutOf } from './pane/width';
-import { Refresh, touchesPlans, type RefreshReason } from './refresh';
+import { Refresh, SIGNAL_FILE, touchesPlans, type RefreshReason } from './refresh';
 
 /** The pane's id: `$.ui.open` takes it and `ui.render` hands it back as `e.requestId`. */
 export const PANE_ID = 'plan-relay';
@@ -160,6 +160,8 @@ function paneHost(strings: Strings) {
       refresh = new Refresh({
         clock: { after: host.after, every: host.every },
         fingerprint: async () => fingerprint(host.fs, await host.root()),
+        // The stamp of the plugin's FileChanged hook; the tick reads it, and a new one asks for a read.
+        signal: async () => host.fs.read(`${(await host.root()).replace(/\/+$/, '')}/${SIGNAL_FILE}`),
         read: (reason) => read(host, reason),
       });
       void restore(host);

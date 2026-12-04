@@ -6,7 +6,7 @@
 // 3. Every color is a key of the person's theme, never a hex or a free name.
 // 4. The clock only polls: the one repeating timer is the minute's poll; the debounce is the only one-shot timer.
 import type { ThemeKey } from '../mod-api';
-import { DEBOUNCE_MS, POLL_MS } from '../refresh';
+import { DEBOUNCE_MS, POLL_MS, SIGNAL_MS } from '../refresh';
 import type { TimerRecord } from './clock';
 import { textOf, walk, type UiNode } from './ui';
 
@@ -98,11 +98,15 @@ export function themeProblems(tree: UiNode): string[] {
   return problems;
 }
 
-/** Check 4: the timers the mod asked for are the poll (one at a time) and the debounce, nothing that animates. */
+/**
+ * Check 4: the timers the mod asked for are the poll, one at a time (the two-second tick that reads the FileChanged
+ * stamp and polls every minute), and the debounce: nothing that animates. The tick redraws nothing by itself.
+ */
 export function clockProblems(timers: readonly TimerRecord[]): string[] {
   const problems: string[] = [];
   for (const t of timers) {
-    if (t.kind === 'every' && t.ms !== POLL_MS) problems.push(`every ${t.ms} ms: a repeating timer other than the poll`);
+    if (t.kind === 'every' && t.ms !== POLL_MS && t.ms !== SIGNAL_MS)
+      problems.push(`every ${t.ms} ms: a repeating timer other than the poll`);
     if (t.kind === 'after' && t.ms !== DEBOUNCE_MS) problems.push(`after ${t.ms} ms: a one-shot timer other than the debounce`);
   }
   const polls = timers.filter((t) => t.kind === 'every' && !t.cancelled).length;

@@ -1,6 +1,6 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { STORE_KEY } from './pane/state';
-import { DEBOUNCE_MS, POLL_MS } from './refresh';
+import { DEBOUNCE_MS, POLL_MS, SIGNAL_FILE, SIGNAL_MS } from './refresh';
 import { COMMAND, PANE_ID, registerPane } from './register';
 import { settle as flush } from './testing/clock';
 import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, smallPlan, type FakeOptions } from './testing/dollar';
@@ -184,8 +184,8 @@ describe('ui.render', () => {
     const second = await draw();
     expect(byKey(second, `card:${PLAN}`)?.props.label).toBe('▸ recipes');
     expect(textOf(byKey(second, 'updated') ?? '')).toBe('Updated at 09:05');
-    // Drawing again starts nothing more: one poll.
-    expect(s.clock.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: POLL_MS, cancelled: false }]);
+    // Drawing again starts nothing more: one tick.
+    expect(s.clock.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: SIGNAL_MS, cancelled: false }]);
   });
 
   it("the action buttons reach $.command.run and $.ui.copy through the render's closures", async () => {
@@ -248,7 +248,8 @@ describe('ui.render', () => {
     const s = setUp();
     await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next);
     await flush();
-    const reads = () => s.fs.calls.read;
+    // The reads of the plans, not those of the FileChanged stamp.
+    const reads = () => s.fs.readPaths.filter((p) => !p.endsWith(SIGNAL_FILE)).length;
     const before = reads();
     await s.clock.advance(POLL_MS);
     expect(reads()).toBe(before);
@@ -379,6 +380,17 @@ describe('the read events', () => {
     const inside = { tool: 'Edit', tool_use_id: '2', file_path: `${PLAN}/phase-0-base/F0-01-setup.md` };
     expect(await s.hookOf('tool.call')(s.$, inside, fakeNext({ text: 'ok' }).next)).toEqual({ text: 'ok' });
     await s.clock.advance(DEBOUNCE_MS);
+    expect(s.redraws.count).toBe(before + 1);
+  });
+
+  it("a new stamp of the FileChanged hook at the session's root reads within seconds", async () => {
+    const s = await opened();
+    const before = s.redraws.count;
+    await s.clock.advance(SIGNAL_MS * 2);
+    expect(s.redraws.count).toBe(before);
+    expect(s.fs.readPaths).toContain(`${ROOT}/${SIGNAL_FILE}`);
+    s.fs.write(`${ROOT}/${SIGNAL_FILE}`, `100 1 ${PLAN}/phase-0-base/F0-01-setup.md\n`);
+    await s.clock.advance(SIGNAL_MS + DEBOUNCE_MS);
     expect(s.redraws.count).toBe(before + 1);
   });
 
