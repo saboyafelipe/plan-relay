@@ -135,6 +135,33 @@ describe('Refresh', () => {
       expect(s.reads).toEqual(['open', 'event']);
     });
 
+    it('a stamp read that answers after the pane closed is dropped, and the next start takes its own', async () => {
+      const fake = fakeClock();
+      const reads: string[] = [];
+      const answers: ((text: string) => void)[] = [];
+      const refresh = new Refresh({
+        clock: fake.clock,
+        fingerprint: async () => 'a',
+        read: async (reason) => {
+          reads.push(reason);
+        },
+        signal: () =>
+          new Promise<string>((resolve) => {
+            answers.push(resolve);
+          }),
+      });
+      refresh.start();
+      await settle();
+      refresh.stop();
+      answers[0]?.('100 1 /home/dev/project/agent_plans/x/a.md');
+      await settle();
+      refresh.start();
+      await settle();
+      answers[1]?.('100 2 /home/dev/project/agent_plans/x/b.md');
+      await fake.advance(SIGNAL_MS + DEBOUNCE_MS);
+      expect(reads).toEqual(['open', 'open']);
+    });
+
     it('a stamp that goes away asks nothing', async () => {
       const s = setUp({ signal: true });
       s.stamp('100 1 /home/dev/project/agent_plans/x/README.md');
