@@ -2,6 +2,7 @@ import { stringsFor } from '@plan-relay/i18n';
 import { parseRunJournal, type ParsedRunJournal } from '@plan-relay/reader';
 import { memoryFs } from '../testing/fs';
 import { JOURNAL } from '../testing/journal';
+import { WORKFLOW_JOURNAL } from '../testing/workflow-journal';
 import { modFiles } from './files';
 import { readLatestJournal, runMessage, runReview } from './run';
 
@@ -77,6 +78,27 @@ describe('runReview', () => {
     const none = (escalation: typeof entry.escalation) => runReview({ ...journal, entries: [{ ...entry, escalation }] }, x).escalations;
     expect(none(null)).toEqual([]);
     expect(none({ escalated: false, fromTier: null, toTier: null, toModel: null, reason: null, raw: '—' })).toEqual([]);
+  });
+});
+
+describe('runReview of a Workflow-mode run', () => {
+  it('shows the parallel tasks, the escalation and the conflict of the journal, with no empty field', () => {
+    const review = runReview(parseRunJournal(WORKFLOW_JOURNAL, 'notes/run-2026-12-04.md'), x);
+    expect(review.view.date).toBe('2026-12-04');
+    expect(review.tasks.map((t) => [t.taskId, t.result, t.tier])).toEqual([
+      ['F1-01', 'COMPLETED', 'junior'],
+      ['F1-02', 'COMPLETED', 'junior'],
+      ['F1-03', 'INTERRUPTED', 'junior'],
+      ['F1-04', 'COMPLETED', 'junior'],
+      ['F1-05', 'BLOCKED', 'junior'],
+      ['F1-03', 'COMPLETED', 'junior'],
+    ]);
+    for (const t of review.tasks) expect(t.resultLabel).not.toBe('');
+    expect(review.escalations.map((e) => e.taskId)).toEqual(['F1-03']);
+    expect(review.escalations[0]?.text).toContain('INTERRUPTED');
+    expect(review.view.conflicts.map((c) => [c.taskId, c.branch])).toEqual([['F1-05', 'wf/exemplo/F1-05']]);
+    expect(review.view.decisions.length).toBeGreaterThan(0);
+    expect(review.view.pendingPush.count).toBe(4);
   });
 });
 

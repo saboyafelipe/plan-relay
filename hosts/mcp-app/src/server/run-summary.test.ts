@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { stringsFor } from '../../../../core/i18n/src/index.ts';
 import { buildRunSummaryPayload, formatRunSummaryText } from './run-summary.ts';
+import { WORKFLOW_JOURNAL } from './workflow-journal.fixture.ts';
 
 describe('buildRunSummaryPayload', () => {
   let tempRoot: string;
@@ -251,5 +252,41 @@ describe('buildRunSummaryPayload', () => {
     expect(result.telemetry.totalRuns).toBe(0);
     expect(result.autopilotDecisions).toEqual([]);
     expect(result.waitingTasks).toEqual([]);
+  });
+
+  it('summarizes a real Workflow-mode journal: parallel tasks, the escalation and the share conflict', async () => {
+    const titles = ['alpha', 'beta', 'gamma', 'delta', 'epsilon'];
+    for (const [i, name] of titles.entries()) {
+      await writeFile(
+        join(planDir, 'phase-1-core', `F1-0${i + 1}-${name}.md`),
+        ['Status: done', 'Type: code', 'Tier: junior', '', `# F1-0${i + 1} - Add ${name}`, '', '## Done when', '- [x] Done'].join('\n'),
+        'utf8',
+      );
+    }
+    await writeFile(join(planDir, 'notes', 'run-2026-12-04.md'), WORKFLOW_JOURNAL, 'utf8');
+
+    const result = await buildRunSummaryPayload({
+      planDir,
+      workspaceDir,
+      locale: 'en',
+      strings: stringsFor('en'),
+      gitExec: async () => ({ stdout: 'false\n', stderr: '' }),
+    });
+
+    expect('error' in result).toBe(false);
+    if ('error' in result) return;
+
+    expect(result.journalFile).toBe('notes/run-2026-12-04.md');
+    expect(result.journalOpen).toBe(false);
+    expect(result.workspaceMode).toBe('share');
+    expect(result.progressBefore).toEqual({ done: 0, total: 5, pct: 0 });
+    expect(result.progressAfter).toEqual({ done: 5, total: 5, pct: 100 });
+    expect(result.deltaDone).toBe(5);
+    expect(result.telemetry.totalExecutions).toBe(6);
+    expect(result.telemetry.escalationCount).toBe(1);
+    expect(result.telemetry.byModel).toEqual({ haiku: 5, opus: 1 });
+    expect(result.decisionCounts.total).toBeGreaterThan(0);
+    expect(result.shareConflicts.map((c) => [c.taskId, c.branch])).toEqual([['F1-05', 'wf/exemplo/F1-05']]);
+    expect(result.surprises.length).toBeGreaterThan(0);
   });
 });
