@@ -160,6 +160,10 @@ describe('panel model entry point', () => {
       'skillCommand',
       'languagePrompt',
       'openPlanPrompt',
+      'SCREEN_TOOLS',
+      'screenPrompt',
+      'inboxAnswerCommand',
+      'inboxAnswerPrompt',
       // inbox.ts
       'ownerInboxView',
       'inboxSummaryText',
