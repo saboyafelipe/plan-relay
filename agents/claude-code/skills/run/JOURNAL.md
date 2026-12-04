@@ -36,7 +36,23 @@
 - … (onde falhou, os commits e a saída)
 - Correções: … | —
 - Espera do dono: <ação> | — (corrigida na rodada <n>)
+
+## Closing
+- Progresso: <done> de <total> (<pct> %) → <done> de <total> (<pct> %)
+
+### Para o dono
+**Decisões [autopilot]**
+- <ID> — <decisão> — <por quê>, uma por linha | —
+**Tasks à espera**
+- <ID> — <ação concreta>, uma por linha | —
+**Commits por fazer push**
+- branch <plan/nome>: <hash> <primeira linha>, … | —
+
+### Imprevistos
+- …
 ```
+
+As linhas em negrito e o `### Imprevistos` do fecho são o que a revisão do run lê para encher as listas: ficam como estão escritas, mesmo quando a lista embaixo é só `—`. Um conflito de cherry-pick vai em **Tasks à espera**, com a ação; a revisão já lê o conflito na entrada da task.
 
 A linha «Nível:» e a «Escalada:» são texto livre, não contrato: servem para calibrar os níveis.
 

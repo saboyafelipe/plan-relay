@@ -461,6 +461,10 @@ check_skills() {
   check "$l: run/WORKER.md: the two paths of a worktree (git -C and the plan folder of the root)" "$(has "$tr_" '`git -C <worktree>`')$(has "$tr_" '`<root>/{{FOLDER}}`')" "yesyes"
   check "$l: run/JOURNAL.md: the workspace in the preflight line (Workspace: inherit|share)" "$(grep -c '· Workspace: inherit|share' "$sk/run/JOURNAL.md")" "1"
   check "$l: run/JOURNAL.md: the review and smoke notes (#### <HH:MM>) and the - Review: line" "$(grep -c '^#### <HH:MM> ' "$sk/run/JOURNAL.md")$(grep -c -e '^- Review: <[^>]*> · ' -e '^- Revisão: <[^>]*> · ' "$sk/run/JOURNAL.md")" "21"
+  # The closing lists under the headings the reader looks for (core/reader parseClosingLines), in either language: a
+  # closing written as free bullets leaves the decisions, waiting tasks, push and surprises of the review empty.
+  check "$l: run/JOURNAL.md: the closing with the headings the reader reads" "$(grep -c -e '^- Progress: ' -e '^- Progresso: ' -e '^\*\*Decisions \[autopilot\]\*\*$' -e '^\*\*Decisões \[autopilot\]\*\*$' -e '^\*\*Tasks waiting\*\*$' -e '^\*\*Tasks à espera\*\*$' -e '^\*\*Commits waiting to be pushed\*\*$' -e '^\*\*Commits por fazer push\*\*$' -e '^### Surprises$' -e '^### Imprevistos$' "$sk/run/JOURNAL.md")" "5"
+  check "$l: run/SKILL.md: the closing step writes the shape of run/JOURNAL.md" "$(grep -e '^2\. Write `## Closing`' -e '^2\. Escrever `## Closing`' "$ru" | grep -c '<plugin>/skills/run/JOURNAL.md')" "1"
   check "$l: run/OPTIONAL.md: no session per task in the Workflow mode either" "$(sed -n '/^## /,$p' "$sk/run/OPTIONAL.md" | grep -c 'Workflow' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
   grep -v "^- \`window\`" "$wf" > "$tmp/skills-red/run/WORKFLOW.md"
@@ -473,6 +477,15 @@ check_skills() {
     check "$l: skills/$f cites <plugin>/COMMANDS.md" "$(has "$sk/$f" '<plugin>/COMMANDS.md')" "yes"
   done
   check "$l: skills/run/WORKER.md cites {{PLUGIN}}/COMMANDS.md" "$(grep -c '{{PLUGIN}}/COMMANDS.md' "$tr_")" "1"
+  # A worker that reads COMMANDS.md with cat gets it refused before it has read why, and one refusal
+  # was taken for "every Bash call is refused": the worker reads it with Read, and a refusal is only
+  # the command refused.
+  check "$l: skills/run/WORKER.md: COMMANDS.md is read with the Read tool, not cat" "$(grep '{{PLUGIN}}/COMMANDS.md' "$tr_" | grep '`Read`' | grep -c '`cat`')" "1"
+  case $l in
+    en) scope='only that command' ;;
+    *) scope='só aquele comando' ;;
+  esac
+  check "$l: skills/run/WORKER.md: a refusal covers only that command" "$(grep '{{PLUGIN}}/COMMANDS.md' "$tr_" | grep -c "$scope")" "1"
   # the red case: the rule put back in a skill is caught
   rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
   printf '\nCada comando sem `$VAR`, `$(…)`, crases.\n' >> "$tmp/skills-red/map/SKILL.md"

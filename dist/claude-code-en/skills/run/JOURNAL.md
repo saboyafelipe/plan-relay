@@ -36,7 +36,23 @@
 - … (where it failed, the commits and the output)
 - Fixes: … | —
 - Waiting on owner: <action> | — (fixed in round <n>)
+
+## Closing
+- Progress: <done> of <total> (<pct> %) → <done> of <total> (<pct> %)
+
+### For the owner
+**Decisions [autopilot]**
+- <ID> — <decision> — <why>, one per line | —
+**Tasks waiting**
+- <ID> — <concrete action>, one per line | —
+**Commits waiting to be pushed**
+- branch <plan/name>: <hash> <first line>, … | —
+
+### Surprises
+- …
 ```
+
+The bold lines and `### Surprises` of the closing are what the run review reads to fill its lists: keep them as written, even when the list under them is only `—`. A cherry-pick conflict goes under **Tasks waiting**, with its action; the review already reads the conflict from the task entry.
 
 The "Tier:" and "Escalation:" lines are free text, not contract: they serve to calibrate the tiers.
 
