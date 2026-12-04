@@ -6,3 +6,12 @@ Four pieces not every environment has. Missing one does not stop the run; it goe
 - **Permissions** — this session's context does not say "auto mode is active": "This session is not in auto mode: each worker command without a saved permission rule waits for a card nobody answers, or is refused with no card (in the VS Code Agents window). For the autopilot to get to the end, put the session in auto mode (in the Agents window, "Auto Mode" in the permission picker) or save rules for the plan's commands, and run `{{AGENT_PLUGIN_SKILL_PREFIX}}run <folder>` again." With the owner present in the preflight, the run may go on; the sentence goes into the briefing as a concrete action.
 - **Notification** — without the `PushNotification` tool (`ToolSearch` does not find it): "Warnings to the owner stay only in the journal and in the final message; nothing reaches outside this session."
 - **Plugin check through the CLI** — in `check.sh`, `agent-cli` with status `missing` or `plugin` with status `unknown`: "It was not possible to check whether the context hook is active; without it, the conductor gets no limit warning and the handoff depends on the owner saying "stop"." With `plugin` at `missing` or `warning`, the briefing shows the `detail`, which says how to install or enable it.
+
+## Session per task (not a piece of the autopilot)
+
+The `plan` skill opens a session per task where the app has session tools (section "Session per task" of `<plugin>/skills/plan/SKILL.md`). The autopilot does not: each task runs in a background subagent, because the conductor needs the worker's report to check it against the file, relaunch it or escalate it, and a separate session returns only a summary. Its absence never goes into the briefing.
+
+How it is detected, in the same words as the `plan` skill:
+
+- **Detection.** Look for `mcp__ccd_session__start_session` among the session's tools, loaded or deferred; deferred, load its schema with `ToolSearch` (`select:mcp__ccd_session__start_session`).
+- **Fallback.** Without the tool, the task runs in this session, as always. With it, but the call fails or is refused: say so in one line, do not try again and follow branch 2 in this session, in the same step.

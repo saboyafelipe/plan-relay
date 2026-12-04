@@ -61,10 +61,35 @@ Com um pedido de cancelar uma task, ramo 5; de desistir dela ou abandoná-la, ra
    - Rótulo: `<ID>` e um título curto, em toda opção, também na recomendada (`F1-01 Índice de ingredientes (Recomendada)`): o rótulo se basta sem a descrição. Descrição: o título completo, `desbloqueia <n>`, o tipo, e «precisa de você» quando o grupo é `owner`.
    - Mais de quatro opções: nomear as restantes no briefing; escolhem-se em «Other» ou, onde o cartão não o tem, pelo ID na conversa.
    - Nenhuma opção: sem cartão; dizer o que está em andamento e o que se desbloqueia a seguir.
-   - Sem a ferramenta: ver «Sem cartão».
-4. Com a resposta, seguir o ramo 2.
+   - Com a ferramenta de sessão (seção «Sessão por task»): uma segunda pergunta na mesma chamada, cabeçalho `Sessão`, «Onde executar a task escolhida?», opções «Nova sessão (Recomendada)» (descrição: uma sessão própria, com título e o grupo do plano) e «Fazer aqui». Sem a ferramenta, a pergunta não entra.
+   - Sem a ferramenta de pergunta: ver «Sem cartão».
+4. Com a resposta: «Nova sessão», seção «Sessão por task»; senão, ramo 2.
 
 *Feito quando* o briefing cobre cada task `in-progress` e cada opção, e houve escolha (ou não havia o que escolher).
+
+## Sessão por task
+
+Onde o app tem ferramentas de sessão (a aba Code do Claude Desktop), uma task escolhida no cartão do ramo 1 pode rodar numa sessão própria, que o dono abre, acompanha e arquiva na barra lateral. As ferramentas estão fora da doc pública e os nomes podem mudar; por isso a sessão por task é opcional, com reserva.
+
+**Como se detecta.** Antes do cartão do ramo 1, procurar `mcp__ccd_session__start_session` entre as ferramentas da sessão, carregadas ou adiadas; adiada, carregar o esquema por `ToolSearch` (`select:mcp__ccd_session__start_session`). Ler no esquema os campos do brief, do título, da worktree, do modelo e o que diz de quem é a iniciativa.
+
+**Reserva.** Sem a ferramenta, a task roda nesta sessão, como sempre. Com ela, mas a chamada falha ou é recusada: dizer isso numa linha, não tentar de novo e seguir o ramo 2 nesta sessão, no mesmo passo.
+
+**Quando se abre.** Só quando o dono escolheu «Nova sessão» no cartão: pedir para executar uma task não é, por si, pedir uma sessão nova. Com o ID no argumento, a task roda aqui, sem pergunta: é assim que a sessão aberta recebe o brief, e abrir outra dali seria um laço.
+
+1. Não reclamar a task aqui: quem reclama é a sessão nova, no ramo 2 dela, porque a trava é de quem trabalha.
+2. Chamar `start_session` com:
+   - brief só o comando da task, `/plan-relay-pt-br:plan <plano> <ID>`, sem resumo nem contexto desta conversa: a task é autossuficiente, e a sessão nova lê o `README.md` do plano e a task, como qualquer sessão;
+   - sem worktree própria, para a task rodar na branch do plano desta pasta; o `task.sh claim` impede duas sessões na mesma task;
+   - o modelo padrão;
+   - no campo de iniciativa, a do dono, que escolheu «Nova sessão».
+3. Título `<plano> <ID> — <título da task>`: no `start_session`, se o esquema tem o campo; senão, por `mcp__ccd_session_mgmt__set_session_title` com o ID da sessão devolvido.
+4. Grupo do plano, com o nome `<plano>`, pelas ferramentas da barra lateral (`mcp__ccd_sidebar__*`, adiadas, carregadas por `ToolSearch`): reaproveitar o grupo se ele já existe, senão `create_group`; depois `move_sessions` com a sessão nova. O título e o grupo são acessórios: uma falha vira uma linha na resposta, sem nova tentativa, e a sessão fica aberta.
+5. Dizer ao dono o título da sessão aberta e que a task se reclama e executa lá, e terminar. Esta sessão não executa a task nem espera a outra.
+
+**O que esta skill nunca faz por conta própria:** arquivar, apagar, fixar ou marcar como concluída uma sessão, nem dispensar uma task sugerida. Arquivar é sempre a pedido do dono.
+
+*Feito quando* a sessão nova está aberta com o brief e o dono sabe o título dela, ou a task seguiu o ramo 2 aqui.
 
 ## Ramo 2 — task nomeada: executar ou retomar
 

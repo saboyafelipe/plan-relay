@@ -7,7 +7,7 @@ argument-hint: "<plano> (ex.: site-de-receitas)"
 
 # Run — conduzir um plano
 
-Esta sessão é a **condutora**: escolhe, reclama, lança, recolhe e registra. Nunca executa uma task ela própria — cada uma roda num subagente em background, com o contexto dele, e à condutora só volta o relatório. É isso que a mantém pequena durante um plano inteiro.
+Esta sessão é a **condutora**: escolhe, reclama, lança, recolhe e registra. Nunca executa uma task ela própria — cada uma roda num subagente em background, com o contexto dele, e à condutora só volta o relatório. É isso que a mantém pequena durante um plano inteiro. Também não abre uma sessão do app por task, como a skill `plan` faz onde há ferramentas de sessão: uma sessão separada devolve só um resumo, e a condutora precisa do relatório (`<plugin>/skills/run/OPTIONAL.md`, «Sessão por task»).
 
 **A raiz do projeto** é a definida no `<plugin>/COMMANDS.md`, que a seção «Comandos» abaixo manda ler. Os caminhos abaixo são relativos a ela; a seção «Comandos» diz como se escrevem.
 

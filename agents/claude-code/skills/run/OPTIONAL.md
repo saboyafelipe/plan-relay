@@ -6,3 +6,12 @@ Quatro peças nem todo ambiente tem. A falta de cada uma não para a corrida; en
 - **Permissões** — o contexto desta sessão não diz «auto mode is active»: «Esta sessão não está em auto mode: cada comando de um trabalhador sem regra de permissão gravada espera por um cartão que ninguém responde, ou é recusado sem cartão (na Agents window do VS Code). Para o piloto ir até o fim, ponha a sessão em auto mode (na Agents window, «Auto Mode» no seletor de permissões) ou grave regras para os comandos do plano, e rode `{{AGENT_PLUGIN_SKILL_PREFIX}}run <pasta>` de novo.» Com o dono presente no pré-voo, a corrida pode seguir; a frase vai ao briefing como ação concreta.
 - **Notificação** — sem a ferramenta `PushNotification` (o `ToolSearch` não a encontra): «Os avisos ao dono ficam só no diário e na mensagem final; nada chega fora desta sessão.»
 - **Checagem do plugin pelo CLI** — no `check.sh`, `agent-cli` com status `missing` ou `plugin` com status `unknown`: «Não foi possível conferir se o hook de contexto está ativo; sem ele, a condutora não recebe o aviso de limite e o bastão depende de o dono dizer «para».» Com `plugin` em `missing` ou `warning`, o briefing mostra o `detail`, que diz como instalar ou ativar.
+
+## Sessão por task (não é peça do piloto)
+
+A skill `plan` abre uma sessão por task onde o app tem ferramentas de sessão (seção «Sessão por task» do `<plugin>/skills/plan/SKILL.md`). O piloto não abre: cada task roda num subagente em background, porque a condutora precisa do relatório do trabalhador para conferi-lo contra o arquivo, relançar ou escalar, e uma sessão separada devolve só um resumo. A falta dela nunca entra no briefing.
+
+Como se detecta, com as mesmas palavras da skill `plan`:
+
+- **Como se detecta.** Procurar `mcp__ccd_session__start_session` entre as ferramentas da sessão, carregadas ou adiadas; adiada, carregar o esquema por `ToolSearch` (`select:mcp__ccd_session__start_session`).
+- **Reserva.** Sem a ferramenta, a task roda nesta sessão, como sempre. Com ela, mas a chamada falha ou é recusada: dizer isso numa linha, não tentar de novo e seguir o ramo 2 nesta sessão, no mesmo passo.

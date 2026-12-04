@@ -61,10 +61,35 @@ With a request to cancel a task, branch 5; to give it up or abandon it, branch 6
    - Label: `<ID>` and a short title, on every option, the recommended one too (`F1-01 Ingredient index (Recommended)`): the label stands on its own without the description. Description: the full title, `unblocks <n>`, the type, and "needs you" when the group is `owner`.
    - More than four options: name the rest in the briefing; they are picked under "Other" or, where the card has none, by ID in the chat.
    - No option: no card; say what is in progress and what unblocks next.
-   - Without the tool: see "No card".
-4. With the answer, follow branch 2.
+   - With the session tool (section "Session per task"): a second question in the same call, header `Session`, "Where should the chosen task run?", options "New session (Recommended)" (description: a session of its own, with a title and the plan's group) and "Do it here". Without the tool, the question stays out.
+   - Without the question tool: see "No card".
+4. With the answer: "New session", section "Session per task"; otherwise, branch 2.
 
 *Done when* the briefing covers each `in-progress` task and each option, and a choice was made (or there was nothing to choose).
+
+## Session per task
+
+Where the app has session tools (the Code tab of Claude Desktop), a task chosen in the branch 1 card can run in a session of its own, which the owner opens, follows and archives in the sidebar. The tools are outside the public docs and their names may change; that is why the session per task is optional, with a fallback.
+
+**Detection.** Before the branch 1 card, look for `mcp__ccd_session__start_session` among the session's tools, loaded or deferred; deferred, load its schema with `ToolSearch` (`select:mcp__ccd_session__start_session`). Read in the schema the fields for the brief, the title, the worktree, the model and the one that says whose initiative it is.
+
+**Fallback.** Without the tool, the task runs in this session, as always. With it, but the call fails or is refused: say so in one line, do not try again and follow branch 2 in this session, in the same step.
+
+**When one opens.** Only when the owner chose "New session" in the card: asking to run a task is not, by itself, asking for a new session. With the ID in the argument, the task runs here, without a question: that is how the opened session receives the brief, and opening another from there would be a loop.
+
+1. Do not claim the task here: the new session claims it, in its branch 2, because the lock belongs to whoever works.
+2. Call `start_session` with:
+   - a brief that is only the task's command, `/plan-relay:plan <plan> <ID>`, with no summary or context from this conversation: the task is self-contained, and the new session reads the plan's `README.md` and the task, like any session;
+   - no worktree of its own, so the task runs on the plan's branch in this folder; `task.sh claim` keeps two sessions off the same task;
+   - the default model;
+   - in the initiative field, the owner's, who chose "New session".
+3. Title `<plan> <ID> — <task title>`: in `start_session`, if the schema has the field; otherwise, with `mcp__ccd_session_mgmt__set_session_title` and the session ID it returned.
+4. The plan's group, named `<plan>`, through the sidebar tools (`mcp__ccd_sidebar__*`, deferred, loaded with `ToolSearch`): reuse the group if it already exists, otherwise `create_group`; then `move_sessions` with the new session. The title and the group are extras: a failure becomes one line in the answer, with no new attempt, and the session stays open.
+5. Tell the owner the title of the opened session and that the task is claimed and run there, and end. This session does not run the task nor wait for the other one.
+
+**What this skill never does on its own:** archive, delete, pin or mark as completed a session, nor dismiss a suggested task. Archiving is always at the owner's request.
+
+*Done when* the new session is open with the brief and the owner knows its title, or the task followed branch 2 here.
 
 ## Branch 2 — named task: execute or resume
 

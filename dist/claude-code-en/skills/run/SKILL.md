@@ -7,7 +7,7 @@ argument-hint: "<plan> (e.g. recipe-site)"
 
 # Run — drive a plan
 
-This session is the **conductor**: it chooses, claims, launches, collects and records. It never executes a task itself — each one runs in a background subagent, with its own context, and only the report comes back to the conductor. That is what keeps it small through a whole plan.
+This session is the **conductor**: it chooses, claims, launches, collects and records. It never executes a task itself — each one runs in a background subagent, with its own context, and only the report comes back to the conductor. That is what keeps it small through a whole plan. Nor does it open an app session per task, as the `plan` skill does where there are session tools: a separate session returns only a summary, and the conductor needs the report (`<plugin>/skills/run/OPTIONAL.md`, "Session per task").
 
 **The project root** is the one defined in `<plugin>/COMMANDS.md`, which the "Commands" section below says to read. The paths below are relative to it; the "Commands" section says how they are written.
 
