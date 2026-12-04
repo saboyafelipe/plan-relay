@@ -1,7 +1,7 @@
 // The pane's shell: the mod's Inbox tab, then the panel's Now, Plans and Ideas tabs, as Buttons with their counters (the
 // panel's ones as the VS Code panel shows them), «Refresh» (marked while a read runs), the time of the last read, the
-// notice of the last action, and the body of the active tab: the inbox, else an inline confirmation, else a task's
-// detail, else the tab's own body.
+// notice of the last action, and the body of the active tab: an inline confirmation, else the inbox, a task's detail or
+// the tab's own body.
 import type { Strings } from '@plan-relay/i18n';
 import { tabCounters, tabLabels, type PanelState } from '@plan-relay/panel/model';
 import type { RunMessage } from '../data/run';
@@ -116,7 +116,12 @@ export function shell(
         key: 'body',
         flexDirection: 'column',
         marginTop: 1,
-        children: [Text({ key: 'tab-title', bold: true, children: labels[INBOX_TAB] }), ...noticeRows(el), inboxBody(el, inbox.message, x)],
+        children: [
+          Text({ key: 'tab-title', bold: true, children: labels[INBOX_TAB] }),
+          ...noticeRows(el),
+          // An answer's confirmation takes the place of the cards, as elsewhere of the body.
+          confirmBody(el, x, actions.agent.redraw) ?? inboxBody(el, inbox.message, x, actions.agent),
+        ],
       })
     : body(el, s, labels[s.tab], layout, x, actions, runs);
   const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, shown] });

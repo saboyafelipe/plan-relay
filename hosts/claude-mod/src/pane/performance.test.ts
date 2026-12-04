@@ -103,8 +103,10 @@ describe('performance with many plans', () => {
       items: [parseOwnerTask(decision, { id: 'F0-01', file: 'a.md' }), parseOwnerTask(human, { id: 'F0-02', file: 'b.md' })],
     }));
     const message = inboxMessage(inboxes, x);
-    const drawn = timed(() => inboxBody(fakeElements(), message, x));
-    const cards = walk(nodeOf(inboxBody(fakeElements(), message, x))).filter((w) => String(w.node.props.key).startsWith('inbox-card:'));
+    const drawn = timed(() => inboxBody(fakeElements(), message, x, fakeAgent()));
+    const cards = walk(nodeOf(inboxBody(fakeElements(), message, x, fakeAgent()))).filter((w) =>
+      String(w.node.props.key).startsWith('inbox-card:'),
+    );
     expect(cards).toHaveLength(80);
     console.info(`Inbox tab, 40 plans: ${drawn.count} elements in ${drawn.ms} ms (best of 5)`);
     expect(drawn.ms).toBeLessThan(250);

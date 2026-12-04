@@ -167,6 +167,33 @@ test('the Inbox tab shows the decision waiting on the owner with its options on 
   }
 });
 
+test('Answer on an Inbox decision confirms inline, then runs the plan skill with the answer on every surface', async ($, on) => {
+  stubHost(on);
+  const sent: { command: string; args: string }[] = [];
+  on('command.run', async (_$, e: { command: string; args: string }) => {
+    sent.push({ command: e.command, args: e.args });
+    return { text: '' };
+  });
+  const card = `${PLAN}:F0-02`;
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: 'tab-inbox' });
+    expect(await ui.find({ type: 'Select' })).toBeDefined();
+    // Quotes and a line break travel as typed into the field; the command gets them on one line.
+    await ui.input({ key: `inbox-reason:${card}`, text: 'it is "fast"\nand cheap', kind: 'change' });
+    await ui.press({ key: `inbox-answer:${card}` });
+    expect(await ui.find({ type: 'Text', text: /answer: Gas — reason: it is "fast" and cheap/ })).toBeDefined();
+    expect(sent.length).toBe(SURFACES.indexOf(surface));
+    await ui.press({ key: `confirm-ok:inbox-answer:${card}` });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent.at(-1)).toEqual({ command: 'plan-relay:plan', args: 'recipes F0-02 answer: Gas — reason: it is "fast" and cheap' });
+    await ui.press({ key: 'tab-plans' });
+    await ui.unmount();
+  }
+  expect(sent.length).toBe(SURFACES.length);
+});
+
 test('an open plan card shows the review of its last run, read only, on every surface', async ($, on) => {
   stubHost(on);
   for (const surface of SURFACES) {

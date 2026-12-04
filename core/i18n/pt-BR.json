@@ -686,5 +686,19 @@
   "inbox.steps": "Passos",
   "inbox.checklist": "Pronto quando",
   "inbox.cost": "Custo: {0}",
-  "inbox.consequence": "Consequência: {0}"
+  "inbox.consequence": "Consequência: {0}",
+  "inbox.answerArgs": "{0} {1} resposta: {2}",
+  "inbox.answerReasonArgs": "{0} {1} resposta: {2} — motivo: {3}",
+  "inbox.doneArgs": "{0} {1} feita",
+  "inbox.answerChoice": "Sua escolha para a {0}",
+  "inbox.answerOther": "Outra: escrever a sua",
+  "inbox.answerCustom": "Sua decisão para a {0}",
+  "inbox.answerReason": "Por quê (opcional): vai junto com a decisão",
+  "inbox.answerButton": "Responder…",
+  "inbox.doneButton": "Dar por feita…",
+  "inbox.confirmAnswer": "Enviar ao agente a sua resposta à {0}?",
+  "inbox.confirmDone": "Avisar o agente de que a {0} está feita?",
+  "inbox.confirmDetail": "O agente roda este comando, grava a resposta pelas regras do plano e fecha a task:",
+  "inbox.confirmSend": "Enviar",
+  "inbox.answerSent": "Enviado ao agente: roda quando a sessão ficar livre."
 }

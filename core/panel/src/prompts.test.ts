@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  inboxAnswerCommand,
+  inboxAnswerPrompt,
   languagePrompt,
   openPlanPrompt,
   screenPrompt,
@@ -69,6 +71,55 @@ describe('screenPrompt', () => {
 
   it('names the tool even in a language with no table of its own', () => {
     expect(screenPrompt('graph', 'recipes', 'fr')).toContain('show_plan_graph');
+  });
+});
+
+describe('inboxAnswerCommand', () => {
+  it('a decision answer: the plan skill of the package, the plan, the ID, the choice and the reason', () => {
+    expect(inboxAnswerCommand('recipes', 'F0-02', { choice: 'Gas', reason: 'it is fast' }, 'en')).toEqual({
+      command: 'plan-relay:plan',
+      args: 'recipes F0-02 answer: Gas — reason: it is fast',
+    });
+    expect(inboxAnswerCommand('recipes', 'F0-02', { choice: 'Gás', reason: 'é rápido' }, 'pt-BR')).toEqual({
+      command: 'plan-relay-pt-br:plan',
+      args: 'recipes F0-02 resposta: Gás — motivo: é rápido',
+    });
+  });
+
+  it('no reason, or a blank one: the choice alone', () => {
+    expect(inboxAnswerCommand('recipes', 'F0-02', { choice: 'Gas' }, 'en').args).toBe('recipes F0-02 answer: Gas');
+    expect(inboxAnswerCommand('recipes', 'F0-02', { choice: 'Gás', reason: ' \n ' }, 'pt-BR').args).toBe('recipes F0-02 resposta: Gás');
+  });
+
+  it('a human task done', () => {
+    expect(inboxAnswerCommand('recipes', 'F0-03', { done: true }, 'en')).toEqual({
+      command: 'plan-relay:plan',
+      args: 'recipes F0-03 done',
+    });
+    expect(inboxAnswerCommand('recipes', 'F0-03', { done: true }, 'pt-BR')).toEqual({
+      command: 'plan-relay-pt-br:plan',
+      args: 'recipes F0-03 feita',
+    });
+  });
+
+  it('line breaks and runs of spaces become one space, quotes stay as typed', () => {
+    const { args } = inboxAnswerCommand('recipes', 'F0-02', { choice: '  Keep "both"\n ovens ', reason: 'line one\r\n\tline "two"' }, 'en');
+    expect(args).toBe('recipes F0-02 answer: Keep "both" ovens — reason: line one line "two"');
+    expect(args).not.toMatch(/[\r\n\t]/);
+  });
+
+  it('a language with no table answers in English, with the English package', () => {
+    expect(inboxAnswerCommand('recipes', 'F0-03', { done: true }, 'fr')).toEqual({
+      command: 'plan-relay:plan',
+      args: 'recipes F0-03 done',
+    });
+  });
+});
+
+describe('inboxAnswerPrompt', () => {
+  it('the command as the person would type it', () => {
+    expect(inboxAnswerPrompt('recipes', 'F0-02', { choice: 'Gas' }, 'en')).toBe('/plan-relay:plan recipes F0-02 answer: Gas');
+    expect(inboxAnswerPrompt('recipes', 'F0-03', { done: true }, 'pt-BR')).toBe('/plan-relay-pt-br:plan recipes F0-03 feita');
   });
 });
 

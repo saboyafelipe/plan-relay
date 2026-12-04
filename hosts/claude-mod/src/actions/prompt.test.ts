@@ -2,7 +2,7 @@ import { stringsFor } from '@plan-relay/i18n';
 import { languagePrompt, screenPrompt, type AgentAction } from '@plan-relay/panel/model';
 import type { CommandRunArgs, CommandRunResult, PromptSubmitArgs, PromptSubmitResult } from '../mod-api';
 import { settle } from '../testing/clock';
-import { askScreen, runAction } from './prompt';
+import { askScreen, runAction, sendAnswer } from './prompt';
 
 const en = stringsFor('en');
 const pt = stringsFor('pt-BR');
@@ -97,6 +97,41 @@ describe('runAction', () => {
 });
 
 /** A `submit` closure that records each call and answers what the test says, when the test says. */
+describe('sendAnswer', () => {
+  it('runs the plan skill with the answer after the ID, says it was sent, and returns before it ran', () => {
+    const fake = fakeRun();
+    const notices: (string | undefined)[] = [];
+    sendAnswer(fake.run, 'recipes', 'F0-02', { choice: 'Gas', reason: 'fast' }, en, (t) => notices.push(t));
+    expect(fake.calls).toEqual([{ command: 'plan-relay:plan', args: 'recipes F0-02 answer: Gas — reason: fast' }]);
+    expect(notices).toEqual([en.t('inbox.answerSent')]);
+  });
+
+  it('ran: the sent notice stays', async () => {
+    const fake = fakeRun();
+    const notices: (string | undefined)[] = [];
+    sendAnswer(fake.run, 'recipes', 'F0-03', { done: true }, pt, (t) => notices.push(t));
+    expect(fake.calls).toEqual([{ command: 'plan-relay-pt-br:plan', args: 'recipes F0-03 feita' }]);
+    fake.answer({});
+    await settle();
+    expect(notices).toEqual([pt.t('inbox.answerSent')]);
+  });
+
+  it('rejected: a notice with the command as typed and the error, an Error or anything else', async () => {
+    const fake = fakeRun();
+    const notices: (string | undefined)[] = [];
+    sendAnswer(fake.run, 'recipes', 'F0-03', { done: true }, en, (t) => notices.push(t));
+    fake.fail(new Error('no session'));
+    await settle();
+    sendAnswer(fake.run, 'recipes', 'F0-02', { choice: 'Gas' }, en, (t) => notices.push(t));
+    fake.fail('gone');
+    await settle();
+    expect(notices.filter((t) => t !== en.t('inbox.answerSent'))).toEqual([
+      'The command /plan-relay:plan recipes F0-03 done could not be run: no session',
+      'The command /plan-relay:plan recipes F0-02 answer: Gas could not be run: gone',
+    ]);
+  });
+});
+
 function fakeSubmit() {
   const calls: PromptSubmitArgs[] = [];
   let answer: (r: PromptSubmitResult) => void = () => undefined;

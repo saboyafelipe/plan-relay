@@ -1,8 +1,9 @@
 // The Inbox tab's body: the `decision` and `human` tasks waiting on the owner, of every plan read. A summary line, then
 // a card per task with its glyph, ID and title, its plan and type, and what it asks: a decision's prompt, its options
 // with the recommended one said in words, and the recommendation; a human task's steps and its checklist with the
-// progress. A plan whose inbox could not be read shows its error and the others their cards. Read only: the view models
-// are the panel's (`ownerInboxView`, `inboxSummaryText`), only the drawing is this mod's.
+// progress. A plan whose inbox could not be read shows its error and the others their cards. Each card ends with its
+// answer (`inbox-actions.ts`), which the agent records. The view models are the panel's (`ownerInboxView`,
+// `inboxSummaryText`), only the drawing is this mod's.
 import type { Strings } from '@plan-relay/i18n';
 import {
   inboxSummaryText,
@@ -14,7 +15,9 @@ import {
 } from '@plan-relay/panel/model';
 import type { InboxMessage } from '../data/inbox';
 import type { Elements, RenderElement } from '../mod-api';
+import type { Agent } from './actions';
 import { ERROR_GLYPH, TASK_GLYPHS } from './glyphs';
+import { decisionAnswer, humanAnswer } from './inbox-actions';
 
 function optionText(o: InboxDecisionOptionView, x: Strings): string {
   const head = `${o.label}${o.recommended ? ` (${x.t('inbox.recommended')})` : ''}`;
@@ -76,8 +79,9 @@ function humanRows(el: Elements, key: string, h: InboxHumanView, x: Strings): Re
   return [...goal, ...steps, ...checklist];
 }
 
-function card(el: Elements, plan: OwnerInboxView, t: InboxTaskView, x: Strings): RenderElement {
+function card(el: Elements, plan: OwnerInboxView, t: InboxTaskView, x: Strings, agent: Agent): RenderElement {
   const { Box, Text } = el;
+  const c = { el, x, agent };
   const key = `${plan.planId}:${t.id}`;
   const glyph = TASK_GLYPHS[t.inProgress ? 'in-progress' : 'owner'];
   const kind = x.t(t.kind === 'decision' ? 'inbox.kindDecision' : 'inbox.kindHuman');
@@ -89,20 +93,20 @@ function card(el: Elements, plan: OwnerInboxView, t: InboxTaskView, x: Strings):
     children: [
       Text({ key: `inbox-title:${key}`, bold: true, wrap: 'wrap', children: `${glyph} ${t.id} ${t.title}` }),
       Text({ key: `inbox-where:${key}`, dimColor: true, children: where }),
-      ...(t.decision ? decisionRows(el, key, t, t.decision, x) : []),
-      ...(t.human ? humanRows(el, key, t.human, x) : []),
+      ...(t.decision ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(c, plan.planName, key, t, t.decision)] : []),
+      ...(t.human ? [...humanRows(el, key, t.human, x), ...humanAnswer(c, plan.planName, key, t)] : []),
     ],
   });
 }
 
-/** The body of the Inbox tab; before the first read, nothing. */
-export function inboxBody(el: Elements, inbox: InboxMessage | undefined, x: Strings): RenderElement {
+/** The body of the Inbox tab, with the answers of its cards; before the first read, nothing. */
+export function inboxBody(el: Elements, inbox: InboxMessage | undefined, x: Strings, agent: Agent): RenderElement {
   const { Box, Text } = el;
   if (inbox === undefined) return Box({ key: 'inbox', flexDirection: 'column', children: [] });
   const summary = Text({ key: 'inbox-summary', children: inboxSummaryText(inbox, x) });
   const errors = inbox.errors.map((e) =>
     Text({ key: `inbox-error:${e.id}`, color: 'error', wrap: 'wrap', children: `${ERROR_GLYPH} ${e.name}: ${e.error}` }),
   );
-  const cards = inbox.views.flatMap((plan) => plan.items.map((t) => card(el, plan, t, x)));
+  const cards = inbox.views.flatMap((plan) => plan.items.map((t) => card(el, plan, t, x, agent)));
   return Box({ key: 'inbox', flexDirection: 'column', children: [summary, ...errors, ...cards] });
 }

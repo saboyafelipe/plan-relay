@@ -2,6 +2,7 @@ import { stringsFor } from '@plan-relay/i18n';
 import { parseOwnerTask } from '@plan-relay/reader';
 import { inboxMessage, type PlanInbox } from '../data/inbox';
 import { actionProblems, colorless, themeProblems } from '../testing/a11y';
+import { fakeAgent } from '../testing/agent';
 import { byKey, byType, fakeElements, nodeOf, textOf } from '../testing/ui';
 import { inboxBody } from './inbox';
 
@@ -20,7 +21,7 @@ function item(text: string, id: string, file: string) {
 }
 
 function draw(inboxes: readonly PlanInbox[] | undefined) {
-  return nodeOf(inboxBody(fakeElements(), inboxes === undefined ? undefined : inboxMessage(inboxes, x), x));
+  return nodeOf(inboxBody(fakeElements(), inboxes === undefined ? undefined : inboxMessage(inboxes, x), x, fakeAgent()));
 }
 
 describe('inboxBody', () => {
@@ -99,7 +100,7 @@ describe('inboxBody', () => {
     expect(textOf(byKey(tree, `inbox-check:${ALPHA}:F0-06:1`) ?? '')).toBe('  [x] Inner');
   });
 
-  it('every state: no actions to key, theme colors only', () => {
+  it('every state: its answers are keyed Buttons, theme colors only', () => {
     const tree = draw([
       { name: 'alpha', folder: ALPHA, items: [item(DECISION, 'F0-01', 'a.md'), item(HUMAN, 'F0-02', 'b.md'), item(BARE, 'F0-03', 'c.md')] },
       { name: 'beta', folder: BETA, error: { code: 'notJson', args: ['plan.json', 'x'] } },

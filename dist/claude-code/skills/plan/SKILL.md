@@ -16,7 +16,7 @@ A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, e ele vale p
 
 ## 0. Escolher o plano
 
-O argumento é `<plano> [ID]`. `<plano>` é o nome de uma pasta de `agent_plans/` (`site-de-receitas`) ou o caminho dela (`agent_plans/site-de-receitas`, com ou sem `/` no fim); um plano é uma pasta com `plan.json`.
+O argumento é `<plano> [ID]`; depois do ID pode vir a resposta do dono a essa task (seção «Resposta do dono no argumento»). `<plano>` é o nome de uma pasta de `agent_plans/` (`site-de-receitas`) ou o caminho dela (`agent_plans/site-de-receitas`, com ou sem `/` no fim); um plano é uma pasta com `plan.json`.
 
 - **Com `<plano>`:** ler `agent_plans/<plano>/plan.json` com `Read`. Não existindo, dizer que o plano não foi achado, listar os que existem (como no caso «sem argumento») e parar.
 - **Só um ID** (o primeiro argumento tem a forma `F<n>-<nn>`, como `F1-03` ou `F1-03.1`, e não é pasta de `agent_plans/`): é o ID de uma task; o plano se escolhe como no caso «sem argumento».
@@ -97,11 +97,22 @@ Onde o app tem ferramentas de sessão (a aba Code do Claude Desktop), uma task e
 1. Ler `agent_plans/<plano>/README.md` inteiro e a task.
 2. `ready`: `sh agent_plans/<plano>/task.sh claim <ID>`; se recusar, mostrar a razão e voltar ao ramo 1. `in-progress`: retomar do `Next step:`; se o `## Log` não é desta linha de trabalho, perguntar antes de continuar. `cancelled`: dizer que foi cancelada e, com `Replaced by:`, oferecer a substituta. `abandoned`: dizer que o dono desistiu dela e que reabrir é o ramo 7, só se ele pedir.
 3. Abrir a entrada da sessão no `## Log` da task, como manda o passo «Reclamar» da «Sessão de trabalho» do README, antes de qualquer outra edição.
-4. Seguir a «Sessão de trabalho» do README, de «Ler» a «Autocrítica».
+4. Seguir a «Sessão de trabalho» do README, de «Ler» a «Autocrítica»; com uma resposta do dono depois do ID, também a seção seguinte.
 5. «Fechar»: completar a entrada do `## Log` e rodar `sh agent_plans/<plano>/task.sh close <ID>`. Sessão interrompida: `Next step:` no `## Log`, `Status:` como está.
 6. Rodar `sh agent_plans/<plano>/status.sh --json` e dizer o que ficou livre por causa desta task.
 
 *Feito quando* o `task.sh close` aceitou, ou a task está `in-progress` com um `Next step:` concreto.
+
+## Resposta do dono no argumento
+
+A caixa do dono do painel do agente responde a uma task `decision` ou `human` chamando esta skill com a resposta depois do ID. O painel não grava nada: quem grava é esta sessão, pelas regras do plano.
+
+- **Formas:** `<plano> <ID> resposta: <escolha>`, com ` — motivo: <motivo>` no fim quando o dono escreveu um; `<plano> <ID> feita`. O pacote em inglês manda `answer:`, `reason:` e `done`; as duas línguas valem em qualquer pacote. A escolha é o rótulo de uma opção da task ou uma decisão escrita pelo dono.
+- **Só para `decision` e `human`**, em `ready` ou `in-progress`. Outro tipo ou outro estado: dizer que a resposta não se aplica, com o estado, e seguir o ramo 2 sem ela.
+- **É a palavra do dono:** não perguntar de novo a escolha nem pedir confirmação; o painel confirmou antes de enviar. Numa task `in-progress` cujo `Next step:` espera o dono, a resposta é o que ela esperava: seguir sem a pergunta do passo 2 do ramo 2.
+- **`decision`:** gravar a escolha e o motivo (sem motivo: «escolhida pelo dono no painel») onde o README do plano guarda as decisões (`spec/decisions.md`, ou a seção de decisões do `PLAN.md` num plano sem `spec/`), na forma das entradas que já estão lá, e no `## Log`, em «Decisões:». Uma escolha que não é opção da task vale como o dono escreveu. Depois, o resto da task como sempre: o que a decisão manda mudar e os itens do `## Done when`.
+- **`human`:** conferir o que der sem ver segredos e sem efeito fora da máquina (um arquivo, a saída de um comando); marcar `[x]` em cada item do `## Done when`, pela palavra do dono, e escrever no `## Log` «Feito: o dono deu a task por feita no painel», com o que se conferiu. Um item que a conferência desmente fica `[ ]`, e o `## Log` diz por quê.
+- **Fechar** pelo passo 5 do ramo 2. Se o `task.sh close` recusar (sobrou `- [ ]`), `Next step:` com o que falta, e dizer isso ao dono.
 
 ## Ramo 3 — "continua" sem ID
 

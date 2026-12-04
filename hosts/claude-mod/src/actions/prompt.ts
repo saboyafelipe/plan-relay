@@ -3,7 +3,17 @@
 // the shared panel model (`languagePrompt`, which the read screens use too). The package, and so the skill prefix, is
 // the one of the bundle's language. The read screens are asked for apart, as a plain prompt through the `submit` closure.
 import type { Strings } from '@plan-relay/i18n';
-import { skillCommand, languagePrompt, pluginForLanguage, screenPrompt, type AgentAction, type Screen } from '@plan-relay/panel/model';
+import {
+  inboxAnswerCommand,
+  inboxAnswerPrompt,
+  skillCommand,
+  languagePrompt,
+  pluginForLanguage,
+  screenPrompt,
+  type AgentAction,
+  type InboxAnswer,
+  type Screen,
+} from '@plan-relay/panel/model';
 import type { CommandRunArgs, CommandRunResult, PromptSubmitArgs, PromptSubmitResult } from '../mod-api';
 
 /** `$.command.run`, as a closure of the host. */
@@ -32,6 +42,19 @@ export function askScreen(submit: SubmitPrompt, screen: Screen, plan: string, st
   submit({ text }).then(
     (result) => (result.drop === undefined ? undefined : failed(result.drop)),
     (error: unknown) => failed(errorText(error)),
+  );
+}
+
+/**
+ * Sends the owner's answer to an inbox task (`plan` is its folder under agent_plans/) as the plan skill with the answer
+ * after the ID, and returns at once: the agent records it by the plan's rules and closes the task, once the session is
+ * idle, so the notice says it was sent; rejected, a notice with the command as typed. The mod writes nothing itself.
+ */
+export function sendAnswer(run: RunCommand, plan: string, id: string, answer: InboxAnswer, strings: Strings, notify: Notify): void {
+  notify(strings.t('inbox.answerSent'));
+  run(inboxAnswerCommand(plan, id, answer, strings.language)).then(
+    () => undefined,
+    (error: unknown) => notify(strings.t('mod.commandFailed', inboxAnswerPrompt(plan, id, answer, strings.language), errorText(error))),
   );
 }
 

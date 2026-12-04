@@ -687,7 +687,21 @@ var pt_BR_default = {
   "inbox.steps": "Passos",
   "inbox.checklist": "Pronto quando",
   "inbox.cost": "Custo: {0}",
-  "inbox.consequence": "Consequ\xEAncia: {0}"
+  "inbox.consequence": "Consequ\xEAncia: {0}",
+  "inbox.answerArgs": "{0} {1} resposta: {2}",
+  "inbox.answerReasonArgs": "{0} {1} resposta: {2} \u2014 motivo: {3}",
+  "inbox.doneArgs": "{0} {1} feita",
+  "inbox.answerChoice": "Sua escolha para a {0}",
+  "inbox.answerOther": "Outra: escrever a sua",
+  "inbox.answerCustom": "Sua decis\xE3o para a {0}",
+  "inbox.answerReason": "Por qu\xEA (opcional): vai junto com a decis\xE3o",
+  "inbox.answerButton": "Responder\u2026",
+  "inbox.doneButton": "Dar por feita\u2026",
+  "inbox.confirmAnswer": "Enviar ao agente a sua resposta \xE0 {0}?",
+  "inbox.confirmDone": "Avisar o agente de que a {0} est\xE1 feita?",
+  "inbox.confirmDetail": "O agente roda este comando, grava a resposta pelas regras do plano e fecha a task:",
+  "inbox.confirmSend": "Enviar",
+  "inbox.answerSent": "Enviado ao agente: roda quando a sess\xE3o ficar livre."
 };
 
 // core/i18n/en.json
@@ -1379,7 +1393,21 @@ var en_default = {
   "inbox.steps": "Steps",
   "inbox.checklist": "Done when",
   "inbox.cost": "Cost: {0}",
-  "inbox.consequence": "Consequence: {0}"
+  "inbox.consequence": "Consequence: {0}",
+  "inbox.answerArgs": "{0} {1} answer: {2}",
+  "inbox.answerReasonArgs": "{0} {1} answer: {2} \u2014 reason: {3}",
+  "inbox.doneArgs": "{0} {1} done",
+  "inbox.answerChoice": "Your choice for {0}",
+  "inbox.answerOther": "Other: write your own",
+  "inbox.answerCustom": "Your decision for {0}",
+  "inbox.answerReason": "Why (optional): it goes with the decision",
+  "inbox.answerButton": "Answer\u2026",
+  "inbox.doneButton": "Mark as done\u2026",
+  "inbox.confirmAnswer": "Send your answer to {0} to the agent?",
+  "inbox.confirmDone": "Tell the agent that {0} is done?",
+  "inbox.confirmDetail": "The agent runs this command, records it by the plan's rules and closes the task:",
+  "inbox.confirmSend": "Send",
+  "inbox.answerSent": "Sent to the agent: it runs once the session is free."
 };
 
 // core/i18n/src/index.ts
@@ -4204,6 +4232,22 @@ function screenPrompt(screen, plan, language) {
   const key = screen === "graph" ? "screen.graphPrompt" : "screen.runSummaryPrompt";
   return stringsFor(language).t(key, plan, SCREEN_TOOLS[screen]);
 }
+function oneLine(text3) {
+  return text3.split(/\s/).filter(Boolean).join(" ");
+}
+function inboxAnswerCommand(plan, id, answer, language) {
+  const x = stringsFor(language);
+  const command = `${skillPrefix(pluginForLanguage(language)).slice(1)}plan`;
+  if ("done" in answer) return { command, args: x.t("inbox.doneArgs", plan, id) };
+  const choice = oneLine(answer.choice);
+  const reason = oneLine(answer.reason ?? "");
+  const args = reason ? x.t("inbox.answerReasonArgs", plan, id, choice, reason) : x.t("inbox.answerArgs", plan, id, choice);
+  return { command, args };
+}
+function inboxAnswerPrompt(plan, id, answer, language) {
+  const { command, args } = inboxAnswerCommand(plan, id, answer, language);
+  return `/${command} ${args}`;
+}
 
 // core/panel/src/plan-notice.ts
 function tasks(n, t) {
@@ -4502,6 +4546,13 @@ function askScreen(submit, screen, plan, strings2, notify) {
   submit({ text: text3 }).then(
     (result) => result.drop === void 0 ? void 0 : failed(result.drop),
     (error) => failed(errorText2(error))
+  );
+}
+function sendAnswer(run, plan, id, answer, strings2, notify) {
+  notify(strings2.t("inbox.answerSent"));
+  run(inboxAnswerCommand(plan, id, answer, strings2.language)).then(
+    () => void 0,
+    (error) => notify(strings2.t("mod.commandFailed", inboxAnswerPrompt(plan, id, answer, strings2.language), errorText2(error)))
   );
 }
 function runAction(run, action, strings2, notify) {
@@ -5209,6 +5260,97 @@ function ideasBody(el, s, layout, x, act, agent) {
   });
 }
 
+// hosts/claude-mod/src/pane/inbox-actions.ts
+var OTHER = ":other";
+var answers = /* @__PURE__ */ new Map();
+function answerOf(key, d) {
+  let a = answers.get(key);
+  if (a === void 0) {
+    const chosen = d.options.find((o) => o.recommended) ?? d.options[0];
+    a = { choice: chosen?.id ?? OTHER, custom: "", reason: "" };
+    answers.set(key, a);
+  }
+  return a;
+}
+function actionButton(c, key, label, onPress) {
+  return c.el.Button({ key, label, ...focusReturn() === key ? { autoFocus: true } : {}, onPress });
+}
+function confirmAnswer(c, plan, t, origin, answer, sent) {
+  const { x, agent } = c;
+  askConfirmation(
+    {
+      key: origin,
+      text: x.t("done" in answer ? "inbox.confirmDone" : "inbox.confirmAnswer", t.id),
+      detail: x.t("inbox.confirmDetail"),
+      confirm: x.t("inbox.confirmSend"),
+      origin,
+      rows: (el) => [el.Text({ key: "inbox-confirm-command", wrap: "wrap", children: inboxAnswerPrompt(plan, t.id, answer, x.language) })],
+      onConfirm: () => {
+        sent();
+        sendAnswer(agent.run, plan, t.id, answer, x, notifier(agent.redraw));
+      }
+    },
+    agent.redraw
+  );
+}
+function decisionAnswer(c, plan, key, t, d) {
+  const { el, x, agent } = c;
+  const a = answerOf(key, d);
+  const option = d.options.find((o) => o.id === a.choice);
+  const other = option === void 0;
+  const choice = d.options.length === 0 ? [] : [
+    el.Select({
+      key: `inbox-choice:${key}`,
+      label: x.t("inbox.answerChoice", t.id),
+      options: [
+        ...d.options.map((o) => ({ value: o.id, label: o.recommended ? `${o.label} (${x.t("inbox.recommended")})` : o.label })),
+        { value: OTHER, label: x.t("inbox.answerOther") }
+      ],
+      value: other ? OTHER : a.choice,
+      onSelect: (value) => {
+        a.choice = value;
+        agent.redraw();
+      }
+    })
+  ];
+  const custom = other ? [
+    el.Input({
+      key: `inbox-custom:${key}`,
+      label: x.t("inbox.answerCustom", t.id),
+      value: a.custom,
+      onInput: (value) => a.custom = value,
+      onSubmit: () => void 0
+    })
+  ] : [];
+  const reason = el.Input({
+    key: `inbox-reason:${key}`,
+    label: x.t("inbox.answerReason"),
+    value: a.reason,
+    onInput: (value) => a.reason = value,
+    // Enter in a field does not send: sending is only the button, after the confirmation.
+    onSubmit: () => void 0
+  });
+  const origin = `inbox-answer:${key}`;
+  const press = () => {
+    const notify = notifier(agent.redraw);
+    notify(void 0);
+    const picked = option ? option.label : a.custom.trim();
+    if (picked === "") return notify(x.t("inbox.invalidChoice"));
+    if (a.reason.trim() !== "" && !isValidReason(a.reason)) return notify(x.t("inbox.invalidReason"));
+    const answer = a.reason.trim() === "" ? { choice: picked } : { choice: picked, reason: a.reason };
+    confirmAnswer(c, plan, t, origin, answer, () => answers.delete(key));
+  };
+  return [...choice, ...custom, reason, actionButton(c, origin, x.t("inbox.answerButton"), press)];
+}
+function humanAnswer(c, plan, key, t) {
+  const origin = `inbox-done:${key}`;
+  const press = () => {
+    notifier(c.agent.redraw)(void 0);
+    confirmAnswer(c, plan, t, origin, { done: true }, () => void 0);
+  };
+  return [actionButton(c, origin, c.x.t("inbox.doneButton"), press)];
+}
+
 // hosts/claude-mod/src/pane/inbox.ts
 function optionText(o, x) {
   const head = `${o.label}${o.recommended ? ` (${x.t("inbox.recommended")})` : ""}`;
@@ -5252,8 +5394,9 @@ function humanRows(el, key, h, x) {
   ];
   return [...goal, ...steps, ...checklist];
 }
-function card(el, plan, t, x) {
+function card(el, plan, t, x, agent) {
   const { Box, Text } = el;
+  const c = { el, x, agent };
   const key = `${plan.planId}:${t.id}`;
   const glyph = TASK_GLYPHS[t.inProgress ? "in-progress" : "owner"];
   const kind = x.t(t.kind === "decision" ? "inbox.kindDecision" : "inbox.kindHuman");
@@ -5265,19 +5408,19 @@ function card(el, plan, t, x) {
     children: [
       Text({ key: `inbox-title:${key}`, bold: true, wrap: "wrap", children: `${glyph} ${t.id} ${t.title}` }),
       Text({ key: `inbox-where:${key}`, dimColor: true, children: where }),
-      ...t.decision ? decisionRows(el, key, t, t.decision, x) : [],
-      ...t.human ? humanRows(el, key, t.human, x) : []
+      ...t.decision ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(c, plan.planName, key, t, t.decision)] : [],
+      ...t.human ? [...humanRows(el, key, t.human, x), ...humanAnswer(c, plan.planName, key, t)] : []
     ]
   });
 }
-function inboxBody(el, inbox, x) {
+function inboxBody(el, inbox, x, agent) {
   const { Box, Text } = el;
   if (inbox === void 0) return Box({ key: "inbox", flexDirection: "column", children: [] });
   const summary = Text({ key: "inbox-summary", children: inboxSummaryText(inbox, x) });
   const errors = inbox.errors.map(
     (e) => Text({ key: `inbox-error:${e.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${e.name}: ${e.error}` })
   );
-  const cards = inbox.views.flatMap((plan) => plan.items.map((t) => card(el, plan, t, x)));
+  const cards = inbox.views.flatMap((plan) => plan.items.map((t) => card(el, plan, t, x, agent)));
   return Box({ key: "inbox", flexDirection: "column", children: [summary, ...errors, ...cards] });
 }
 
@@ -5958,7 +6101,12 @@ function shell(el, s, layout, x, actions, inbox = NO_INBOX, runs = NO_RUNS2) {
     key: "body",
     flexDirection: "column",
     marginTop: 1,
-    children: [Text({ key: "tab-title", bold: true, children: labels[INBOX_TAB] }), ...noticeRows(el), inboxBody(el, inbox.message, x)]
+    children: [
+      Text({ key: "tab-title", bold: true, children: labels[INBOX_TAB] }),
+      ...noticeRows(el),
+      // An answer's confirmation takes the place of the cards, as elsewhere of the body.
+      confirmBody(el, x, actions.agent.redraw) ?? inboxBody(el, inbox.message, x, actions.agent)
+    ]
   }) : body(el, s, labels[s.tab], layout, x, actions, runs);
   const tree = Box({ key: "pane", flexDirection: "column", children: [top, shown] });
   drawn();

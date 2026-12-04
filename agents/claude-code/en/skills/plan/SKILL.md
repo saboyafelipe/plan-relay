@@ -16,7 +16,7 @@ The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, and it holds
 
 ## 0. Choose the plan
 
-The argument is `<plan> [ID]`. `<plan>` is the name of a folder in `agent_plans/` (`recipe-site`) or its path (`agent_plans/recipe-site`, with or without a trailing `/`); a plan is a folder with `plan.json`.
+The argument is `<plan> [ID]`; after the ID may come the owner's answer to that task (section "Owner's answer in the argument"). `<plan>` is the name of a folder in `agent_plans/` (`recipe-site`) or its path (`agent_plans/recipe-site`, with or without a trailing `/`); a plan is a folder with `plan.json`.
 
 - **With `<plan>`:** read `agent_plans/<plan>/plan.json` with `Read`. If it does not exist, say the plan was not found, list the ones that exist (as in the "no argument" case) and stop.
 - **Only an ID** (the first argument has the form `F<n>-<nn>`, like `F1-03` or `F1-03.1`, and is not a folder of `agent_plans/`): it is the ID of a task; the plan is chosen as in the "no argument" case.
@@ -97,11 +97,22 @@ Where the app has session tools (the Code tab of Claude Desktop), a task chosen 
 1. Read the whole `agent_plans/<plan>/README.md` and the task.
 2. `ready`: `sh agent_plans/<plan>/task.sh claim <ID>`; if it refuses, show the reason and go back to branch 1. `in-progress`: resume from the `Next step:`; if the `## Log` is not from this line of work, ask before continuing. `cancelled`: say it was cancelled and, with `Replaced by:`, offer the replacement. `abandoned`: say the owner gave it up and that reopening is branch 7, only if they ask.
 3. Open the session entry in the task's `## Log`, as the "Claim" step of the README's "Work session" says, before any other edit.
-4. Follow the README's "Work session", from "Read" to "Self-review".
+4. Follow the README's "Work session", from "Read" to "Self-review"; with an owner's answer after the ID, also the next section.
 5. "Close": complete the `## Log` entry and run `sh agent_plans/<plan>/task.sh close <ID>`. Interrupted session: `Next step:` in the `## Log`, `Status:` as it is.
 6. Run `sh agent_plans/<plan>/status.sh --json` and say what became available because of this task.
 
 *Done when* `task.sh close` accepted, or the task is `in-progress` with a concrete `Next step:`.
+
+## Owner's answer in the argument
+
+The owner inbox of the agent's pane answers a `decision` or `human` task by calling this skill with the answer after the ID. The pane writes nothing: this session writes, by the plan's rules.
+
+- **Forms:** `<plan> <ID> answer: <choice>`, with ` — reason: <reason>` at the end when the owner wrote one; `<plan> <ID> done`. The pt-BR package sends `resposta:`, `motivo:` and `feita`; both languages hold in either package. The choice is the label of one of the task's options or a decision the owner wrote.
+- **Only for `decision` and `human`**, in `ready` or `in-progress`. Another type or another status: say the answer does not apply, with the status, and follow branch 2 without it.
+- **It is the owner's word:** do not ask for the choice again or for a confirmation; the pane confirmed before sending. On an `in-progress` task whose `Next step:` waits on the owner, the answer is what it waited for: go on without the question of step 2 of branch 2.
+- **`decision`:** record the choice and the reason (with none: "chosen by the owner in the pane") where the plan's README keeps decisions (`spec/decisions.md`, or the decisions section of `PLAN.md` in a plan without `spec/`), in the shape of the entries already there, and in the `## Log`, under "Decisions:". A choice that is not one of the task's options holds as the owner wrote it. Then the rest of the task as always: what the decision says to change and the items of `## Done when`.
+- **`human`:** check what can be checked without seeing secrets and with no effect outside the machine (a file, a command's output); mark `[x]` on each item of `## Done when`, on the owner's word, and write in the `## Log` "Done: the owner marked the task done in the pane", with what was checked. An item the check contradicts stays `[ ]`, and the `## Log` says why.
+- **Close** by step 5 of branch 2. If `task.sh close` refuses (a `- [ ]` is left), `Next step:` with what is missing, and tell the owner.
 
 ## Branch 3 — "continue" without an ID
 

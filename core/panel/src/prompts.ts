@@ -75,6 +75,38 @@ export function screenPrompt(screen: Screen, plan: string, language: string): st
   return stringsFor(language).t(key, plan, SCREEN_TOOLS[screen]);
 }
 
+/**
+ * The owner's answer to a task of the inbox: the choice of a `decision` (an option's label or the owner's own words) with
+ * an optional reason, or a `human` task done.
+ */
+export type InboxAnswer = { choice: string; reason?: string } | { done: true };
+
+/** Line breaks, tabs and runs of spaces as one space, trimmed: the answer travels as one line of arguments. */
+function oneLine(text: string): string {
+  return text.split(/\s/).filter(Boolean).join(' ');
+}
+
+/**
+ * The plan skill with the plan folder, the task ID and the owner's answer after it, in the package of `language`: the
+ * agent records the answer by the plan's rules and closes the task. The words around the answer are the package's
+ * (`answer:`/`resposta:`), which the skill reads in either language; quotes stay as typed.
+ */
+export function inboxAnswerCommand(plan: string, id: string, answer: InboxAnswer, language: string): SlashCommand {
+  const x = stringsFor(language);
+  const command = `${skillPrefix(pluginForLanguage(language)).slice(1)}plan`;
+  if ('done' in answer) return { command, args: x.t('inbox.doneArgs', plan, id) };
+  const choice = oneLine(answer.choice);
+  const reason = oneLine(answer.reason ?? '');
+  const args = reason ? x.t('inbox.answerReasonArgs', plan, id, choice, reason) : x.t('inbox.answerArgs', plan, id, choice);
+  return { command, args };
+}
+
+/** The answer's command as the person would type it: what the confirmation shows and a failure notice quotes. */
+export function inboxAnswerPrompt(plan: string, id: string, answer: InboxAnswer, language: string): string {
+  const { command, args } = inboxAnswerCommand(plan, id, answer, language);
+  return `/${command} ${args}`;
+}
+
 /** The plan skill with the plan folder and no task, which shows the plan's progress and offers the next task. */
 export function openPlanPrompt(plan: string, language: string): string {
   return `${skillPrefix(pluginForLanguage(language))}plan ${plan}`;

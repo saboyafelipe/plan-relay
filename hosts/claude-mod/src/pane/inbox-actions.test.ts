@@ -1,0 +1,215 @@
+// The inbox answers as the person meets them: the choice, the reason and the button on a decision's card, «Mark as done»
+// on a human task's, the inline confirmation with the exact command, and every way it ends: «Go back», a choice or a
+// reason refused before it opens, the command sent, and a command that could not run. The mod writes no file.
+import { stringsFor } from '@plan-relay/i18n';
+import { parseOwnerTask } from '@plan-relay/reader';
+import type { CommandRunArgs } from '../mod-api';
+import { inboxMessage, type PlanInbox } from '../data/inbox';
+import { actionProblems, themeProblems } from '../testing/a11y';
+import { fakeAgent } from '../testing/agent';
+import { settle } from '../testing/clock';
+import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { dropConfirmation } from './confirm';
+import { forgetAnswers } from './inbox-actions';
+import { clearNotice } from './notice';
+import { shell, type ShellActions } from './shell';
+import { PaneStates } from './state';
+
+const x = stringsFor('en');
+const ALPHA = '/home/dev/project/agent_plans/alpha';
+
+const DECISION =
+  'Status: ready\nType: decision\nTrack: base\n\n# F0-01 - Pick the store\n\n## Goal\n\nWhere the data lives.\n\n## Options\n\n- **SQLite**: one file.\n- **Postgres** (recommended): a server.\n';
+const HUMAN = 'Status: ready\nType: human\nTrack: base\n\n# F0-02 - Create the keys\n\n## Done when\n\n- [ ] Key made\n';
+const BARE = 'Status: in-progress\nType: decision\nTrack: base\n\n# F0-03 - Name it\n';
+
+const CARD = `${ALPHA}:F0-01`;
+
+function setUp({ fails }: { fails?: Error } = {}) {
+  dropConfirmation();
+  clearNotice();
+  forgetAnswers();
+  const runs: CommandRunArgs[] = [];
+  const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
+  const inboxes: PlanInbox[] = [
+    {
+      name: 'alpha',
+      folder: ALPHA,
+      items: [
+        parseOwnerTask(DECISION, { id: 'F0-01', file: 'a.md' }),
+        parseOwnerTask(HUMAN, { id: 'F0-02', file: 'b.md' }),
+        parseOwnerTask(BARE, { id: 'F0-03', file: 'c.md' }),
+      ],
+    },
+  ];
+  const actions: ShellActions = {
+    selectTab: () => undefined,
+    refresh: () => undefined,
+    act: (transition) => panes.change('p', transition),
+    agent: fakeAgent({
+      run: async (input) => {
+        runs.push(input);
+        if (fails !== undefined) throw fails;
+        return {};
+      },
+    }),
+  };
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions, { active: true, message: inboxMessage(inboxes, x) }));
+  return { draw, runs };
+}
+
+function input(tree: UiNode, key: string, value: string): void {
+  const node = byKey(tree, key);
+  if (node?.type !== 'Input') throw new Error(`no Input keyed ${key}`);
+  (node.props.onInput as (v: string) => void)(value);
+}
+
+function select(tree: UiNode, key: string, value: string): void {
+  const node = byKey(tree, key);
+  if (node?.type !== 'Select') throw new Error(`no Select keyed ${key}`);
+  (node.props.onSelect as (v: string) => void)(value);
+}
+
+describe('the answers of the inbox cards', () => {
+  it('a decision: a Select of its options with the recommended one chosen and said, Other last, the reason, and Answer', () => {
+    const { draw } = setUp();
+    const tree = draw();
+    const choice = byKey(tree, `inbox-choice:${CARD}`);
+    expect(choice?.type).toBe('Select');
+    expect(choice?.props.label).toBe(x.t('inbox.answerChoice', 'F0-01'));
+    expect(choice?.props.value).toBe('postgres');
+    expect(choice?.props.options).toEqual([
+      { value: 'sqlite', label: 'SQLite' },
+      { value: 'postgres', label: `Postgres (${x.t('inbox.recommended')})` },
+      { value: ':other', label: x.t('inbox.answerOther') },
+    ]);
+    expect(byKey(tree, `inbox-custom:${CARD}`)).toBeUndefined();
+    expect(byKey(tree, `inbox-reason:${CARD}`)?.props.label).toBe(x.t('inbox.answerReason'));
+    expect(textOf(byKey(tree, `inbox-answer:${CARD}`) ?? '')).toBe(x.t('inbox.answerButton'));
+  });
+
+  it('Answer opens the confirmation with the exact command; Send runs it once and says it was sent', async () => {
+    const { draw, runs } = setUp();
+    let tree = draw();
+    select(tree, `inbox-choice:${CARD}`, 'sqlite');
+    tree = draw();
+    input(tree, `inbox-reason:${CARD}`, 'one "small"\nfile');
+    press(draw(), `inbox-answer:${CARD}`);
+    tree = draw();
+    // The confirmation takes the place of the cards.
+    expect(byKey(tree, `inbox-card:${CARD}`)).toBeUndefined();
+    expect(textOf(byKey(tree, 'confirm-text') ?? '')).toBe(x.t('inbox.confirmAnswer', 'F0-01'));
+    expect(textOf(byKey(tree, 'confirm-detail') ?? '')).toBe(x.t('inbox.confirmDetail'));
+    expect(textOf(byKey(tree, 'inbox-confirm-command') ?? '')).toBe(
+      '/plan-relay:plan alpha F0-01 answer: SQLite — reason: one "small" file',
+    );
+    expect(runs).toEqual([]);
+    press(tree, `confirm-ok:inbox-answer:${CARD}`);
+    await settle();
+    expect(runs).toEqual([{ command: 'plan-relay:plan', args: 'alpha F0-01 answer: SQLite — reason: one "small" file' }]);
+    tree = draw();
+    expect(textOf(byKey(tree, 'notice') ?? '')).toBe(x.t('inbox.answerSent'));
+    // The card is back with its form cleared, and Answer has the focus again.
+    expect(byKey(tree, `inbox-choice:${CARD}`)?.props.value).toBe('postgres');
+    expect(byKey(tree, `inbox-reason:${CARD}`)?.props.value).toBe('');
+    expect(byKey(tree, `inbox-answer:${CARD}`)?.props.autoFocus).toBe(true);
+  });
+
+  it('Go back sends nothing and keeps what was typed', async () => {
+    const { draw, runs } = setUp();
+    input(draw(), `inbox-reason:${CARD}`, 'a server is fine');
+    press(draw(), `inbox-answer:${CARD}`);
+    press(draw(), `confirm-back:inbox-answer:${CARD}`);
+    await settle();
+    expect(runs).toEqual([]);
+    const tree = draw();
+    expect(byKey(tree, `inbox-reason:${CARD}`)?.props.value).toBe('a server is fine');
+    expect(byKey(tree, `inbox-answer:${CARD}`)?.props.autoFocus).toBe(true);
+  });
+
+  it('Other shows an Input for the owner’s own decision; empty, Answer refuses with a notice and opens nothing', async () => {
+    const { draw, runs } = setUp();
+    select(draw(), `inbox-choice:${CARD}`, ':other');
+    let tree = draw();
+    expect(byKey(tree, `inbox-custom:${CARD}`)?.props.label).toBe(x.t('inbox.answerCustom', 'F0-01'));
+    press(tree, `inbox-answer:${CARD}`);
+    tree = draw();
+    expect(byKey(tree, 'confirm-text')).toBeUndefined();
+    expect(textOf(byKey(tree, 'notice') ?? '')).toBe(x.t('inbox.invalidChoice'));
+    input(tree, `inbox-custom:${CARD}`, 'Both, behind a flag');
+    press(draw(), `inbox-answer:${CARD}`);
+    tree = draw();
+    expect(byKey(tree, 'notice')).toBeUndefined();
+    press(tree, `confirm-ok:inbox-answer:${CARD}`);
+    await settle();
+    expect(runs).toEqual([{ command: 'plan-relay:plan', args: 'alpha F0-01 answer: Both, behind a flag' }]);
+  });
+
+  it('Enter in a field neither sends nor opens the confirmation', async () => {
+    const { draw, runs } = setUp();
+    select(draw(), `inbox-choice:${CARD}`, ':other');
+    const tree = draw();
+    for (const key of [`inbox-custom:${CARD}`, `inbox-reason:${CARD}`]) (byKey(tree, key)?.props.onSubmit as (v: string) => void)('text');
+    await settle();
+    expect(runs).toEqual([]);
+    expect(byKey(draw(), 'confirm-text')).toBeUndefined();
+  });
+
+  it('a reason that is not one refuses with a notice and opens nothing', () => {
+    const { draw } = setUp();
+    input(draw(), `inbox-reason:${CARD}`, '- -');
+    press(draw(), `inbox-answer:${CARD}`);
+    const tree = draw();
+    expect(byKey(tree, 'confirm-text')).toBeUndefined();
+    expect(textOf(byKey(tree, 'notice') ?? '')).toBe(x.t('inbox.invalidReason'));
+  });
+
+  it('a decision with no option prepared: only the Input of the owner’s own decision', async () => {
+    const { draw, runs } = setUp();
+    const card = `${ALPHA}:F0-03`;
+    let tree = draw();
+    expect(byKey(tree, `inbox-choice:${card}`)).toBeUndefined();
+    input(tree, `inbox-custom:${card}`, 'Larder');
+    press(draw(), `inbox-answer:${card}`);
+    tree = draw();
+    press(tree, `confirm-ok:inbox-answer:${card}`);
+    await settle();
+    expect(runs).toEqual([{ command: 'plan-relay:plan', args: 'alpha F0-03 answer: Larder' }]);
+  });
+
+  it('a human task: Mark as done confirms the exact command and sends it', async () => {
+    const { draw, runs } = setUp();
+    const card = `${ALPHA}:F0-02`;
+    let tree = draw();
+    expect(byKey(tree, `inbox-choice:${card}`)).toBeUndefined();
+    press(tree, `inbox-done:${card}`);
+    tree = draw();
+    expect(textOf(byKey(tree, 'confirm-text') ?? '')).toBe(x.t('inbox.confirmDone', 'F0-02'));
+    expect(textOf(byKey(tree, 'inbox-confirm-command') ?? '')).toBe('/plan-relay:plan alpha F0-02 done');
+    press(tree, `confirm-ok:inbox-done:${card}`);
+    await settle();
+    expect(runs).toEqual([{ command: 'plan-relay:plan', args: 'alpha F0-02 done' }]);
+  });
+
+  it('a command that could not run: a notice with the command as typed and why', async () => {
+    const { draw } = setUp({ fails: new Error('no session') });
+    press(draw(), `inbox-done:${ALPHA}:F0-02`);
+    press(draw(), `confirm-ok:inbox-done:${ALPHA}:F0-02`);
+    await settle();
+    expect(textOf(byKey(draw(), 'notice') ?? '')).toBe(x.t('mod.commandFailed', '/plan-relay:plan alpha F0-02 done', 'no session'));
+  });
+
+  it('every state: the actions are keyed Buttons, the fields Inputs and Selects, theme colors only', () => {
+    const { draw } = setUp();
+    let tree = draw();
+    expect([...actionProblems(tree), ...themeProblems(tree)]).toEqual([]);
+    expect(byType(tree, 'Button').filter((b) => String(b.props.key).startsWith('inbox-'))).toHaveLength(3);
+    select(tree, `inbox-choice:${CARD}`, ':other');
+    press(draw(), `inbox-answer:${CARD}`);
+    tree = draw();
+    expect([...actionProblems(tree), ...themeProblems(tree)]).toEqual([]);
+    press(tree, `inbox-done:${ALPHA}:F0-02`);
+    tree = draw();
+    expect([...actionProblems(tree), ...themeProblems(tree)]).toEqual([]);
+  });
+});

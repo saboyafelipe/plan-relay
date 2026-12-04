@@ -686,5 +686,19 @@
   "inbox.steps": "x-test:inbox.steps",
   "inbox.checklist": "x-test:inbox.checklist",
   "inbox.cost": "x-test:inbox.cost {0}",
-  "inbox.consequence": "x-test:inbox.consequence {0}"
+  "inbox.consequence": "x-test:inbox.consequence {0}",
+  "inbox.answerArgs": "x-test:inbox.answerArgs {0} {1} {2}",
+  "inbox.answerReasonArgs": "x-test:inbox.answerReasonArgs {0} {1} {2} {3}",
+  "inbox.doneArgs": "x-test:inbox.doneArgs {0} {1}",
+  "inbox.answerChoice": "x-test:inbox.answerChoice {0}",
+  "inbox.answerOther": "x-test:inbox.answerOther",
+  "inbox.answerCustom": "x-test:inbox.answerCustom {0}",
+  "inbox.answerReason": "x-test:inbox.answerReason",
+  "inbox.answerButton": "x-test:inbox.answerButton",
+  "inbox.doneButton": "x-test:inbox.doneButton",
+  "inbox.confirmAnswer": "x-test:inbox.confirmAnswer {0}",
+  "inbox.confirmDone": "x-test:inbox.confirmDone {0}",
+  "inbox.confirmDetail": "x-test:inbox.confirmDetail",
+  "inbox.confirmSend": "x-test:inbox.confirmSend",
+  "inbox.answerSent": "x-test:inbox.answerSent"
 }
