@@ -29,8 +29,8 @@ agents/                                 ← the adapter for each coding agent
     skills/check/SKILL.md               ← /plan-relay:check: checks the environment through check.sh and says how to fix each gap
     skills/idea/SKILL.md                ← /plan-relay:idea: an idea in agent_plans/_ideas/<slug>.md, counted by scripts/idea.sh
     skills/refine/SKILL.md              ← /plan-relay:refine: sharpens an idea by questioning, in rounds, until it is ready
-    hooks/hooks.json                    ← SessionStart and SubagentStart → scripts/plugin-path.sh; PostToolUse → scripts/context-hook.sh; PreToolUse → scripts/guard-task-status.sh; Stop → scripts/stop-check-next-step.sh; `modules` → the Claude Code mod bundle that tools/build.sh puts beside it
-    agent-scripts/                      ← window.sh, context-hook.sh, guard-task-status.sh, stop-check-next-step.sh, plugin-path.sh, check-agent.sh; in tests/, the suites, scenario-map.md and scenario-idea.md (validation scenarios for the map, idea and refine skills), left out of the package
+    hooks/hooks.json                    ← SessionStart and SubagentStart → scripts/plugin-path.sh; PostToolUse → scripts/context-hook.sh; PreToolUse → scripts/guard-task-status.sh; Stop → scripts/stop-check-next-step.sh; PreCompact and SessionStart `compact` → scripts/precompact-handoff.sh; SubagentStop → scripts/worker-report-check.sh; `modules` → the Claude Code mod bundle that tools/build.sh puts beside it
+    agent-scripts/                      ← window.sh, context-hook.sh, guard-task-status.sh, stop-check-next-step.sh, precompact-handoff.sh, worker-report-check.sh, plugin-path.sh, check-agent.sh; in tests/, the suites, scenario-map.md and scenario-idea.md (validation scenarios for the map, idea and refine skills), left out of the package
   antigravity/                          ← what Antigravity uses
     agent.conf                          ← values of the {{AGENT_…}} markers for Antigravity
     agents/worker.md                    ← background worker role definition
@@ -145,7 +145,7 @@ Tests of the core scripts (`boundary.sh`, `summary.sh`, `idea.sh`, the general p
 sh core/scripts/tests/run.sh
 ```
 
-Tests of the Claude Code adapter scripts (`window.sh`, the `context-hook.sh` and `plugin-path.sh` hooks, `check.sh` with `check-agent.sh`), of the skill bodies free of agent variables and of the shape of the commands in them (no `$VAR`, `$(…)`, `;`, `&&`), without calling `claude`:
+Tests of the Claude Code adapter scripts (`window.sh`, the `context-hook.sh`, `plugin-path.sh`, `precompact-handoff.sh` and `worker-report-check.sh` hooks, `check.sh` with `check-agent.sh`), of the skill bodies free of agent variables and of the shape of the commands in them (no `$VAR`, `$(…)`, `;`, `&&`), without calling `claude`:
 
 ```sh
 sh agents/claude-code/agent-scripts/tests/run.sh
@@ -421,7 +421,7 @@ The call is killed after 60 seconds (`PLAN_RELAY_WINDOW_TIMEOUT`, in seconds) an
 
 ## State of the scripts
 
-`window.sh` and `context-hook.sh` keep their state in the directory given by `--data <dir>`, otherwise in `CLAUDE_PLUGIN_DATA`, otherwise in the default folder `${XDG_STATE_HOME:-~/.local/state}/plan-relay/`. The hook receives the variable in its environment and writes to `~/.claude/plugins/data/plan-relay-plan-relay/`; a skill's `Bash` calls do not inherit it, and the skill runs `window.sh` without `--data`, which is why the window cache lives in the default folder.
+`window.sh`, `context-hook.sh` and `precompact-handoff.sh` (its `context-<session>-precompact` mark, which silences the estimate of `context-hook.sh` for that session) keep their state in the directory given by `--data <dir>`, otherwise in `CLAUDE_PLUGIN_DATA`, otherwise in the default folder `${XDG_STATE_HOME:-~/.local/state}/plan-relay/`. The hook receives the variable in its environment and writes to `~/.claude/plugins/data/plan-relay-plan-relay/`; a skill's `Bash` calls do not inherit it, and the skill runs `window.sh` without `--data`, which is why the window cache lives in the default folder.
 
 No skill cites `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` or `${CLAUDE_SKILL_DIR}` in its body: Claude Code substitutes them, but another agent (ZCode, see [ARCHITECTURE.md](../ARCHITECTURE.md)) leaves them literal. The plugin path arrives through the `plugin-path.sh` hook, which runs on `SessionStart` (also after a compaction) and on `SubagentStart` and puts the line `plan-relay plugin root: <path>` in the context; the skills write `<plugin>` where that path goes. Without the line, `map`, `run`, `check`, `idea` and `refine` stop and ask for a new session with the plugin enabled; `plan` and `handoff` go on anyway, one literal command per call, because they only need the scripts the plan carries.
 

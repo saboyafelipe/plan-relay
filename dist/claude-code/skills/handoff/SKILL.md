@@ -10,6 +10,8 @@ A próxima sessão não vê esta conversa. Tudo o que ela precisa para continuar
 
 O argumento, se vier, é o **foco**: o que a próxima sessão deve continuar. Sem argumento, o foco é o trabalho em curso nesta sessão.
 
+O pedido pode vir do aviso de contexto do plan-relay, que estima o tamanho da conversa, ou da compactação: quando o harness compacta a conversa, o hook `PreCompact` do plugin pede ao resumo que guarde as tasks `in-progress` e as ideias em `refining`, e logo depois da compactação um lembrete lista esses arquivos. Nos dois casos, o que falta registrar vai para o destino da seção 2, da mesma forma.
+
 ## Comandos
 
 A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, e ele vale para cada comando dela. Na prática: cada chamada `Bash` é um comando só, copiado de um passo abaixo; um arquivo se lê com `Read`. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão; sem essa linha, seguir mesmo assim, com um comando literal por chamada: a passagem não espera pelo plugin.

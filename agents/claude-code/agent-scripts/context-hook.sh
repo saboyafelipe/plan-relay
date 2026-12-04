@@ -6,7 +6,8 @@
 # when the cwd that the hook receives has none either.
 # Reads the size of the last request to the model (input + cache) from the Claude Code
 # transcript (the lines with message.usage; another agent will have another format).
-# Warns once at 90 % of the limit and then every 50k above it.
+# Warns once at 90 % of the limit and then every 50k above it. Silent for the rest of a session
+# (or subagent) once precompact-handoff.sh left its context-<session><key>-precompact mark.
 # Limit: PLAN_RELAY_CONTEXT_LIMIT (tokens), else 150000, which fits a 200k window. Neither
 # stdin nor the transcript tells the window size; whoever uses a 1M one sets the variable.
 # Marks in <data>/context-<session>-<level>, and context-<session>-<agent>-<level> in a
@@ -160,6 +161,9 @@ fi
 warning=$(printf '%s' "$warning" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
 
 mkdir -p "$data" 2>/dev/null
+# precompact-handoff.sh leaves this mark when the PreCompact hook already told this session (or
+# subagent) where its work is: the harness has PreCompact, and this estimate is only its fallback.
+[ -e "$data/context-$session$key-precompact" ] && exit 0
 mark="$data/context-$session$key-$level"
 [ -e "$mark" ] && exit 0
 : > "$mark"

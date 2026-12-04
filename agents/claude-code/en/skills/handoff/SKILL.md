@@ -10,6 +10,8 @@ The next session does not see this conversation. Everything it needs to continue
 
 The argument, if any, is the **focus**: what the next session should continue. Without an argument, the focus is the work in progress in this session.
 
+The request may come from the plan-relay context warning, which estimates the size of the conversation, or from a compaction: when the harness compacts the conversation, the plugin's `PreCompact` hook asks the summary to keep the `in-progress` tasks and the ideas in `refining`, and right after the compaction a reminder lists those files. Either way, what is still unrecorded goes to the destination of section 2, in the same way.
+
 ## Commands
 
 The first call of this skill is `Read` of `<plugin>/COMMANDS.md`, and it applies to every command of the skill. In practice: each `Bash` call is a single command, copied from a step below; a file is read with `Read`. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context; without that line, go on anyway, with one literal command per call: the handoff does not wait for the plugin.

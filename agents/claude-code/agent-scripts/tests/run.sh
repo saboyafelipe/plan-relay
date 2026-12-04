@@ -262,6 +262,14 @@ printf '%s\n' "stop-check-next-step.sh"
 if sh "$here/stop-check-next-step.sh" >"$tmp/stop-check-next-step.out" 2>&1; then ok "stop-check-next-step.sh suite (tests/stop-check-next-step.sh)"
 else ko "stop-check-next-step.sh suite (tests/stop-check-next-step.sh):"; sed -n '/FAIL/p' "$tmp/stop-check-next-step.out"; fi
 
+printf '%s\n' "precompact-handoff.sh"
+if sh "$here/precompact-handoff.sh" >"$tmp/precompact-handoff.out" 2>&1; then ok "precompact-handoff.sh suite (tests/precompact-handoff.sh)"
+else ko "precompact-handoff.sh suite (tests/precompact-handoff.sh):"; sed -n '/FAIL/p' "$tmp/precompact-handoff.out"; fi
+
+printf '%s\n' "worker-report-check.sh"
+if sh "$here/worker-report-check.sh" >"$tmp/worker-report-check.out" 2>&1; then ok "worker-report-check.sh suite (tests/worker-report-check.sh)"
+else ko "worker-report-check.sh suite (tests/worker-report-check.sh):"; sed -n '/FAIL/p' "$tmp/worker-report-check.out"; fi
+
 printf '%s\n' "plugin-path.sh"
 if sh "$here/plugin-path.sh" >"$tmp/plugin-path.out" 2>&1; then ok "plugin-path.sh suite (tests/plugin-path.sh)"
 else ko "plugin-path.sh suite (tests/plugin-path.sh):"; sed -n '/FAIL/p' "$tmp/plugin-path.out"; fi

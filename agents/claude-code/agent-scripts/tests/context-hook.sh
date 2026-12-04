@@ -213,6 +213,17 @@ check "an old file with another prefix → stays" "$(exists "$d11/contexto-old-a
 check "an old json that is not a mark → stays" "$(exists "$d11/janela.json")" "yes"
 check "the new mark was written" "$(exists "$d11/context-$session-over-0")" "yes"
 
+# after the PreCompact hook told the session where its work is (precompact-handoff.sh, same data
+# folder), the estimate does not repeat it in that session; another session still gets it
+d18="$tmp/d18"; mkdir -p "$d18" "$proj/agent_plans/p/phase-1-x"
+printf 'Status: in-progress\n\n# F1-01\n\n## Log\n\n### d\n- Next step: go\n' > "$proj/agent_plans/p/phase-1-x/F1-01-a.md"
+printf '{"session_id":"%s","cwd":"%s","hook_event_name":"PreCompact","trigger":"auto"}\n' "$session" "$proj" | sh "$scripts/precompact-handoff.sh" --data "$d18" >/dev/null
+rm -rf "$proj/agent_plans/p"
+transcript 1200
+check "after PreCompact in the same session → silence" "$(input | CLAUDE_PLUGIN_DATA="$d18" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")" ""
+check "after PreCompact: no warning mark written" "$(exists "$d18/context-$session-over-0")" "no"
+check "after PreCompact in another session → still warns" "$(input "$proj" other-session | CLAUDE_PLUGIN_DATA="$d18" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh" | grep -c additionalContext)" "1"
+
 # package language: the build replaces the marker; with x-test, the whole warning comes from
 # the table, and in en it cites the Baton section of the English run skill
 mkdir -p "$tmp/package-x" "$tmp/package-en" "$tmp/package-pt"
