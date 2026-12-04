@@ -97,6 +97,20 @@ handback_transcript "only a closing line"
 check "another subagent type → passes without a check" "$(run general-purpose)" ""
 check "a worker of another plugin → passes without a check" "$(run other:worker)" ""
 check "stop_hook_active true → passes, no loop" "$(run plan-relay:worker true)" ""
+# A worker launched by a workflow script answers through the structured output: its last message
+# is the StructuredOutput call, with no report text, and the script checks the object itself.
+# The payload of that SubagentStop lists the workflow among the background tasks, running.
+# run_bg <background_tasks JSON>
+run_bg() {
+  jq -n -c --arg tr "$tr" --arg cwd "$proj" --argjson bg "$1" \
+    '{session_id: "s", cwd: $cwd, hook_event_name: "SubagentStop", agent_id: "a1", agent_type: "plan-relay:worker", agent_transcript_path: $tr, transcript_path: "/nowhere.jsonl", stop_hook_active: false, last_assistant_message: "", background_tasks: $bg}' |
+    sh "$hook_sh"
+}
+check "a worker of a running workflow (no report text) → passes without a check" "$(run_bg '[{"id":"w1","type":"workflow","status":"running","name":"run"}]')" ""
+check "a running workflow among other background tasks → passes without a check" "$(run_bg '[{"id":"b1","type":"bash","status":"running"},{"id":"w1","type":"workflow","status":"running","name":"run"}]')" ""
+check "a workflow that is no longer running → checked, block" "$(run_bg '[{"id":"w1","type":"workflow","status":"completed","name":"run"}]' | jq -r '.decision')" "block"
+check "only other background tasks running → checked, block" "$(run_bg '[{"id":"b1","type":"bash","status":"running"}]' | jq -r '.decision')" "block"
+check "background_tasks that is not a list → checked, block" "$(run_bg '"workflow"' | jq -r '.decision')" "block"
 check "empty stdin → silence" "$(sh "$hook_sh" </dev/null)" ""
 check "stdin that is not JSON → silence, exit code 0" "$(printf 'junk\n' | sh "$hook_sh" 2>&1; printf 'rc=%s' $?)" "rc=0"
 

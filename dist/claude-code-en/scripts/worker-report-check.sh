@@ -10,7 +10,9 @@
 # which keeps the subagent running so it sends the report again.
 # Silence (exit 0, no output) lets the subagent end: when jq is missing, the subagent is not a
 # plan-relay worker (decided from agent_type before the transcript is read), stop_hook_active is
-# true (a continuation this hook already asked for: no loop), or the report is complete.
+# true (a continuation this hook already asked for: no loop), background_tasks has a workflow
+# running (the worker of a workflow script, whose report the script checks), or the report is
+# complete.
 # The report is scanned line by line from the start, without regex.
 
 payload=$(cat 2>/dev/null)
@@ -21,8 +23,11 @@ fi
 fields=$(printf '%s\n' "$payload" | jq -r '
   def s: if type == "string" then gsub("[\n\r\t]"; " ") else "" end;
   (.agent_type | s), (if .stop_hook_active == true then "true" else "false" end),
-  (.agent_transcript_path | s), (.cwd | s)' 2>/dev/null) || exit 0
-{ read -r agent_type; read -r active; read -r transcript; read -r cwd; } <<EOF
+  (.agent_transcript_path | s), (.cwd | s),
+  (if (.background_tasks | type) == "array"
+      and any(.background_tasks[]; type == "object" and .type == "workflow" and .status == "running")
+   then "true" else "false" end)' 2>/dev/null) || exit 0
+{ read -r agent_type; read -r active; read -r transcript; read -r cwd; read -r in_workflow; } <<EOF
 $fields
 EOF
 
@@ -32,6 +37,9 @@ case $agent_type in
   *) exit 0 ;;
 esac
 [ "$active" = false ] || exit 0
+# A worker launched by a workflow script: it answers through the structured output (its last
+# message is the StructuredOutput call, with no report text), and the script checks that object.
+[ "$in_workflow" = false ] || exit 0
 
 report=''
 if [ -n "$transcript" ] && [ -f "$transcript" ]; then
