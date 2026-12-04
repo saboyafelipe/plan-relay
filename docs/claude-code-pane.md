@@ -22,6 +22,14 @@ After each turn and each tool call, a few seconds after a file of `agent_plans/`
 - **Links as text:** "→ replacement" and the root of a give-up are text on the row; the buttons that go to them are in the detail.
 - **Fixed refresh:** a stamp checked every two seconds, or every minute without the hook, only while the pane is open. VS Code has a setting for the interval and pauses while the view is hidden.
 
+## Known limits
+
+- **Screens only in the Desktop app:** "View graph" and "View run summary" are in the pane of the Code tab of the Desktop app. The terminal and VS Code do not draw the plugin's screens, so the buttons are not there.
+- **"Last run" is a short review:** it has no telemetry per model, no approve/review of an autopilot decision (that stays in the Antigravity panel), no `git` state of the commits waiting for a push and no button to open the journal. The run summary screen has the telemetry and the `git` state.
+- **Inbox answers cost a turn:** the pane does not write the answer itself. It sends the command to the agent, which costs one turn and waits until the session is free.
+- **Workflow mode of the run:** the worktrees are in `<project>-worktrees/<plan>`, outside the project folder. A task whose cherry-pick conflicts stays `done` in its header with its commits only on the branch `wf/<plan>/<ID>`, for you to integrate. The journal of an interrupted run, resumed in a new session, is only in the `## Log` of each task. The conductor removes the worktrees, and only the integrated ones.
+- **Not confirmed yet:** whether the Desktop app asks for a confirmation before running a Workflow in manual permission mode, and whether the screens can read the data a tool result carries outside its structured content. The plugin works without either.
+
 ## Install one package
 
 Install `plan-relay` or `plan-relay-pt-br`, not both. With both, Claude Code would show two panes, one per language.

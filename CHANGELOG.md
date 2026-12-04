@@ -12,6 +12,13 @@ Claude Code plugin.
 - Actions in the pane: the buttons run the skills in the current session; giving up a task, reopening it and deleting a plan are done by the pane after a confirmation, with the plan's own `task.sh`.
 - `task.sh trash --yes` (scripts version 24): moves a plan to `agent_plans/_trash/<plan>-<UTC stamp>` and puts a `.gitignore` with `*` in `_trash/`.
 - `/plan-relay:check` warns when the installed Claude Code is older than the one the pane needs (2.1.325), and says that only the pane is left out.
+- In the Claude Desktop app, a read-only MCP server (`plan-relay`) that draws the plan graph and the run summary in the conversation; it needs `node` on the PATH and registers its tools only when the app can draw screens. The pane has "View graph" and "View run summary" buttons for them.
+- An "Inbox" tab in the pane with the `decision` and `human` tasks that wait on you, whose answers go to the agent through the `plan` skill after a confirmation, and a "Last run" section in the plan card, read from the newest autopilot journal.
+- Workflow mode of `/plan-relay:run`: when the session has the `Workflow` tool, the autopilot runs as a deterministic script, one worker per free task in its own git worktree, with one relaunch on a stronger model and a reviewer per phase. Without the tool the run keeps using background subagents.
+- `/plan-relay:plan` can open a task in a new Desktop session; `/plan-relay:map` submits its design through plan mode and `map` and `refine` show previews in their questions, each when the session has the feature.
+- `/plan-relay:schedule` creates, after your confirmation, the Desktop scheduled task that writes the daily summary of your plans.
+- New hooks: a guard that refuses writing a task's `Status:` outside `task.sh`, a stop check that asks for the `Next step:` of a task in progress, a `PreCompact` handoff, a check of each worker's report and a `FileChanged` signal that makes the pane refresh when a plan file changes.
+- `/plan-relay:check` tests each native feature (the scripts see `node` and a turned-off Workflow, the agent sees the session's tools) and says which one is missing and what falls back. The README has a section on it.
 
 ## [claude-code-v0.1.0] - 2026-11-16
 

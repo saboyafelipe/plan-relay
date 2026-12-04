@@ -22,6 +22,14 @@ Depois de cada turno e de cada chamada de ferramenta, alguns segundos depois que
 - **Links em texto:** «→ substituta» e a raiz de uma desistência são texto na linha; os botões que levam a elas estão no detalhe.
 - **Atualização fixa:** um carimbo conferido a cada dois segundos, ou a cada minuto sem o hook, só com o pane aberto. O VS Code tem uma configuração para o intervalo e pausa com a view escondida.
 
+## Limites conhecidos
+
+- **Telas só no app Desktop:** «Ver grafo» e «Ver resumo da corrida» estão no pane da aba Code do app Desktop. O terminal e o VS Code não desenham as telas do plugin, por isso os botões não aparecem.
+- **«Último run» é uma revisão curta:** não tem telemetria por modelo, nem aprovar/revisar uma decisão do piloto (isso fica no painel do Antigravity), nem o estado do `git` dos commits por enviar, nem botão para abrir o diário. A tela de resumo do run tem a telemetria e o estado do `git`.
+- **Resposta do Inbox custa um turno:** o pane não escreve a resposta. Ele manda o comando ao agente, o que custa um turno e espera a sessão ficar livre.
+- **Modo Workflow do run:** as worktrees ficam em `<projeto>-worktrees/<plano>`, fora da pasta do projeto. A task cujo cherry-pick dá conflito fica `done` no cabeçalho, com os commits só na branch `wf/<plano>/<ID>`, para você integrar. O diário de um run interrompido, retomado numa sessão nova, fica só no `## Log` de cada task. A condutora remove as worktrees, e só as integradas.
+- **Ainda sem confirmação:** se o app Desktop pede confirmação antes de rodar um Workflow em modo de permissão manual, e se as telas conseguem ler dados que um resultado de ferramenta leva fora do conteúdo estruturado. O plugin funciona sem nenhuma das duas.
+
 ## Instale um só pacote
 
 Instale o `plan-relay` ou o `plan-relay-pt-br`, não os dois. Com os dois, o Claude Code mostraria dois panes, um por idioma.

@@ -14,13 +14,13 @@ core/                     nada de agente nem de editor
   i18n/     @plan-relay/i18n     textos curtos por língua, para o painel e os scripts
   reader/   @plan-relay/reader   lê os planos e calcula o estado do status.sh --json, sem rodá-lo
   panel/    @plan-relay/panel    modelo de vista, render, CSS e mensagens do painel; sem API de host nem de Node
-agents/<agente>/          adaptador: skills, hooks, scripts do agente, agent.conf (valores dos marcadores {{AGENT_…}}) — claude-code/ e antigravity/
+agents/<agente>/          adaptador: skills, hooks, scripts do agente, agent.conf (valores dos marcadores {{AGENT_…}}) — claude-code/ (que também tem workflows/, o script do modo Workflow do run, e o .mcp.json) e antigravity/
 hosts/<host>/             hospedeiro do painel: vscode/ (a extensão do VS Code), claude-mod/ (o pane dentro do Claude Code), mcp-app/ (o servidor MCP App compartilhado) e antigravity/ (MCP App e instalador do Antigravity)
 dist/<agente>[-en]/       plugin instalável do Claude Code, gerado por tools/build.sh a partir de core/ + agents/claude-code/ (hosts/antigravity/install-plugin.mjs monta o pacote do Antigravity sob demanda)
 tools/                    build, textos embutidos, versões, release e as suítes de tools/tests/
 ```
 
-O `core/` é a fonte única. Um **adaptador** guarda o que só um agente de código usa; um **hospedeiro** (host), o que só um editor ou aplicativo usa. Hoje há dois adaptadores, o Claude Code (`agents/claude-code/`) e o Antigravity (`agents/antigravity/`), e três hospedeiros: o VS Code (`hosts/vscode/`), o pane que roda dentro do próprio Claude Code (`hosts/claude-mod/`, um módulo de hooks que o plugin leva como um arquivo só, já empacotado) e o MCP App do Antigravity (`hosts/antigravity/`). Um hospedeiro é **compartilhado**: `hosts/mcp-app/` guarda o servidor MCP App (os recursos `plan-relay://`, o watcher, as ferramentas do plano) sobre o qual mais de um aplicativo se monta; o hospedeiro que o usa acrescenta só o que é seu por uma extensão do servidor, e `hosts/mcp-app/` não importa de nenhum outro hospedeiro.
+O `core/` é a fonte única. Um **adaptador** guarda o que só um agente de código usa; um **hospedeiro** (host), o que só um editor ou aplicativo usa. Hoje há dois adaptadores, o Claude Code (`agents/claude-code/`) e o Antigravity (`agents/antigravity/`), e três hospedeiros: o VS Code (`hosts/vscode/`), o pane que roda dentro do próprio Claude Code (`hosts/claude-mod/`, um módulo de hooks que o plugin leva como um arquivo só, já empacotado) e o MCP App do Antigravity (`hosts/antigravity/`). Um hospedeiro é **compartilhado**: `hosts/mcp-app/` guarda o servidor MCP App (os recursos `plan-relay://`, o watcher, as ferramentas do plano) sobre o qual mais de um aplicativo se monta; o hospedeiro que o usa acrescenta só o que é seu por uma extensão do servidor, e `hosts/mcp-app/` não importa de nenhum outro hospedeiro. O plugin do Claude Code também o usa, sem hospedeiro próprio: o `tools/build.sh` copia para o pacote o bundle versionado do servidor e das suas duas telas de leitura (grafo do plano, resumo do run), e o `.mcp.json` do plugin o inicia com o `node` do PATH.
 
 ## Direção das dependências
 
@@ -44,6 +44,7 @@ flowchart LR
   host --> reader
   host --> i18n
   host -- "só hosts/antigravity" --> mcpapp
+  adapter -. "leva o bundle de" .-> mcpapp
   mcpapp --> panel
   mcpapp --> reader
   mcpapp --> i18n

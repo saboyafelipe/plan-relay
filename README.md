@@ -36,6 +36,35 @@ Claude Code itself shows the plans too, in a "Plan Relay" pane that the plugin b
 - **Actions:** the buttons that need the agent (run a task, run the plan, map or refine an idea) run the skill in the current session. Giving up a task, reopening it and deleting a plan are done by the pane itself, after a confirmation, with the plan's own `task.sh`. A deleted plan goes to `agent_plans/_trash/`, where you can recover it (in VS Code it goes to the system trash).
 - **What differs from the VS Code panel:** a short list, in [docs/claude-code-pane.md](docs/claude-code-pane.md).
 
+## In the Claude Desktop app
+
+In the Code tab of the Claude Desktop app, the plugin uses what the app offers on top of the pane:
+
+- **Screens in the conversation:** the plugin's MCP server draws two read-only screens, the plan graph and the run summary (with the telemetry per model and the commits waiting for a push). Ask for them in words ("show the graph of `<plan>`") or use the pane's "View graph" and "View run summary" buttons. The server needs `node` on the PATH.
+- **Pane with Inbox and run review:** the pane's first tab lists the `decision` and `human` tasks that wait on you and takes your answer, and each plan card has the "Last run" section of its newest autopilot journal.
+- **Workflow mode of `/plan-relay:run`:** the autopilot runs as a deterministic script (`Workflow` tool) that launches one worker per free task, each in its own git worktree, checks each report, relaunches once on a stronger model when a worker fails, and has a reviewer at the end of each phase. Without the tool, the run is the same autopilot with background subagents.
+- **One session per task:** `/plan-relay:plan <plan> <ID>` can open the task in a new session of the app, with a title and a group, when you choose "New session" in the briefing card. The new session claims the task itself.
+- **Plan mode and previews:** `/plan-relay:map` submits the design for your approval before writing anything, and `map` and `refine` show the options of a question side by side.
+- **Scheduling:** `/plan-relay:schedule` shows a card (title, time, folder, model and the exact prompt) and, after your yes, creates the scheduled task that writes the daily summary of your plans (read only). It tells you which permission mode the task was saved with.
+- **Lifecycle hooks:** a task header's `Status:` cannot be written outside `task.sh`; a session with a task in progress does not end without its `Next step:` in the `## Log`; compacting the context keeps the tasks in progress and their next steps; and a worker's report is checked against the shape the autopilot expects.
+
+## When a feature is missing
+
+Each native feature is used when the session has it, and has a fallback when it does not. No minimum version of Claude Code is declared. `/plan-relay:check` tests each one and says which is missing and what falls back; when a call fails or is refused in the middle of a skill, the skill uses the fallback in that step, says so in one line and does not retry.
+
+| Feature | With it | Without it |
+|---|---|---|
+| Session tools of the app | Each task runs in its own session | The task runs in the current session |
+| Plan mode | `map` submits the design and writes only after your approval | `map` shows the design as text and waits for your answer in the conversation |
+| Previews in question cards | `map` and `refine` show the options side by side | Text before the card |
+| Workflow | `run` uses the deterministic script | `run` uses the conductor with background subagents. `check` also warns when Workflow is turned off in the settings or by `CLAUDE_CODE_DISABLE_WORKFLOWS` |
+| `PreCompact` hook | The summary keeps the tasks in progress and their next steps | The context warning by estimate, which is always on |
+| `FileChanged` hook | The pane refreshes when a plan file changes | The pane checks the plan files every minute |
+| MCP Apps | Graph and run summary appear as screens | The agent answers in text. `check` warns when `node` is missing |
+| Scheduled tasks | `schedule` creates the daily summary | `schedule` says that only the Desktop app has scheduled tasks and gives the command to run by hand: `sh <plugin>/scripts/summary.sh agent_plans/<plan>` |
+
+Hooks cannot be detected: they are always declared, and a version that does not know an event ignores it.
+
 ## A task file
 
 Each task is a Markdown file in a phase folder of the plan, `agent_plans/<plan>/phase-<n>-<slug>/`. The lines above the title are the header that the scripts and the panel read; the sections below it are for the agent and for you. Trimmed:
@@ -82,6 +111,8 @@ Claude Code and Antigravity are proven today across all three levels. Level 1 ho
 ## Limits
 
 - **5-hour quota:** autopilot in Claude Code can read your subscription usage with a real call to Claude Code. It is off until you turn it on, from the panel's ⋯ menu ("5-hour window gate…") or with `PLAN_RELAY_WINDOW=on`. See [docs/development.md](docs/development.md#5-hour-window) for the costs.
+- **Pane in the Desktop app:** "View graph" and "View run summary" exist only in the Desktop app's pane, not in the terminal or in VS Code. The "Last run" section of the pane has no telemetry per model, no approve/review of an autopilot decision (that stays in Antigravity), no `git` state of the commits waiting for a push and no button to open the journal; the run summary screen has the telemetry and the `git` state. Each answer in the Inbox costs one turn of the agent and waits for the session to be free. More in [docs/claude-code-pane.md](docs/claude-code-pane.md).
+- **Workflow mode:** the worktrees live in `<project>-worktrees/<plan>`, outside the project folder. A task whose cherry-pick conflicts stays `done` in its header with its commits only on the branch `wf/<plan>/<ID>`, for you to integrate. The journal of an interrupted run, resumed in a new session, is only in the `## Log` of each task. The conductor removes the worktrees, and only the integrated ones.
 - **Antigravity global session launch:** MCP child processes do not receive Antigravity language-server credentials until an agent turn runs a command and registers them over the in-memory FIFO bridge; until then, actions in `global` view copy prompts to the clipboard cleanly without blocking.
 
 ## Accessibility

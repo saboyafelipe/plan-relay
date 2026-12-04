@@ -36,6 +36,35 @@ O próprio Claude Code também mostra os planos, num pane «Plan Relay» que o p
 - **Ações:** os botões que pedem trabalho do agente (executar uma task, conduzir o plano, mapear ou refinar uma ideia) rodam a skill na sessão atual. Desistir de uma task, reabri-la e apagar um plano são feitos pelo próprio pane, depois de uma confirmação, com o `task.sh` do plano. Um plano apagado vai para `agent_plans/_trash/`, de onde dá para recuperá-lo (no VS Code ele vai para a lixeira do sistema).
 - **O que difere do painel do VS Code:** uma lista curta, em [docs/claude-code-pane.pt-BR.md](docs/claude-code-pane.pt-BR.md).
 
+## No app Claude Desktop
+
+Na aba Code do app Claude Desktop, o plugin usa o que o app oferece além do pane:
+
+- **Telas na conversa:** o servidor MCP do plugin desenha duas telas de leitura, o grafo do plano e o resumo do run (com a telemetria por modelo e os commits por enviar). Peça por palavras («mostre o grafo de `<plano>`») ou use os botões «Ver grafo» e «Ver resumo da corrida» do pane. O servidor precisa do `node` no PATH.
+- **Pane com Inbox e revisão do run:** a primeira aba do pane lista as tasks `decision` e `human` que esperam por você e recebe a sua resposta, e o cartão de cada plano tem a seção «Último run», lida do diário mais novo do piloto.
+- **Modo Workflow do `/plan-relay:run`:** o piloto roda como um script determinístico (ferramenta `Workflow`) que lança um worker por task livre, cada um na sua worktree do git, confere cada relatório, relança uma vez num modelo mais forte quando um worker falha e tem um revisor ao fim de cada fase. Sem a ferramenta, o run é o mesmo piloto com subagentes em background.
+- **Uma sessão por task:** o `/plan-relay:plan <plano> <ID>` pode abrir a task numa sessão nova do app, com título e grupo, quando você escolhe «Nova sessão» no cartão do briefing. A sessão nova reclama a task sozinha.
+- **Plan mode e prévias:** o `/plan-relay:map` submete o desenho à sua aprovação antes de escrever qualquer coisa, e o `map` e o `refine` mostram as opções de uma pergunta lado a lado.
+- **Agendamento:** o `/plan-relay:schedule` mostra um cartão (título, horário, pasta, modelo e o prompt exato) e, com o seu sim, cria a tarefa agendada que escreve o resumo diário dos seus planos (só leitura). Ele diz em que modo de permissão a tarefa ficou salva.
+- **Hooks de ciclo de vida:** o `Status:` do cabeçalho de uma task não se escreve fora do `task.sh`; uma sessão com task em andamento não termina sem o `Next step:` no `## Log`; compactar o contexto guarda as tasks em andamento e os próximos passos; e o relatório de um worker é conferido contra a forma que o piloto espera.
+
+## Quando um recurso falta
+
+Cada recurso nativo é usado quando a sessão o tem, e tem uma reserva quando não o tem. Nenhuma versão mínima do Claude Code é declarada. O `/plan-relay:check` testa cada um e diz qual falta e o que cai para a reserva; quando uma chamada falha ou é recusada no meio de uma skill, a skill usa a reserva naquele passo, diz isso numa linha e não tenta de novo.
+
+| Recurso | Com ele | Sem ele |
+|---|---|---|
+| Ferramentas de sessão do app | Cada task roda numa sessão própria | A task roda na sessão atual |
+| Plan mode | O `map` submete o desenho e só escreve depois da sua aprovação | O `map` mostra o desenho em texto e espera a sua resposta na conversa |
+| Prévia nos cards de pergunta | O `map` e o `refine` mostram as opções lado a lado | Texto antes do card |
+| Workflow | O `run` usa o script determinístico | O `run` usa o conductor com subagentes em background. O `check` também avisa quando o Workflow está desligado nas configurações ou por `CLAUDE_CODE_DISABLE_WORKFLOWS` |
+| Hook `PreCompact` | O resumo guarda as tasks em andamento e os próximos passos | O aviso de contexto por estimativa, que fica sempre ligado |
+| Hook `FileChanged` | O pane atualiza quando um arquivo do plano muda | O pane confere os arquivos do plano a cada minuto |
+| MCP Apps | Grafo e resumo do run aparecem como telas | O agente responde em texto. O `check` avisa quando falta o `node` |
+| Tarefas agendadas | O `schedule` cria o resumo diário | O `schedule` diz que só o app Desktop tem tarefas agendadas e dá o comando para rodar à mão: `sh <plugin>/scripts/summary.sh agent_plans/<plano>` |
+
+Hooks não se detectam: vão sempre declarados, e uma versão que não conhece um evento o ignora.
+
 ## Um arquivo de task
 
 Cada task é um arquivo Markdown numa pasta de fase do plano, `agent_plans/<plano>/phase-<n>-<slug>/`. As linhas acima do título são o cabeçalho que os scripts e o painel leem; as seções abaixo dele são para o agente e para você. Resumido:
@@ -82,6 +111,8 @@ Claude Code e Antigravity estão provados hoje nos três níveis. O nível 1 val
 ## Limites
 
 - **Cota de 5 h:** o piloto automático no Claude Code pode ler o uso da assinatura com uma chamada real ao Claude Code. Fica desligado até você ligar, no menu «⋯» do painel («Portão da janela de 5 h…») ou com `PLAN_RELAY_WINDOW=on`. Veja [docs/development.md](docs/development.md#5-hour-window) (em inglês) para os custos.
+- **Pane no app Desktop:** «Ver grafo» e «Ver resumo da corrida» só existem no pane do app Desktop, não no terminal nem no VS Code. A seção «Último run» do pane não tem telemetria por modelo, nem aprovar/revisar uma decisão do piloto (isso fica no Antigravity), nem o estado do `git` dos commits por enviar, nem botão para abrir o diário; a tela de resumo do run tem a telemetria e o estado do `git`. Cada resposta do Inbox custa um turno do agente e espera a sessão ficar livre. Mais em [docs/claude-code-pane.pt-BR.md](docs/claude-code-pane.pt-BR.md).
+- **Modo Workflow:** as worktrees ficam em `<projeto>-worktrees/<plano>`, fora da pasta do projeto. A task cujo cherry-pick dá conflito fica `done` no cabeçalho, com os commits só na branch `wf/<plano>/<ID>`, para você integrar. O diário de um run interrompido, retomado numa sessão nova, fica só no `## Log` de cada task. A condutora remove as worktrees, e só as integradas.
 - **Início global no Antigravity:** o processo filho MCP não recebe as credenciais do servidor de linguagem do Antigravity até que um turno de agente rode um comando e as envie pela ponte FIFO em memória; até lá, as ações na vista `global` copiam o prompt para a área de transferência sem bloquear.
 
 ## Acessibilidade
