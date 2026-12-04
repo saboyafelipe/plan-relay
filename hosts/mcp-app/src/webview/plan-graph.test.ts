@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
+import { languagePrompt, openPlanPrompt } from '../../../../core/panel/src/prompts.ts';
 import type { ModelContextContentBlock } from './model-context.ts';
+import type { PromptMessage } from './prompt-buttons.ts';
 import {
   asPlanGraphPayload,
   buildGraphPlanResourceLink,
@@ -251,6 +253,99 @@ describe('plan-graph webview component', () => {
     expect(root.querySelector('.ag-graph-inspector')?.textContent).toContain('Verify graph E2E');
     expect(root.querySelector('[data-ag-action="attach-node"]')).toBeNull();
 
+    view.dispose();
+  });
+});
+
+describe('plan-graph prompt buttons', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<main id="graph-root"></main>';
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  const settle = async () => {
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+  };
+
+  function mount(canSend: boolean, sendMessage = vi.fn(async (_params: PromptMessage) => ({}))) {
+    const root = document.getElementById('graph-root')!;
+    const view = createPlanGraphView({
+      root,
+      getStrings: (locale) => (locale === 'pt-BR' ? barPtBR : barEn),
+      canUpdateModelContext: () => false,
+      updateModelContext: vi.fn(async () => ({})),
+      canSendMessage: () => canSend,
+      sendMessage,
+    });
+    return { root, view, sendMessage };
+  }
+
+  const select = (root: HTMLElement, id: string) =>
+    root.querySelector<SVGGElement>(`g[data-task-id="${id}"]`)!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+  it('without the message capability: no prompt button anywhere', () => {
+    const { root, view } = mount(false);
+    view.setData(makeGraphData());
+    select(root, 'F1-02');
+    expect(root.querySelector('[data-ag-action^="prompt-"]')).toBeNull();
+    view.dispose();
+  });
+
+  it('Run on a task that can run puts the shared prompt in the message box, and says it waits for Enter', async () => {
+    const { root, view, sendMessage } = mount(true);
+    view.setData(makeGraphData());
+    select(root, 'F1-02');
+    const run = root.querySelector<HTMLButtonElement>('[data-ag-action="prompt-run-task"]')!;
+    expect(run.textContent).toBe(barEn['prompt.runTask']);
+    expect(run.title).toBe(barEn['prompt.hint']);
+    run.click();
+    await settle();
+    const text = languagePrompt({ plan: 'demo', id: 'F1-02' }, 'en');
+    expect(text).toBe('/plan-relay:plan demo F1-02');
+    expect(sendMessage).toHaveBeenCalledWith({ role: 'user', content: [{ type: 'text', text }] });
+    expect(root.querySelector('.ag-prompt-notice')?.textContent).toBe(barEn['prompt.placed'].replace('{0}', text));
+    view.dispose();
+  });
+
+  it('Resume on a task in progress, nothing on a done or blocked task', () => {
+    const { root, view } = mount(true);
+    view.setData(makeGraphData());
+    select(root, 'F2-01');
+    expect(root.querySelector('[data-ag-action="prompt-run-task"]')?.textContent).toBe(barEn['prompt.resumeTask']);
+    select(root, 'F1-01');
+    expect(root.querySelector('[data-ag-action="prompt-run-task"]')).toBeNull();
+    select(root, 'F2-02');
+    expect(root.querySelector('[data-ag-action="prompt-run-task"]')).toBeNull();
+    view.dispose();
+  });
+
+  it('Open plan in the header, with the pt-BR package for a pt-BR plan', async () => {
+    const { root, view, sendMessage } = mount(true);
+    view.setData(makeGraphData({ language: 'pt-BR', locale: 'pt-BR' }));
+    const open = root.querySelector<HTMLButtonElement>('[data-ag-action="prompt-open-plan"]')!;
+    expect(open.textContent).toBe(barPtBR['prompt.openPlan']);
+    open.click();
+    await settle();
+    expect(sendMessage).toHaveBeenCalledWith({ role: 'user', content: [{ type: 'text', text: openPlanPrompt('demo', 'pt-BR') }] });
+    expect(openPlanPrompt('demo', 'pt-BR')).toBe('/plan-relay-pt-br:plan demo');
+    view.dispose();
+  });
+
+  it('a refused message shows the error instead of the notice', async () => {
+    const { root, view } = mount(
+      true,
+      vi.fn(async () => {
+        throw new Error('no composer');
+      }),
+    );
+    view.setData(makeGraphData());
+    root.querySelector<HTMLButtonElement>('[data-ag-action="prompt-open-plan"]')!.click();
+    await settle();
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe('no composer');
+    expect(root.querySelector('.ag-prompt-notice')).toBeNull();
     view.dispose();
   });
 });

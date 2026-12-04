@@ -1,5 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { skillCommand, skillPrompt, PLUGIN_NAMES, pluginForLanguage, skillPrefix, type AgentAction } from './prompts';
+import {
+  languagePrompt,
+  openPlanPrompt,
+  skillCommand,
+  skillPrompt,
+  PLUGIN_NAMES,
+  pluginForLanguage,
+  skillPrefix,
+  type AgentAction,
+} from './prompts';
+
+// Each action in both packages: the text the agent's pane runs and copies, and the one the read screens put in the
+// message box, from this one source.
+const byLanguage: [AgentAction, string, string][] = [
+  [{ plan: 'recipes', id: 'F0-01' }, '/plan-relay:plan recipes F0-01', '/plan-relay-pt-br:plan recipes F0-01'],
+  [{ run: 'recipes' }, '/plan-relay:run agent_plans/recipes', '/plan-relay-pt-br:run agent_plans/recipes'],
+  [
+    { refine: 'agent_plans/_ideas/soup.md' },
+    '/plan-relay:refine agent_plans/_ideas/soup.md',
+    '/plan-relay-pt-br:refine agent_plans/_ideas/soup.md',
+  ],
+  [{ map: 'agent_plans/_ideas/soup.md' }, '/plan-relay:map agent_plans/_ideas/soup.md', '/plan-relay-pt-br:map agent_plans/_ideas/soup.md'],
+  [{ idea: true }, '/plan-relay:idea', '/plan-relay-pt-br:idea'],
+];
+
+describe('languagePrompt', () => {
+  it.each(byLanguage)('%j: the skill of the package of the language, English and pt-BR', (action, english, portuguese) => {
+    expect(languagePrompt(action, 'en')).toBe(english);
+    expect(languagePrompt(action, 'pt-BR')).toBe(portuguese);
+  });
+
+  it('a language that is not Portuguese takes the English package', () => {
+    expect(languagePrompt({ idea: true }, 'x-test')).toBe('/plan-relay:idea');
+  });
+});
+
+describe('openPlanPrompt', () => {
+  it('the plan skill with the plan folder and no ID, in the package of the language', () => {
+    expect(openPlanPrompt('recipes', 'en')).toBe('/plan-relay:plan recipes');
+    expect(openPlanPrompt('recipes', 'pt-BR')).toBe('/plan-relay-pt-br:plan recipes');
+  });
+});
 
 describe('skillPrompt', () => {
   it('map: the map skill with the .md relative to the workspace folder', () => {

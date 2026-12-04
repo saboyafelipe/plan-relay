@@ -2,6 +2,7 @@
 import type { Group, Tier } from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
+import { createPromptButton, isExecutable, openPlanText, runTaskPrompt, type SendPrompt } from './prompt-buttons.ts';
 
 export type GraphStrings = typeof barEn;
 
@@ -154,6 +155,10 @@ export interface PlanGraphViewOptions {
   canRefresh?: () => boolean;
   onRefresh?: (planName: string) => Promise<PlanGraphViewData | undefined>;
   onCopyCommand?: (command: string) => Promise<void>;
+  /** True when the host advertised `message` and the host entry brings no prompt buttons of its own. */
+  canSendMessage?: () => boolean;
+  /** Puts a prompt in the host's message box (`app.sendMessage`). */
+  sendMessage?: SendPrompt;
   doc?: Document;
 }
 
@@ -468,11 +473,35 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
   let attachedLabel: string | undefined;
   let actionError: string | undefined;
   let copyNotice: string | undefined;
+  let promptNotice: string | undefined;
   let loadingText: string | undefined;
   let loadError: string | undefined;
   let busy = false;
 
   const getStrings = (): GraphStrings => options.getStrings(currentData?.locale ?? currentData?.language);
+
+  const canPrompt = (): boolean => Boolean(options.sendMessage && options.canSendMessage?.());
+
+  const promptButton = (action: string, label: string, text: string, taskId?: string): HTMLButtonElement =>
+    createPromptButton({
+      doc,
+      action,
+      label,
+      text,
+      strings: getStrings(),
+      send: (params) => (options.sendMessage ? options.sendMessage(params) : Promise.resolve(undefined)),
+      onDone: (result) => {
+        if ('error' in result) {
+          actionError = result.error;
+          promptNotice = undefined;
+        } else {
+          actionError = undefined;
+          promptNotice = result.notice;
+        }
+        render();
+      },
+      ...(taskId ? { taskId } : {}),
+    });
 
   const visibleModel = (): { nodes: PlanGraphNodeData[]; edges: PlanGraphEdgeData[]; phases: PlanGraphPhaseData[] } => {
     if (!currentData) return { nodes: [], edges: [], phases: [] };
@@ -662,6 +691,7 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
         selectedTaskId = node.id;
         actionError = undefined;
         copyNotice = undefined;
+        promptNotice = undefined;
         render();
       };
       g.addEventListener('click', activate);
@@ -725,6 +755,13 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
     const actions = doc.createElement('div');
     actions.className = 'ag-inspector-actions';
 
+    if (canPrompt() && isExecutable(node.group)) {
+      const label = node.group === 'in-progress' ? strings['prompt.resumeTask'] : strings['prompt.runTask'];
+      const runBtn = promptButton('prompt-run-task', label, runTaskPrompt(data.planName, node.id, data.language), node.id);
+      runBtn.className = 'ag-btn ag-btn-sm ag-btn-pri';
+      actions.appendChild(runBtn);
+    }
+
     if (options.canUpdateModelContext()) {
       const taskKey = `task:${node.id}`;
       if (attachedKey === taskKey) {
@@ -743,10 +780,11 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       } else {
         const attachBtn = doc.createElement('button');
         attachBtn.type = 'button';
-        attachBtn.className = 'ag-btn ag-btn-sm ag-btn-pri';
+        attachBtn.className = canPrompt() ? 'ag-btn ag-btn-sm' : 'ag-btn ag-btn-sm ag-btn-pri';
         attachBtn.dataset.agAction = 'attach-node';
         attachBtn.disabled = busy;
         attachBtn.textContent = strings['graph.attachTask'];
+        attachBtn.title = strings['context.attachHint'];
         attachBtn.addEventListener('click', () => {
           void attachResource(
             taskKey,
@@ -778,7 +816,7 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       copyBtn.dataset.agAction = 'copy-node-cmd';
       copyBtn.textContent = strings['graph.copyCommand'];
       copyBtn.addEventListener('click', () => {
-        const cmd = `/plan-relay:plan ${data.planName} ${node.id}`;
+        const cmd = runTaskPrompt(data.planName, node.id, data.language);
         void options.onCopyCommand?.(cmd).then(() => {
           copyNotice = strings['graph.copiedNotice'].replace('{0}', cmd);
           render();
@@ -903,6 +941,9 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
 
     const headActions = doc.createElement('div');
     headActions.className = 'ag-inline-actions';
+    if (canPrompt()) {
+      headActions.appendChild(promptButton('prompt-open-plan', strings['prompt.openPlan'], openPlanText(data.planName, data.language)));
+    }
     if (options.canUpdateModelContext()) {
       const planKey = `plan:${data.planName}`;
       if (attachedKey === planKey) {
@@ -920,6 +961,7 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
         attachPlanBtn.dataset.agAction = 'attach-plan';
         attachPlanBtn.disabled = busy;
         attachPlanBtn.textContent = strings['graph.attachPlan'];
+        attachPlanBtn.title = strings['context.attachHint'];
         attachPlanBtn.addEventListener('click', () => {
           void attachResource(planKey, data.planName, formatGraphPlanContext(data), buildGraphPlanResourceLink(data));
         });
@@ -1041,6 +1083,14 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       clr.addEventListener('click', () => void clearAttached());
       bar.append(txt, clr);
       container.appendChild(bar);
+    }
+
+    if (promptNotice && !actionError) {
+      const note = doc.createElement('p');
+      note.className = 'ag-inline-muted ag-prompt-notice';
+      note.setAttribute('role', 'status');
+      note.textContent = promptNotice;
+      container.appendChild(note);
     }
 
     container.appendChild(renderSvgCanvas(strings));

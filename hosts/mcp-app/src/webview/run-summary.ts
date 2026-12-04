@@ -3,6 +3,7 @@ import type { AutopilotDecisionView, OwnerInboxView, RunTelemetryView, ShareConf
 import type { DecisionReviewStatus, ProgressSnapshot, WorkspaceMode } from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
+import { createPromptButton, openPlanText, runTaskPrompt, type SendPrompt } from './prompt-buttons.ts';
 import type { UnpushedCommitsView } from './run-review.ts';
 
 export type SummaryStrings = typeof barEn;
@@ -103,6 +104,10 @@ export interface RunSummaryViewOptions {
   }) => Promise<{ decisions: AutopilotDecisionView[] } | undefined>;
   onOpenFile?: (planDir: string, file: string) => Promise<void>;
   onRefresh?: (planName: string) => Promise<RunSummaryViewData | undefined>;
+  /** True when the host advertised `message` and the host entry brings no prompt buttons of its own. */
+  canSendMessage?: () => boolean;
+  /** Puts a prompt in the host's message box (`app.sendMessage`). */
+  sendMessage?: SendPrompt;
   doc?: Document;
 }
 
@@ -222,8 +227,32 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
   let attachedLabel: string | undefined;
   let busy = false;
   let pendingDecisionId: string | undefined;
+  let promptNotice: string | undefined;
 
   const getStrings = (): SummaryStrings => options.getStrings(currentData?.locale ?? currentData?.language);
+
+  const canPrompt = (): boolean => Boolean(options.sendMessage && options.canSendMessage?.());
+
+  const promptButton = (action: string, label: string, text: string, taskId?: string): HTMLButtonElement =>
+    createPromptButton({
+      doc,
+      action,
+      label,
+      text,
+      strings: getStrings(),
+      send: (params) => (options.sendMessage ? options.sendMessage(params) : Promise.resolve(undefined)),
+      onDone: (result) => {
+        if ('error' in result) {
+          actionError = result.error;
+          promptNotice = undefined;
+        } else {
+          actionError = undefined;
+          promptNotice = result.notice;
+        }
+        render();
+      },
+      ...(taskId ? { taskId } : {}),
+    });
 
   const ownerPendingTotal = (data: RunSummaryViewData): number => {
     const commits = data.unpushedCommits.aheadCount > 0 ? data.unpushedCommits.aheadCount : data.unpushedCommits.journalCommits.length;
@@ -497,6 +526,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
       attachBtn.dataset.agAction = 'attach-decision-task';
       attachBtn.dataset.taskId = d.taskId;
       attachBtn.textContent = strings['summary.attachTask'];
+      attachBtn.title = strings['context.attachHint'];
       attachBtn.addEventListener('click', () => {
         void attachContext(
           d.id,
@@ -680,6 +710,18 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
 
         const acts = doc.createElement('div');
         acts.className = 'ag-sum-row-actions';
+        // A waiting task is in progress, waiting on the owner: the plan skill resumes it. A task the plan no longer
+        // has (no resource URI) gets no button.
+        if (canPrompt() && w.resourceUri) {
+          acts.appendChild(
+            promptButton(
+              'prompt-resume-waiting',
+              strings['prompt.resumeTask'],
+              runTaskPrompt(data.planName, w.taskId, data.language),
+              w.taskId,
+            ),
+          );
+        }
         if (w.file && options.canCallTools() && options.onOpenFile) {
           const filePath = w.file;
           const openBtn = doc.createElement('button');
@@ -698,6 +740,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
           attachBtn.dataset.agAction = 'attach-waiting';
           attachBtn.dataset.taskId = w.taskId;
           attachBtn.textContent = strings['summary.attachTask'];
+          attachBtn.title = strings['context.attachHint'];
           attachBtn.addEventListener('click', () => {
             void attachContext(
               w.taskId,
@@ -739,6 +782,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
           attachBtn.type = 'button';
           attachBtn.className = 'ag-btn ag-btn-sm';
           attachBtn.textContent = strings['summary.attachTask'];
+          attachBtn.title = strings['context.attachHint'];
           attachBtn.addEventListener('click', () => {
             void attachContext(
               item.id,
@@ -868,6 +912,9 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
 
     const actions = doc.createElement('div');
     actions.className = 'ag-inline-actions';
+    if (canPrompt()) {
+      actions.appendChild(promptButton('prompt-open-plan', strings['prompt.openPlan'], openPlanText(data.planName, data.language)));
+    }
     if (options.canUpdateModelContext()) {
       const attachBtn = doc.createElement('button');
       attachBtn.type = 'button';
@@ -875,6 +922,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
       attachBtn.dataset.agAction = 'attach-run';
       attachBtn.disabled = busy;
       attachBtn.textContent = strings['summary.attachRunLog'];
+      attachBtn.title = strings['context.attachHint'];
       attachBtn.addEventListener('click', () => {
         void attachContext(
           data.journalFile ?? data.planName,
@@ -918,6 +966,14 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
       clr.addEventListener('click', () => void clearContext());
       bar.append(txt, clr);
       container.appendChild(bar);
+    }
+
+    if (promptNotice && !actionError) {
+      const note = doc.createElement('p');
+      note.className = 'ag-inline-muted ag-prompt-notice';
+      note.setAttribute('role', 'status');
+      note.textContent = promptNotice;
+      container.appendChild(note);
     }
 
     container.appendChild(renderProgressSection(data, strings));

@@ -9,6 +9,11 @@ export type InlineStrings = typeof barEn;
 export interface InlineAppOptions {
   /** Opens a plan-relative file in the host's own viewer (typically after `resolvePlanFileUri`). */
   openFile?: (app: App, planDir: string, file: string) => Promise<void>;
+  /**
+   * `false` when the host already gives the person its own way to send an action's prompt: the screen then draws no
+   * prompt buttons. Otherwise they appear wherever the host advertises `message`.
+   */
+  promptButtons?: boolean;
 }
 
 const INLINE_TABLES = { 'pt-BR': barPtBR, en: barEn } as const;

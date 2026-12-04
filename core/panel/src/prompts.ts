@@ -50,3 +50,16 @@ export function skillPrompt(action: AgentAction, plugin: PluginName = 'plan-rela
   const { command, args } = skillCommand(action, plugin);
   return args ? `/${command} ${args}` : `/${command}`;
 }
+
+/**
+ * The prompt for the action in the package of `language` (the bundle's, or the plan's when the host has no language of
+ * its own): the text the agent's pane runs and copies, and the one the read screens put in the message box.
+ */
+export function languagePrompt(action: AgentAction, language: string): string {
+  return skillPrompt(action, pluginForLanguage(language));
+}
+
+/** The plan skill with the plan folder and no task, which shows the plan's progress and offers the next task. */
+export function openPlanPrompt(plan: string, language: string): string {
+  return `${skillPrefix(pluginForLanguage(language))}plan ${plan}`;
+}

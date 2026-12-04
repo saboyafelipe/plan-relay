@@ -3,6 +3,7 @@ import { App } from './sdk.ts';
 import { applyInlineTheme, extractInlineToolError, inlineStringsFor, resolveInlineLocale, type InlineAppOptions } from './inline-host.ts';
 import { hasModelContextCapability } from './model-context.ts';
 import { asPlanGraphPayload, createPlanGraphView } from './plan-graph.ts';
+import { hasMessageCapability } from './prompt-buttons.ts';
 import { toolResultData, watchForStall } from './tool-result.ts';
 
 const app = new App({ name: 'Plan Relay Graph', version: '0.1.0' }, {});
@@ -13,6 +14,7 @@ async function boot(options: InlineAppOptions): Promise<void> {
 
   let canModelContext = false;
   let canServerTools = false;
+  let canMessage = false;
   let lastLocale: string | undefined;
 
   const openFile = options.openFile;
@@ -34,6 +36,8 @@ async function boot(options: InlineAppOptions): Promise<void> {
     onCopyCommand: async (command) => {
       await navigator.clipboard?.writeText(command);
     },
+    canSendMessage: () => canMessage,
+    sendMessage: (params) => app.sendMessage(params),
   });
 
   // A screen the client recreated in a stopped session may never get a result: say what to do
@@ -73,6 +77,7 @@ async function boot(options: InlineAppOptions): Promise<void> {
   const caps = app.getHostCapabilities();
   canModelContext = hasModelContextCapability(caps);
   canServerTools = Boolean(caps?.serverTools);
+  canMessage = options.promptButtons !== false && hasMessageCapability(caps);
   const ctx = app.getHostContext();
   applyInlineTheme(document, ctx);
   document.documentElement.lang = resolveInlineLocale(app, lastLocale);

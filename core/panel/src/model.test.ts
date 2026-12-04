@@ -158,6 +158,8 @@ describe('panel model entry point', () => {
       'skillPrefix',
       'skillPrompt',
       'skillCommand',
+      'languagePrompt',
+      'openPlanPrompt',
     ];
     expect(runtime.filter((name) => model[name] === undefined)).toEqual([]);
     expect(

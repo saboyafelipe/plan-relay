@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
+import { languagePrompt, openPlanPrompt } from '../../../../core/panel/src/prompts.ts';
 import type { ModelContextContentBlock } from './model-context.ts';
+import type { PromptMessage } from './prompt-buttons.ts';
 import { asRunSummaryPayload, createRunSummaryView, type RunSummaryViewData } from './run-summary.ts';
 
 function makeSummaryData(overrides: Partial<RunSummaryViewData> = {}): RunSummaryViewData {
@@ -275,6 +277,77 @@ describe('run-summary webview component', () => {
     expect(root.textContent).toContain(barPtBR['summary.noJournal']);
     expect(root.querySelector('[data-ag-action="attach-run"]')).toBeNull();
 
+    view.dispose();
+  });
+});
+
+describe('run-summary prompt buttons', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<main id="summary-root"></main>';
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  const settle = async () => {
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+  };
+
+  function mount(canSend: boolean) {
+    const root = document.getElementById('summary-root')!;
+    const sendMessage = vi.fn(async (_params: PromptMessage) => ({}));
+    const view = createRunSummaryView({
+      root,
+      getStrings: (locale) => (locale === 'pt-BR' ? barPtBR : barEn),
+      canUpdateModelContext: () => false,
+      updateModelContext: vi.fn(async () => ({})),
+      canCallTools: () => false,
+      canSendMessage: () => canSend,
+      sendMessage,
+    });
+    return { root, view, sendMessage };
+  }
+
+  it('without the message capability: no prompt button on any tab', () => {
+    const { root, view } = mount(false);
+    view.setData(makeSummaryData());
+    expect(root.querySelector('[data-ag-action^="prompt-"]')).toBeNull();
+    view.setTab('owner');
+    expect(root.querySelector('[data-ag-action^="prompt-"]')).toBeNull();
+    view.dispose();
+  });
+
+  it('Open plan in the header and Resume on a waiting task put the shared prompts in the message box', async () => {
+    const { root, view, sendMessage } = mount(true);
+    view.setData(makeSummaryData());
+    const open = root.querySelector<HTMLButtonElement>('[data-ag-action="prompt-open-plan"]')!;
+    expect(open.title).toBe(barEn['prompt.hint']);
+    open.click();
+    await settle();
+    expect(sendMessage).toHaveBeenLastCalledWith({ role: 'user', content: [{ type: 'text', text: openPlanPrompt('demo', 'en') }] });
+
+    view.setTab('owner');
+    const resume = root.querySelector<HTMLButtonElement>('[data-ag-action="prompt-resume-waiting"][data-task-id="F1-03"]')!;
+    expect(resume.textContent).toBe(barEn['prompt.resumeTask']);
+    resume.click();
+    await settle();
+    const text = languagePrompt({ plan: 'demo', id: 'F1-03' }, 'en');
+    expect(sendMessage).toHaveBeenLastCalledWith({ role: 'user', content: [{ type: 'text', text }] });
+    expect(root.querySelector('.ag-prompt-notice')?.textContent).toBe(barEn['prompt.placed'].replace('{0}', text));
+    view.dispose();
+  });
+
+  it('a waiting task the plan no longer has gets no Resume button', () => {
+    const { root, view } = mount(true);
+    view.setData(
+      makeSummaryData({
+        waitingTasks: [{ taskId: 'F9-09', title: 'Gone', file: null, action: 'decide', resourceUri: null }],
+      }),
+    );
+    view.setTab('owner');
+    expect(root.textContent).toContain('F9-09');
+    expect(root.querySelector('[data-ag-action="prompt-resume-waiting"]')).toBeNull();
     view.dispose();
   });
 });

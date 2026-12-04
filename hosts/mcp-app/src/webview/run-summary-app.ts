@@ -2,6 +2,7 @@
 import { App } from './sdk.ts';
 import { applyInlineTheme, extractInlineToolError, inlineStringsFor, resolveInlineLocale, type InlineAppOptions } from './inline-host.ts';
 import { hasModelContextCapability } from './model-context.ts';
+import { hasMessageCapability } from './prompt-buttons.ts';
 import { asRunReviewData } from './run-review.ts';
 import { asRunSummaryPayload, createRunSummaryView } from './run-summary.ts';
 import { toolResultData, watchForStall } from './tool-result.ts';
@@ -14,6 +15,7 @@ async function boot(options: InlineAppOptions): Promise<void> {
 
   let canModelContext = false;
   let canServerTools = false;
+  let canMessage = false;
   let lastLocale: string | undefined;
 
   const openFile = options.openFile;
@@ -49,6 +51,8 @@ async function boot(options: InlineAppOptions): Promise<void> {
       });
       return asRunSummaryPayload(toolResultData(res));
     },
+    canSendMessage: () => canMessage,
+    sendMessage: (params) => app.sendMessage(params),
   });
 
   // A screen the client recreated in a stopped session may never get a result: say what to do
@@ -88,6 +92,7 @@ async function boot(options: InlineAppOptions): Promise<void> {
   const caps = app.getHostCapabilities();
   canModelContext = hasModelContextCapability(caps);
   canServerTools = Boolean(caps?.serverTools);
+  canMessage = options.promptButtons !== false && hasMessageCapability(caps);
   const ctx = app.getHostContext();
   applyInlineTheme(document, ctx);
   document.documentElement.lang = resolveInlineLocale(app, lastLocale);

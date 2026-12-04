@@ -1,8 +1,8 @@
 import { stringsFor } from '@plan-relay/i18n';
-import type { AgentAction } from '@plan-relay/panel/model';
+import { languagePrompt, type AgentAction } from '@plan-relay/panel/model';
 import type { CommandRunArgs, CommandRunResult } from '../mod-api';
 import { settle } from '../testing/clock';
-import { promptText, runAction } from './prompt';
+import { runAction } from './prompt';
 
 const en = stringsFor('en');
 const pt = stringsFor('pt-BR');
@@ -34,14 +34,14 @@ const rows: [AgentAction, string, string][] = [
   [{ idea: true }, '/plan-relay:idea', '/plan-relay-pt-br:idea'],
 ];
 
-describe('promptText', () => {
-  it.each(rows)('%j: the skill of the package of the language, English and pt-BR', (action, english, portuguese) => {
-    expect(promptText(action, en)).toBe(english);
-    expect(promptText(action, pt)).toBe(portuguese);
+describe('the prompt text, from the shared panel model', () => {
+  it.each(rows)('%j: the skill of the package of the bundle language, English and pt-BR', (action, english, portuguese) => {
+    expect(languagePrompt(action, en.language)).toBe(english);
+    expect(languagePrompt(action, pt.language)).toBe(portuguese);
   });
 
   it('the test language takes the English package', () => {
-    expect(promptText({ idea: true }, stringsFor('x-test'))).toBe('/plan-relay:idea');
+    expect(languagePrompt({ idea: true }, stringsFor('x-test').language)).toBe('/plan-relay:idea');
   });
 });
 

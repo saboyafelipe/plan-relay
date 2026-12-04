@@ -2681,6 +2681,9 @@ function skillPrompt(action, plugin = "plan-relay") {
   const { command, args } = skillCommand(action, plugin);
   return args ? `/${command} ${args}` : `/${command}`;
 }
+function languagePrompt(action, language) {
+  return skillPrompt(action, pluginForLanguage(language));
+}
 
 // core/panel/src/plan-notice.ts
 function tasks(n, t) {
@@ -2810,22 +2813,19 @@ function confirmBody(el, x, redraw) {
 function errorText2(error) {
   return error instanceof Error ? error.message : String(error);
 }
-function promptText(action, strings2) {
-  return skillPrompt(action, pluginForLanguage(strings2.language));
-}
 function runAction(run, action, strings2, notify) {
   const { command, args } = skillCommand(action, pluginForLanguage(strings2.language));
   notify(void 0);
   run(args ? { command, args } : { command }).then(
     () => void 0,
-    (error) => notify(strings2.t("mod.commandFailed", promptText(action, strings2), errorText2(error)))
+    (error) => notify(strings2.t("mod.commandFailed", languagePrompt(action, strings2.language), errorText2(error)))
   );
 }
 
 // hosts/claude-mod/src/actions/copy.ts
 function copyAction(copy, action, strings2, surface, notify) {
   notify(void 0);
-  copy({ text: promptText(action, strings2), surface }).then(
+  copy({ text: languagePrompt(action, strings2.language), surface }).then(
     (result) => notify(result.isCopied ? strings2.t("notice.commandCopied") : strings2.t("mod.notCopied", result.reason)),
     (error) => notify(strings2.t("mod.notCopied", errorText2(error)))
   );
