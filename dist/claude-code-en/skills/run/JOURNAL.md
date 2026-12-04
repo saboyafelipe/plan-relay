@@ -6,7 +6,8 @@
 # Autopilot — <folder> — <YYYY-MM-DD>
 
 ## Preflight
-- Parallelism: <n> · Decisions: prepare|decide · 5-hour window: <threshold> % | no gate (<status or "turn off">)
+- Parallelism: <n> · Workspace: inherit|share · Decisions: prepare|decide · 5-hour window: <threshold> % | no gate (<status or "turn off">)
+- Mode: Workflow (<run ID>) · Review: off|phase|task · Smoke test: <command> | — || subagents (<why: no Workflow tool | the owner's choice | the call failed or was refused>)
 - Optional pieces missing: <piece — sentence from the briefing>, one per line | —
 - Progress at the start: <done> of <total> (<pct> %)
 - Owner boundary: <ID — expected action>, one per line
@@ -22,6 +23,21 @@
 - Cancelled: <ID → replacement — reason> | —
 - Surprises: …
 - Escalation: escalated from <tier>: <reason> | —
+- Review: <verdict> · Findings: … · Fixes: … (Workflow mode, review per task)
+
+#### <HH:MM> Phase review (<phase folder>)
+- Review: <verdict>
+- Findings: <text (destination)>, one after the other | —
+- Fixes: … | —
+- Commits: …
+- Waiting on owner: … | —
+
+#### <HH:MM> Smoke test regression
+- … (where it failed, the commits and the output)
+- Fixes: … | —
+- Waiting on owner: <action> | — (fixed in round <n>)
 ```
 
 The "Tier:" and "Escalation:" lines are free text, not contract: they serve to calibrate the tiers.
+
+In Workflow mode the entries and the notes come ready in the `journal` of the workflow result, and the conductor copies them as written (`WORKFLOW.md`). A `####` note is not a task entry: it closes the entry above it, and its lines never count as that task's. The workspace goes in the preflight line even in subagent mode (`inherit`), because the reader looks for it there.

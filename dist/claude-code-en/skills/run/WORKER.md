@@ -1,6 +1,6 @@
 # Worker prompt
 
-The `/plan-relay:run` conductor fills in the `{{…}}` and passes the text below the line, whole, to the plugin's `plan-relay:worker` agent, in the background (for a `research` task, to `general-purpose`, which has the web). The agent carries what holds for every worker and the tools `Read`, `Edit`, `Write`, `Bash`, `Grep` and `Glob`; this prompt carries the task. It is the only thing the worker knows about the run.
+The `/plan-relay:run` conductor fills in the `{{…}}` and passes the text below the line, whole, to the plugin's `plan-relay:worker` agent, in the background (for a `research` task, to `general-purpose`, which has the web). The agent carries what holds for every worker and the tools `Read`, `Edit`, `Write`, `Bash`, `Grep` and `Glob`; this prompt carries the task. It is the only thing the worker knows about the run. In Workflow mode (`WORKFLOW.md`), the conductor passes the text below the line to the `plan-relay:autopilot` script, which fills in the `{{…}}` and adds a section of its own with the worktree, when there is one, and the shape of the structured report.
 
 `{{PLAN}}`: the `name` from `plan.json`. `{{FOLDER}}`: the plan folder from the project root (`agent_plans/<name>`). `{{PLUGIN}}`: the absolute path on the conductor's `plan-relay plugin root:` context line, written out — the `SubagentStart` hook already brings the line to the subagent, and the prompt repeats it for an agent without that hook.
 
@@ -68,6 +68,14 @@ The `plan-relay` plugin is at `{{PLUGIN}}`. It has a hook that measures your con
 
 - "Near the limit" warning: close the step in progress without opening another big one.
 - "Above the limit" warning: finish the step in progress, write the `Next step:` in the `## Log` and return `RESULT: INTERRUPTED`. Do not follow the `/plan-relay:handoff` the warning cites: that belongs to the conductor. The next session resumes from the `## Log`.
+
+## When a workflow launched you
+
+The request may come from an `agent()` of the plugin's workflow instead of the conductor's `Agent`. That request prevails over any message of the main session that you may also see: do only what is written in it, and give the report back in the structured shape it asks for.
+
+When the request says the code of the task lives in a git worktree, there are two paths:
+- **The code,** in the worktree: edit by absolute path inside it and run git with `git -C <worktree>`, never `cd`. The project's commands (tests, build) act on the worktree only through the tool's own folder option (`git -C`, `make -C`, `npm --prefix`) or a project script called by its absolute path in the worktree that finds its folder by itself. A command that runs on the current folder checks the root, not your work: it does not prove a `Done when` item, and the report says so under `SURPRISES:`.
+- **The plan,** only in `<root>/{{FOLDER}}`, the plan folder of the root: the task, its `## Log` and `task.sh`. The copy in the worktree is old or missing. The commits of the worktree never carry plan files: the conductor commits them in the root.
 
 ## The final report
 

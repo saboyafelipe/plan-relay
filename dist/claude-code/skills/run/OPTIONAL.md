@@ -9,7 +9,7 @@ Quatro peças nem todo ambiente tem. A falta de cada uma não para a corrida; en
 
 ## Sessão por task (não é peça do piloto)
 
-A skill `plan` abre uma sessão por task onde o app tem ferramentas de sessão (seção «Sessão por task» do `<plugin>/skills/plan/SKILL.md`). O piloto não abre: cada task roda num subagente em background, porque a condutora precisa do relatório do trabalhador para conferi-lo contra o arquivo, relançar ou escalar, e uma sessão separada devolve só um resumo. A falta dela nunca entra no briefing.
+A skill `plan` abre uma sessão por task onde o app tem ferramentas de sessão (seção «Sessão por task» do `<plugin>/skills/plan/SKILL.md`). O piloto não abre: cada task roda num subagente em background, porque a condutora precisa do relatório do trabalhador para conferi-lo contra o arquivo, relançar ou escalar, e uma sessão separada devolve só um resumo. Nem no modo Workflow (`<plugin>/skills/run/WORKFLOW.md`): ali o trabalhador é um `agent()` do script, que devolve o relatório numa forma fixa para o script conferir. A falta dela nunca entra no briefing.
 
 Como se detecta, com as mesmas palavras da skill `plan`:
 

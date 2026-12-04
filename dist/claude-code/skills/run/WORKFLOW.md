@@ -1,0 +1,84 @@
+# Modo Workflow
+
+Com a ferramenta `Workflow` na sessão, o ciclo da seção «2. Ciclo» do `<plugin>/skills/run/SKILL.md` roda num script que o plugin entrega, o `plan-relay-pt-br:autopilot`: a cada onda, um agente lê o estado, outro reclama as tasks, um trabalhador por task roda em paralelo, e o script confere cada relatório, relança e escala como a seção 2, com um revisor e um teste de fumaça que a condutora de subagentes não tem. O laço roda fora do contexto desta sessão. Esta sessão faz o que o script não pode: o pré-voo com o dono, o diário, a limpeza das worktrees, os commits e a mensagem ao dono.
+
+O dono digitou `/plan-relay-pt-br:run`, e esta skill manda chamar `Workflow`: é o dono pedindo o workflow.
+
+## Como se detecta e a reserva
+
+- **Como se detecta.** Procurar `Workflow` entre as ferramentas da sessão, carregadas ou adiadas; adiada, carregar o esquema por `ToolSearch` (`select:Workflow`, passo 2 do pré-voo). Ausente: a condutora de subagentes da seção «2. Ciclo», sem perguntar, e o segundo cartão abaixo não entra.
+- **Reserva.** Chamada de `Workflow` que falha ou é recusada, ou resultado com `stop` `bad-args`: dizer isso numa linha (na resposta e no `## Tasks`), não tentar de novo e seguir a seção «2. Ciclo» do `SKILL.md` nesta sessão, no mesmo passo, com as respostas do pré-voo já dadas.
+
+## Pré-voo
+
+1. **Espaço partilhado.** Numa raiz git, cada um na sua chamada: `git rev-parse --show-toplevel` (a raiz absoluta), `git branch --show-current` e `git status --porcelain`. O `share` só é elegível na branch `plan/<nome>` e sem mudança fora da pasta de topo do plano (`agent_plans/`). O script confere de novo antes da primeira onda e cai para `inherit`, dizendo por quê; nunca cria a branch nem faz stash.
+2. **Briefing**, no texto do passo 3 do `SKILL.md`:
+   - o modo: o script roda o laço fora do contexto desta sessão, com revisor e, no `share`, teste de fumaça depois de cada integração;
+   - fora de auto mode, o app pode pedir aprovação a cada chamada de `Workflow`; a chamada depois de uma espera da janela de 5 h chega sem ninguém para aprovar;
+   - o tamanho da corrida: cada onda lança um leitor e um agente de claim (no `share`, também um de worktrees e um de integração), um trabalhador por task e os revisores. A diretriz padrão de tamanho do app é de menos de 10 agentes por workflow; num plano com mais tasks, aumentá-la em `/config` («Dynamic workflow size») se o app segurar a corrida;
+   - rodadas de correção: uma por revisão e por regressão do teste de fumaça.
+3. **Segundo cartão.** Depois das respostas do primeiro, mais um `AskUserQuestion`, com as mesmas regras (rótulos que se bastam, de duas a quatro opções, pergunta com uma opção só não entra):
+   - **Modo:** Workflow (recomendado) ou subagentes (seção «2. Ciclo», um subagente em background por task).
+   - **Espaço,** só com o `share` elegível: `inherit` (recomendado: os trabalhadores na raiz, em paralelo só entre tasks sem repositório em comum) ou `share` (uma worktree por trabalhador, cortada de `plan/<nome>` em `<raiz>-worktrees/<nome>`, e os commits dela trazidos à raiz por cherry-pick na ordem em que as tasks fecharam).
+   - **Revisão:** `phase` (o revisor no fim de cada fase), `task` (cada task concluída, antes da integração) ou `off`; o recomendado é `off` num plano de `profile` `lean` e `phase` nos outros.
+   - **Teste de fumaça,** só com o `share` elegível e quando o `README.md` do plano nomeia nas convenções as verificações do projeto: «nenhum» e até dois desses comandos, cada um numa linha, como roda a partir da raiz.
+
+   As respostas vão para o cabeçalho do diário (`JOURNAL.md`). Escolhido o modo de subagentes, o resto do cartão não se aplica.
+
+## A chamada
+
+1. Ler o `<plugin>/skills/run/WORKER.md`: o texto abaixo da linha `---`, inteiro, é o `workerTemplate`.
+2. `Workflow` com `name`: `plan-relay-pt-br:autopilot` e `args`:
+   - `plan`: o `name` do `plan.json`;
+   - `folder`: `<pasta>`;
+   - `plugin`: `<plugin>`, por extenso;
+   - `decisionMode`: `prepare` ou `decide`, a resposta (nunca um padrão);
+   - `parallel`: a resposta de paralelo, um número;
+   - `workerTemplate`: o texto do passo 1;
+   - `window`: o limiar da janela de 5 h, um número; fora com o portão desligado ou sem dados;
+   - `git`: `false` fora de uma raiz git; fora no resto;
+   - `workspace`: `inherit` ou `share`;
+   - `root`: a saída do `git rev-parse --show-toplevel`, exigida pelo `share`;
+   - `reviewMode`: `off`, `phase` ou `task`;
+   - `profile`: o `profile` do `plan.json`;
+   - `maxReviewRounds`: `1`;
+   - `smokeCommand`: o comando escolhido, só no `share`; fora com «nenhum».
+
+   Nenhuma hora vai nos `args`: o script não tem relógio, e as horas do diário vêm dos agentes dele.
+3. A chamada volta na hora, com o ID da corrida (`wf_…`). Gravá-lo no cabeçalho do diário, terminar a resposta e esperar a notificação com o resultado: nada de sondar nem de lançar `Agent`. O dono acompanha a corrida em `/workflows`.
+
+## O resultado
+
+A notificação traz um objeto: `stop`, `journal` (textos na língua do plano), `entries`, `waitingOnOwner`, `refusedCommands`, `notes`, `reviews`, `regressions`, `workspace`, `worktrees` e `progress`.
+
+1. **Diário.** Acrescentar cada texto de `journal` ao `## Tasks`, na ordem e tal como veio: as entradas de task na forma do `JOURNAL.md` e as notas de revisão e de teste de fumaça (`#### <HH:MM> …`). Cada linha de `notes` vai para os imprevistos do fecho; um `workspace` diferente do pedido é um deles, com a razão que as notas dão.
+2. **Canceladas.** O script confere cada `COMPLETED` contra o cabeçalho, mas não vê as tasks canceladas. Para cada entrada com «Canceladas:» diferente de `—`, `Read` do cabeçalho da cancelada: `Status: cancelled` e `Replaced by:` com a substituta. Senão é imprevisto, como no passo 5 da seção 2.
+3. **Recusas.** Cada item de `refusedCommands` segue a seção «Recusas de permissão» do `SKILL.md`.
+4. **Parada.** Pelo valor de `stop`:
+
+- `idle` — nada mais para lançar: o fecho.
+- `window` — a janela de 5 h chegou ao limiar: `sh <plugin>/scripts/window.sh --wait` com `run_in_background: true`, a espera no diário, e quando acabar uma chamada nova (passo 2 de «A chamada») com os mesmos `args`, sem `resumeFromRunId`: uma corrida retomada devolveria a mesma parada.
+- `max-waves` — o limite de ondas: o fecho, e o «Para o dono» diz para conduzir o plano de novo.
+- `bad-args` — a chamada saiu errada: a reserva acima, com os problemas das `notes` no diário.
+- `reader-failed` — o agente que lê o estado não respondeu: o fecho, com a nota.
+- `claim-failed` — o agente de claim não respondeu: o fecho, com a nota.
+- `integrate-failed` — a integração parou, e a raiz pode ter ficado no meio de um cherry-pick: `git status --porcelain` uma vez, e o fecho diz ao dono o que a nota manda conferir. A condutora não aborta nem resolve.
+- `smoke-regression` — o teste de fumaça ainda falha depois das rodadas de correção: o fecho, e o «Para o dono» diz para corrigir a regressão em `plan/<nome>` (a nota traz a saída).
+
+5. **Limpeza** (`share`). Para cada item de `worktrees` com `removable` em `true`, cada comando na sua chamada: `git worktree remove <path>` e depois `git branch -D <branch>` (depois de um cherry-pick a branch nunca está mesclada, e o `-d` recusa). Nunca as outras: cada uma vai para o «Para o dono» do fecho com o `state`, o `path` e a `branch`. Uma task em `conflict` está `done` no cabeçalho, mas os commits dela não estão em `plan/<nome>`: o dono resolve e integra a branch (`git log --reverse plan/<nome>..<branch>` dá os commits do cherry-pick). Um comando recusado vai para o «Para o dono» com o comando exato.
+6. **Fecho:** seção «3. Fecho» do `SKILL.md`. No `share` os trabalhadores não fazem commit dos arquivos do plano: no passo 3, salvo se o `git check-ignore -q` disse que o plano está ignorado, `git status --porcelain <pasta>` dá os arquivos do plano que esta corrida mudou, e eles vão no commit do diário, cada um nomeado no `git add`.
+
+## Retomada
+
+O diário sem `## Closing` e com `Modo: Workflow (<ID da corrida>)` no `## Preflight` é uma corrida no modo Workflow. No passo 2 do pré-voo, onde o `run.open` manda a corrida direto ao passo 5:
+
+- **Esta conversa tem a chamada de `Workflow` desse ID** (a mesma sessão, também depois de `claude --resume`): `Workflow` com `resumeFromRunId` nesse ID e os mesmos `args`. Os agentes já concluídos devolvem o resultado guardado, e só o resto roda.
+- **Senão,** uma corrida nova, pelo passo 1 de «A chamada»: os cabeçalhos das tasks vencem o que a corrida antiga guardou. As entradas da corrida antiga não chegaram ao diário; uma linha no `## Tasks` diz isso e que elas estão no `## Log` de cada task. As tasks que ela deixou `in-progress` aparecem no briefing como em andamento de outra sessão.
+
+## Sessão por task
+
+O modo Workflow também não abre uma sessão do app por task: o trabalhador é um `agent()` do script, que devolve o relatório numa forma fixa para o script conferir, relançar ou escalar. Uma sessão separada devolve só um resumo.
+
+## Bastão
+
+Aviso de contexto enquanto o workflow roda: esperar a notificação, escrever o diário e só então seguir a seção «Bastão» do `SKILL.md`. Não há trabalhador desta sessão para esperar, e o ID da corrida fica no cabeçalho do diário.

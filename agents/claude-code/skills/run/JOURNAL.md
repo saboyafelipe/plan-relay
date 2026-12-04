@@ -6,7 +6,8 @@
 # Piloto — <pasta> — <AAAA-MM-DD>
 
 ## Preflight
-- Paralelo: <n> · Decisões: prepare|decide · Janela de 5 h: <limiar> % | sem portão (<status ou «desligar»>)
+- Paralelo: <n> · Workspace: inherit|share · Decisões: prepare|decide · Janela de 5 h: <limiar> % | sem portão (<status ou «desligar»>)
+- Modo: Workflow (<ID da corrida>) · Revisão: off|phase|task · Teste de fumaça: <comando> | — || subagentes (<por quê: sem a ferramenta Workflow | escolha do dono | a chamada falhou ou foi recusada>)
 - Peças opcionais em falta: <peça — frase do briefing>, uma por linha | —
 - Progresso no início: <done> de <total> (<pct> %)
 - Fronteira do dono: <ID — ação esperada>, uma por linha
@@ -22,6 +23,21 @@
 - Canceladas: <ID → substituta — motivo> | —
 - Imprevistos: …
 - Escalada: escalou de <tier>: <motivo> | —
+- Revisão: <veredito> · Achados: … · Correções: … (modo Workflow, revisão por task)
+
+#### <HH:MM> Revisão de fase (<pasta da fase>)
+- Revisão: <veredito>
+- Achados: <texto (destino)>, um após o outro | —
+- Correções: … | —
+- Commits: …
+- Espera do dono: … | —
+
+#### <HH:MM> Regressão nos testes de fumaça
+- … (onde falhou, os commits e a saída)
+- Correções: … | —
+- Espera do dono: <ação> | — (corrigida na rodada <n>)
 ```
 
 A linha «Nível:» e a «Escalada:» são texto livre, não contrato: servem para calibrar os níveis.
+
+No modo Workflow as entradas e as notas vêm prontas no `journal` do resultado do workflow, e a condutora as copia tal como vieram (`WORKFLOW.md`). Uma nota `####` não é entrada de task: fecha a entrada de cima, e as linhas dela nunca contam como daquela task. O espaço vai na linha do pré-voo também no modo de subagentes (`inherit`), porque é ali que o reader o procura.

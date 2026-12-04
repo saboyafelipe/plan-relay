@@ -1,6 +1,6 @@
 ---
 name: run
-description: Conduz um plano de agent_plans/ em piloto automático: pré-voo com o dono, uma task por subagente, decisões não críticas registradas para revisão, parada pela janela de 5 h e bastão perto do limite de contexto. Só o usuário chama, com {{AGENT_PLUGIN_SKILL_PREFIX}}run <plano>.
+description: Conduz um plano de agent_plans/ em piloto automático: pré-voo com o dono, uma task por subagente ou por agente do workflow do plugin, decisões não críticas registradas para revisão, parada pela janela de 5 h e bastão perto do limite de contexto. Só o usuário chama, com {{AGENT_PLUGIN_SKILL_PREFIX}}run <plano>.
 disable-model-invocation: true
 argument-hint: "<plano> (ex.: site-de-receitas)"
 ---
@@ -8,6 +8,8 @@ argument-hint: "<plano> (ex.: site-de-receitas)"
 # Run — conduzir um plano
 
 Esta sessão é a **condutora**: escolhe, reclama, lança, recolhe e registra. Nunca executa uma task ela própria — cada uma roda num subagente em background, com o contexto dele, e à condutora só volta o relatório. É isso que a mantém pequena durante um plano inteiro. Também não abre uma sessão do app por task, como a skill `plan` faz onde há ferramentas de sessão: uma sessão separada devolve só um resumo, e a condutora precisa do relatório (`<plugin>/skills/run/OPTIONAL.md`, «Sessão por task»).
+
+Há dois modos. Com a ferramenta `Workflow` na sessão, o ciclo roda no script de workflow do plugin, e esta sessão fica com o pré-voo, o diário, a limpeza e o fecho (`<plugin>/skills/run/WORKFLOW.md`). Sem ela, ou quando a chamada falha ou é recusada, esta sessão conduz ela mesma os subagentes (seção «2. Ciclo»), que é também a reserva.
 
 **A raiz do projeto** é a definida no `<plugin>/COMMANDS.md`, que a seção «Comandos» abaixo manda ler. Os caminhos abaixo são relativos a ela; a seção «Comandos» diz como se escrevem.
 
@@ -51,7 +53,7 @@ Depois do pré-voo o dono está ausente: um comando recusado durante a corrida s
    - `sh <plugin>/scripts/window.sh --read`
    - `sh <plugin>/scripts/check.sh --json`
 
-   Com `run.open` em `true`, é uma corrida aberta: ler o diário `run.log`, retomar com as respostas que o `## Preflight` dele guarda, e ir direto ao passo 5.
+   Com `run.open` em `true`, é uma corrida aberta: ler o diário `run.log`, retomar com as respostas que o `## Preflight` dele guarda, e ir direto ao passo 5. Com `Modo: Workflow` nesse `## Preflight`, a corrida retoma pela seção «Retomada» do `<plugin>/skills/run/WORKFLOW.md`.
 
    Ler o `check.sh`:
    - **Com `"ok": false`,** falta algo obrigatório. Parar aqui e mostrar ao dono o `detail` de cada verificação com `required: true` e status diferente de `ok` (é o que instalar). Não escrever o diário nem lançar nada até ele resolver e chamar de novo.
@@ -61,6 +63,7 @@ Depois do pré-voo o dono está ausente: um comando recusado durante a corrida s
      - sem `PushNotification`;
      - `agent-cli` ou `plugin` fora de `ok` no `check.sh`.
    - **Notificação:** na mesma resposta, `ToolSearch` com `select:PushNotification` diz se há.
+   - **Workflow:** na mesma resposta, `ToolSearch` com `select:Workflow`, salvo se a ferramenta já estiver carregada. Com ela, ler `<plugin>/skills/run/WORKFLOW.md` e seguir o «Pré-voo» dele nos passos 2 a 5 (o espaço partilhado, as linhas do briefing, o segundo cartão, o cabeçalho do diário); sem ela, o modo de subagentes, sem nada no briefing.
 
    Ler as tasks livres agora (`available`: a primeira onda) e as da fronteira do dono, procurando nos passos delas as ações que a fronteira reserva ao dono.
 3. Escrever o briefing como texto da resposta e, depois dele, na mesma resposta, perguntar num só `AskUserQuestion`. O cartão não substitui o briefing: há onde ele mostre só a pergunta e o rótulo de cada opção, sem a descrição nem «Other» (a Agents window do VS Code). Por isso o rótulo de cada opção se basta, e uma task entra nele com o ID e um título curto.
@@ -81,7 +84,7 @@ Depois do pré-voo o dono está ausente: um comando recusado durante a corrida s
 
 ## 2. Ciclo
 
-Repetir até a condição de parada:
+No modo Workflow, este ciclo roda no script: seguir «A chamada» e «O resultado» do `WORKFLOW.md` em vez dele, e voltar aqui só pela reserva de lá. No modo de subagentes, repetir até a condição de parada:
 
 1. **Portões**, antes de cada lançamento:
    - `sh <plugin>/scripts/window.sh --read <limiar>`: `status=stop` → não lançar mais (ir ao passo 4 quando não houver trabalhadores rodando); `no-data` ou `timeout` → lançar e registrar o aviso no diário uma vez; `unknown-format`, `off` ou `no-subscription` → lançar, registrar no diário uma vez e não chamar mais o `window.sh` nesta corrida. Com a janela desligada no pré-voo, este portão não roda.
@@ -116,6 +119,8 @@ Repetir até a condição de parada:
 
 ## 3. Fecho
 
+No modo Workflow, o fecho vem depois da limpeza do `WORKFLOW.md`, e o passo 3 também faz commit dos arquivos do plano que a corrida mudou no `share`, como ele diz.
+
 1. `sh <plugin>/scripts/summary.sh <pasta>` e `sh <plugin>/scripts/boundary.sh <pasta>` uma última vez.
 2. Escrever `## Closing` no diário antes de qualquer `git add`, para o diário fechar mesmo que o commit seja recusado: progresso antes e depois; **Para o dono**, em três listas — as decisões `[autopilot]` a revisar (task, decisão, por quê; os cancelamentos por substituição entram aqui), as tasks à espera do dono com a ação concreta de cada uma, os commits por fazer push; e os imprevistos. Na mesma edição, apagar do diário toda seção `## Handoff` (do título até o próximo `## ` ou o fim do arquivo): o `## Closing` substitui o bastão, e um `## Handoff` velho num diário fechado manda a próxima sessão para um passo que já se fez.
 3. Numa raiz git, `git check-ignore -q <caminho do diário desta corrida>`. Saída 0: o diário está no `.gitignore`, e não há commit; uma linha no `## Closing` diz por quê, e segue-se ao passo 4. Senão, commit do diário por caminho (seção «Versionamento» do `README.md` do plano), cada comando na sua chamada: `git add <caminho do diário desta corrida>` e `git commit -m "<nome>: diário do piloto"`. Os trabalhadores já fizeram commit das suas tasks; sem push.
@@ -129,7 +134,7 @@ Repetir até a condição de parada:
 
 Quando o hook avisa que o contexto da condutora passou do limite:
 
-1. Não lançar mais, esperar os trabalhadores em curso e recolher os relatórios.
+1. Não lançar mais, esperar os trabalhadores em curso e recolher os relatórios. No modo Workflow, esperar a notificação da corrida e escrever o resultado dela no diário («Bastão» do `WORKFLOW.md`).
 2. Chamar a ferramenta `Skill` com a skill `{{PLUGIN_NAME}}:handoff` e o argumento «continuar a condução do plano `<pasta>` pelo diário `<caminho>`». Ela escreve o `## Handoff` no diário, com o que está em curso e as respostas do pré-voo, e substitui o que já houver. Só se a ferramenta `Skill` não existir nesta sessão, ler `<plugin>/skills/handoff/SKILL.md` e seguir o caso 1 à letra.
 3. Numa raiz git, fazer commit do diário como no passo 3 do fecho.
 4. Avisar o dono com `PushNotification` (sem ela, só na mensagem final): abrir uma sessão nova e rodar `{{AGENT_PLUGIN_SKILL_PREFIX}}run <nome>`.

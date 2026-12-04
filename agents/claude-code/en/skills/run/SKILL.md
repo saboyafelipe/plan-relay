@@ -1,6 +1,6 @@
 ---
 name: run
-description: Runs a plan from agent_plans/ on autopilot: a preflight with the owner, one task per subagent, non-critical decisions recorded for review, a stop on the 5-hour window and a handoff near the context limit. Only the user calls it, with {{AGENT_PLUGIN_SKILL_PREFIX}}run <plan>.
+description: Runs a plan from agent_plans/ on autopilot: a preflight with the owner, one task per subagent or per agent of the plugin's workflow, non-critical decisions recorded for review, a stop on the 5-hour window and a handoff near the context limit. Only the user calls it, with {{AGENT_PLUGIN_SKILL_PREFIX}}run <plan>.
 disable-model-invocation: true
 argument-hint: "<plan> (e.g. recipe-site)"
 ---
@@ -8,6 +8,8 @@ argument-hint: "<plan> (e.g. recipe-site)"
 # Run — drive a plan
 
 This session is the **conductor**: it chooses, claims, launches, collects and records. It never executes a task itself — each one runs in a background subagent, with its own context, and only the report comes back to the conductor. That is what keeps it small through a whole plan. Nor does it open an app session per task, as the `plan` skill does where there are session tools: a separate session returns only a summary, and the conductor needs the report (`<plugin>/skills/run/OPTIONAL.md`, "Session per task").
+
+There are two modes. With the `Workflow` tool in the session, the cycle runs in the plugin's workflow script, and this session keeps the preflight, the journal, the cleanup and the closing (`<plugin>/skills/run/WORKFLOW.md`). Without it, or when the call fails or is refused, this session conducts the subagents itself (section "2. Cycle"), which is also the fallback.
 
 **The project root** is the one defined in `<plugin>/COMMANDS.md`, which the "Commands" section below says to read. The paths below are relative to it; the "Commands" section says how they are written.
 
@@ -51,7 +53,7 @@ After the preflight the owner is away: a command refused during the run follows 
    - `sh <plugin>/scripts/window.sh --read`
    - `sh <plugin>/scripts/check.sh --json`
 
-   With `run.open` set to `true`, it is an open run: read the `run.log` journal, resume with the answers its `## Preflight` keeps, and go straight to step 5.
+   With `run.open` set to `true`, it is an open run: read the `run.log` journal, resume with the answers its `## Preflight` keeps, and go straight to step 5. With `Mode: Workflow` in that `## Preflight`, the run resumes by the "Resume" section of `<plugin>/skills/run/WORKFLOW.md`.
 
    Read `check.sh`:
    - **With `"ok": false`,** something required is missing. Stop here and show the owner the `detail` of each check with `required: true` and a status other than `ok` (that is what to install). Do not write the journal or launch anything until they fix it and call again.
@@ -61,6 +63,7 @@ After the preflight the owner is away: a command refused during the run follows 
      - no `PushNotification`;
      - `agent-cli` or `plugin` other than `ok` in `check.sh`.
    - **Notifications:** in the same response, `ToolSearch` with `select:PushNotification` tells whether there are any.
+   - **Workflow:** in the same response, `ToolSearch` with `select:Workflow`, unless the tool is already loaded. With it, read `<plugin>/skills/run/WORKFLOW.md` and follow its "Preflight" in steps 2 to 5 (the shared workspace, the briefing lines, the second card, the journal header); without it, the subagent mode, with nothing in the briefing.
 
    Read the tasks available now (`available`: the first wave) and those on the owner's boundary, looking in their steps for the actions the boundary reserves for the owner.
 3. Write the briefing as text in the answer and, after it, in the same answer, ask in a single `AskUserQuestion`. The card does not replace the briefing: some hosts show only the question and each option's label, without the description or "Other" (the VS Code Agents window). So each option's label stands on its own, and a task goes into it with its ID and a short title.
@@ -81,7 +84,7 @@ After the preflight the owner is away: a command refused during the run follows 
 
 ## 2. Cycle
 
-Repeat until the stop condition:
+In Workflow mode, this cycle runs in the script: follow "The call" and "The result" of `WORKFLOW.md` instead, and come back here only through its fallback. In subagent mode, repeat until the stop condition:
 
 1. **Gates**, before each launch:
    - `sh <plugin>/scripts/window.sh --read <threshold>`: `status=stop` → launch nothing more (go to step 4 when no workers are running); `no-data` or `timeout` → launch and record the warning in the journal once; `unknown-format`, `off` or `no-subscription` → launch, record it in the journal once and do not call `window.sh` again in this run. With the window turned off in the preflight, this gate does not run.
@@ -116,6 +119,8 @@ Repeat until the stop condition:
 
 ## 3. Closing
 
+In Workflow mode, the closing comes after the cleanup of `WORKFLOW.md`, and step 3 also commits the plan files the run changed in `share`, as it says.
+
 1. `sh <plugin>/scripts/summary.sh <folder>` and `sh <plugin>/scripts/boundary.sh <folder>` one last time.
 2. Write `## Closing` in the journal before any `git add`, so the journal closes even if the commit is refused: progress before and after; **For the owner**, in three lists — the `[autopilot]` decisions to review (task, decision, why; the cancellations by replacement go here), the tasks waiting on the owner with the concrete action for each, the commits waiting for a push; and the surprises. In the same edit, delete from the journal every `## Handoff` section (from its heading to the next `## ` or the end of the file): the `## Closing` replaces the handoff, and an old `## Handoff` in a closed journal sends the next session to a step already done.
 3. At a git root, `git check-ignore -q <path of this run's journal>`. Exit 0: the journal is in `.gitignore`, and there is no commit; a line in the `## Closing` says why, and go on to step 4. Otherwise, commit the journal by path (the "Version control" section of the plan's `README.md`), each command in its own call: `git add <path of this run's journal>` and `git commit -m "<name>: autopilot journal"`. The workers have already committed their tasks; no push.
@@ -129,7 +134,7 @@ Repeat until the stop condition:
 
 When the hook warns that the conductor's context is past the limit:
 
-1. Launch nothing more, wait for the workers in progress and collect the reports.
+1. Launch nothing more, wait for the workers in progress and collect the reports. In Workflow mode, wait for the notification of the run and write its result in the journal ("Baton" of `WORKFLOW.md`).
 2. Call the `Skill` tool with the `{{PLUGIN_NAME}}:handoff` skill and the argument "continue running the plan `<folder>` from the journal `<path>`". It writes the `## Handoff` in the journal, with what is in progress and the preflight answers, and replaces whatever is already there. Only if the `Skill` tool does not exist in this session, read `<plugin>/skills/handoff/SKILL.md` and follow case 1 to the letter.
 3. At a git root, commit the journal as in step 3 of the closing.
 4. Notify the owner with `PushNotification` (without it, only in the final message): open a new session and run `{{AGENT_PLUGIN_SKILL_PREFIX}}run <name>`.

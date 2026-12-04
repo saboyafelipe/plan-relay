@@ -435,6 +435,38 @@ check_skills() {
   check "$l: step 3 without model is caught" "$(step "$tmp/skills-red/run/SKILL.md" 3 | grep -c '{{AGENT_TIER_')" "0"
   rm -rf "$tmp/skills-red"
 
+  printf '%s\n' "workflow mode $l (the Workflow tool when the session has it, the subagent conductor as the fallback)"
+  wf="$sk/run/WORKFLOW.md"
+  check "$l: run/SKILL.md looks for the Workflow tool with ToolSearch (select:Workflow)" "$(grep -c 'select:Workflow' "$ru" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: run/SKILL.md sends the Workflow mode to <plugin>/skills/run/WORKFLOW.md" "$(grep -c '<plugin>/skills/run/WORKFLOW.md' "$ru" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  # The fallback lives in the same step as the call: a call that fails or is refused goes on
+  # with the cycle of section 2, in one line, without a new try.
+  check "$l: run/WORKFLOW.md falls back to section 2 of run/SKILL.md" "$(grep -c -e '«2\. ' -e '"2\. ' "$wf" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: run/WORKFLOW.md calls the plugin workflow by name ({{PLUGIN_NAME}}:autopilot)" "$(grep -c '`name`: `{{PLUGIN_NAME}}:autopilot`' "$wf")" "1"
+  for k in plan folder plugin decisionMode parallel workerTemplate window git workspace root reviewMode profile maxReviewRounds smokeCommand; do
+    check "$l: run/WORKFLOW.md passes args.$k" "$(grep -c "^   - \`$k\`" "$wf")" "1"
+  done
+  check "$l: run/WORKFLOW.md resumes with resumeFromRunId" "$(has "$wf" '`resumeFromRunId`')" "yes"
+  # Every stop the script can return has its line in the skill.
+  grep -o -e "stop = '[a-z-]*'" -e "stop: '[a-z-]*'" -e "halt || '[a-z-]*'" -e "halt = '[a-z-]*'" "$root/agents/claude-code/workflows/autopilot.js" | sed "s/.*'\([a-z-]*\)'/\1/" | sort -u > "$tmp/stops"
+  check "$l: the workflow script has stop values" "$(grep -c . "$tmp/stops")" "8"
+  while IFS= read -r s_; do
+    check "$l: run/WORKFLOW.md says what to do on stop $s_" "$(grep -c "^- \`$s_\`" "$wf")" "1"
+  done < "$tmp/stops"
+  check "$l: run/WORKFLOW.md removes only the removable worktrees, with git worktree remove and git branch -D" "$(grep -c '`removable`' "$wf" | sed 's/^[1-9][0-9]*$/yes/')$(has "$wf" '`git worktree remove <path>`')$(has "$wf" '`git branch -D <branch>`')" "yesyesyes"
+  check "$l: run/WORKFLOW.md never removes a worktree with --force" "$(grep -c -e '--force' "$wf")" "0"
+  check "$l: run/WORKFLOW.md commits the plan files in share by path" "$(grep -c '`git status --porcelain <folder>`\|`git status --porcelain <pasta>`' "$wf")" "1"
+  check "$l: run/WORKFLOW.md checks Replaced by: of each cancelled task" "$(has "$wf" '`Replaced by:`')" "yes"
+  check "$l: run/WORKER.md: the request of agent() prevails over the main session" "$(has "$tr_" '`agent()`')" "yes"
+  check "$l: run/WORKER.md: the two paths of a worktree (git -C and the plan folder of the root)" "$(has "$tr_" '`git -C <worktree>`')$(has "$tr_" '`<root>/{{FOLDER}}`')" "yesyes"
+  check "$l: run/JOURNAL.md: the workspace in the preflight line (Workspace: inherit|share)" "$(grep -c '· Workspace: inherit|share' "$sk/run/JOURNAL.md")" "1"
+  check "$l: run/JOURNAL.md: the review and smoke notes (#### <HH:MM>) and the - Review: line" "$(grep -c '^#### <HH:MM> ' "$sk/run/JOURNAL.md")$(grep -c -e '^- Review: <[^>]*> · ' -e '^- Revisão: <[^>]*> · ' "$sk/run/JOURNAL.md")" "21"
+  check "$l: run/OPTIONAL.md: no session per task in the Workflow mode either" "$(sed -n '/^## /,$p' "$sk/run/OPTIONAL.md" | grep -c 'Workflow' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
+  grep -v "^- \`window\`" "$wf" > "$tmp/skills-red/run/WORKFLOW.md"
+  check "$l: a stop without its line is caught" "$(grep -c "^- \`window\`" "$tmp/skills-red/run/WORKFLOW.md")" "0"
+  rm -rf "$tmp/skills-red"
+
   printf '%s\n' "COMMANDS.md $l (the command rule in a single file)"
   check "$l: the text of the rule is only in COMMANDS.md" "$(rule_in "$a" "$a/COMMANDS.md" "$sk"/*/*.md)" "COMMANDS.md "
   for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md; do

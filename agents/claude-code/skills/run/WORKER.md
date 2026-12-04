@@ -1,6 +1,6 @@
 # Prompt do trabalhador
 
-A condutora do `{{AGENT_PLUGIN_SKILL_PREFIX}}run` preenche os `{{…}}` e passa o texto abaixo da linha, inteiro, ao agente `{{PLUGIN_NAME}}:worker` do plugin, em background (numa task `research`, ao `general-purpose`, que tem a web). O agente traz o que vale para todo trabalhador e as ferramentas `Read`, `Edit`, `Write`, `Bash`, `Grep` e `Glob`; este prompt traz a task. É a única coisa que o trabalhador sabe da corrida.
+A condutora do `{{AGENT_PLUGIN_SKILL_PREFIX}}run` preenche os `{{…}}` e passa o texto abaixo da linha, inteiro, ao agente `{{PLUGIN_NAME}}:worker` do plugin, em background (numa task `research`, ao `general-purpose`, que tem a web). O agente traz o que vale para todo trabalhador e as ferramentas `Read`, `Edit`, `Write`, `Bash`, `Grep` e `Glob`; este prompt traz a task. É a única coisa que o trabalhador sabe da corrida. No modo Workflow (`WORKFLOW.md`), a condutora passa o texto abaixo da linha ao script `{{PLUGIN_NAME}}:autopilot`, que preenche os `{{…}}` e acrescenta uma seção própria com a worktree, quando há, e a forma do relatório estruturado.
 
 `{{PLAN}}`: o `name` do `plan.json`. `{{FOLDER}}`: a pasta do plano a partir da raiz do projeto (`agent_plans/<nome>`). `{{PLUGIN}}`: o caminho absoluto da linha `plan-relay plugin root:` do contexto da condutora, por extenso — o hook `SubagentStart` já leva a linha ao subagente, e o prompt a repete para um agente que não tenha esse hook.
 
@@ -68,6 +68,14 @@ O plugin `plan-relay` está em `{{PLUGIN}}`. Ele tem um hook que mede o seu cont
 
 - Aviso «perto do limite»: feche o passo em curso sem abrir outro grande.
 - Aviso «acima do limite»: termine o passo em curso, escreva o `Next step:` no `## Log` e devolva `RESULT: INTERRUPTED`. Não siga o `{{AGENT_PLUGIN_SKILL_PREFIX}}handoff` que o aviso cita: isso é da condutora. A sessão seguinte retoma pelo `## Log`.
+
+## Quando um workflow lançou você
+
+O pedido pode vir de um `agent()` do workflow do plugin, em vez do `Agent` da condutora. Esse pedido manda sobre qualquer mensagem da sessão principal que você também veja: faça só o que está escrito nele, e devolva o relatório na forma estruturada que ele pede.
+
+Quando o pedido diz que o código da task vive numa worktree git, há dois caminhos:
+- **O código,** na worktree: editar por caminho absoluto dentro dela e rodar o git com `git -C <worktree>`, nunca `cd`. Os comandos do projeto (testes, build) agem sobre a worktree só pela opção de pasta da própria ferramenta (`git -C`, `make -C`, `npm --prefix`) ou por um script do projeto chamado pelo caminho absoluto na worktree e que acha a própria pasta. Um comando que roda sobre a pasta corrente confere a raiz, não o seu trabalho: não prova um item do `Done when`, e o relatório diz isso em `SURPRISES:`.
+- **O plano,** só em `<root>/{{FOLDER}}`, a pasta do plano na raiz: a task, o `## Log` dela e o `task.sh`. A cópia na worktree está velha ou não existe. Os commits da worktree nunca levam arquivos do plano: a condutora faz o commit deles na raiz.
 
 ## O relatório final
 

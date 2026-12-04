@@ -9,7 +9,7 @@ Four pieces not every environment has. Missing one does not stop the run; it goe
 
 ## Session per task (not a piece of the autopilot)
 
-The `plan` skill opens a session per task where the app has session tools (section "Session per task" of `<plugin>/skills/plan/SKILL.md`). The autopilot does not: each task runs in a background subagent, because the conductor needs the worker's report to check it against the file, relaunch it or escalate it, and a separate session returns only a summary. Its absence never goes into the briefing.
+The `plan` skill opens a session per task where the app has session tools (section "Session per task" of `<plugin>/skills/plan/SKILL.md`). The autopilot does not: each task runs in a background subagent, because the conductor needs the worker's report to check it against the file, relaunch it or escalate it, and a separate session returns only a summary. Nor in the Workflow mode (`<plugin>/skills/run/WORKFLOW.md`): there the worker is an `agent()` of the script, which gives back the report in a fixed shape for the script to check. Its absence never goes into the briefing.
 
 How it is detected, in the same words as the `plan` skill:
 
