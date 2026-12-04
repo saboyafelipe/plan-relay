@@ -163,6 +163,7 @@ describe('run-summary webview component', () => {
       getStrings: (locale) => (locale === 'pt-BR' ? barPtBR : barEn),
       canUpdateModelContext: () => true,
       updateModelContext,
+      resourceLinks: true,
       canCallTools: () => true,
       onReviewDecision,
       onOpenFile,
@@ -223,6 +224,23 @@ describe('run-summary webview component', () => {
     expect(onOpenFile).toHaveBeenCalledWith('/ws/agent_plans/demo', 'phase-1-core/F1-03-conflict.md');
 
     view.dispose();
+  });
+
+  it('attaches the text alone when the host reads no plan-relay:// resources', async () => {
+    const root = document.getElementById('summary-root')!;
+    const updateModelContext = vi.fn(async (_params: { content: ModelContextContentBlock[] }) => ({}));
+    const view = createRunSummaryView({
+      root,
+      getStrings: () => barEn,
+      canUpdateModelContext: () => true,
+      updateModelContext,
+      canCallTools: () => false,
+    });
+    view.setData(makeSummaryData());
+    root.querySelector<HTMLButtonElement>('[data-ag-action="attach-run"]')!.click();
+    await Promise.resolve();
+
+    expect(updateModelContext).toHaveBeenCalledWith({ content: [{ type: 'text', text: expect.stringContaining('demo') as string }] });
   });
 
   it('handles zero-journal plans in pt-BR and hides attach controls when unsupported', () => {

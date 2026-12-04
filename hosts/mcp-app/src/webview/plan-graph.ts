@@ -150,6 +150,8 @@ export interface PlanGraphViewOptions {
   getStrings: (locale?: string) => GraphStrings;
   canUpdateModelContext: () => boolean;
   updateModelContext: (params: { content: ModelContextContentBlock[] }) => Promise<unknown>;
+  /** True when «Attach» sends the `resource_link` after the text; text alone otherwise. */
+  resourceLinks?: boolean;
   canOpenFile?: () => boolean;
   onOpenFile?: (planDir: string, file: string) => Promise<void>;
   canRefresh?: () => boolean;
@@ -521,7 +523,7 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
     busy = true;
     actionError = undefined;
     try {
-      await options.updateModelContext({ content: [{ type: 'text', text }, link] });
+      await options.updateModelContext({ content: options.resourceLinks ? [{ type: 'text', text }, link] : [{ type: 'text', text }] });
       attachedKey = key;
       attachedLabel = label;
     } catch (err) {

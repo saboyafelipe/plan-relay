@@ -95,6 +95,8 @@ export interface RunSummaryViewOptions {
   getStrings: (locale?: string) => SummaryStrings;
   canUpdateModelContext: () => boolean;
   updateModelContext: (params: { content: ModelContextContentBlock[] }) => Promise<unknown>;
+  /** True when «Attach» sends the `resource_link` after the text; text alone otherwise. */
+  resourceLinks?: boolean;
   canCallTools: () => boolean;
   onReviewDecision?: (params: {
     plan: string;
@@ -264,7 +266,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     busy = true;
     actionError = undefined;
     try {
-      await options.updateModelContext({ content: [{ type: 'text', text }, link] });
+      await options.updateModelContext({ content: options.resourceLinks ? [{ type: 'text', text }, link] : [{ type: 'text', text }] });
       attachedLabel = label;
     } catch (err) {
       actionError = err instanceof Error && err.message ? err.message : getStrings()['context.errorFallback'];

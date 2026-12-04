@@ -1147,7 +1147,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     {
       title: 'Plan Dependency Graph',
       description:
-        'Render an interactive inline DAG of a plan showing phases, Blocked by edges, task statuses, and the critical path, with click-to-inspect and attach-to-chat via resource_link.',
+        'Render an interactive inline DAG of a plan showing phases, Blocked by edges, task statuses, and the critical path, with click-to-inspect and attach-to-chat.',
       inputSchema: {
         plan: z.string().optional().describe('Plan name or folder path under agent_plans/. Omit if there is only one active plan.'),
         workspaceDir: z.string().optional().describe('Workspace directory path containing agent_plans/.'),

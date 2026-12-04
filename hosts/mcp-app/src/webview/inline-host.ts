@@ -14,6 +14,11 @@ export interface InlineAppOptions {
    * prompt buttons. Otherwise they appear wherever the host advertises `message`.
    */
   promptButtons?: boolean;
+  /**
+   * `true` when the host reads the server's `plan-relay://` resources: «Attach» then sends a `resource_link` after the
+   * text. Otherwise it sends the text alone, which is what a host that cannot read the resource uses.
+   */
+  resourceLinks?: boolean;
 }
 
 const INLINE_TABLES = { 'pt-BR': barPtBR, en: barEn } as const;

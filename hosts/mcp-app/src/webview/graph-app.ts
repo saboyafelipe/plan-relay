@@ -23,6 +23,7 @@ async function boot(options: InlineAppOptions): Promise<void> {
     getStrings: (locale) => inlineStringsFor(locale ?? resolveInlineLocale(app, lastLocale)),
     canUpdateModelContext: () => canModelContext,
     updateModelContext: (params) => app.updateModelContext(params),
+    resourceLinks: options.resourceLinks === true,
     canOpenFile: () => canServerTools && Boolean(openFile),
     ...(openFile ? { onOpenFile: (planDir: string, file: string) => openFile(app, planDir, file) } : {}),
     canRefresh: () => canServerTools,

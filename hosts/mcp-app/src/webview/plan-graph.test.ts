@@ -165,6 +165,7 @@ describe('plan-graph webview component', () => {
       getStrings: (locale) => (locale === 'pt-BR' ? barPtBR : barEn),
       canUpdateModelContext: () => true,
       updateModelContext,
+      resourceLinks: true,
       canOpenFile: () => true,
       onOpenFile,
     });
@@ -234,6 +235,26 @@ describe('plan-graph webview component', () => {
     expect(root.querySelector('g[data-task-id="F1-02"]')).toBeNull();
 
     view.dispose();
+  });
+
+  it('attaches the text alone when the host reads no plan-relay:// resources', async () => {
+    const root = document.getElementById('graph-root')!;
+    const updateModelContext = vi.fn(async (_params: { content: ModelContextContentBlock[] }) => ({}));
+    const view = createPlanGraphView({
+      root,
+      getStrings: () => barEn,
+      canUpdateModelContext: () => true,
+      updateModelContext,
+    });
+    view.setData(makeGraphData());
+    root.querySelector<SVGGElement>('g[data-task-id="F2-01"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    root.querySelector<HTMLButtonElement>('[data-ag-action="attach-node"]')!.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(updateModelContext).toHaveBeenLastCalledWith({
+      content: [{ type: 'text', text: expect.stringContaining('F2-01 — Inline card view') as string }],
+    });
   });
 
   it('hides attach controls when updateModelContext is unavailable and supports keyboard activation', () => {

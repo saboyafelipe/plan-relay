@@ -24,6 +24,7 @@ async function boot(options: InlineAppOptions): Promise<void> {
     getStrings: (locale) => inlineStringsFor(locale ?? resolveInlineLocale(app, lastLocale)),
     canUpdateModelContext: () => canModelContext,
     updateModelContext: (params) => app.updateModelContext(params),
+    resourceLinks: options.resourceLinks === true,
     canCallTools: () => canServerTools,
     onReviewDecision: async ({ plan, decisionId, status, journalFile }) => {
       const res = await app.callServerTool({
