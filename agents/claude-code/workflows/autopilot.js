@@ -8,7 +8,7 @@ export const meta = {
     { title: 'Worktree', detail: 'share mode: an agent creates one worktree per task from the plan branch' },
     { title: 'Work', detail: 'one worker per task, in parallel' },
     { title: 'Review', detail: 'a senior reviewer per task or per finished phase; fix workers for its findings, within the round limit' },
-    { title: 'Integrate', detail: 'share mode: an agent cherry-picks the commits back, in the order the tasks closed' },
+    { title: 'Integrate', detail: 'share mode: an agent cherry-picks the commits back, in the order the workers ended, then closes each task' },
     { title: 'Smoke', detail: 'share mode: a cheap agent runs the smoke command after each integration; a fix worker on a regression' }
   ]
 }
@@ -54,9 +54,10 @@ export const meta = {
 // creates the branch nor stashes). Each task gets a worktree <worktrees>/<ID> on the branch
 // wf/<plan>/<ID>, cut from plan/<plan> by an agent; the worker writes code and commits there, and
 // reads and writes the plan only in the plan folder of the root. After the wave, one agent
-// cherry-picks the commits of each completed task into the root, in the order the tasks closed;
-// a conflict is aborted, the task waits for the owner with its branch kept, and its dependents
-// stay out of the waves. Nothing in the workflow removes a worktree or a branch.
+// cherry-picks the commits of each completed task into the root, in the order the workers ended,
+// and only then closes the task (the worker leaves it in progress); a conflict is aborted, the
+// task stays in progress and waits for the owner with its branch kept, and its dependents stay
+// out of the waves. Nothing in the workflow removes a worktree or a branch.
 //
 // Everything above the loop marker is pure (no agent call), so the tests run it alone.
 
@@ -199,9 +200,11 @@ const INTEGRATE_SCHEMA = {
           picked: { type: 'array', items: { type: 'string' } },
           conflict: { type: 'boolean' },
           conflictFiles: { type: 'array', items: { type: 'string' } },
-          error: { type: 'string' }
+          error: { type: 'string' },
+          closed: { type: 'boolean' },
+          closeOutput: { type: 'string' }
         },
-        required: ['id', 'uncommitted', 'hashes', 'picked', 'conflict', 'conflictFiles', 'error']
+        required: ['id', 'uncommitted', 'hashes', 'picked', 'conflict', 'conflictFiles', 'error', 'closed', 'closeOutput']
       }
     },
     rootStatus: { type: 'string' },
@@ -351,8 +354,8 @@ function selectWave(summary, opts) {
     picked.push({ task: t, relaunch: true })
     seen.add(id)
   }
-  // A task waiting for its cherry-pick (a conflict) is done in its header but not in the plan
-  // branch: its dependents stay out, since the reader's state does not know it.
+  // A task waiting for its cherry-pick (a conflict) is not in the plan branch: in share it stays
+  // in progress, and a held task of a phase fix is done in its header. Its dependents stay out.
   const held = opts.held || new Set()
   const waitsOnHeld = (t) => (Array.isArray(t.blocked_by) ? t.blocked_by : []).some((id) => held.has(id))
   const free = (t) => t && !seen.has(t.id) && !opts.skipped.has(t.id) && !waitsOnHeld(t)
@@ -373,8 +376,8 @@ function selectWave(summary, opts) {
 }
 
 // A phase still has work for this run: a pending relaunch, a task in progress or free, or a
-// decision the run launches, or a task held by a conflict (done in its header, so not in the
-// summary, but not in the plan branch). The phase reviewer runs when this turns false.
+// decision the run launches, or a task held by a conflict or an open review (not in the plan
+// branch). The phase reviewer runs when this turns false.
 function isPhaseRunnable(summary, phaseDir, opts) {
   if (opts.held instanceof Map) {
     for (const dir of opts.held.values()) if (dir === phaseDir) return true
@@ -494,7 +497,8 @@ function buildWorkerPrompt(cfg, task, opts) {
     lines.push(
       `- Shared-workspace run: the code of this task lives in the git worktree ${s.path}, on the branch ${s.branch}, cut from plan/${cfg.plan}. Edit code files there by absolute path and run git there with \`git -C ${s.path}\`. Never edit code in ${cfg.root}, never switch branches, never run \`git push\` or \`git add -A\`.`,
       `- The plan folder is the one of the root, ${cfg.root}/${cfg.folder}: read and write the task, its \`## Log\` and run task.sh there only (the paths of this request are relative to ${cfg.root}). The worktree has no copy of the plan, or an old one: never read nor write it there.`,
-      `- Commit your deliverables in the worktree (\`git -C ${s.path} add <file>\`, naming each file, then \`git -C ${s.path} commit\`). Those commits never carry files of ${top}/: the conductor commits the plan in the root. The workflow integrates your commits into plan/${cfg.plan} after you finish. Return branch: ${s.branch}.`
+      `- Commit your deliverables in the worktree (\`git -C ${s.path} add <file>\`, naming each file, then \`git -C ${s.path} commit\`). Those commits never carry files of ${top}/: the conductor commits the plan in the root. The workflow integrates your commits into plan/${cfg.plan} after you finish. Return branch: ${s.branch}.`,
+      `- Do not run \`task.sh close\` for ${task.id}: the workflow closes it after your commits are on plan/${cfg.plan}, so a task whose integration fails never shows as done. Everything else of the closing step stays: mark the \`Done when\` items you verified (the close refuses any \`- [ ]\` left), fill the \`## Log\` entry and keep \`Status: in-progress\`. End the entry in \`Next step: Waiting on owner: integrate ${s.branch} into plan/${cfg.plan} (\`git -C ${cfg.root} log --reverse --format=%H plan/${cfg.plan}..${s.branch}\` lists the commits to cherry-pick), then \`sh ${cfg.folder}/task.sh close ${task.id}\`\` — the workflow does both, and the line is left only for when it could not. When the work is done, return COMPLETED.`
     )
   }
   if (opts.resume && isText(opts.reason)) lines.push(`- The previous run of this task ended without finishing: ${oneLine(opts.reason)}`)
@@ -581,7 +585,8 @@ function buildWorktreePrompt(cfg, spots) {
   ].join('\n')
 }
 
-// items: { id, path, branch, integrate }, in the order the tasks closed.
+// items: { id, path, branch, integrate, close }, in the order the workers ended. close: the task
+// is closed with task.sh after a clean integration (a wave item, not a fix).
 function buildIntegratePrompt(cfg, items) {
   const r = cfg.root
   const lines = [
@@ -596,17 +601,21 @@ function buildIntegratePrompt(cfg, items) {
         `- \`git -C ${r} log --reverse --format=%H plan/${cfg.plan}..${it.branch}\` — its lines are hashes, oldest first.`,
         `- For each hash, in that order: \`git -C ${r} cherry-pick <hash>\`.`,
         `  - When it exits 0: \`git -C ${r} log -1 --format=%h%x20%s\`, and add its output to picked.`,
-        `  - When it fails: \`git -C ${r} diff --name-only --diff-filter=U\` (its lines are conflictFiles), then \`git -C ${r} cherry-pick --abort\`; set conflict to true and error to the message of the failed cherry-pick, skip the remaining hashes of this task and go on to the next task.`
+        `  - When it fails: \`git -C ${r} diff --name-only --diff-filter=U\` (its lines are conflictFiles), then \`git -C ${r} cherry-pick --abort\`; set conflict to true and error to the message of the failed cherry-pick, skip the remaining hashes of this task${it.close ? ' and its close' : ''} and go on to the next task.`
       )
+      if (it.close) {
+        lines.push(`- Only when no cherry-pick of this task failed (also when it had no hash): \`sh ${cfg.folder}/task.sh close ${it.id}\` — closed is true when it exits 0, and closeOutput is what it printed.`)
+      }
     } else {
       lines.push('- Nothing else for this task: hashes and picked are empty lists.')
     }
+    if (!it.close) lines.push('- No close for this task: closed is false and closeOutput is empty.')
     lines.push('')
   }
   lines.push(
     `At the end: \`git -C ${r} status --porcelain\` — its output is rootStatus.`,
     '',
-    'Return tasks, one item per task in the same order: id, uncommitted, hashes, picked, conflict (false unless a cherry-pick failed), conflictFiles and error (empty when none); ' +
+    'Return tasks, one item per task in the same order: id, uncommitted, hashes, picked, conflict (false unless a cherry-pick failed), conflictFiles, error (empty when none), closed and closeOutput; ' +
       'rootStatus; and refusedCommands, each command the permission system refused (an empty list if none).'
   )
   return lines.join('\n')
@@ -620,8 +629,8 @@ function hasUnmerged(status) {
 
 // What the integration agent said about one task. state: integrated | nothing (no commit to
 // integrate) | conflict | partial | unknown | empty (commits reported, none on the branch) |
-// uncommitted (integrated, but the worktree has changes) | kept (not integrated: the task stopped
-// or waits for a relaunch). hold keeps the dependents out of the waves; removable tells the
+// uncommitted (integrated, but the worktree has changes) | unclosed (integrated, but task.sh close
+// did not close it) | kept (not integrated: the task stopped or waits for a relaunch). hold keeps the dependents out of the waves; removable tells the
 // conductor it may remove the worktree and the branch; anything else is recorded.
 function integrationOutcome(item, got, cfg, lang, reported) {
   const s = JOURNAL[lang] || JOURNAL.en
@@ -630,7 +639,8 @@ function integrationOutcome(item, got, cfg, lang, reported) {
   if (!got || typeof got !== 'object') {
     out.state = item.integrate ? 'unknown' : 'kept'
     out.hold = item.integrate
-    out.waiting = item.integrate ? `integrate ${item.branch} into plan/${cfg.plan} by hand: the integration gave no answer for it` : ''
+    const close = item.close ? `, then sh ${cfg.folder}/task.sh close ${item.taskId || item.id}` : ''
+    out.waiting = item.integrate ? `integrate ${item.branch} into plan/${cfg.plan} by hand${close}: the integration gave no answer for it` : ''
     out.surprise = item.integrate ? `not integrated: no answer from the integration (pending: ${item.branch})` : ''
     return out
   }
@@ -661,6 +671,16 @@ function integrationOutcome(item, got, cfg, lang, reported) {
   if (out.uncommitted) {
     if (out.state === 'integrated' || out.state === 'nothing') out.state = 'uncommitted'
     notes.push(`uncommitted changes left in ${item.path}: ${dirty.map((l) => l.trim()).slice(0, 5).join(', ')}`)
+  }
+  // share: the integration closes the task. Integrated but not closed, it stays in progress and
+  // waits for the owner, its dependents held, like a conflict.
+  if (item.close && item.integrate && !out.hold && got.closed !== true) {
+    const why = oneLine(got.closeOutput) || 'no output'
+    const id = item.taskId || item.id
+    out.state = 'unclosed'
+    out.hold = true
+    out.waiting = `close ${id} by hand: sh ${cfg.folder}/task.sh close ${id} (it did not close after the integration: ${why})`
+    notes.push(`integrated, but task.sh close ${id} did not close it: ${why}`)
   }
   out.removable = out.state === 'integrated' || out.state === 'nothing'
   out.surprise = notes.join('; ')
@@ -888,7 +908,7 @@ function buildReviewerPrompt(cfg, scope) {
 // fx: id, file, findings (texts), round, max, spot (share: the worktree to work in, or null).
 function buildFixPrompt(cfg, fx) {
   const lines = [
-    `You fix findings of the workflow reviewer on the task ${fx.id} of the plan ${cfg.plan} (${cfg.folder}/${fx.file}), round ${fx.round} of ${fx.max}. The task is already done: do not claim, close or reopen it, and do not touch its \`Status:\` line. Nobody answers questions during the run.`,
+    `You fix findings of the workflow reviewer on the task ${fx.id} of the plan ${cfg.plan} (${cfg.folder}/${fx.file}), round ${fx.round} of ${fx.max}. The work of the task is already done (the workflow closes the task, or already did): do not claim, close or reopen it, and do not touch its \`Status:\` line. Nobody answers questions during the run.`,
     '',
     '## Findings',
     '',
@@ -1454,11 +1474,12 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
     })
   }
 
-  // share: one agent integrates the completed tasks, in the order they closed, and reads the
+  // share: one agent integrates the completed tasks, in the order they ended, closes each one
+  // integrated cleanly, and reads the
   // status of every worktree of the wave. A conflict holds the task (and its dependents).
   if (workspace === 'share') {
     const order = [...finished, ...runs.map((_, i) => i).filter((i) => !finished.includes(i))]
-    const items = order.map((i) => ({ ...runs[i].spot, integrate: waveEntries[i].integrate, reported: waveEntries[i].reported, entry: waveEntries[i].entry, phaseDir: taskPhaseDir(runs[i].task) }))
+    const items = order.map((i) => ({ ...runs[i].spot, integrate: waveEntries[i].integrate, close: waveEntries[i].integrate, reported: waveEntries[i].reported, entry: waveEntries[i].entry, phaseDir: taskPhaseDir(runs[i].task) }))
     const g = await integrateItems(items, `wave ${wave}`)
     const integratedIds = items.filter((it) => it.integrate && spots.get(it.id).integrated.length > 0).map((it) => it.id)
     if (!halt) await smokeAfter(g.picked, integratedIds, `wave ${wave}`)

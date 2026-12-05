@@ -221,6 +221,9 @@ function fakes(plan, script, opts = {}) {
           const conflict = (opts.conflict || []).includes(id);
           const dirty = (opts.dirty || []).includes(id);
           const hashes = [`aaa${id}`];
+          // The close runs only after a clean integration, as the prompt says.
+          const closed = !conflict && prompt.includes(`task.sh close ${id}\``) && !(opts.refuseClose || []).includes(id);
+          if (closed) plan.byId(id).status = 'done';
           return {
             id,
             uncommitted: dirty ? '?? scratch.txt' : '',
@@ -229,6 +232,8 @@ function fakes(plan, script, opts = {}) {
             conflict,
             conflictFiles: conflict ? ['notes.txt'] : [],
             error: conflict ? 'error: could not apply' : '',
+            closed,
+            closeOutput: closed ? `${id} done` : (opts.refuseClose || []).includes(id) ? `refused: ${id} has open Done when items` : '',
           };
         }),
         rootStatus: '',
@@ -241,7 +246,9 @@ function fakes(plan, script, opts = {}) {
     let answer = answers[launches[id] - 1];
     if (typeof answer === 'function') answer = await answer(prompt, o);
     if (answer === undefined) answer = null;
-    if (answer && answer.result === 'COMPLETED' && !answer.keepStatus) plan.byId(id).status = 'done';
+    // A share worker follows its prompt: it leaves the close to the integration.
+    const leavesClose = prompt.includes('Do not run `task.sh close`');
+    if (answer && answer.result === 'COMPLETED' && !answer.keepStatus && !leavesClose) plan.byId(id).status = 'done';
     if (answer && answer.keepStatus) {
       answer = { ...answer };
       delete answer.keepStatus;
@@ -784,6 +791,16 @@ check('worktrees folder from args', P.checkArgs(baseArgs({ ...SHARE, worktrees: 
   const kept = P.integrationOutcome({ ...spot, integrate: false }, { id: 'F1-03', uncommitted: ' M a.txt', hashes: [], picked: [], conflict: false, conflictFiles: [], error: '' }, cfg, 'en', false);
   check('a task not integrated → kept, its uncommitted change recorded', [kept.state, kept.removable, kept.uncommitted], ['kept', false, true]);
 
+  const toClose = { ...spot, close: true };
+  const ok = { id: 'F1-03', uncommitted: '', hashes: ['a1'], picked: ['b1 Do it'], conflict: false, conflictFiles: [], error: '' };
+  check('closed by the integration → integrated, removable', [P.integrationOutcome(toClose, { ...ok, closed: true, closeOutput: 'done' }, cfg, 'en', true).state], ['integrated']);
+  const unclosed = P.integrationOutcome(toClose, { ...ok, closed: false, closeOutput: 'open items' }, cfg, 'en', true);
+  check('integrated but not closed → unclosed, held, the close command to the owner', [unclosed.state, unclosed.hold, unclosed.removable, unclosed.waiting.includes('task.sh close F1-03')], ['unclosed', true, false, true]);
+  const confClose = P.integrationOutcome(toClose, { id: 'F1-03', uncommitted: '', hashes: ['a1'], picked: [], conflict: true, conflictFiles: ['notes.txt'], error: 'x', closed: false, closeOutput: '' }, cfg, 'en', true);
+  check('a conflict on a task to close stays a conflict', [confClose.state, confClose.waiting], ['conflict', 'resolve conflict and integrate wf/demo/F1-03']);
+  const ipc = P.buildIntegratePrompt(cfg, [toClose, { ...P.shareSpot(cfg, 'F1-04'), integrate: true }]);
+  check('the close comes only for a task to close, and is skipped after a failed cherry-pick', [ipc.includes('`sh agent_plans/demo/task.sh close F1-03`'), ipc.includes('task.sh close F1-04'), ipc.includes('skip the remaining hashes of this task and its close')], [true, false, true]);
+
   const wp = P.buildWorkerPrompt(cfg, { id: 'F1-01' }, { resume: false, spot: P.shareSpot(cfg, 'F1-01') });
   check(
     'the share worker gets the worktree, its branch and the root plan folder',
@@ -848,6 +865,31 @@ console.log('share mode: the loop with fake agents');
     [['F1-01', 'wf/demo/F1-01', 'integrated', true], ['F1-02', 'wf/demo/F1-02', 'integrated', true], ['F1-03', 'wf/demo/F1-03', 'conflict', false]],
   );
   check('the run says it shared', [result.workspace, result.stop], ['share', 'idle']);
+  check(
+    'the conflicted task is not done in the plan state at the end of the run; the integrated ones are',
+    ['F1-01', 'F1-02', 'F1-03'].map((id) => plan.byId(id).status),
+    ['done', 'done', 'in-progress'],
+  );
+  check('… so the progress counts only the integrated tasks', result.progress.done, 2);
+  check('the share worker is told not to close and what to leave as next step', [f.workers()[0].prompt.includes('Do not run `task.sh close`'), f.workers()[0].prompt.includes('task.sh close F1-0')], [true, true]);
+  check('the integration closes each task to integrate', ['F1-01', 'F1-02', 'F1-03'].map((id) => ip.includes(`\`sh agent_plans/demo/task.sh close ${id}\``)), [true, true, true]);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, SHARE, { refuseClose: ['F1-01'] });
+  check('integrated but the close refused → in progress, held, waits for the owner with the close command', [plan.byId('F1-01').status, result.waitingOnOwner.length, result.waitingOnOwner[0].action.includes('sh agent_plans/demo/task.sh close F1-01')], ['in-progress', 1, true]);
+  check('… its dependent is not launched', f.workers().map((c) => c.label.split(' ')[0]), ['F1-01']);
+  check('… the entry is BLOCKED and the refusal recorded', [result.entries[0].result, result.entries[0].surprises.includes('open Done when items')], ['BLOCKED', true]);
+  check('… and the worktree is kept', [result.worktrees[0].state, result.worktrees[0].removable], ['unclosed', false]);
+}
+
+{
+  const { f } = await run(makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]), { 'F1-01': [report('F1-01', 'COMPLETED')] });
+  check('the inherit worker still closes its own task', f.workers()[0].prompt.includes('Do not run `task.sh close`'), false);
 }
 
 {
