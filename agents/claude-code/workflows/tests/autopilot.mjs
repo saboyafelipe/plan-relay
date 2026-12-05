@@ -10,14 +10,28 @@
 // Exits 0 and prints "all good" when every case passes; a failing case prints FAIL.
 
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const scriptPath = join(here, '..', 'autopilot.js');
 const source = readFileSync(scriptPath, 'utf8');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const MARKER = '// ---- the loop: everything above is pure ----';
+
+// The journal reader of core/reader, loaded from its TypeScript source: Node strips the types, and this hook
+// adds the `.ts` its relative imports leave out.
+async function loadJournalReader() {
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      const relative = specifier.startsWith('./') || specifier.startsWith('../');
+      if (relative && context.parentURL?.endsWith('.ts') && !specifier.endsWith('.ts')) return nextResolve(`${specifier}.ts`, context);
+      return nextResolve(specifier, context);
+    },
+  });
+  return import(pathToFileURL(join(here, '..', '..', '..', '..', 'core', 'reader', 'src', 'journal.ts')).href);
+}
 
 let failures = 0;
 function check(name, got, expected) {
@@ -497,6 +511,28 @@ console.log('journal entries (JOURNAL.md)');
   check('COMPLETED but the header still in progress → surprise, not counted', [entries[0].verified, entries[0].surprises.includes('in-progress')], [false, true]);
   check('a cancelled task still live → surprise', entries[0].surprises.includes('F1-07'), true);
   check('COMPLETED and gone from the summary → verified', entries[1].verified, true);
+}
+
+console.log('journal entries read back by the journal reader (core/reader)');
+{
+  // The reader splits a decisions line at each [autopilot] marker, so the entry must put one before every decision,
+  // the ones the worker reported without it too; a ';' inside a decision then stays in it.
+  const decisions = ['kept the old flag; the new one breaks the hook — smaller change', '[autopilot] chose A — simpler', '—'];
+  const entry = {
+    time: '10:42', id: 'F1-01', result: 'COMPLETED', tier: 'mid', model: 'sonnet', done: 'did it',
+    decisions, waiting: '—', commits: ['repo abc1234 — Do it'], cancelled: [], surprises: '—', escalation: '—',
+  };
+  check('every decision carries one marker', P.renderEntry(entry, 'en').split('\n')[3],
+    '- Decisions [autopilot]: [autopilot] kept the old flag; the new one breaks the hook — smaller change; [autopilot] chose A — simpler');
+  const { parseRunJournal } = await loadJournalReader();
+  for (const lang of ['en', 'pt-BR']) {
+    const text = ['# Autopilot — agent_plans/demo — 2026-01-02', '', '## Tasks', P.renderEntry(entry, lang), ''].join('\n');
+    const read = parseRunJournal(text, 'run-2026-01-02.md');
+    check(`${lang}: two decisions, one with a ';', read back as two`, read.decisions.map((d) => [d.taskId, d.text]), [
+      ['F1-01', 'kept the old flag; the new one breaks the hook — smaller change'],
+      ['F1-01', 'chose A — simpler'],
+    ]);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

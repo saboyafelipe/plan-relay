@@ -716,6 +716,13 @@ function list(values) {
   return v.length > 0 ? v.join('; ') : '—'
 }
 
+// The journal reader splits a decisions line at each [autopilot] marker, so every decision carries one.
+const DECISION_MARKER = '[autopilot]'
+function markDecision(d) {
+  const text = oneLine(d)
+  return !hasValue(text) || text.toLowerCase().startsWith(DECISION_MARKER) ? text : `${DECISION_MARKER} ${text}`
+}
+
 function renderEntry(e, lang) {
   const s = JOURNAL[lang] || JOURNAL.en
   const or = (v) => (hasValue(oneLine(v)) ? oneLine(v) : '—')
@@ -723,7 +730,7 @@ function renderEntry(e, lang) {
     `### ${e.time} ${e.id} - ${e.result}`,
     `- ${s.tier}: ${e.tier} (${e.model})`,
     `- ${s.done}: ${or(e.done)}`,
-    `- ${s.decisions}: ${list(e.decisions)}`,
+    `- ${s.decisions}: ${list((Array.isArray(e.decisions) ? e.decisions : []).map(markDecision))}`,
     `- ${s.waiting}: ${or(e.waiting)}`,
     `- ${s.commits}: ${list(e.commits)}`,
     `- ${s.cancelled}: ${list(e.cancelled)}`,

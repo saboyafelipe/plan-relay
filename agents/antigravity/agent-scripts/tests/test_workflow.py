@@ -414,6 +414,60 @@ class WorkflowUnitTest(unittest.TestCase):
             self.assertEqual(load_worker(td, "en"), "EN worker prompt {{ID}}")
             self.assertEqual(load_worker(td, "pt-BR"), "PT-BR worker prompt {{ID}}")
 
+    def test_journal_entry_marks_each_decision_for_the_reader(self):
+        append_entry = self.ns["_append_journal_entry"]
+        decisions = [
+            "kept the old flag; the new one breaks the hook — smaller change",
+            "[autopilot] chose A — simpler",
+            "—",
+        ]
+        for lang in ("en", "pt-BR"):
+            with tempfile.TemporaryDirectory() as td:
+                journal = os.path.join(td, "run-2026-01-02.md")
+                with open(journal, "w", encoding="utf-8") as fh:
+                    fh.write("# Autopilot — agent_plans/demo — 2026-01-02\n\n## Preflight\n- Parallelism: 1\n")
+                append_entry(
+                    journal, lang, task_id="F1-01", result_code="COMPLETED", tier="mid", model="m",
+                    done="did it", decisions=decisions, waiting="", commits=["abc1234"], cancelled=[],
+                    surprises="", escalation="",
+                )
+                text = read_text(journal)
+                label = self.ns["JOURNAL_STRINGS"][lang]["decisions"]
+                self.assertIn(
+                    f"- {label}: [autopilot] kept the old flag; the new one breaks the hook — smaller change;"
+                    " [autopilot] chose A — simpler\n",
+                    text,
+                )
+                node = shutil.which("node")
+                if node is None:
+                    continue
+                # The entry read back by the journal reader of core/reader: one decision per marker.
+                reader = os.path.join(REPO_ROOT, "core", "reader", "src", "journal.ts")
+                script = (
+                    "import { registerHooks } from 'node:module';\n"
+                    "import { readFileSync } from 'node:fs';\n"
+                    "import { pathToFileURL } from 'node:url';\n"
+                    "registerHooks({ resolve(s, c, next) {\n"
+                    "  const rel = s.startsWith('./') || s.startsWith('../');\n"
+                    "  return rel && c.parentURL?.endsWith('.ts') && !s.endsWith('.ts') ? next(s + '.ts', c) : next(s, c);\n"
+                    "} });\n"
+                    "const { parseRunJournal } = await import(pathToFileURL(process.argv[1]).href);\n"
+                    "const parsed = parseRunJournal(readFileSync(process.argv[2], 'utf8'), 'run-2026-01-02.md');\n"
+                    "console.log(JSON.stringify(parsed.decisions.map((d) => [d.taskId, d.text])));\n"
+                )
+                out = subprocess.run(
+                    [node, "--input-type=module", "-e", script, reader, journal],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertEqual(
+                    json.loads(out.stdout.strip().splitlines()[-1]),
+                    [
+                        ["F1-01", "kept the old flag; the new one breaks the hook — smaller change"],
+                        ["F1-01", "chose A — simpler"],
+                    ],
+                )
+
 
 class WorkflowOrchestrationTest(unittest.TestCase):
     def test_lean_defaults_to_off_and_full_defaults_to_phase(self):

@@ -18,7 +18,7 @@
 ### <HH:MM> <ID> - <RESULT>
 - Tier: <tier> (<model>)
 - Done: …
-- Decisions [autopilot]: …
+- Decisions [autopilot]: [autopilot] <decision> — <why>, one after the other | —
 - Waiting on owner: … | —
 - Commits: …
 - Cancelled: <ID → replacement — reason> | —
@@ -54,6 +54,8 @@
 ```
 
 The bold lines and `### Surprises` of the closing are what the run review reads to fill its lists: keep them as written, even when the list under them is only `—`. A cherry-pick conflict goes under **Tasks waiting**, with its action; the review already reads the conflict from the task entry.
+
+Each decision of the `Decisions [autopilot]:` line starts with the `[autopilot]` marker, and the decisions follow one another separated by `; `. The marker is what separates one decision from the next: a `;` inside a decision stays in it. A line without the marker counts as a single decision.
 
 The "Tier:" and "Escalation:" lines are free text, not contract: they serve to calibrate the tiers.
 

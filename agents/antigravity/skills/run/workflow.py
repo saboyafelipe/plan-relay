@@ -1492,6 +1492,19 @@ def _append_journal_block(journal_path: str, lang: str, block: str) -> None:
         fh.write(content + "\n" + block.strip("\n") + "\n")
 
 
+DECISION_MARKER = "[autopilot]"
+
+
+def _mark_decision(decision: Any) -> str:
+    """The decision with the [autopilot] marker in front: the journal reader splits a line at each marker."""
+    text = str(decision).strip()
+    if text in ("", "-", "—"):
+        return ""
+    if text.lower().startswith(DECISION_MARKER):
+        return text
+    return f"{DECISION_MARKER} {text}"
+
+
 def _append_journal_entry(
     journal_path: str,
     lang: str,
@@ -1512,8 +1525,8 @@ def _append_journal_entry(
 ) -> None:
     s = JOURNAL_STRINGS[lang]
     hhmm = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M")
-    cleaned_decisions = [re.sub(r"^\[autopilot\]\s*", "", d).strip() for d in decisions]
-    dec_text = "; ".join(d for d in cleaned_decisions if d) if cleaned_decisions else "—"
+    marked_decisions = [_mark_decision(d) for d in decisions]
+    dec_text = "; ".join(d for d in marked_decisions if d) or "—"
     commits_text = ", ".join(commits) if commits else "—"
     canc_text = "; ".join(cancelled) if cancelled else "—"
     lines = [

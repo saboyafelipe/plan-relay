@@ -17,12 +17,14 @@
 - Conversa: [worker <ID>](conversation://<conversation-id>) | —
 - Nível: <tier> (<modelo>)
 - Feito: …
-- Decisões [autopilot]: …
+- Decisões [autopilot]: [autopilot] <decisão> — <por quê>, uma após a outra | —
 - Espera do dono: … | —
 - Commits: …
 - Canceladas: <ID → substituta — motivo> | —
 - Imprevistos: …
 - Escalada: escalou de <tier>: <motivo> | —
 ```
+
+Cada decisão da linha `Decisões [autopilot]:` começa com o marcador `[autopilot]`, e as decisões seguem-se separadas por `; `. O marcador é que separa uma decisão da seguinte: um `;` dentro de uma decisão fica nela. Uma linha sem marcador conta como uma decisão só.
 
 Na retomada, se um `## Preflight` antigo omitir `Workspace:`, vale `inherit`. No modo `share`, `- Commits:` registra os hashes integrados (ou o branch/hashes pendentes quando a integração aborta por conflito, junto com `Espera do dono:`). Sempre que houver `Conversation ID:` da condutora ou `conversationId` retornado por `invoke_subagent`, gravar o link clicável `[<label>](conversation://<conversation-id>)` no `## Preflight`, nas entradas de `## Tasks` e nas tabelas do diário (ex.: `[condutora](conversation://<conversation-id>)` ou `[worker <ID>](conversation://<conversation-id>)`).
