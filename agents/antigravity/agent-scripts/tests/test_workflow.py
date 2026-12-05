@@ -592,6 +592,93 @@ class WorkflowOrchestrationTest(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_share_integration_makes_the_log_and_the_result_cite_the_plan_branch(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws-share-hashes")
+                pdir, ph = make_plan(ws, lang="en", profile="lean")
+                write_task(ph, "F1-01", "alpha", tier="mid")
+                write_task(ph, "F1-02", "beta", tier="mid")
+                git_init_repo(ws)
+                wt_root = os.path.join(td, "wts")
+                os.makedirs(wt_root, exist_ok=True)
+                old_hashes: Dict[str, str] = {}
+
+                def git_out(*argv: str) -> str:
+                    return subprocess.run(["git", *argv], capture_output=True, text=True, check=True).stdout.strip()
+
+                async def handler(ag):
+                    tid = (ag.role or "").split(" ")[0]
+                    slug = "alpha" if tid == "F1-01" else "beta"
+                    wt = os.path.join(wt_root, f"wt-{tid}")
+                    br = f"wf-{tid}"
+                    subprocess.run(["git", "-C", ws, "worktree", "add", "-q", "-b", br, wt, "HEAD"], check=True)
+                    with open(os.path.join(wt, f"{slug}.txt"), "w", encoding="utf-8") as fh:
+                        fh.write(f"{slug}\n")
+                    subprocess.run(["git", "-C", wt, "add", f"{slug}.txt"], check=True)
+                    subprocess.run(["git", "-C", wt, "commit", "-q", "-m", f"add {slug}"], check=True)
+                    h1 = git_out("-C", wt, "rev-parse", "HEAD")
+                    old_hashes[tid] = h1
+                    task_rel = f"agent_plans/demo/phase-1-core/{tid}-{slug}.md"
+                    with open(os.path.join(wt, task_rel), "a", encoding="utf-8") as fh:
+                        fh.write(f"- Commits: demo {h1[:7]} — add {slug} (also `{h1[:12]}`)\n")
+                    mark_done_and_close(os.path.join(wt, "agent_plans", "demo"), tid)
+                    subprocess.run(["git", "-C", wt, "add", task_rel], check=True)
+                    subprocess.run(["git", "-C", wt, "commit", "-q", "-m", f"close {tid}"], check=True)
+                    h2 = git_out("-C", wt, "rev-parse", "HEAD")
+                    return {"result": "COMPLETED", "task": tid, "done": f"Added {slug}", "commits": [h1, h2], "branch": br, "next_step": "—"}
+
+                g, _, _, _ = make_runtime_primitives(ws, handler)
+                g["args"] = {
+                    "plan_folder": "agent_plans/demo",
+                    "plugin_root": plugin_dir,
+                    "workspace_mode": "share",
+                    "review_mode": "off",
+                    "parallel_limit": 2,
+                }
+                res = await load_workflow_module(g)["main"]()
+                self.assertEqual(res["progress"]["done"], 2)
+
+                def on_branch(sha: str) -> bool:
+                    return subprocess.run(["git", "-C", ws, "merge-base", "--is-ancestor", sha, "HEAD"], capture_output=True).returncode == 0
+
+                # The two workers started from the same commit, so at least the second pick got a new hash.
+                moved = [tid for tid, h in old_hashes.items() if not on_branch(h)]
+                self.assertTrue(moved, "expected at least one cherry-pick to change the commit hash")
+                self.assertEqual([sha for sha in res["integrated_commits"] if not on_branch(sha)], [])
+                for tid, slug in (("F1-01", "alpha"), ("F1-02", "beta")):
+                    log_line = [ln for ln in read_text(os.path.join(ph, f"{tid}-{slug}.md")).splitlines() if ln.startswith("- Commits: demo ")][-1]
+                    cited = re.findall(r"[0-9a-f]{7,40}", log_line)
+                    self.assertEqual(len(cited), 2, log_line)
+                    self.assertEqual([len(c) for c in cited], [7, 12])
+                    for c in cited:
+                        self.assertTrue(on_branch(c), f"{tid} log cites {c}, which is not on the plan branch: {log_line}")
+                self.assertEqual(git_out("-C", ws, "status", "--porcelain", "--", "agent_plans/demo/phase-1-core"), "")
+                journal = "".join(read_text(os.path.join(pdir, "notes", fn)) for fn in os.listdir(os.path.join(pdir, "notes")))
+                for tid in moved:
+                    self.assertNotIn(old_hashes[tid][:7], journal)
+
+        asyncio.run(run())
+
+    def test_rewrite_log_hashes_only_under_the_log_and_only_whole_abbreviations(self):
+        mod = load_workflow_module()
+        old = "c38a66d0f1e2d3c4b5a697887766554433221100"
+        new = "76475f79db0a1b2c3d4e5f60718293a4b5c6d7e8"
+        text = "\n".join(
+            [
+                "# F1-01 - x",
+                f"The goal cites {old[:7]} too.",
+                "## Log",
+                f"- Commits: demo {old[:7]} — add; demo {old[:10]} again (`{old}`); x{old[:7]}y; abcdef0; {old[:6]}",
+            ]
+        )
+        out, count = mod["_rewrite_log_hashes"](text, [(old, new)])
+        self.assertEqual(count, 3)
+        self.assertEqual(out.splitlines()[1], f"The goal cites {old[:7]} too.")
+        self.assertEqual(out.splitlines()[3], f"- Commits: demo {new[:7]} — add; demo {new[:10]} again (`{new}`); x{old[:7]}y; abcdef0; {old[:6]}")
+        self.assertEqual(mod["_rewrite_log_hashes"]("no log here " + old[:7], [(old, new)]), ("no log here " + old[:7], 0))
+
     def test_phase_review_with_fix_round_and_share_integration(self):
         async def run():
             with tempfile.TemporaryDirectory() as td:

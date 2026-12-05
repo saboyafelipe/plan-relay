@@ -1637,6 +1637,69 @@ def _cherry_pick_commits(
     return True, integrated, [], ""
 
 
+LOG_HASH_RE = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{7,40}(?![0-9A-Za-z])")
+
+
+def _rewrite_log_hashes(text: str, pairs: List[Tuple[str, str]]) -> Tuple[str, int]:
+    """Under `## Log`, every abbreviation (7+ characters) of an old hash becomes the same-length
+    abbreviation of the new one. Returns the text and how many citations changed."""
+    lines = text.split("\n")
+    start = next((i for i, ln in enumerate(lines) if ln.rstrip() == "## Log"), -1)
+    if start < 0 or not pairs:
+        return text, 0
+    count = 0
+
+    def swap(match: "re.Match[str]") -> str:
+        nonlocal count
+        token = match.group(0)
+        for old, new in pairs:
+            if old != new and old.startswith(token):
+                count += 1
+                return new[: len(token)]
+        return token
+
+    for i in range(start + 1, len(lines)):
+        lines[i] = LOG_HASH_RE.sub(swap, lines[i])
+    return "\n".join(lines), count
+
+
+def _relink_picked(
+    repo_root: str,
+    plan_name: str,
+    task_paths: List[str],
+    picked: List[str],
+    label: str,
+) -> List[str]:
+    """After `picked` (worktree hashes, oldest first) were cherry-picked onto the plan branch, one
+    after the other: returns the hashes they got there, and makes the `## Log` of each task file
+    cite them (the worktree branch is deleted after the integration). The change is committed."""
+    if not picked:
+        return []
+    rc, out, _ = _run_cmd(["git", "-C", repo_root, "rev-list", "--reverse", "-n", str(len(picked)), "HEAD"])
+    new_shas = [ln.strip() for ln in out.splitlines() if ln.strip()] if rc == 0 else []
+    if len(new_shas) != len(picked):
+        return list(picked)
+    pairs = [(old, new) for old, new in zip(picked, new_shas) if old != new]
+    changed: List[str] = []
+    for path in task_paths:
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        rewritten, count = _rewrite_log_hashes(text, pairs)
+        if count == 0:
+            continue
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(rewritten)
+        changed.append(path)
+    if changed:
+        rc_add, _, _ = _run_cmd(["git", "-C", repo_root, "add", "--", *changed])
+        if rc_add == 0:
+            _run_cmd(["git", "-C", repo_root, "commit", "-m", f"{plan_name}: log hashes {label}", "--", *changed])
+    return new_shas
+
+
 def _cleanup_worktree(repo_root: str, branch: str) -> None:
     if not branch or branch in ("HEAD", "main", "master"):
         return
@@ -2213,6 +2276,13 @@ async def main() -> Dict[str, Any]:
                     }
                     break
                 ok_cp, done_shas, conflicted_files, cp_err = _cherry_pick_commits(repo_root, new_shas)
+                phase_abs = os.path.join(plan_dir, phase_dir)
+                phase_tasks = sorted(
+                    os.path.join(phase_abs, fn)
+                    for fn in (os.listdir(phase_abs) if os.path.isdir(phase_abs) else [])
+                    if fn.endswith(".md") and fn != "PHASE.md"
+                )
+                done_shas = _relink_picked(repo_root, plan_name, phase_tasks, done_shas, phase_dir)
                 integrated_commits.extend(done_shas)
                 fix_commits.extend(done_shas)
                 if not ok_cp:
@@ -2602,6 +2672,8 @@ async def main() -> Dict[str, Any]:
                         continue
 
                     ok_cp, done_shas, conflicted_files, cp_err = _cherry_pick_commits(repo_root, commit_shas)
+                    # The plan branch gave the commits new hashes: the log, the journal and the result cite those.
+                    done_shas = _relink_picked(repo_root, plan_name, [task_abs], done_shas, tid)
                     integrated_commits.extend(done_shas)
                     if done_shas:
                         integrated_in_wave.append((tid, done_shas))
@@ -2641,8 +2713,11 @@ async def main() -> Dict[str, Any]:
                     _cleanup_worktree(repo_root, branch_name)
                     for fix_br in rev_outcome["fix_branches"]:
                         _cleanup_worktree(repo_root, fix_br)
+                    commit_shas = done_shas
                 elif commit_shas:
                     ok_cp, done_shas, conflicted_files, cp_err = _cherry_pick_commits(repo_root, commit_shas)
+                    # The plan branch gave the commits new hashes: the log, the journal and the result cite those.
+                    done_shas = _relink_picked(repo_root, plan_name, [task_abs], done_shas, tid)
                     integrated_commits.extend(done_shas)
                     if done_shas:
                         integrated_in_wave.append((tid, done_shas))
@@ -2679,6 +2754,7 @@ async def main() -> Dict[str, Any]:
                         launched_records.append({"id": tid, "result": "CONFLICT", "model": model_used})
                         continue
                     _cleanup_worktree(repo_root, branch_name)
+                    commit_shas = done_shas
 
             hdr = _read_task_header(task_abs)
             actual_status = hdr.get("Status", "")
