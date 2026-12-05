@@ -2323,7 +2323,6 @@ var REVIEW_STATUSES = ["approved", "needs-review", "pending"];
 var REVIEW_LINE_HEAD_RE = /^[-*][ \t]+([^\s:]+):[ \t]*(approved|needs-review|pending)/i;
 var DASHES = "\u2014\u2013-";
 var DASH_ONLY_RE = /^(?:—|-|–|none|n\x65nhum|n\/a)\b/i;
-var ALTERNATIVE_PREFIX_RE = /^(?:alternativas?(?:\s+d\x65scartad[ao]s?)?|alternatives?(?:\s+discarded)?|d\x65scartad[ao]s?|discarded)\b/i;
 var INLINE_REVIEW_TAG_RE = /\[(approved|aprovad[ao]|needs-review|revisar)([\]:])/gi;
 var PENDING_TAG_RE = /\(pending:/gi;
 var TIER_WORD_RE = /\b(?:junior|mid|senior)\b/gi;
@@ -2466,40 +2465,22 @@ function readPercent(text3, at) {
 function parseProgressSnapshot(text3) {
   return findProgress(text3, 0)?.snapshot ?? null;
 }
-function splitTopLevelSemicolon(raw) {
-  const segments = [];
-  let parenDepth = 0;
-  let bracketDepth = 0;
-  let inCode = false;
-  let start = 0;
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (ch === "`") {
-      inCode = !inCode;
-      continue;
-    }
-    if (inCode) continue;
-    if (ch === "(") parenDepth++;
-    else if (ch === ")" && parenDepth > 0) parenDepth--;
-    else if (ch === "[") bracketDepth++;
-    else if (ch === "]" && bracketDepth > 0) bracketDepth--;
-    else if (ch === ";" && parenDepth === 0 && bracketDepth === 0) {
-      const piece = raw.slice(start, i).trim();
-      if (piece) segments.push(piece);
-      start = i + 1;
-    }
+var DECISION_MARKER = "[autopilot]";
+function trimDecisionEnd(text3) {
+  let end2 = text3.length;
+  while (end2 > 0 && (text3[end2 - 1] === ";" || isSpace(text3[end2 - 1]))) end2--;
+  return text3.slice(0, end2).trim();
+}
+function splitDecisionLine(raw) {
+  const lower = raw.toLowerCase();
+  const starts = [];
+  for (let at = lower.indexOf(DECISION_MARKER); at >= 0; at = lower.indexOf(DECISION_MARKER, at + DECISION_MARKER.length)) {
+    starts.push(at);
   }
-  const tail = raw.slice(start).trim();
-  if (tail) segments.push(tail);
-  const merged = [];
-  for (const seg of segments) {
-    if (merged.length > 0 && ALTERNATIVE_PREFIX_RE.test(seg)) {
-      merged[merged.length - 1] = `${merged[merged.length - 1]}; ${seg}`;
-    } else {
-      merged.push(seg);
-    }
-  }
-  return merged;
+  if (starts.length === 0) return raw.trim() ? [raw.trim()] : [];
+  const pieces = [raw.slice(0, starts[0])];
+  starts.forEach((at, i) => pieces.push(raw.slice(at, starts[i + 1] ?? raw.length)));
+  return pieces.map(trimDecisionEnd).filter((piece) => piece.length > 0);
 }
 function normalizeReviewTag(tag) {
   const lower = tag.toLowerCase();
@@ -3182,7 +3163,7 @@ function parseRunJournal(text3, file = "") {
     } else if (/^(?:Decis\u00f5es(?:\s+\[autopilot\])?|Decisions(?:\s+\[autopilot\])?)$/i.test(label)) {
       activeEntryField = "decisions";
       if (value && !isEmptyDash(value)) {
-        for (const seg of splitTopLevelSemicolon(value)) {
+        for (const seg of splitDecisionLine(value)) {
           const dec = parseDecisionSegment(seg, currentEntry.taskId, currentEntry.decisions.length + 1, currentEntry.timestamp, lineNo);
           if (dec) currentEntry.decisions.push(dec);
         }
