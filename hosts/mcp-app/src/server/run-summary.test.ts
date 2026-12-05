@@ -136,7 +136,7 @@ describe('buildRunSummaryPayload', () => {
         '- Conversation: [worker F1-02](conversation://conv-w2)',
         '- Tier: mid → pro',
         '- Duration: 12 min',
-        '- Decisions [autopilot]: Keep flat index — faster startup; Use strict lock [approved]',
+        '- Decisions [autopilot]: [autopilot] Keep flat index — faster startup; [autopilot] Use strict lock [approved]',
         '- Commits: 1234abc',
         '- Escalation: escalated from mid to pro: previous interruption',
         '',

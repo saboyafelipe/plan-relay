@@ -11,7 +11,7 @@ export const JOURNAL = `# Piloto — agent_plans/demo — 2026-12-03
 ### 09:10 F1-01 - COMPLETED
 - Nível: junior (flash_lite)
 - Feito: Criado módulo base e testes.
-- Decisões [autopilot]: Usar mapa imutável — evita mutação acidental; Manter assinatura pura — facilita reuso
+- Decisões [autopilot]: [autopilot] Usar mapa imutável — evita mutação acidental; [autopilot] Manter assinatura pura — facilita reuso
 - Espera do dono: —
 - Commits: a1b2c3d, e4f5a6b
 - Escalada: —

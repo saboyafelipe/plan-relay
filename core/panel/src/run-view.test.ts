@@ -26,7 +26,7 @@ const SAMPLE_JOURNAL = `# Piloto — agent_plans/demo — 2026-12-03
 - Nível: mid → escalado para pro
 - Duration: 10 min
 - Feito: Fixed edge case.
-- Decisões [autopilot]: Defer cache — avoids staleness; Pick default [needs-review]
+- Decisões [autopilot]: [autopilot] Defer cache — avoids staleness; [autopilot] Pick default [needs-review]
 - Espera do dono: resolver conflito e integrar wf-f1-02
 - Commits: b2c3d4e
 - Canceladas: —

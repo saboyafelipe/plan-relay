@@ -48,7 +48,7 @@ const PT_BR_SHARE_JOURNAL = `# Piloto — agent_plans/demo — 2026-12-03
 - Conversa: [worker F1-01](conversation://conv-w1)
 - Nível: junior (flash_lite)
 - Feito: Criado módulo base e testes.
-- Decisões [autopilot]: Usar mapa imutável — evita mutação acidental; alternativa: objeto mutável.; Manter assinatura pura — facilita reuso em webview
+- Decisões [autopilot]: [autopilot] Usar mapa imutável — evita mutação acidental; alternativa: objeto mutável.; [autopilot] Manter assinatura pura — facilita reuso em webview
 - Espera do dono: —
 - Commits: a1b2c3d, e4f5a6b
 - Canceladas: —
@@ -291,7 +291,7 @@ describe('parseRunJournal', () => {
 ## Tasks
 ### 11:00 F1-01 - COMPLETED
 - Tier: mid (flash)
-- Decisions [autopilot]: Use pure parser — avoids Node deps; Pick flat DTO — simpler IPC
+- Decisions [autopilot]: [autopilot] Use pure parser — avoids Node deps; [autopilot] Pick flat DTO — simpler IPC
 - Commits: 1234567
 
 <!-- pr-review: F1-01#1 approved -->
@@ -301,6 +301,33 @@ describe('parseRunJournal', () => {
     expect(parsed.decisions[0]?.reviewStatus).toBe('approved');
     expect(parsed.decisions[1]?.reviewStatus).toBe('needs-review');
     expect(parsed.decisions[1]?.reviewNote).toBe('check backward compat');
+  });
+
+  describe('decisions on one line', () => {
+    const read = (value: string): string[] =>
+      parseRunJournal(
+        `# Autopilot — demo — 2026-12-05\n\n## Tasks\n### 11:00 F1-01 - COMPLETED\n- Decisions [autopilot]: ${value}\n`,
+      ).decisions.map((d) => d.text);
+
+    it('keeps a line without marker as one decision, semicolon included', () => {
+      expect(
+        read('No new code commit: already committed in session 1; an empty commit was discarded because the last commit must stay'),
+      ).toEqual(['No new code commit: already committed in session 1; an empty commit was discarded because the last commit must stay']);
+    });
+
+    it('opens one decision per [autopilot] marker', () => {
+      expect(read('[autopilot] Use a map — immutable [autopilot] Keep it pure — reuse')).toEqual([
+        'Use a map — immutable',
+        'Keep it pure — reuse',
+      ]);
+    });
+
+    it('keeps a semicolon inside the text of a marked decision', () => {
+      expect(read('[autopilot] Use a map — immutable; alternative: a plain object; [autopilot] Keep it pure — reuse')).toEqual([
+        'Use a map — immutable; alternative: a plain object',
+        'Keep it pure — reuse',
+      ]);
+    });
   });
 
   it('reads the share conflict entry the workflow script of an adapter writes', () => {

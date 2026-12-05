@@ -223,7 +223,6 @@ const REVIEW_LINE_HEAD_RE = /^[-*][ \t]+([^\s:]+):[ \t]*(approved|needs-review|p
 const DASHES = '\u2014\u2013-';
 
 const DASH_ONLY_RE = /^(?:—|-|–|none|n\x65nhum|n\/a)\b/i;
-const ALTERNATIVE_PREFIX_RE = /^(?:alternativas?(?:\s+d\x65scartad[ao]s?)?|alternatives?(?:\s+discarded)?|d\x65scartad[ao]s?|discarded)\b/i;
 const INLINE_REVIEW_TAG_RE = /\[(approved|aprovad[ao]|needs-review|revisar)([\]:])/gi;
 const PENDING_TAG_RE = /\(pending:/gi;
 const TIER_WORD_RE = /\b(?:junior|mid|senior)\b/gi;
@@ -423,42 +422,26 @@ function parseProgressSnapshot(text: string): ProgressSnapshot | null {
   return findProgress(text, 0)?.snapshot ?? null;
 }
 
-function splitTopLevelSemicolon(raw: string): string[] {
-  const segments: string[] = [];
-  let parenDepth = 0;
-  let bracketDepth = 0;
-  let inCode = false;
-  let start = 0;
+const DECISION_MARKER = '[autopilot]';
 
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (ch === '`') {
-      inCode = !inCode;
-      continue;
-    }
-    if (inCode) continue;
-    if (ch === '(') parenDepth++;
-    else if (ch === ')' && parenDepth > 0) parenDepth--;
-    else if (ch === '[') bracketDepth++;
-    else if (ch === ']' && bracketDepth > 0) bracketDepth--;
-    else if (ch === ';' && parenDepth === 0 && bracketDepth === 0) {
-      const piece = raw.slice(start, i).trim();
-      if (piece) segments.push(piece);
-      start = i + 1;
-    }
-  }
-  const tail = raw.slice(start).trim();
-  if (tail) segments.push(tail);
+/** The text without the spaces and semicolons that end it. */
+function trimDecisionEnd(text: string): string {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === ';' || isSpace(text[end - 1]))) end--;
+  return text.slice(0, end).trim();
+}
 
-  const merged: string[] = [];
-  for (const seg of segments) {
-    if (merged.length > 0 && ALTERNATIVE_PREFIX_RE.test(seg)) {
-      merged[merged.length - 1] = `${merged[merged.length - 1]}; ${seg}`;
-    } else {
-      merged.push(seg);
-    }
+/** One decision per `[autopilot]` marker of the line; a line without marker is one decision, semicolons included. */
+function splitDecisionLine(raw: string): string[] {
+  const lower = raw.toLowerCase();
+  const starts: number[] = [];
+  for (let at = lower.indexOf(DECISION_MARKER); at >= 0; at = lower.indexOf(DECISION_MARKER, at + DECISION_MARKER.length)) {
+    starts.push(at);
   }
-  return merged;
+  if (starts.length === 0) return raw.trim() ? [raw.trim()] : [];
+  const pieces = [raw.slice(0, starts[0])];
+  starts.forEach((at, i) => pieces.push(raw.slice(at, starts[i + 1] ?? raw.length)));
+  return pieces.map(trimDecisionEnd).filter((piece) => piece.length > 0);
 }
 
 function normalizeReviewTag(tag: string): DecisionReviewStatus {
@@ -1251,7 +1234,7 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
     } else if (/^(?:Decis\u00f5es(?:\s+\[autopilot\])?|Decisions(?:\s+\[autopilot\])?)$/i.test(label)) {
       activeEntryField = 'decisions';
       if (value && !isEmptyDash(value)) {
-        for (const seg of splitTopLevelSemicolon(value)) {
+        for (const seg of splitDecisionLine(value)) {
           const dec = parseDecisionSegment(seg, currentEntry.taskId, currentEntry.decisions.length + 1, currentEntry.timestamp, lineNo);
           if (dec) currentEntry.decisions.push(dec);
         }

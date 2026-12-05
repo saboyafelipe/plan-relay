@@ -26,7 +26,7 @@ const SAMPLE_JOURNAL = [
   '### 09:10 F1-01 - COMPLETED',
   '- Nível: mid (flash)',
   '- Feito: Parser implementado',
-  '- Decisões [autopilot]: Keep pure signature — avoids Node deps; Use flat DTO — simpler IPC',
+  '- Decisões [autopilot]: [autopilot] Keep pure signature — avoids Node deps; [autopilot] Use flat DTO — simpler IPC',
   '- Commits: plan-relay a1b2c3d — Add parser',
   '',
   '### 09:30 F1-02 - BLOCKED',
