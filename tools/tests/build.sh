@@ -106,6 +106,13 @@ check "no {{PLUGIN_NAME}} left in the packages" "$(grep -rl '{{PLUGIN_NAME}}' "$
 check "en: skills cite /plan-relay:, never the pt-BR prefix" "$(grep -rl '/plan-relay:' "$en/skills" | wc -l | tr -d ' ' | sed 's/^[1-9][0-9]*$/yes/')$(grep -rl --exclude=plan-relay-mod.js --exclude-dir=mcp 'plan-relay-pt-br' "$en" | wc -l | tr -d ' ')" "yes0"
 check "pt-BR: skills cite /plan-relay-pt-br:, never the English prefix" "$(grep -rl '/plan-relay-pt-br:' "$pkg/skills" | wc -l | tr -d ' ' | sed 's/^[1-9][0-9]*$/yes/')$(grep -rl --exclude-dir=mcp '/plan-relay:' "$pkg" | wc -l | tr -d ' ')" "yes0"
 check "run launches the worker agent of its own package" "$(grep -c 'subagent_type: plan-relay-pt-br:worker' "$pkg/skills/run/SKILL.md")$(grep -c 'subagent_type: plan-relay:worker' "$en/skills/run/SKILL.md")" "11"
+# Workers that would share one checkout (tasks without Repos:, no worktree each) commit on the same
+# branch and git index: the card recommends one worker, the Workflow card recommends share, and the
+# worker reads its own commit and runs again a git command that met another worker's index.lock.
+check "run: one shared checkout recommends a single worker, in both packages" "$(grep -c '1 (recomendado)' "$pkg/skills/run/SKILL.md")$(grep -c '1 (recommended)' "$en/skills/run/SKILL.md")" "11"
+# shellcheck disable=SC2016 # the backticks are Markdown code, written as is
+check "workflow: tasks without repos recommend share, in both packages" "$(grep -c '`share` (recomendado' "$pkg/skills/run/WORKFLOW.md")$(grep -c '`share` (recommended' "$en/skills/run/WORKFLOW.md")" "11"
+check "worker: a shared checkout reads its own commit and retries index.lock, in both packages" "$(grep -c 'index.lock' "$pkg/skills/run/WORKER.md")$(grep -c 'index.lock' "$en/skills/run/WORKER.md")" "11"
 check "the workflow script launches the worker agent of its own package" "$(grep -cx "const WORKER_AGENT = 'plan-relay:worker'" "$en/workflows/autopilot.js")$(grep -cx "const PACKAGE_LANGUAGE = 'en'" "$en/workflows/autopilot.js")" "11"
 check "context-hook.sh points at the handoff skill of its own package" "$(grep -c '/plan-relay-pt-br:handoff' "$pkg/scripts/context-hook.sh" | sed 's/^[1-9][0-9]*$/yes/')$(grep -c '/plan-relay:handoff' "$en/scripts/context-hook.sh" | sed 's/^[1-9][0-9]*$/yes/')" "yesyes"
 check "en: template/ equal to pt-BR's, except the scripts' language (the template goes in both languages into both)" "$(exit_of same_but_language "$pkg/template" "$en/template")" "0"
