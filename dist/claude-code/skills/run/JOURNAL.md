@@ -53,7 +53,7 @@
 - …
 ```
 
-As linhas em negrito e o `### Imprevistos` do fecho são o que a revisão do run lê para encher as listas: ficam como estão escritas, mesmo quando a lista embaixo é só `—`. Um conflito de cherry-pick vai em **Tasks à espera**, com a ação; a revisão já lê o conflito na entrada da task.
+As linhas em negrito e o `### Imprevistos` do fecho são o que a revisão do run lê para encher as listas: ficam como estão escritas, mesmo quando a lista embaixo é só `—`. Um conflito de cherry-pick que a rodada de rebase não resolveu vai em **Tasks à espera**, com a ação; a revisão já lê o conflito na entrada da task.
 
 Cada decisão da linha `Decisões [autopilot]:` começa com o marcador `[autopilot]`, e as decisões seguem-se separadas por `; `. O marcador é que separa uma decisão da seguinte: um `;` dentro de uma decisão fica nela. Uma linha sem marcador conta como uma decisão só.
 

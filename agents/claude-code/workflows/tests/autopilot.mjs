@@ -76,6 +76,7 @@ const PURE = [
   'buildSmokeFixPrompt',
   'buildRootCheckPrompt',
   'buildRootFixPrompt',
+  'buildRebasePrompt',
   'renderNote',
   'PRECONDITION_SCHEMA',
 ];
@@ -175,8 +176,21 @@ function fakes(plan, script, opts = {}) {
   let reviews = 0;
   let smokes = 0;
   let rootChecks = 0;
+  const integrations = [];
+  // The tasks whose branch a rebase worker put on top of the plan branch: a conflictOnce task
+  // integrates cleanly from then on; a conflict task conflicts again.
+  const rebased = new Set();
   const agent = async (prompt, o) => {
     calls.push({ prompt, ...o });
+    if (o.label.startsWith('rebase')) {
+      // "rebase <ID> (<where>, round <n>)"
+      const id = o.label.split(' ')[1];
+      const r = opts.rebase ? await opts.rebase(prompt, o, id) : undefined;
+      if (r === null) return null;
+      const answer = r || { result: 'FIXED', done: 'rebased', commits: [`repo ccc${id} — Do ${id}`], surprises: '—', refusedCommands: [] };
+      if (answer.result === 'FIXED') rebased.add(id);
+      return answer;
+    }
     if (o.label.startsWith('review')) {
       reviews += 1;
       if (opts.review) {
@@ -252,12 +266,13 @@ function fakes(plan, script, opts = {}) {
       if (opts.integrate) return opts.integrate(prompt, ids);
       return {
         tasks: ids.map((id) => {
-          const conflict = (opts.conflict || []).includes(id);
+          const conflict = (opts.conflict || []).includes(id) || ((opts.conflictOnce || []).includes(id) && !rebased.has(id));
           const dirty = (opts.dirty || []).includes(id);
           const hashes = [`aaa${id}`];
           // The close runs only after a clean integration, as the prompt says.
           const closed = !conflict && prompt.includes(`task.sh close ${id}\``) && !(opts.refuseClose || []).includes(id);
           if (closed) plan.byId(id).status = 'done';
+          integrations.push({ id, conflict });
           return {
             id,
             uncommitted: dirty ? '?? scratch.txt' : '',
@@ -299,7 +314,8 @@ function fakes(plan, script, opts = {}) {
     logs,
     phases,
     launches,
-    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate', 'review', 'fix', 'smoke', 'root checks'].some((w) => c.label.startsWith(w))),
+    integrations,
+    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate', 'review', 'fix', 'smoke', 'root checks', 'rebase'].some((w) => c.label.startsWith(w))),
     by: (w) => calls.filter((c) => c.label.startsWith(w)),
   };
 }
@@ -918,7 +934,7 @@ console.log('share mode: the loop with fake agents');
   check(
     'the conflict becomes a BLOCKED journal entry with the branch kept',
     [e3.result, e3.waiting, e3.surprises],
-    ['BLOCKED', 'resolve conflict and integrate wf/demo/F1-03', 'merge conflict in notes.txt (pending: wf/demo/F1-03)'],
+    ['BLOCKED', 'resolve conflict and integrate wf/demo/F1-03', 'merge conflict in notes.txt (pending: wf/demo/F1-03); rebase round 1 did not resolve it: the cherry-pick still fails'],
   );
   check('… and waits for the owner', result.waitingOnOwner, [{ id: 'F1-03', action: 'resolve conflict and integrate wf/demo/F1-03' }]);
   check('an integrated entry shows the commits on the plan branch', result.entries.find((e) => e.id === 'F1-02').commits, ['bbbF1-02 Do F1-02']);
@@ -1096,6 +1112,79 @@ console.log('share mode: checks that only run in the root');
   const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
   const { f } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { rootChecks: ['sh tools/gates.sh'] })] });
   check('inherit ignores rootChecks: the worker proved its items in the root', f.by('root checks').length, 0);
+}
+
+console.log('share mode: a conflict gets a rebase round');
+{
+  const cfg = P.checkArgs(baseArgs(SHARE)).cfg;
+  const p = P.buildRebasePrompt(cfg, { id: 'F1-03', file: 'phase-1-a/F1-03-x.md', spot: P.shareSpot(cfg, 'F1-03'), conflictFiles: ['notes.txt', 'src/a.js'], error: 'could not apply', round: 1, max: 2 });
+  check(
+    'the rebase prompt: the worktree, the branch, the files, the rebase onto the plan branch and the abort',
+    ['/home/dev/projeto-worktrees/demo/F1-03', 'wf/demo/F1-03', 'notes.txt, src/a.js', '`git -C /home/dev/projeto-worktrees/demo/F1-03 rebase plan/demo`', 'rebase --abort', 'round 1 of 2', 'agent_plans/demo/phase-1-a/F1-03-x.md'].map((w) => p.includes(w)),
+    [true, true, true, true, true, true, true],
+  );
+  check('… the task log follows the hashes the rebase changes', p.includes('integrated.sh commit /home/dev/projeto agent_plans/demo/phase-1-a/F1-03-x.md <old hash> <new hash>'), true);
+  check('… it never touches the root, the task status nor the remote', ['Never edit code in /home/dev/projeto', 'git push', 'task.sh'].map((w) => p.includes(w)), [true, true, true]);
+  check('… and with no file named, the git error stands in', P.buildRebasePrompt(cfg, { id: 'F1-03', file: 'f.md', spot: P.shareSpot(cfg, 'F1-03'), conflictFiles: [], error: 'could not apply abc', round: 1, max: 1 }).includes('could not apply abc'), true);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-02': [report('F1-02', 'COMPLETED')] }, SHARE, { conflictOnce: ['F1-01'] });
+  const rb = f.by('rebase');
+  check('a conflict → one senior rebase worker in the worktree of the task', [rb.length, rb[0] && rb[0].label, rb[0] && rb[0].model === SENIOR_MODEL, rb[0] && rb[0].prompt.includes('/home/dev/projeto-worktrees/demo/F1-01')], [1, 'rebase F1-01 (wave 1, round 1)', true, true]);
+  check('… then the integration runs again for that task, with its close', [f.integrations.slice(0, 2), f.by('integrate')[1].prompt.includes('`sh agent_plans/demo/task.sh close F1-01`')], [[{ id: 'F1-01', conflict: true }, { id: 'F1-01', conflict: false }], true]);
+  check('… the task is done, its dependent runs, nobody waits', [plan.byId('F1-01').status, f.workers().map((c) => c.label.split(' ')[0]), result.waitingOnOwner, result.stop], ['done', ['F1-01', 'F1-02'], [], 'idle']);
+  const e = result.entries[0];
+  check('… the entry stays COMPLETED with the commits of the plan branch', [e.result, e.commits, result.worktrees[0].state, result.worktrees[0].removable], ['COMPLETED', ['bbbF1-01 Do F1-01'], 'integrated', true]);
+  check('… and says what happened without the words the reader takes for a pending conflict', [e.surprises.includes('rebased onto plan/demo in round 1'), /conflict|conflit|cherry-pick/i.test(`${e.surprises} ${e.waiting}`)], [true, false]);
+  check('… the result records the conflict as resolved', result.conflicts, [{ id: 'F1-01', files: ['notes.txt'], resolved: true, rounds: 1 }]);
+  const { parseRunJournal } = await loadJournalReader();
+  const read = parseRunJournal(['# Autopilot — agent_plans/demo — 2026-01-02', '', '## Tasks', ...result.journal, ''].join('\n'), 'run-2026-01-02.md');
+  check('… and the journal reader sees no pending conflict in the run', read.conflicts, []);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { branch: 'wf/demo/F1-01' })] }, SHARE, {
+    conflictOnce: ['F1-01'],
+    rebase: () => ({ result: 'NOT-FIXED', done: 'aborted the rebase', commits: [], surprises: 'both sides rename the same flag', refusedCommands: [] }),
+  });
+  check('a rebase worker that gives up → no second integration, the task held', [f.by('integrate').length, plan.byId('F1-01').status, f.workers().map((c) => c.label.split(' ')[0])], [1, 'in-progress', ['F1-01']]);
+  check('… the owner gets the conflict with the reason of the worker', result.waitingOnOwner, [{ id: 'F1-01', action: 'resolve conflict and integrate wf/demo/F1-01: both sides rename the same flag' }]);
+  const e = result.entries[0];
+  check('… the entry is BLOCKED and still reads as a conflict', [e.result, e.surprises, result.worktrees[0].state], ['BLOCKED', 'merge conflict in notes.txt (pending: wf/demo/F1-01); rebase round 1 did not resolve it: both sides rename the same flag', 'conflict']);
+  check('… and the result records it', result.conflicts, [{ id: 'F1-01', files: ['notes.txt'], resolved: false, rounds: 1 }]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { ...SHARE, maxReviewRounds: 2 }, { conflict: ['F1-01'] });
+  check('a conflict that comes back after each rebase → the round limit, then the owner', [f.by('rebase').length, f.by('integrate').length, result.worktrees[0].state, result.waitingOnOwner.length, result.conflicts[0].rounds], [2, 3, 'conflict', 1, 2]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, SHARE, { conflictOnce: ['F1-01'], rebase: () => null });
+  check('a rebase worker with no answer → the owner, no second integration', [f.by('integrate').length, result.entries[0].surprises.includes('did not resolve it: no answer from the rebase worker'), result.waitingOnOwner.length], [1, true, 1]);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { branch: 'wf/demo/F1-01' })] }, { ...SHARE, maxReviewRounds: 0 }, { conflictOnce: ['F1-01'] });
+  check('no round allowed → no rebase worker, the conflict waits for the owner as before', [f.by('rebase').length, result.entries[0].surprises, result.waitingOnOwner[0].action], [0, 'merge conflict in notes.txt (pending: wf/demo/F1-01)', 'resolve conflict and integrate wf/demo/F1-01']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { rootChecks: ['sh tools/gates.sh'] })] }, SHARE, { conflictOnce: ['F1-01'] });
+  check('a resolved conflict goes on to the root checks and the close', [f.by('root checks').length, plan.byId('F1-01').status, result.worktrees[0].state], [1, 'done', 'integrated']);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1304,6 +1393,13 @@ console.log('reviewer: the loop with fake agents');
   check('… and its commits are integrated', [f.by('integrate').length, f.by('integrate')[1].prompt.includes('### F1-01-fix1')], [2, true]);
   check('… with the log hashes of the fix rewritten in the task file', f.by('integrate')[1].prompt.includes('integrated.sh commit /home/dev/projeto agent_plans/demo/phase-1-a/F1-01-x.md <hash>'), true);
   check('… the fix worktree is listed for the cleanup', result.worktrees.map((w) => w.id), ['F1-01', 'F1-01-fix1']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, { ...SHARE, reviewMode: 'phase' }, { review: (p, o, n) => (n === 1 ? reject() : approve()), conflictOnce: ['F1-01-fix1'] });
+  check('a phase fix whose integration conflicts gets the rebase round too', [f.by('rebase').map((c) => c.label), result.worktrees.map((w) => [w.id, w.state]), result.waitingOnOwner], [['rebase F1-01-fix1 (phase phase-1-a fix round 1, round 1)'], [['F1-01', 'integrated'], ['F1-01-fix1', 'integrated']], []]);
+  check('… its rebase prompt names the task file, not the fix worktree', f.by('rebase')[0].prompt.includes('agent_plans/demo/phase-1-a/F1-01-x.md'), true);
 }
 
 {

@@ -8,7 +8,7 @@ export const meta = {
     { title: 'Worktree', detail: 'share mode: an agent creates one worktree per task from the plan branch' },
     { title: 'Work', detail: 'one worker per task, in parallel' },
     { title: 'Review', detail: 'a senior reviewer per task or per finished phase; fix workers for its findings, within the round limit' },
-    { title: 'Integrate', detail: 'share mode: an agent cherry-picks the commits back, in the order the workers ended, then closes each task; the checks a worker left for the root run there first' },
+    { title: 'Integrate', detail: 'share mode: an agent cherry-picks the commits back, in the order the workers ended, then closes each task; a conflict gets a rebase worker and a second integration; the checks a worker left for the root run there first' },
     { title: 'Smoke', detail: 'share mode: a cheap agent runs the smoke command after each integration; a fix worker on a regression' }
   ]
 }
@@ -662,7 +662,7 @@ function hasUnmerged(status) {
 // conductor it may remove the worktree and the branch; anything else is recorded.
 function integrationOutcome(item, got, cfg, lang, reported) {
   const s = JOURNAL[lang] || JOURNAL.en
-  const out = { state: 'kept', removable: false, hold: false, uncommitted: false, picked: [], conflictFiles: [], waiting: '', surprise: '' }
+  const out = { state: 'kept', removable: false, hold: false, uncommitted: false, picked: [], conflictFiles: [], error: '', waiting: '', surprise: '' }
   const notes = []
   if (!got || typeof got !== 'object') {
     out.state = item.integrate ? 'unknown' : 'kept'
@@ -681,6 +681,7 @@ function integrationOutcome(item, got, cfg, lang, reported) {
       out.state = 'conflict'
       out.hold = true
       out.conflictFiles = (Array.isArray(got.conflictFiles) ? got.conflictFiles : []).map(oneLine).filter(isText)
+      out.error = oneLine(got.error)
       const what = out.conflictFiles.length > 0 ? out.conflictFiles.join(', ') : oneLine(got.error) || 'cherry-pick failed'
       out.waiting = `${s.conflict} ${item.branch}`
       notes.push(`merge conflict in ${what} (pending: ${item.branch})`)
@@ -1031,6 +1032,38 @@ function buildRootFixPrompt(cfg, s) {
   ].join('\n')
 }
 
+// A cherry-pick that conflicted: a senior worker puts the branch of the task on top of the plan
+// branch, in the worktree, and the integration runs again. r: id (the task), file, spot (path,
+// branch), conflictFiles, error, round, max.
+function buildRebasePrompt(cfg, r) {
+  const w = r.spot.path
+  const git = `git -C ${w}`
+  const what = r.conflictFiles.length > 0 ? r.conflictFiles.join(', ') : oneLine(r.error) || 'the cherry-pick failed'
+  return [
+    `The commits of the task ${r.id} of the plan ${cfg.plan} (${cfg.folder}/${r.file}) are on the branch ${r.spot.branch}, in the git worktree ${w}. They did not apply on plan/${cfg.plan}, which is checked out in ${cfg.root} and already has the work of other tasks: ${what}. You put the branch on top of plan/${cfg.plan} with the work of the task whole, round ${r.round} of ${r.max}; the workflow integrates it again after you. No other worker runs now. Nobody answers questions during the run.`,
+    '',
+    '## Steps',
+    '',
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call; read ${cfg.folder}/README.md (the conventions) and the task file: its goal, its deliverables and the tests it names.`,
+    `2. \`${git} log --reverse --format=%H%x20%s plan/${cfg.plan}..${r.spot.branch}\` — keep the list: the hashes before.`,
+    `3. \`${git} rebase plan/${cfg.plan}\`. When it refuses to start (uncommitted changes in the worktree), return NOT-FIXED saying so.`,
+    `4. At each stop, read both sides of every file in conflict (\`${git} diff\`, \`${git} log -3 plan/${cfg.plan} -- <file>\`) and write the result that keeps both intentions: what plan/${cfg.plan} brought from the other tasks and what this task set out to do. Never take one side whole only to make the conflict go away. Then \`${git} add <file>\`, naming each file, and \`${git} -c core.editor=true rebase --continue\`.`,
+    `5. When the two sides want things that cannot both stand (a choice only the owner can make): \`${git} rebase --abort\` and return NOT-FIXED, with the two intentions and the files in surprises.`,
+    `6. After the rebase, run in the worktree the tests the task names for what the conflict touched (by the folder option of the tool, as COMMANDS.md says). Fix what the rebase broke and commit it there, \`${git} commit -m "<message>" -- <file>…\`, with a message by the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when it says no Co-Authored-By trailer or tool attribution, write none.`,
+    `7. Run the command of step 2 again. For each commit whose hash changed: \`sh ${cfg.plugin}/scripts/integrated.sh commit ${cfg.root} ${cfg.folder}/${r.file} <old hash> <new hash>\`, from ${cfg.root}, whatever it prints: it makes the task log cite the new hash.`,
+    `8. Add one line to the \`Surprises\` of the last session entry of the task \`## Log\`, in ${cfg.root}/${cfg.folder}/${r.file}: the files that did not apply and how you joined the two sides.`,
+    '',
+    '## Rules',
+    '',
+    `- Never edit code in ${cfg.root} and never run a git command that changes it there: the worktree is the only place you change. The plan folder is the one of ${cfg.root}; your commits never carry files of ${planTop(cfg)}/.`,
+    '- Never run `git push`, `git add -A`, `git reset --hard` or a branch switch; never run task.sh, and do not touch the `Status:` line of the task.',
+    '',
+    '## Answer',
+    '',
+    `result: FIXED when ${r.spot.branch} is on top of plan/${cfg.plan} with nothing left to resolve and the tests of step 6 pass, NOT-FIXED otherwise; done: what you did; commits: one "<repo> <hash> — <first line>" per commit of the branch after the rebase, oldest first; surprises; refusedCommands: each command the permission system refused (an empty list if none).`
+  ].join('\n')
+}
+
 // ---- the loop: everything above is pure ----
 
 const checked = checkArgs(args)
@@ -1050,6 +1083,7 @@ const notes = []
 const reviews = []
 const regressions = []
 const rootChecks = []
+const conflicts = []
 // The journal in order: the task entries and the review and smoke notes.
 const blocks = []
 // phase review: the completed tasks of each phase waiting for its review (phase dir → items).
@@ -1148,9 +1182,18 @@ async function makeWorktrees(wanted, where) {
   return out
 }
 
+// share: the task waits for the owner and keeps its dependents out of the waves.
+function holdItem(it, waiting) {
+  const id = it.taskId || it.id
+  held.set(id, it.phaseDir || 'default')
+  if (it.entry) { it.entry.result = 'BLOCKED'; it.entry.waiting = waiting }
+  waitingOnOwner.push({ id, action: waiting })
+}
+
 // share: one agent cherry-picks the items (spot, integrate, reported, entry, taskId, phaseDir), in
-// the order given, and reads the status of every worktree. A conflict holds the task.
-async function integrateItems(items, where) {
+// the order given, and reads the status of every worktree. A conflict holds the task, unless
+// opts.defer: then it comes back in conflicted, for the rebase round.
+async function integrateItems(items, where, opts = {}) {
   phase('Integrate')
   const g = await agent(buildIntegratePrompt(cfg, items), {
     label: `integrate (${where})`,
@@ -1162,6 +1205,7 @@ async function integrateItems(items, where) {
   if (g) refused('integrate', g.refusedCommands)
   const picked = []
   const surprises = []
+  const conflicted = []
   for (const it of items) {
     const got = answered ? g.tasks.find((x) => x && x.id === it.id) : undefined
     const o = integrationOutcome(it, got, cfg, language, it.reported)
@@ -1171,17 +1215,15 @@ async function integrateItems(items, where) {
     rec.integrated = rec.integrated.concat(o.picked)
     rec.removable = o.removable
     if (it.integrate) picked.push(...o.picked)
+    // The entry cites everything of the task now on the plan branch, also what was picked before
+    // a conflict.
+    if (o.picked.length > 0 && it.entry) it.entry.commits = rec.integrated
+    if (o.state === 'conflict' && opts.defer) { conflicted.push({ it, o }); continue }
     if (o.surprise) {
       if (it.entry) addSurprise(it.entry, o.surprise)
       else surprises.push(`${it.id}: ${o.surprise}`)
     }
-    if (o.picked.length > 0 && it.entry) it.entry.commits = o.picked
-    if (o.hold) {
-      const id = it.taskId || it.id
-      held.set(id, it.phaseDir || 'default')
-      if (it.entry) { it.entry.result = 'BLOCKED'; it.entry.waiting = o.waiting }
-      waitingOnOwner.push({ id, action: o.waiting })
-    }
+    if (o.hold) holdItem(it, o.waiting)
   }
   if (!answered) {
     halt = 'integrate-failed'
@@ -1190,7 +1232,66 @@ async function integrateItems(items, where) {
     halt = 'integrate-failed'
     notes.push(`the root was left with unmerged paths after ${where} (${statusLines(g.rootStatus).map((l) => l.trim()).join(', ')}): finish or abort the cherry-pick in ${cfg.root}`)
   }
-  return { answered, picked, surprises }
+  return { answered, picked, surprises, conflicted }
+}
+
+// share: a cherry-pick that conflicted. A senior worker rebases the branch of the task onto the
+// plan branch in its worktree, joining the two sides, and the integration runs again for that
+// task (its close too), within the round limit. Given up by the worker, or conflicting still,
+// the task stays in progress, holds its dependents and waits for the owner, with the reason.
+async function conflictAfter(it, first, where) {
+  const id = it.taskId || it.id
+  const out = { picked: [], surprises: [] }
+  const note = (text) => { if (it.entry) addSurprise(it.entry, text); else out.surprises.push(`${it.id}: ${text}`) }
+  let last = first
+  let round = 0
+  let solved = false
+  let why = ''
+  let reason = ''
+  while (!solved && !halt && round < cfg.maxReviewRounds) {
+    round += 1
+    const a = await agent(buildRebasePrompt(cfg, { id, file: it.file, spot: { path: it.path, branch: it.branch }, conflictFiles: last.conflictFiles, error: last.error, round, max: cfg.maxReviewRounds }), {
+      label: `rebase ${it.id} (${where}, round ${round})`,
+      phase: 'Integrate',
+      agentType: WORKER_AGENT,
+      model: MODELS.senior,
+      schema: FIX_SCHEMA
+    })
+    if (a) refused(`rebase ${it.id}`, a.refusedCommands)
+    if (!a) { why = 'no answer from the rebase worker'; break }
+    if (a.result !== 'FIXED') {
+      reason = hasValue(a.surprises) ? oneLine(a.surprises) : ''
+      why = reason || 'the rebase worker returned NOT-FIXED'
+      break
+    }
+    const g = await integrateItems([it], `${where}, rebase round ${round}`, { defer: true })
+    out.picked.push(...g.picked)
+    out.surprises.push(...g.surprises)
+    if (g.conflicted.length === 0) { solved = true; break }
+    last = g.conflicted[0].o
+    why = 'the cherry-pick still fails'
+  }
+  conflicts.push({ id, files: first.conflictFiles, resolved: solved, rounds: round })
+  if (solved) {
+    // Not the words the journal reader takes for a pending one: this is over.
+    const what = first.conflictFiles.length > 0 ? first.conflictFiles.join(', ') : 'its files'
+    note(`the integration did not apply cleanly on ${what}; the branch was rebased onto plan/${cfg.plan} in round ${round}`)
+    return out
+  }
+  note(round > 0 ? `${last.surprise}; rebase round ${round} did not resolve it: ${why}` : last.surprise)
+  holdItem(it, reason ? `${last.waiting}: ${reason}` : last.waiting)
+  return out
+}
+
+// share: the integration and, for each task that conflicted, its rebase rounds.
+async function integrateAll(items, where) {
+  const g = await integrateItems(items, where, { defer: cfg.maxReviewRounds > 0 })
+  for (const c of g.conflicted) {
+    const more = await conflictAfter(c.it, c.o, where)
+    g.picked.push(...more.picked)
+    g.surprises.push(...more.surprises)
+  }
+  return g
 }
 
 // share: one agent runs, in the root, the checks a worker could not prove in its worktree and,
@@ -1369,7 +1470,7 @@ function fixInNewWorktrees(items, dir) {
     const out = wanted.filter((s) => !made.get(s.id).created).map((s) => ({ id: s.taskId, answer: null, commits: [], why: `worktree not created: ${made.get(s.id).why}` }))
     const answers = await parallel(ready.map((s) => () => askFix(items.find((it) => it.id === s.taskId), byTask.get(s.taskId), round, spots.get(s.id))))
     if (ready.length === 0) return out
-    const g = await integrateItems(ready.map((s, i) => ({ ...spots.get(s.id), integrate: !!answers[i], reported: !!(answers[i] && answers[i].commits && answers[i].commits.some(hasValue)), taskId: s.taskId, phaseDir: dir, file: (items.find((x) => x.id === s.taskId) || {}).file })), `phase ${dir} fix round ${round}`)
+    const g = await integrateAll(ready.map((s, i) => ({ ...spots.get(s.id), integrate: !!answers[i], reported: !!(answers[i] && answers[i].commits && answers[i].commits.some(hasValue)), taskId: s.taskId, phaseDir: dir, file: (items.find((x) => x.id === s.taskId) || {}).file })), `phase ${dir} fix round ${round}`)
     ready.forEach((s, i) => out.push({ id: s.taskId, answer: answers[i] || null, commits: spots.get(s.id).integrated, why: g.surprises.filter((x) => x.startsWith(`${s.id}:`)).join('; ') }))
     await smokeAfter(g.picked, ready.map((s) => s.taskId), `phase ${dir} fix round ${round}`)
     return out
@@ -1605,12 +1706,13 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
 
   // share: one agent integrates the completed tasks, in the order they ended, closes each one
   // integrated cleanly, and reads the
-  // status of every worktree of the wave. A conflict holds the task (and its dependents).
+  // status of every worktree of the wave. A conflict gets a rebase worker and a second
+  // integration; left unresolved, it holds the task (and its dependents).
   if (workspace === 'share') {
     const order = [...finished, ...runs.map((_, i) => i).filter((i) => !finished.includes(i))]
     // A task that left checks for the root is closed after them, not by the integration.
     const items = order.map((i) => ({ ...runs[i].spot, integrate: waveEntries[i].integrate, close: waveEntries[i].integrate && waveEntries[i].rootChecks.length === 0, reported: waveEntries[i].reported, entry: waveEntries[i].entry, phaseDir: taskPhaseDir(runs[i].task), file: runs[i].task.file, rootChecks: waveEntries[i].rootChecks }))
-    const g = await integrateItems(items, `wave ${wave}`)
+    const g = await integrateAll(items, `wave ${wave}`)
     for (const it of items) {
       if (halt || !it.integrate || it.rootChecks.length === 0 || held.has(it.id)) continue
       await rootChecksAfter(it, `wave ${wave}`)
@@ -1659,6 +1761,7 @@ return {
   reviews,
   regressions,
   rootChecks,
+  conflicts,
   workspace,
   worktrees: [...spots.values()].map((w) => ({
     id: w.id, path: w.path, branch: w.branch, state: w.state, uncommitted: w.uncommitted, integrated: w.integrated, removable: w.removable

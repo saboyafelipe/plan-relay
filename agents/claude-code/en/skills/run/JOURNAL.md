@@ -53,7 +53,7 @@
 - …
 ```
 
-The bold lines and `### Surprises` of the closing are what the run review reads to fill its lists: keep them as written, even when the list under them is only `—`. A cherry-pick conflict goes under **Tasks waiting**, with its action; the review already reads the conflict from the task entry.
+The bold lines and `### Surprises` of the closing are what the run review reads to fill its lists: keep them as written, even when the list under them is only `—`. A cherry-pick conflict the rebase round did not resolve goes under **Tasks waiting**, with its action; the review already reads the conflict from the task entry.
 
 Each decision of the `Decisions [autopilot]:` line starts with the `[autopilot]` marker, and the decisions follow one another separated by `; `. The marker is what separates one decision from the next: a `;` inside a decision stays in it. A line without the marker counts as a single decision.
 
