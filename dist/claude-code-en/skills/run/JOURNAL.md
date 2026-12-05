@@ -1,6 +1,6 @@
 # The journal
 
-`<folder>/notes/run-<YYYY-MM-DD>.md`, one per run (suffix `-2`, `-3`… if a closed one already exists that day). The headings `## Preflight`, `## Tasks`, `## Closing` and `## Handoff`, the entry `### <HH:MM> <ID> - <RESULT>` and the values `prepare`/`decide` are contract (`status.sh` and the resume look for them); the text of the lines follows the language of the plan. The journal has at most one `## Handoff`, written by the `handoff` skill, and none after it has `## Closing`.
+`<folder>/notes/run-<YYYY-MM-DD>.md`, one per run (suffix `-2`, `-3`… if a closed one already exists that day). The headings `## Preflight`, `## Tasks`, `## Closing` and `## Handoff`, the entry `### <HH:MM> <ID> - <RESULT>`, the launch line `- <HH:MM> launched <ID>, <ID>` (`relaunched` for a relaunch; several launches in one line are separated by `;`), the `Mode: Workflow` of the preflight and the values `prepare`/`decide` are contract (`status.sh`, the resume and the Stop hook look for them: the hook does not ask for a `Next step:` of a task launched and not yet collected); the text of the lines follows the language of the plan. The journal has at most one `## Handoff`, written by the `handoff` skill, and none after it has `## Closing`.
 
 ```
 # Autopilot — <folder> — <YYYY-MM-DD>
@@ -14,6 +14,7 @@
 - Settled in the preflight: <ID — result>
 
 ## Tasks
+- <HH:MM> launched <ID>, <ID> (<tier>, <model>)
 ### <HH:MM> <ID> - <RESULT>
 - Tier: <tier> (<model>)
 - Done: …

@@ -1,6 +1,6 @@
 # O diário
 
-`<pasta>/notes/run-<AAAA-MM-DD>.md`, um por corrida (sufixo `-2`, `-3`… se já existir um fechado nesse dia). Os títulos `## Preflight`, `## Tasks`, `## Closing` e `## Handoff`, a entrada `### <HH:MM> <ID> - <RESULT>` e os valores `prepare`/`decide` são contrato (o `status.sh` e a retomada os procuram); o texto das linhas segue a língua do plano. O diário tem no máximo um `## Handoff`, escrito pela skill `handoff`, e nenhum depois de ter `## Closing`.
+`<pasta>/notes/run-<AAAA-MM-DD>.md`, um por corrida (sufixo `-2`, `-3`… se já existir um fechado nesse dia). Os títulos `## Preflight`, `## Tasks`, `## Closing` e `## Handoff`, a entrada `### <HH:MM> <ID> - <RESULT>`, a linha de lançamento `- <HH:MM> lançou <ID>, <ID>` (`relançou` num relançamento; vários lançamentos numa linha separam-se por `;`), o `Modo: Workflow` do pré-voo e os valores `prepare`/`decide` são contrato (o `status.sh`, a retomada e o hook de Stop os procuram: o hook não cobra `Next step:` de task lançada e ainda não coletada); o texto das linhas segue a língua do plano. O diário tem no máximo um `## Handoff`, escrito pela skill `handoff`, e nenhum depois de ter `## Closing`.
 
 ```
 # Piloto — <pasta> — <AAAA-MM-DD>
@@ -14,6 +14,7 @@
 - Resolvidas no pré-voo: <ID — resultado>
 
 ## Tasks
+- <HH:MM> lançou <ID>, <ID> (<nível>, <modelo>)
 ### <HH:MM> <ID> - <RESULT>
 - Nível: <tier> (<modelo>)
 - Feito: …
