@@ -764,7 +764,7 @@ function pendingTagValue(text: string): string | undefined {
  * «conflito em») to the end of its «(pending: …)» tag, or to the next «;». The worker's own
  * surprises before and after it stay out.
  */
-function conflictPiece(surprises: string | undefined): string | undefined {
+function conflictPiece(surprises: string | null | undefined): string | undefined {
   if (!surprises) return undefined;
   const start = /(?:merge\s+conflict\s+in|conflito\s+em)\s/i.exec(surprises);
   if (!start) return undefined;
