@@ -1,10 +1,10 @@
 # Prompt do trabalhador
 
-A condutora do `/plan-relay-pt-br:run` preenche os `{{…}}` e passa o texto abaixo da linha, inteiro, ao agente `plan-relay-pt-br:worker` do plugin, em background (numa task `research`, ao `general-purpose`, que tem a web). O agente traz o que vale para todo trabalhador e as ferramentas `Read`, `Edit`, `Write`, `Bash`, `Grep` e `Glob`; este prompt traz a task. É a única coisa que o trabalhador sabe da corrida. No modo Workflow (`WORKFLOW.md`), a condutora passa o texto abaixo da linha ao script `plan-relay-pt-br:autopilot`, que preenche os `{{…}}` e acrescenta uma seção própria com a worktree, quando há, e a forma do relatório estruturado.
+O texto abaixo da linha, inteiro, é o prompt do agente `plan-relay-pt-br:worker` do plugin, que a condutora do `/plan-relay-pt-br:run` lança em background (numa task `research`, o `general-purpose`, que tem a web). A condutora não copia este texto: o prompt de lançamento dela traz só o caminho deste arquivo e o valor de cada `{{…}}`, e o próprio trabalhador lê este arquivo e põe cada valor no lugar da marca. O agente traz o que vale para todo trabalhador e as ferramentas `Read`, `Edit`, `Write`, `Bash`, `Grep` e `Glob`; este prompt traz a task. É a única coisa que o trabalhador sabe da corrida. No modo Workflow (`WORKFLOW.md`), a condutora passa o texto abaixo da linha ao script `plan-relay-pt-br:autopilot`, que preenche os `{{…}}` e acrescenta uma seção própria com a worktree, quando há, e a forma do relatório estruturado.
 
 `{{PLAN}}`: o `name` do `plan.json`. `{{FOLDER}}`: a pasta do plano a partir da raiz do projeto (`agent_plans/<nome>`). `{{PLUGIN}}`: o caminho absoluto da linha `plan-relay plugin root:` do contexto da condutora, por extenso — o hook `SubagentStart` já leva a linha ao subagente, e o prompt a repete para um agente que não tenha esse hook.
 
-`{{RESUME}}`: vazio no primeiro lançamento. Num relançamento: «Esta é uma retomada: o `## Log` já tem sessões; continue pelo último `Next step:` dele.»
+`{{RESUME}}`: vazio no primeiro lançamento. Num relançamento, a frase de retomada, que manda continuar pelo último `Next step:` do `## Log`.
 
 As palavras que a condutora procura no relatório e no arquivo da task (`RESULT:` e os valores dele, os rótulos, entre eles `CANCELLED:`, `[autopilot]`, `Next step: Waiting on owner:`) são contrato: ficam em inglês, como abaixo, seja qual for a língua do plano.
 

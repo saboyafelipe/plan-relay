@@ -1,10 +1,10 @@
 # Worker prompt
 
-The `/plan-relay:run` conductor fills in the `{{…}}` and passes the text below the line, whole, to the plugin's `plan-relay:worker` agent, in the background (for a `research` task, to `general-purpose`, which has the web). The agent carries what holds for every worker and the tools `Read`, `Edit`, `Write`, `Bash`, `Grep` and `Glob`; this prompt carries the task. It is the only thing the worker knows about the run. In Workflow mode (`WORKFLOW.md`), the conductor passes the text below the line to the `plan-relay:autopilot` script, which fills in the `{{…}}` and adds a section of its own with the worktree, when there is one, and the shape of the structured report.
+The text below the line, whole, is the prompt of the plugin's `plan-relay:worker` agent, which the `/plan-relay:run` conductor launches in the background (for a `research` task, `general-purpose`, which has the web). The conductor does not copy this text: its launch prompt brings only the path of this file and the value of each `{{…}}`, and the worker reads this file itself and puts each value in place of its mark. The agent carries what holds for every worker and the tools `Read`, `Edit`, `Write`, `Bash`, `Grep` and `Glob`; this prompt carries the task. It is the only thing the worker knows about the run. In Workflow mode (`WORKFLOW.md`), the conductor passes the text below the line to the `plan-relay:autopilot` script, which fills in the `{{…}}` and adds a section of its own with the worktree, when there is one, and the shape of the structured report.
 
 `{{PLAN}}`: the `name` from `plan.json`. `{{FOLDER}}`: the plan folder from the project root (`agent_plans/<name>`). `{{PLUGIN}}`: the absolute path on the conductor's `plan-relay plugin root:` context line, written out — the `SubagentStart` hook already brings the line to the subagent, and the prompt repeats it for an agent without that hook.
 
-`{{RESUME}}`: empty on the first launch. On a relaunch: "This is a resume: the `## Log` already has sessions; continue from its last `Next step:`."
+`{{RESUME}}`: empty on the first launch. On a relaunch, the resume sentence, which says to continue from the last `Next step:` of the `## Log`.
 
 The words the conductor looks for in the report and in the task file (`RESULT:` and its values, the labels, `CANCELLED:` among them, `[autopilot]`, `Next step: Waiting on owner:`) are contract: they stay in English, as below, whatever the language of the plan.
 

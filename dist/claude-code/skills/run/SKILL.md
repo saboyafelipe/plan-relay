@@ -98,7 +98,20 @@ No modo Workflow, este ciclo roda no script: seguir «A chamada» e «O resultad
      - `model` pelo `tier` da task no `summary.sh`: `junior` → `haiku`, `mid` → `sonnet`, `senior` → `opus`; sem a chave `tier`, de um plano com scripts antigos, `senior`;
      - `run_in_background: true`;
      - descrição `<ID> piloto`;
-     - o prompt do `<plugin>/skills/run/WORKER.md` preenchido.
+     - o prompt de lançamento: só as linhas abaixo, com cada valor por extenso. A condutora não lê nem copia o `WORKER.md`: quem o lê é o trabalhador, e assim o texto dele não entra no contexto da condutora a cada lançamento.
+
+       ```text
+       Leia <plugin>/skills/run/WORKER.md inteiro, com a ferramenta Read, antes de qualquer outra coisa. O seu prompt é o texto abaixo da linha `---` desse arquivo, com estes valores no lugar das marcas:
+       {{PLAN}} = <nome do plano>
+       {{FOLDER}} = <pasta>
+       {{PLUGIN}} = <plugin>
+       {{ID}} = <ID>
+       {{DECISION_MODE}} = <prepare ou decide>
+       {{RESUME}} = <vazio, ou a frase de retomada>
+       Siga esse prompt do começo ao fim. A sua última mensagem é só o relatório final que ele pede.
+       ```
+
+       A frase de retomada, só num relançamento: «Esta é uma retomada: o `## Log` já tem sessões; continue pelo último `Next step:` dele.»
    - Registrar no diário a hora de lançamento.
 4. **Esperar.** Os trabalhadores e os processos em background acordam a condutora quando acabam; nada de sondar.
    - Se a parada foi pela janela de 5 h e não há trabalhadores rodando: lançar `sh <plugin>/scripts/window.sh --wait` com `run_in_background: true` e registrar a espera no diário. Quando o processo terminar, voltar ao passo 1 — o `--read` vai dar `status=renewed`.
@@ -107,7 +120,7 @@ No modo Workflow, este ciclo roda no script: seguir «A chamada» e «O resultad
    - `CANCELLED:` diferente de `—`: cada linha é uma task que o trabalhador cancelou por substituição. Conferir que o cabeçalho dela tem `Status: cancelled` e `Replaced by:` com a substituta, e levar a linha ao diário («Canceladas:»). Uma cancelada sem substituta, ou uma task `abandoned` que não estava assim no lançamento, é imprevisto: o trabalhador só cancela por substituição e nunca desiste, e a condutora também não. Fica no diário e no «Para o dono» do fecho.
    - `sh <pasta>/map.sh`.
    - Entrada no diário (forma no `JOURNAL.md`). Numa execução relançada, a linha «Nível:» continua `<nível> (<modelo>)`, com o modelo do relançamento.
-   - `RESULT: INTERRUPTED` ou trabalhador que morreu sem relatório: relançar uma vez com o modo «retomada» do prompt.
+   - `RESULT: INTERRUPTED` ou trabalhador que morreu sem relatório: relançar uma vez com a frase de retomada em `{{RESUME}}`.
      - Task `senior`: no mesmo modelo.
      - Task abaixo de `senior`: direto em `model: opus` (a escalada).
      - Task abaixo de `senior` que devolveu `BLOCKED` sem ação na linha `WAITING-ON-OWNER:`: também a escalada. Um `BLOCKED` com a ação é a fronteira do dono, e mais capacidade não a resolve.

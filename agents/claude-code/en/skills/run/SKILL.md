@@ -98,7 +98,20 @@ In Workflow mode, this cycle runs in the script: follow "The call" and "The resu
      - `model` by the task's `tier` in `summary.sh`: `junior` → `{{AGENT_TIER_JUNIOR}}`, `mid` → `{{AGENT_TIER_MID}}`, `senior` → `{{AGENT_TIER_SENIOR}}`; without the `tier` key, from a plan with old scripts, `senior`;
      - `run_in_background: true`;
      - description `<ID> autopilot`;
-     - the prompt of `<plugin>/skills/run/WORKER.md` filled in.
+     - the launch prompt: only the lines below, with each value written out. The conductor neither reads nor copies `WORKER.md`: the worker reads it, so its text does not enter the conductor's context at each launch.
+
+       ```text
+       Read <plugin>/skills/run/WORKER.md whole, with the Read tool, before anything else. Your prompt is the text below the `---` line of that file, with these values in place of the marks:
+       {{PLAN}} = <plan name>
+       {{FOLDER}} = <folder>
+       {{PLUGIN}} = <plugin>
+       {{ID}} = <ID>
+       {{DECISION_MODE}} = <prepare or decide>
+       {{RESUME}} = <empty, or the resume sentence>
+       Follow that prompt from start to end. Your last message is only the final report it asks for.
+       ```
+
+       The resume sentence, only on a relaunch: "This is a resume: the `## Log` already has sessions; continue from its last `Next step:`."
    - Record the launch time in the journal.
 4. **Wait.** Workers and background processes wake the conductor when they finish; no polling.
    - If the stop was for the 5-hour window and no workers are running: launch `sh <plugin>/scripts/window.sh --wait` with `run_in_background: true` and record the wait in the journal. When the process ends, go back to step 1 — `--read` will give `status=renewed`.
@@ -107,7 +120,7 @@ In Workflow mode, this cycle runs in the script: follow "The call" and "The resu
    - `CANCELLED:` other than `—`: each line is a task the worker cancelled by replacement. Check that its header has `Status: cancelled` and `Replaced by:` with the replacement, and carry the line to the journal ("Cancelled:"). A cancelled task without a replacement, or an `abandoned` task that was not so at launch, is a surprise: the worker only cancels by replacement and never gives up, and neither does the conductor. It goes in the journal and in the closing's "For the owner".
    - `sh <folder>/map.sh`.
    - An entry in the journal (shape in `JOURNAL.md`). In a relaunched run, the "Tier:" line stays `<tier> (<model>)`, with the model of the relaunch.
-   - `RESULT: INTERRUPTED` or a worker that died without a report: relaunch once with the prompt's "resume" mode.
+   - `RESULT: INTERRUPTED` or a worker that died without a report: relaunch once with the resume sentence in `{{RESUME}}`.
      - A `senior` task: on the same model.
      - A task below `senior`: straight to `model: {{AGENT_TIER_SENIOR}}` (the escalation).
      - A task below `senior` that returned `BLOCKED` without an action on the `WAITING-ON-OWNER:` line: the escalation too. A `BLOCKED` with an action is the owner's boundary, and more capability does not solve it.

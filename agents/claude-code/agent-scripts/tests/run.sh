@@ -429,6 +429,15 @@ check_skills() {
   check "$l: run/SKILL.md sends the research task to general-purpose" "$(grep 'subagent_type: general-purpose' "$ru" | grep -c '`research`')" "1"
   check "$l: run/SKILL.md launches with subagent_type: {{PLUGIN_NAME}}:worker" "$(grep -c 'subagent_type: {{PLUGIN_NAME}}:worker' "$ru")" "1"
   check "$l: run/WORKER.md cites the {{PLUGIN_NAME}}:worker agent" "$(has "$tr_" '{{PLUGIN_NAME}}:worker')" "yes"
+  # The conductor by subagents launches with a short prompt: the worker reads WORKER.md itself, so
+  # the text of the file is not copied into each Agent call of the conductor's context.
+  check "$l: run/SKILL.md: the launch prompt gives the six marks of WORKER.md, one per line" "$(grep -c -e '^ *{{PLAN}} = ' -e '^ *{{FOLDER}} = ' -e '^ *{{PLUGIN}} = ' -e '^ *{{ID}} = ' -e '^ *{{DECISION_MODE}} = ' -e '^ *{{RESUME}} = ' "$ru")" "6"
+  check "$l: run/SKILL.md: the launch prompt sends the worker to <plugin>/skills/run/WORKER.md" "$(grep -c '^ *\(Leia\|Read\) <plugin>/skills/run/WORKER.md' "$ru")" "1"
+  check "$l: run/SKILL.md: the conductor neither reads nor copies WORKER.md" "$(grep -c -e 'não lê nem copia o `WORKER.md`' -e 'neither reads nor copies `WORKER.md`' "$ru")" "1"
+  check "$l: run/SKILL.md no longer passes the filled prompt" "$(grep -c -e 'WORKER.md` preenchido' -e 'WORKER.md` filled in' "$ru")" "0"
+  check "$l: run/SKILL.md has the resume sentence the launch prompt carries" "$(grep -c -e 'Esta é uma retomada: o `## Log` já tem sessões' -e 'This is a resume: the `## Log` already has sessions' "$ru")" "1"
+  check "$l: run/WORKER.md says the worker reads the file itself" "$(grep -c -e 'o próprio trabalhador lê este arquivo' -e 'the worker reads this file itself' "$tr_")" "1"
+  check "$l: agents/worker.md: a prompt that names WORKER.md is read first, whole" "$(grep -c 'skills/run/WORKER.md' "$a/agents/worker.md")" "1"
   rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
   printf '\nDepois `Agent` com `subagent_type: general-purpose`.\n' >> "$tmp/skills-red/run/SKILL.md"
   check "$l: general-purpose put back in run is caught" "$(grep -rn 'general-purpose' "$tmp/skills-red/run" | grep -vc 'research')" "1"
