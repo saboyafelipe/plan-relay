@@ -580,12 +580,16 @@ check_skills() {
   printf '\nOne skill per plan (decision 7), as F3-04 asked.\n' >> "$tmp/skills-red/plan/SKILL.md"
   check "$l: a decision number and a task ID put back in a skill are caught" "$(internal_refs "$tmp/skills-red" | wc -l | tr -d ' ')" "1"
   rm -rf "$tmp/skills-red"
+  # a checkout in a folder named like a task ID (a worktree of the autopilot) is not a finding
+  rm -rf "$tmp/F9-09.9"; mkdir "$tmp/F9-09.9"; cp -R "$sk" "$tmp/F9-09.9/skills"
+  check "$l: skills under a folder named like a task ID have no finding" "$(internal_refs "$tmp/F9-09.9/skills")" ""
+  rm -rf "$tmp/F9-09.9"
 }
 
 # internal_refs <skills folder>: the lines that cite a design decision by number or a task ID
 # outside an example. An example is quoted (`…`, «…», "…") or ends in an ellipsis (F1-03…).
+# The paths are relative to the folder, so a folder named like a task ID is not a finding.
 internal_refs() {
-  # From inside the folder: a checkout path with an ID-like name (a worktree per task) is not a reference.
   (cd "$1" && grep -rn . .) \
     | sed -E -e 's/`[^`]*`//g' -e 's/«[^»]*»//g' -e 's/"[^"]*"//g' -e 's/[A-Z][0-9]+-[0-9]+(\.[0-9]+)*…//g' \
     | grep -E -e 'decis(ão|ion) [0-9]+' -e '(^|[^A-Za-z0-9])[A-Z][0-9]+-[0-9]+(\.[0-9]+)*([^0-9A-Za-z]|$)'
