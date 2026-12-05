@@ -57,6 +57,8 @@ As linhas em negrito e o `### Imprevistos` do fecho são o que a revisão do run
 
 Cada decisão da linha `Decisões [autopilot]:` começa com o marcador `[autopilot]`, e as decisões seguem-se separadas por `; `. O marcador é que separa uma decisão da seguinte: um `;` dentro de uma decisão fica nela. Uma linha sem marcador conta como uma decisão só.
 
-A linha «Nível:» e a «Escalada:» são texto livre, não contrato: servem para calibrar os níveis.
+Decisão é uma escolha entre alternativas que o dono pode querer rever: o quê, por quê e a alternativa descartada. Seguir a task, o `README.md` do plano ou o prompt do trabalhador (fazer commit por caminho, não pôr trailer, usar a pasta que a task nomeia) não é decisão e não entra na linha, que sem decisão é `—`. A lista **Decisões [autopilot]** do fecho traz todas as decisões das entradas, sem filtrar nem juntar várias numa, uma por linha com o ID da task; só é `—` quando todas as entradas têm `—`. O mod mostra como «a revisar» o que está nas entradas: o fecho e a resposta final ao dono não dizem menos do que elas.
+
+A linha «Nível:» tem sempre a forma `<nível> (<modelo>)`, também numa execução relançada: o nível é o da task (a chave `tier` do `summary.sh`), e o modelo é aquele em que esta execução rodou (`junior (opus)` para uma task `junior` relançada em sênior). Que ela foi relançada, e por quê, vai só na «Escalada:». O mod e a telemetria por modelo leem a linha nessa forma. A «Escalada:» é texto livre.
 
 No modo Workflow as entradas e as notas vêm prontas no `journal` do resultado do workflow, e a condutora as copia tal como vieram (`WORKFLOW.md`). Uma nota `####` não é entrada de task: fecha a entrada de cima, e as linhas dela nunca contam como daquela task. O espaço vai na linha do pré-voo também no modo de subagentes (`inherit`), porque é ali que o reader o procura.

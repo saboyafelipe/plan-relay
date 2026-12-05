@@ -362,6 +362,105 @@ describe('parseRunJournal', () => {
     expect(parsed.conflicts[0]?.commits).toContain('5529749');
   });
 
+  // A journal the subagent conductor wrote by hand (no Workflow tool): the relaunched run of F1-03 says its
+  // model outside the «<tier> (<model>)» shape, and the closing lists no decision though three entries have one.
+  const HAND_WRITTEN = [
+    '# Autopilot — agent_plans/exemplo — 2026-12-05',
+    '',
+    '## Preflight',
+    '- Parallelism: 3 · Workspace: inherit · Decisions: prepare · 5-hour window: no gate (off)',
+    '- Mode: subagents (Workflow turned off in the settings)',
+    '- Progress at the start: 0 of 5 (0 %)',
+    '',
+    '## Tasks',
+    '- 00:35 launched F1-01, F1-02, F1-03 (junior, haiku)',
+    '',
+    '### 00:36 F1-03 - INTERRUPTED',
+    '- Tier: junior (haiku)',
+    '- Done: gamma.txt created and committed; the gamma check failed once.',
+    '- Decisions [autopilot]: project code folder = repository root, branch plan/exemplo.',
+    '- Waiting on owner: —',
+    '- Commits: plan/exemplo d73a721 — Add gamma.txt',
+    '- Cancelled: —',
+    '- Surprises: check-gamma.sh needs a second session to pass.',
+    '- Escalation: escalated from junior: INTERRUPTED; relaunched in resume mode on opus at 00:37',
+    '',
+    '### 00:37 F1-02 - WAITING-ON-OWNER',
+    '- Tier: junior (haiku)',
+    '- Done: beta.txt created and committed.',
+    '- Decisions [autopilot]: commit by path, no trailer.',
+    '- Waiting on owner: choose (a) accept item 2 as verified at 9ae95e6; or (b) reword item 2.',
+    '- Commits: plan/exemplo 9ae95e6 — Add beta.txt',
+    '- Cancelled: —',
+    '- Surprises: the parallel-commit race flagged in the preflight happened.',
+    '- Escalation: — (WAITING-ON-OWNER does not escalate)',
+    '',
+    '### 00:37 F1-01 - BLOCKED',
+    '- Tier: junior (haiku)',
+    '- Done: alpha.txt created and committed.',
+    '- Decisions [autopilot]: alpha.txt with trailing newline; commit message without trailer.',
+    '- Waiting on owner: decide whether ce5ee83 satisfies item 2.',
+    '- Commits: plan/exemplo ce5ee83 — Add alpha.txt',
+    '- Cancelled: —',
+    '- Surprises: same parallel-commit race as F1-02.',
+    '- Escalation: — (BLOCKED with an owner action does not escalate)',
+    '',
+    '- 00:38 relaunched F1-03 in resume mode (opus); launched F1-04 (junior, haiku)',
+    '',
+    '### 00:39 F1-03 - COMPLETED',
+    '- Tier: junior, run 2 on opus (escalated)',
+    '- Done: gamma check rerun once and printed OK; task closed.',
+    '- Decisions [autopilot]: —',
+    '- Waiting on owner: —',
+    '- Commits: — (task commit is d73a721 from run 1)',
+    '- Cancelled: —',
+    '- Surprises: —',
+    '- Escalation: escalated from junior: INTERRUPTED in run 1 (gamma service needed a later session)',
+    '',
+    '## Closing',
+    '- Progress: 0 of 5 (0 %) → 2 of 5 (40 %)',
+    '',
+    '### For the owner',
+    '**Decisions [autopilot]**',
+    '- —',
+    '**Tasks waiting**',
+    '- F1-01 — tick item 2 or reword it.',
+    '**Commits waiting to be pushed**',
+    '- branch plan/exemplo: ce5ee83 Add alpha.txt, 9ae95e6 Add beta.txt, d73a721 Add gamma.txt',
+    '',
+    '### Surprises',
+    '- Parallel commits in one shared checkout made "the last commit is X" false for F1-01 and F1-02.',
+    '',
+  ].join('\n');
+
+  it('reads the model of a relaunched run written as «<tier>, run 2 on <model> (escalated)»', () => {
+    const parsed = parseRunJournal(HAND_WRITTEN, 'notes/run-2026-12-05.md');
+    const second = parsed.entries.filter((e) => e.taskId === 'F1-03')[1];
+    expect(second).toMatchObject({ result: 'COMPLETED', tier: 'junior', model: 'opus' });
+    expect(second?.escalation).toMatchObject({ escalated: true, fromTier: 'junior' });
+    expect(summarizeRunTelemetry([parsed]).byModel).toEqual({ haiku: 3, opus: 1 });
+  });
+
+  it.each([
+    ['junior (escalated to opus)', 'opus'],
+    ['junior (escalada) em opus', 'opus'],
+    ['junior (relaunched), on model-x-5', null],
+    ['mid (sonnet)', 'sonnet'],
+    ['senior (model-x-5)', 'model-x-5'],
+  ])('never takes the word that says a run was relaunched as its model: «Tier: %s»', (line, model) => {
+    const parsed = parseRunJournal(
+      ['## Tasks', '### 10:00 F1-01 - COMPLETED', `- Tier: ${line}`, '- Done: x', '- Decisions [autopilot]: —', ''].join('\n'),
+      'notes/run-2026-12-05.md',
+    );
+    expect(parsed.entries[0]?.model).toBe(model);
+  });
+
+  it('gives the decisions of the entries even when the closing a conductor wrote by hand lists none', () => {
+    const parsed = parseRunJournal(HAND_WRITTEN, 'notes/run-2026-12-05.md');
+    expect(parsed.decisions.map((d) => d.taskId)).toEqual(['F1-03', 'F1-02', 'F1-01']);
+    expect(parsed.closing?.ownerDecisions).toEqual([]);
+  });
+
   it.each([
     [
       'The "## Done when" items were checked by hand in the task file before close, which is expected.; merge conflict in notes.txt (pending: wf/exemplo/F1-04)',

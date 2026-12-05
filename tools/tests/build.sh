@@ -113,6 +113,11 @@ check "run: one shared checkout recommends a single worker, in both packages" "$
 # shellcheck disable=SC2016 # the backticks are Markdown code, written as is
 check "workflow: tasks without repos recommend share, in both packages" "$(grep -c '`share` (recomendado' "$pkg/skills/run/WORKFLOW.md")$(grep -c '`share` (recommended' "$en/skills/run/WORKFLOW.md")" "11"
 check "worker: a shared checkout reads its own commit and retries index.lock, in both packages" "$(grep -c 'index.lock' "$pkg/skills/run/WORKER.md")$(grep -c 'index.lock' "$en/skills/run/WORKER.md")" "11"
+# The journal a subagent conductor writes by hand: the tier line keeps its shape in a relaunched run, the
+# closing lists every decision of the entries, and following the protocol is not a decision.
+check "journal: the tier line keeps its shape in a relaunched run, in both packages" "$(grep -c 'também numa execução relançada' "$pkg/skills/run/JOURNAL.md")$(grep -c 'also in a relaunched run' "$en/skills/run/JOURNAL.md")" "11"
+check "journal and closing: every decision of the entries reaches the closing, in both packages" "$(grep -c 'sem filtrar' "$pkg/skills/run/JOURNAL.md")$(grep -c 'without filtering' "$en/skills/run/JOURNAL.md")$(grep -c 'sem filtrar' "$pkg/skills/run/SKILL.md")$(grep -c 'without filtering' "$en/skills/run/SKILL.md")" "1111"
+check "worker: following the protocol is not a decision, in both packages" "$(grep -c 'não é decisão' "$pkg/skills/run/WORKER.md")$(grep -c 'is not a decision' "$en/skills/run/WORKER.md")" "11"
 check "the workflow script launches the worker agent of its own package" "$(grep -cx "const WORKER_AGENT = 'plan-relay:worker'" "$en/workflows/autopilot.js")$(grep -cx "const PACKAGE_LANGUAGE = 'en'" "$en/workflows/autopilot.js")" "11"
 check "context-hook.sh points at the handoff skill of its own package" "$(grep -c '/plan-relay-pt-br:handoff' "$pkg/scripts/context-hook.sh" | sed 's/^[1-9][0-9]*$/yes/')$(grep -c '/plan-relay:handoff' "$en/scripts/context-hook.sh" | sed 's/^[1-9][0-9]*$/yes/')" "yesyes"
 check "en: template/ equal to pt-BR's, except the scripts' language (the template goes in both languages into both)" "$(exit_of same_but_language "$pkg/template" "$en/template")" "0"

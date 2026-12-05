@@ -542,7 +542,12 @@ function parseTierAndModel(raw: string): { tier: Tier | null; model: string | nu
   let model: string | null = null;
   for (const group of parenthesized(raw)) {
     const inner = group.trim();
-    if (/^(?:resume|r\x65tomada|\d+[\u00aaa]?\s+sess\u00e3o|\d+(?:st|nd|rd|th)\s+session)$/i.test(inner)) {
+    // A note about the run, never its model: «(resume)», «(2nd session)», «(escalated)».
+    if (
+      /^(?:resume|r\x65tomada|\d+[\u00aaa]?\s+sess\u00e3o|\d+(?:st|nd|rd|th)\s+session|escalated|escalad[ao]|relaunched|relan\u00e7ad[ao])$/i.test(
+        inner,
+      )
+    ) {
       continue;
     }
     const tokenMatch = /^([a-zA-Z0-9_.-]+)$/.exec(inner);
@@ -558,7 +563,8 @@ function parseTierAndModel(raw: string): { tier: Tier | null; model: string | nu
   }
 
   if (model === null) {
-    const arrowMatch = /(?:→|p\x61ra|to)\s+(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(raw);
+    // «→ opus», «to opus», «run 2 on opus»: a known model after the word that introduces it.
+    const arrowMatch = /(?:→|p\x61ra|to|on|em)\s+(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(raw);
     if (arrowMatch?.[1]) {
       model = normalizeModelName(arrowMatch[1]);
     }

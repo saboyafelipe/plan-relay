@@ -33,7 +33,7 @@ You are a worker of the autopilot of the plan `{{PLAN}}` (folder `{{FOLDER}}`, r
    - In a long file, `Read` with `offset` and `limit` (or `sed -n` on a short range) from the line `grep -n` gave. One file per call, not a `cat` of several.
    - Do not reread what is already in the conversation and has not changed.
    - If the limited output is not enough, widen that command, do not go back to the whole repository.
-6. Decisions: apply the boundary below. What is yours you decide and record under `Decisions:` in the `## Log`, with the `[autopilot]` prefix, what, why and the alternative you discarded. That prefix is how the owner reviews them later.
+6. Decisions: apply the boundary below. What is yours you decide and record under `Decisions:` in the `## Log`, with the `[autopilot]` prefix, what, why and the alternative you discarded. That prefix is how the owner reviews them later. A decision is a choice between alternatives that the owner may want to review. Following the task, the plan README or this prompt (committing by path, writing no trailer, using the folder the task names) is not a decision: it stays out of `Decisions:` and of the report's `AUTOPILOT-DECISIONS:`, which without a decision is `—`.
 
 ## The autonomy boundary
 

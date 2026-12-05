@@ -2560,7 +2560,9 @@ function parseTierAndModel(raw) {
   let model = null;
   for (const group of parenthesized(raw)) {
     const inner = group.trim();
-    if (/^(?:resume|r\x65tomada|\d+[\u00aaa]?\s+sess\u00e3o|\d+(?:st|nd|rd|th)\s+session)$/i.test(inner)) {
+    if (/^(?:resume|r\x65tomada|\d+[\u00aaa]?\s+sess\u00e3o|\d+(?:st|nd|rd|th)\s+session|escalated|escalad[ao]|relaunched|relan\u00e7ad[ao])$/i.test(
+      inner
+    )) {
       continue;
     }
     const tokenMatch = /^([a-zA-Z0-9_.-]+)$/.exec(inner);
@@ -2575,7 +2577,7 @@ function parseTierAndModel(raw) {
     }
   }
   if (model === null) {
-    const arrowMatch = /(?:→|p\x61ra|to)\s+(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(raw);
+    const arrowMatch = /(?:→|p\x61ra|to|on|em)\s+(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(raw);
     if (arrowMatch?.[1]) {
       model = normalizeModelName(arrowMatch[1]);
     }

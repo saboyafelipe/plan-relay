@@ -57,6 +57,8 @@ The bold lines and `### Surprises` of the closing are what the run review reads 
 
 Each decision of the `Decisions [autopilot]:` line starts with the `[autopilot]` marker, and the decisions follow one another separated by `; `. The marker is what separates one decision from the next: a `;` inside a decision stays in it. A line without the marker counts as a single decision.
 
-The "Tier:" and "Escalation:" lines are free text, not contract: they serve to calibrate the tiers.
+A decision is a choice between alternatives that the owner may want to review: what, why and the alternative discarded. Following the task, the plan's `README.md` or the worker prompt (committing by path, writing no trailer, using the folder the task names) is not a decision and stays out of the line, which without a decision is `—`. The **Decisions [autopilot]** list of the closing brings every decision of the entries, without filtering them or joining several into one, one per line with the task ID; it is `—` only when every entry has `—`. The mod shows as "to review" what is in the entries: the closing and the final answer to the owner never say less than they do.
+
+The "Tier:" line always has the shape `<tier> (<model>)`, also in a relaunched run: the tier is the task's (the `tier` key of `summary.sh`), and the model is the one this run ran on (`junior (opus)` for a `junior` task relaunched on senior). That it was relaunched, and why, goes only in "Escalation:". The mod and the per-model telemetry read the line in that shape. "Escalation:" is free text.
 
 In Workflow mode the entries and the notes come ready in the `journal` of the workflow result, and the conductor copies them as written (`WORKFLOW.md`). A `####` note is not a task entry: it closes the entry above it, and its lines never count as that task's. The workspace goes in the preflight line even in subagent mode (`inherit`), because the reader looks for it there.
