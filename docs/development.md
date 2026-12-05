@@ -33,7 +33,7 @@ agents/                                 ← the adapter for each coding agent
     skills/refine/SKILL.md              ← /plan-relay:refine: sharpens an idea by questioning, in rounds, until it is ready
     skills/schedule/SKILL.md            ← /plan-relay:schedule: creates, after the owner's yes, the Claude Desktop scheduled task that writes the daily summary of the plans (read only)
     hooks/hooks.json                    ← SessionStart and SubagentStart → scripts/plugin-path.sh; PostToolUse → scripts/context-hook.sh; PreToolUse → scripts/guard-task-status.sh; Stop → scripts/stop-check-next-step.sh; PreCompact and SessionStart `compact` → scripts/precompact-handoff.sh; SubagentStop → scripts/worker-report-check.sh; SessionStart and FileChanged → scripts/watch-plans.sh; `modules` → the Claude Code mod bundle that tools/build.sh puts beside it
-    agent-scripts/                      ← window.sh, context-hook.sh, guard-task-status.sh, stop-check-next-step.sh, precompact-handoff.sh, worker-report-check.sh, watch-plans.sh, plugin-path.sh, check-agent.sh; in tests/, the suites, scenario-map.md and scenario-idea.md (validation scenarios for the map, idea and refine skills), left out of the package
+    agent-scripts/                      ← window.sh, context-hook.sh, guard-task-status.sh, stop-check-next-step.sh, precompact-handoff.sh, worker-report-check.sh, watch-plans.sh, plugin-path.sh, check-agent.sh, integrated.sh (run by the workflow after a share integration: rewrites the worktree hashes in a task log and marks the Done when items proven in the root); in tests/, the suites, scenario-map.md and scenario-idea.md (validation scenarios for the map, idea and refine skills), left out of the package
     .mcp.json                           ← declares the `plan-relay` MCP server: `node ${CLAUDE_PLUGIN_ROOT}/mcp/plan-relay-mcp.mjs`, the bundle that tools/build.sh puts in mcp/
   antigravity/                          ← what Antigravity uses
     agent.conf                          ← values of the {{AGENT_…}} markers for Antigravity
@@ -158,7 +158,7 @@ Tests of the core scripts (`boundary.sh`, `summary.sh`, `idea.sh`, the general p
 sh core/scripts/tests/run.sh
 ```
 
-Tests of the Claude Code adapter scripts (`window.sh`, the `context-hook.sh`, `plugin-path.sh`, `precompact-handoff.sh`, `worker-report-check.sh` and `watch-plans.sh` hooks, `check.sh` with `check-agent.sh`), of the run's workflow script (`workflows/tests/autopilot.mjs`, with Node: the script runs as the body of an async function with fake `agent`, `parallel`, `phase`, `log` and `args`), of the skill bodies free of agent variables and of the shape of the commands in them (no `$VAR`, `$(…)`, `;`, `&&`), without calling `claude`:
+Tests of the Claude Code adapter scripts (`window.sh`, `integrated.sh`, the `context-hook.sh`, `plugin-path.sh`, `precompact-handoff.sh`, `worker-report-check.sh` and `watch-plans.sh` hooks, `check.sh` with `check-agent.sh`), of the run's workflow script (`workflows/tests/autopilot.mjs`, with Node: the script runs as the body of an async function with fake `agent`, `parallel`, `phase`, `log` and `args`), of the skill bodies free of agent variables and of the shape of the commands in them (no `$VAR`, `$(…)`, `;`, `&&`), without calling `claude`:
 
 ```sh
 sh agents/claude-code/agent-scripts/tests/run.sh

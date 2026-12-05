@@ -74,6 +74,8 @@ const PURE = [
   'buildFixPrompt',
   'buildSmokePrompt',
   'buildSmokeFixPrompt',
+  'buildRootCheckPrompt',
+  'buildRootFixPrompt',
   'renderNote',
   'PRECONDITION_SCHEMA',
 ];
@@ -172,6 +174,7 @@ function fakes(plan, script, opts = {}) {
   let reads = 0;
   let reviews = 0;
   let smokes = 0;
+  let rootChecks = 0;
   const agent = async (prompt, o) => {
     calls.push({ prompt, ...o });
     if (o.label.startsWith('review')) {
@@ -189,6 +192,23 @@ function fakes(plan, script, opts = {}) {
       }
       const r = { result: 'FIXED', done: 'fixed it', commits: ['repo 1234567 — Fix it'], surprises: '—', refusedCommands: [] };
       return o.schema.required.includes('branch') ? { ...r, branch: 'wf/demo/x' } : r;
+    }
+    if (o.label.startsWith('root checks')) {
+      // "root checks <ID> (<where>)": the commands are the numbered lines of the prompt.
+      rootChecks += 1;
+      const id = o.label.split(' ')[2];
+      const r = opts.rootCheck ? opts.rootCheck(prompt, rootChecks, id) : undefined;
+      if (r === null) return null;
+      const passed = r ? r.passed : true;
+      const commands = [...prompt.matchAll(/^\d+\. `(.+)`$/gm)].map((m) => m[1]);
+      const closed = passed && prompt.includes(`task.sh close ${id}\``) && !(opts.refuseClose || []).includes(id);
+      if (closed) plan.byId(id).status = 'done';
+      return {
+        checks: commands.map((command) => ({ command, passed, output: r && r.output ? r.output : 'ok' })),
+        closed,
+        closeOutput: closed ? `${id} done` : '',
+        refusedCommands: [],
+      };
     }
     if (o.label.startsWith('smoke')) {
       smokes += 1;
@@ -279,7 +299,7 @@ function fakes(plan, script, opts = {}) {
     logs,
     phases,
     launches,
-    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate', 'review', 'fix', 'smoke'].some((w) => c.label.startsWith(w))),
+    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate', 'review', 'fix', 'smoke', 'root checks'].some((w) => c.label.startsWith(w))),
     by: (w) => calls.filter((c) => c.label.startsWith(w)),
   };
 }
@@ -736,6 +756,7 @@ console.log('the loop, with fake agents');
 // share mode: one worktree per task from plan/<name>, the commits cherry-picked back.
 
 const SHARE = { workspace: 'share', root: '/home/dev/projeto' };
+const SENIOR_MODEL = P.modelFor('senior');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 console.log('share mode: arguments, paths and preconditions');
@@ -798,6 +819,12 @@ check('worktrees folder from args', P.checkArgs(baseArgs({ ...SHARE, worktrees: 
     [true, true, true],
   );
   check('the tasks come in the order given (close order)', ip.indexOf('### F1-02') < ip.indexOf('### F1-01'), true);
+  const ipl = P.buildIntegratePrompt(cfg, [{ ...P.shareSpot(cfg, 'F1-02'), integrate: true, file: 'phase-1-a/F1-02-x.md' }]);
+  check(
+    'after each clean cherry-pick the task log gets the hash of the plan branch',
+    [ipl.includes('`sh /home/dev/plugin/scripts/integrated.sh commit /home/dev/projeto agent_plans/demo/phase-1-a/F1-02-x.md <hash>`'), ipl.indexOf('integrated.sh commit') > ipl.indexOf('cherry-pick <hash>'), ip.includes('integrated.sh commit')],
+    [true, true, false],
+  );
   check('a task not to integrate only has its status read', ip.includes('plan/demo..wf/demo/F1-01'), false);
   check('every worktree has its status read', ip.includes('`git -C /home/dev/projeto-worktrees/demo/F1-01 status --porcelain`'), true);
   check('the integration never removes nor forces', ['worktree remove', 'branch -d', 'branch -D', '--force', 'reset'].filter((w) => ip.includes(w)), []);
@@ -908,6 +935,7 @@ console.log('share mode: the loop with fake agents');
   );
   check('… so the progress counts only the integrated tasks', result.progress.done, 2);
   check('the share worker is told not to close and what to leave as next step', [f.workers()[0].prompt.includes('Do not run `task.sh close`'), f.workers()[0].prompt.includes('task.sh close F1-0')], [true, true]);
+  check('the integration rewrites the log hashes of each task of the wave, in its own file', ['F1-01', 'F1-02', 'F1-03'].map((id) => ip.includes(`integrated.sh commit /home/dev/projeto agent_plans/demo/phase-1-a/${id}-x.md <hash>`)), [true, true, true]);
   check('the integration closes each task to integrate', ['F1-01', 'F1-02', 'F1-03'].map((id) => ip.includes(`\`sh agent_plans/demo/task.sh close ${id}\``)), [true, true, true]);
 }
 
@@ -979,6 +1007,95 @@ console.log('share mode: the loop with fake agents');
   const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
   const { f } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { branch: 'wf/demo/F1-01' })] }, SHARE);
   check('the share worker returns its branch in the report schema', f.workers()[0].schema.required.includes('branch'), true);
+}
+
+console.log('share mode: checks that only run in the root');
+{
+  const cfg = P.checkArgs(baseArgs(SHARE)).cfg;
+  const wp = P.buildWorkerPrompt(cfg, { id: 'F1-01' }, { resume: false, spot: P.shareSpot(cfg, 'F1-01') });
+  check(
+    'the share worker hands a check it cannot prove in the worktree to the workflow, and never to the owner',
+    [wp.includes('rootChecks'), wp.includes('is not an owner boundary'), wp.includes('Never return BLOCKED or WAITING-ON-OWNER to have someone integrate')],
+    [true, true, true],
+  );
+  check('the inherit worker gets no root check text', P.buildWorkerPrompt(cfg, { id: 'F1-01' }, { resume: false }).includes('rootChecks'), false);
+  const item = { ...P.shareSpot(cfg, 'F1-01'), file: 'phase-1-a/F1-01-x.md', rootChecks: ['sh tools/gates.sh', 'npm test'] };
+  const rp = P.buildRootCheckPrompt(cfg, item);
+  check('the root check prompt numbers the commands in order', [rp.includes('1. `sh tools/gates.sh`'), rp.includes('2. `npm test`')], [true, true]);
+  check(
+    '… and only then marks the Done when items left and closes the task',
+    [rp.includes('`sh /home/dev/plugin/scripts/integrated.sh checked agent_plans/demo/phase-1-a/F1-01-x.md`'), rp.includes('`sh agent_plans/demo/task.sh close F1-01`'), rp.indexOf('integrated.sh checked') < rp.indexOf('task.sh close F1-01'), rp.includes('Only when every command exited 0')],
+    [true, true, true, true],
+  );
+  const noClose = P.buildIntegratePrompt(cfg, [{ ...item, integrate: true, close: false }]);
+  check('a task with root checks is not closed by the integration', noClose.includes('task.sh close F1-01'), false);
+  const fp = P.buildRootFixPrompt(cfg, { id: 'F1-01', command: 'sh tools/gates.sh', output: 'FAILED typecheck', commits: ['abc1234'], round: 1, max: 1 });
+  check('the root check fix prompt: task, command, output, commits, the root', ['F1-01', '`sh tools/gates.sh`', 'FAILED typecheck', 'abc1234', '/home/dev/projeto'].map((w) => fp.includes(w)), [true, true, true, true, true]);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { rootChecks: ['sh tools/gates.sh'] })], 'F1-02': [report('F1-02', 'COMPLETED')] }, SHARE);
+  const idx = (w) => f.calls.findIndex((c) => c.label.startsWith(w));
+  check('the share worker returns rootChecks in the report schema', f.workers()[0].schema.required.includes('rootChecks'), true);
+  check('a completed task with a root check: the integration leaves its close', f.by('integrate')[0].prompt.includes('task.sh close F1-01'), false);
+  check('… a cheap agent runs the check in the root after the integration', [f.by('root checks').length, idx('root checks') > idx('integrate'), f.by('root checks')[0].model === P.modelFor('junior'), f.by('root checks')[0].prompt.includes('1. `sh tools/gates.sh`')], [1, true, true, true]);
+  check('… the check passed: the task is done, its dependent runs, nobody waits', [plan.byId('F1-01').status, f.workers().map((c) => c.label.split(' ')[0]), result.waitingOnOwner, result.stop], ['done', ['F1-01', 'F1-02'], [], 'idle']);
+  check('… the entry stays COMPLETED and the worktree is removable', [result.entries[0].result, result.worktrees[0].state, result.worktrees[0].removable], ['COMPLETED', 'integrated', true]);
+  check('… and the result records the root checks', result.rootChecks, [{ id: 'F1-01', commands: ['sh tools/gates.sh'], passed: true, rounds: 0 }]);
+  check('a task without root checks is closed by the integration, with no check agent', [f.by('integrate')[1].prompt.includes('`sh agent_plans/demo/task.sh close F1-02`'), f.by('root checks').length], [true, 1]);
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { rootChecks: ['sh tools/gates.sh'] })], 'F1-02': [report('F1-02', 'COMPLETED')] }, SHARE, {
+    rootCheck: (p, n) => (n === 1 ? { passed: false, output: 'FAILED typecheck' } : undefined),
+  });
+  const fix = f.by('fix root checks')[0];
+  check('a root check that fails → a senior fix worker in the root, with the command and its output', [!!fix, fix && fix.model === SENIOR_MODEL, fix && fix.prompt.includes('`sh tools/gates.sh`'), fix && fix.prompt.includes('FAILED typecheck')], [true, true, true, true]);
+  check('… the checks run again, pass, the task closes and its dependent runs', [f.by('root checks').length, plan.byId('F1-01').status, f.workers().map((c) => c.label.split(' ')[0]), result.waitingOnOwner], [2, 'done', ['F1-01', 'F1-02'], []]);
+  const e = result.entries[0];
+  check('… the entry keeps COMPLETED, with the fix commit and what happened', [e.result, e.commits.some((c) => c.includes('1234567')), e.surprises.includes('root check `sh tools/gates.sh` failed after the integration, fixed in round 1')], ['COMPLETED', true, true]);
+  check('… and the result says in which round', result.rootChecks[0], { id: 'F1-01', commands: ['sh tools/gates.sh'], passed: true, rounds: 1 });
+}
+
+{
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { rootChecks: ['sh tools/gates.sh'] })] }, SHARE, {
+    rootCheck: () => ({ passed: false, output: 'FAILED typecheck' }),
+  });
+  check('a root check that still fails after the fix round → in progress, its dependent held', [plan.byId('F1-01').status, f.workers().map((c) => c.label.split(' ')[0]), f.by('fix root checks').length], ['in-progress', ['F1-01'], 1]);
+  const w = result.waitingOnOwner;
+  check('… the owner gets the command that fails and the close, never a cherry-pick', [w.length, w[0].id, w[0].action.includes('`sh tools/gates.sh`'), w[0].action.includes('sh agent_plans/demo/task.sh close F1-01'), w[0].action.includes('cherry-pick')], [1, 'F1-01', true, true, false]);
+  check('… the entry is BLOCKED with the failure, the commits stay integrated', [result.entries[0].result, result.entries[0].surprises.includes('FAILED typecheck'), result.worktrees[0].state, result.worktrees[0].integrated.length], ['BLOCKED', true, 'unverified', 1]);
+  check('… and the result records it', [result.rootChecks[0].passed, result.rootChecks[0].rounds, result.stop], [false, 1, 'idle']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { rootChecks: ['sh tools/gates.sh'] })] }, SHARE, { refuseClose: ['F1-01'] });
+  check('root checks passed but the close refused → unclosed, the close command to the owner', [result.worktrees[0].state, result.waitingOnOwner[0].action.includes('sh agent_plans/demo/task.sh close F1-01'), plan.byId('F1-01').status], ['unclosed', true, 'in-progress']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { rootChecks: ['sh tools/gates.sh'] })] }, SHARE, { conflict: ['F1-01'] });
+  check('a conflict comes before the root checks: none runs', [f.by('root checks').length, result.worktrees[0].state], [0, 'conflict']);
+}
+
+{
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { rootChecks: ['sh tools/gates.sh'] })] });
+  check('inherit ignores rootChecks: the worker proved its items in the root', f.by('root checks').length, 0);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1185,6 +1302,7 @@ console.log('reviewer: the loop with fake agents');
   check('phase fix in share: a fix worktree from plan/<name>', [wts.length, wts[1] && wts[1].prompt.includes('worktree add /home/dev/projeto-worktrees/demo/F1-01-fix1 -b wf/demo/F1-01-fix1 plan/demo')], [2, true]);
   check('… the fix works there and returns its branch', [f.by('fix')[0].prompt.includes('/home/dev/projeto-worktrees/demo/F1-01-fix1'), f.by('fix')[0].schema.required.includes('branch')], [true, true]);
   check('… and its commits are integrated', [f.by('integrate').length, f.by('integrate')[1].prompt.includes('### F1-01-fix1')], [2, true]);
+  check('… with the log hashes of the fix rewritten in the task file', f.by('integrate')[1].prompt.includes('integrated.sh commit /home/dev/projeto agent_plans/demo/phase-1-a/F1-01-x.md <hash>'), true);
   check('… the fix worktree is listed for the cleanup', result.worktrees.map((w) => w.id), ['F1-01', 'F1-01-fix1']);
 }
 

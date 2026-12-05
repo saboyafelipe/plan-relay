@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests the scripts of the Claude Code adapter: window.sh and literal-commands.sh; checks that
+# Tests the scripts of the Claude Code adapter: window.sh, integrated.sh and literal-commands.sh; checks that
 # no skill cites an agent variable in its body, that the command rule lives only in
 # COMMANDS.md and the map scenario outside the skills (the checks on the skill text run on
 # skills/ and en/skills/, through language-neutral anchors), that no skill cites a design
@@ -271,6 +271,45 @@ else ko "precompact-handoff.sh suite (tests/precompact-handoff.sh):"; sed -n '/F
 printf '%s\n' "worker-report-check.sh"
 if sh "$here/worker-report-check.sh" >"$tmp/worker-report-check.out" 2>&1; then ok "worker-report-check.sh suite (tests/worker-report-check.sh)"
 else ko "worker-report-check.sh suite (tests/worker-report-check.sh):"; sed -n '/FAIL/p' "$tmp/worker-report-check.out"; fi
+
+printf '%s\n' "integrated.sh"
+# A repository with a worker branch whose commit is cherry-picked onto the plan branch: the hash
+# the task log cites is the one of the worker branch until integrated.sh rewrites it.
+ig="$tmp/integrated"; mkdir -p "$ig"
+git -C "$ig" init -q
+git -C "$ig" config user.email dev@example.com
+git -C "$ig" config user.name dev
+printf 'a\n' > "$ig/a.txt"; git -C "$ig" add a.txt; git -C "$ig" commit -q -m base
+git -C "$ig" checkout -q -b wf
+printf 'b\n' > "$ig/b.txt"; git -C "$ig" add b.txt; git -C "$ig" commit -q -m "Add b"
+ig_old=$(git -C "$ig" rev-parse HEAD)
+git -C "$ig" checkout -q -
+printf 'c\n' > "$ig/c.txt"; git -C "$ig" add c.txt; git -C "$ig" commit -q -m "Add c"
+ig_base=$(git -C "$ig" rev-parse HEAD)
+git -C "$ig" cherry-pick "$ig_old" >/dev/null 2>&1
+ig_new=$(git -C "$ig" rev-parse HEAD)
+o7=$(printf '%s' "$ig_old" | cut -c1-7); o10=$(printf '%s' "$ig_old" | cut -c1-10)
+n7=$(printf '%s' "$ig_new" | cut -c1-7); n10=$(printf '%s' "$ig_new" | cut -c1-10)
+# ig_task: a task whose goal, Done when and log all cite the worker hash
+ig_task() {
+  printf '%s\n' "Status: in-progress" "" "# F1-01 - x" "" "The goal cites $o7 too." "" "## Done when" "" "- [x] one" "- [ ] two" "- [ ] three" "" "## Log" "" "- [ ] not an item of Done when" "- Commits: repo $o7 — Add b; repo $o10 again (\`$o7\`); x${o7}y; abcdef0" > "$ig/task.md"
+}
+ig_task
+check "integrated.sh commit: says how many citations changed" "$(sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" "$ig_old")" "integrated.sh: 3 citation(s) of $o7 now $n7 in $ig/task.md"
+check "… every abbreviation in the log becomes the new hash, same length; a longer word and another hash stay" "$(sed -n '$p' "$ig/task.md")" "- Commits: repo $n7 — Add b; repo $n10 again (\`$n7\`); x${o7}y; abcdef0"
+check "… and nothing above the log changes" "$(sed -n '5p' "$ig/task.md")" "The goal cites $o7 too."
+check "… a second run changes nothing" "$(sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" "$ig_old")" "integrated.sh: 0 citation(s) of $o7 now $n7 in $ig/task.md"
+ig_task
+sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" "$ig_old" "$ig_base" >/dev/null
+check "integrated.sh commit: a new commit that is not the pick (another subject) changes nothing" "$(grep -c "$o7 — Add b" "$ig/task.md")" "1"
+sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" "$ig_old" "$n7" >/dev/null
+check "integrated.sh commit: the new hash can be given, also abbreviated" "$(grep -c "$n7 — Add b" "$ig/task.md")" "1"
+ig_task
+check "integrated.sh commit: a hash git does not know → nothing changed, exit 0" "$(sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" 0123456789abcdef >/dev/null; printf '%s' $?) $(grep -c "$o7 — Add b" "$ig/task.md")" "0 1"
+check "integrated.sh checked: says how many items it marked" "$(sh "$scripts/integrated.sh" checked "$ig/task.md")" "integrated.sh: 2 item(s) of Done when marked in $ig/task.md"
+check "… every item of Done when is marked, and a line of the log that looks like one is not" "$(grep -c '^- \[x\]' "$ig/task.md") $(grep -c '^- \[ \]' "$ig/task.md")" "3 1"
+check "integrated.sh: a file that does not exist → exit 1" "$(sh "$scripts/integrated.sh" checked "$ig/none.md" >/dev/null 2>&1; printf '%s' $?)" "1"
+check "integrated.sh: another verb or no argument → usage, exit 1" "$(sh "$scripts/integrated.sh" picked x >/dev/null 2>&1; printf '%s' $?) $(sh "$scripts/integrated.sh" >/dev/null 2>&1; printf '%s' $?)" "1 1"
 
 printf '%s\n' "workflows/autopilot.js"
 if node "$scripts/../workflows/tests/autopilot.mjs" >"$tmp/autopilot.out" 2>&1; then ok "workflow script suite (workflows/tests/autopilot.mjs)"
