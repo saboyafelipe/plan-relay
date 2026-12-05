@@ -759,6 +759,24 @@ function pendingTagValue(text: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The piece of a surprises line that describes the share conflict: from «merge conflict in» (or
+ * «conflito em») to the end of its «(pending: …)» tag, or to the next «;». The worker's own
+ * surprises before and after it stay out.
+ */
+function conflictPiece(surprises: string | undefined): string | undefined {
+  if (!surprises) return undefined;
+  const start = /(?:merge\s+conflict\s+in|conflito\s+em)\s/i.exec(surprises);
+  if (!start) return undefined;
+  const rest = surprises.slice(start.index);
+  const pending = /\(pending:[^)]*\)/i.exec(rest);
+  const semicolon = rest.indexOf(';');
+  let end = rest.length;
+  if (pending && (semicolon < 0 || semicolon > pending.index)) end = pending.index + pending[0].length;
+  else if (semicolon >= 0) end = semicolon;
+  return rest.slice(0, end).trim();
+}
+
 function parseConflictFromEntry(entry: JournalTaskEntry, rawCommits: string): ShareConflict | null {
   const combined = `${entry.waitingOnOwner ?? ''} ${entry.surprises ?? ''} ${rawCommits}`;
   if (!CONFLICT_RE.test(combined)) return null;
@@ -788,7 +806,7 @@ function parseConflictFromEntry(entry: JournalTaskEntry, rawCommits: string): Sh
   const commitSet = new Set<string>(entry.commits.map((c) => c.hash));
   for (const sha of extractShas(combined)) commitSet.add(sha);
 
-  const detail = entry.surprises ?? entry.waitingOnOwner ?? rawCommits;
+  const detail = conflictPiece(entry.surprises) ?? entry.surprises ?? entry.waitingOnOwner ?? rawCommits;
   return {
     taskId: entry.taskId,
     branch,

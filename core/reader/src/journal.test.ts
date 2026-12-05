@@ -362,6 +362,30 @@ describe('parseRunJournal', () => {
     expect(parsed.conflicts[0]?.commits).toContain('5529749');
   });
 
+  it.each([
+    [
+      'The "## Done when" items were checked by hand in the task file before close, which is expected.; merge conflict in notes.txt (pending: wf/exemplo/F1-04)',
+      'merge conflict in notes.txt (pending: wf/exemplo/F1-04)',
+    ],
+    [
+      'Itens marcados à mão; conflito em notes.txt (pending: wf/exemplo/F1-04); relaunched after BLOCKED',
+      'conflito em notes.txt (pending: wf/exemplo/F1-04)',
+    ],
+    ['merge conflict in notes.txt (pending: wf/exemplo/F1-04)', 'merge conflict in notes.txt (pending: wf/exemplo/F1-04)'],
+  ])('keeps only the conflict piece as the detail of «%s»', (surprises, detail) => {
+    const journal = [
+      '## Tasks',
+      '### 11:18 F1-04 - BLOCKED',
+      '- Waiting on owner: resolve conflict and integrate wf/exemplo/F1-04',
+      `- Surprises: ${surprises}`,
+      '',
+    ].join('\n');
+    const parsed = parseRunJournal(journal, 'notes/run-2026-12-04.md');
+    expect(parsed.conflicts).toHaveLength(1);
+    expect(parsed.conflicts[0]?.detail).toBe(detail);
+    expect(parsed.conflicts[0]?.files).toEqual(['notes.txt']);
+  });
+
   it('keeps the review and smoke notes of the workflow script out of the task entries', () => {
     // The notes as workflows/autopilot.js renders them: a #### heading, never a task entry.
     const journal = [
