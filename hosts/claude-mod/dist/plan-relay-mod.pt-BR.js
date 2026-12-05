@@ -2738,6 +2738,18 @@ function pendingTagValue(text3) {
   }
   return void 0;
 }
+function conflictPiece(surprises) {
+  if (!surprises) return void 0;
+  const start = /(?:merge\s+conflict\s+in|conflito\s+em)\s/i.exec(surprises);
+  if (!start) return void 0;
+  const rest = surprises.slice(start.index);
+  const pending2 = /\(pending:[^)]*\)/i.exec(rest);
+  const semicolon = rest.indexOf(";");
+  let end2 = rest.length;
+  if (pending2 && (semicolon < 0 || semicolon > pending2.index)) end2 = pending2.index + pending2[0].length;
+  else if (semicolon >= 0) end2 = semicolon;
+  return rest.slice(0, end2).trim();
+}
 function parseConflictFromEntry(entry, rawCommits) {
   const combined = `${entry.waitingOnOwner ?? ""} ${entry.surprises ?? ""} ${rawCommits}`;
   if (!CONFLICT_RE.test(combined)) return null;
@@ -2763,7 +2775,7 @@ function parseConflictFromEntry(entry, rawCommits) {
   }
   const commitSet = new Set(entry.commits.map((c) => c.hash));
   for (const sha of extractShas(combined)) commitSet.add(sha);
-  const detail = entry.surprises ?? entry.waitingOnOwner ?? rawCommits;
+  const detail = conflictPiece(entry.surprises) ?? entry.surprises ?? entry.waitingOnOwner ?? rawCommits;
   return {
     taskId: entry.taskId,
     branch,
