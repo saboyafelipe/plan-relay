@@ -585,7 +585,8 @@ check_skills() {
 # internal_refs <skills folder>: the lines that cite a design decision by number or a task ID
 # outside an example. An example is quoted (`…`, «…», "…") or ends in an ellipsis (F1-03…).
 internal_refs() {
-  grep -rn . "$1" \
+  # From inside the folder: a checkout path with an ID-like name (a worktree per task) is not a reference.
+  (cd "$1" && grep -rn . .) \
     | sed -E -e 's/`[^`]*`//g' -e 's/«[^»]*»//g' -e 's/"[^"]*"//g' -e 's/[A-Z][0-9]+-[0-9]+(\.[0-9]+)*…//g' \
     | grep -E -e 'decis(ão|ion) [0-9]+' -e '(^|[^A-Za-z0-9])[A-Z][0-9]+-[0-9]+(\.[0-9]+)*([^0-9A-Za-z]|$)'
 }
