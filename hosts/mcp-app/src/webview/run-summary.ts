@@ -634,7 +634,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
         previewLines.push(
           data.unpushedCommits.upstream
             ? strings['summary.unpushedAhead'].replace('{0}', String(commits)).replace('{1}', data.unpushedCommits.upstream)
-            : strings['summary.unpushedJournal'].replace('{0}', String(commits)),
+            : strings['summary.unpushedNoUpstream'].replace('{0}', String(commits)),
         );
       }
 

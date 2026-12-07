@@ -259,6 +259,18 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
   };
 }
 
+/** Says what the unpushed state means: a zero ahead count is not the same as a branch with no remote. */
+export function describeUnpushed(info: UnpushedCommitsInfo): string {
+  if (!info.gitAvailable || !info.isGitRepo) {
+    return `git state unknown, ${info.journalCommits.length} commit(s) listed in the journal`;
+  }
+  if (!info.hasUpstream) {
+    const name = info.gitBranch ?? info.branch;
+    return `branch${name ? ` ${name}` : ''} has no upstream (never pushed), ${info.journalCommits.length} commit(s) listed in the journal as not pushed`;
+  }
+  return `${info.aheadCount} ahead commit(s) of ${info.upstream ?? 'its upstream'}`;
+}
+
 /** Formats a concise textual closing summary for the model tool result. */
 export function formatRunSummaryText(payload: RunSummaryPayload): string {
   const lines: string[] = [];
@@ -276,7 +288,7 @@ export function formatRunSummaryText(payload: RunSummaryPayload): string {
     `Telemetry: ${payload.telemetry.totalRuns} run(s), ${payload.telemetry.totalExecutions} execution(s), models [${modelParts}], escalation ${payload.telemetry.escalationRateLabel}, avg task ${payload.telemetry.averageTaskDurationLabel}.`,
   );
   lines.push(
-    `Owner attention: ${payload.decisionCounts.total} [autopilot] decision(s) (${payload.decisionCounts.pending} pending), ${payload.waitingTasks.length} waiting task(s), ${payload.ownerInbox.total} inbox item(s), ${payload.shareConflicts.length} share conflict(s), ${payload.unpushedCommits.aheadCount} ahead commit(s).`,
+    `Owner attention: ${payload.decisionCounts.total} [autopilot] decision(s) (${payload.decisionCounts.pending} pending), ${payload.waitingTasks.length} waiting task(s), ${payload.ownerInbox.total} inbox item(s), ${payload.shareConflicts.length} share conflict(s), ${describeUnpushed(payload.unpushedCommits)}.`,
   );
   return lines.join('\n');
 }

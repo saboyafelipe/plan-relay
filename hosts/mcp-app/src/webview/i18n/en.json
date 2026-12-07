@@ -271,6 +271,7 @@
   "summary.unpushedAhead": "{0} ahead of {1}",
   "summary.unpushedBranch": "Branch {0} (no upstream)",
   "summary.unpushedJournal": "{0} commit(s) listed in journal",
+  "summary.unpushedNoUpstream": "No upstream, never pushed: {0} commit(s) listed in journal",
   "summary.surprisesHeading": "Surprises",
   "summary.attachRunLog": "Attach run log",
   "summary.attachTask": "Attach",

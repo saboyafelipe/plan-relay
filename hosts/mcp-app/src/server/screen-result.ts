@@ -46,7 +46,13 @@ export interface RunSummaryBrief {
   waitingTasks: string[];
   ownerInbox: string[];
   shareConflicts: string[];
-  unpushedCommits: { branch: string | null; ahead: number };
+  unpushedCommits: {
+    branch: string | null;
+    hasUpstream: boolean;
+    upstream: string | null;
+    ahead: number;
+    journalCommits: number;
+  };
   surprises: number;
   telemetry: { runs: number; executions: number; escalation: string };
 }
@@ -94,7 +100,13 @@ export function runSummaryBrief(payload: RunSummaryPayload): RunSummaryBrief {
     waitingTasks: payload.waitingTasks.map((t) => t.taskId),
     ownerInbox: payload.ownerInbox.items.map((i) => i.id),
     shareConflicts: payload.shareConflicts.map((c) => c.taskId),
-    unpushedCommits: { branch: payload.unpushedCommits.branch, ahead: payload.unpushedCommits.aheadCount },
+    unpushedCommits: {
+      branch: payload.unpushedCommits.branch,
+      hasUpstream: payload.unpushedCommits.hasUpstream,
+      upstream: payload.unpushedCommits.upstream,
+      ahead: payload.unpushedCommits.aheadCount,
+      journalCommits: payload.unpushedCommits.journalCommits.length,
+    },
     surprises: payload.surprises.length,
     telemetry: {
       runs: payload.telemetry.totalRuns,

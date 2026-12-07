@@ -243,10 +243,50 @@ describe('buildRunSummaryPayload', () => {
       waitingTasks: ['F1-03'],
       ownerInbox: ['F1-04'],
       shareConflicts: ['F1-03'],
-      unpushedCommits: { branch: 'main', ahead: 1 },
+      unpushedCommits: {
+        branch: 'main',
+        hasUpstream: result.unpushedCommits.hasUpstream,
+        upstream: result.unpushedCommits.upstream,
+        ahead: 1,
+        journalCommits: result.unpushedCommits.journalCommits.length,
+      },
       surprises: result.surprises.length,
       telemetry: { runs: 2, executions: 4, escalation: '25%' },
     });
+  });
+
+  it('says a branch without upstream was never pushed instead of reporting zero ahead commits', async () => {
+    const result = await buildRunSummaryPayload({ planDir, workspaceDir, gitExec: noGit });
+    if ('error' in result) throw new Error('show_run_summary payload failed');
+    const journalCommits = [
+      { hash: 'aaa1111', repo: null, message: 'one', raw: 'aaa1111 one' },
+      { hash: 'bbb2222', repo: null, message: 'two', raw: 'bbb2222 two' },
+    ];
+    const base = { gitAvailable: true, isGitRepo: true, gitBranch: 'plan/demo', aheadCount: 0, aheadCommits: [] };
+    const never = {
+      ...result,
+      unpushedCommits: { ...result.unpushedCommits, ...base, hasUpstream: false, upstream: null, branch: 'plan/demo', journalCommits },
+    };
+    const text = formatRunSummaryText(never);
+    expect(text).toContain('branch plan/demo has no upstream (never pushed), 2 commit(s) listed in the journal');
+    expect(text).not.toContain('0 ahead commit(s)');
+    expect(runSummaryBrief(never).unpushedCommits).toEqual({
+      branch: 'plan/demo',
+      hasUpstream: false,
+      upstream: null,
+      ahead: 0,
+      journalCommits: 2,
+    });
+
+    const synced = {
+      ...never,
+      unpushedCommits: { ...never.unpushedCommits, hasUpstream: true, upstream: 'origin/plan/demo' },
+    };
+    expect(formatRunSummaryText(synced)).toContain('0 ahead commit(s) of origin/plan/demo');
+    expect(runSummaryBrief(synced).unpushedCommits.hasUpstream).toBe(true);
+
+    const noRepo = { ...never, unpushedCommits: { ...never.unpushedCommits, isGitRepo: false } };
+    expect(formatRunSummaryText(noRepo)).toContain('git state unknown');
   });
 
   it('keeps the run summary brief small however many decisions the run recorded', async () => {

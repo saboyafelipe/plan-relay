@@ -271,6 +271,7 @@
   "summary.unpushedAhead": "{0} à frente de {1}",
   "summary.unpushedBranch": "Branch {0} (sem upstream)",
   "summary.unpushedJournal": "{0} commit(s) no diário",
+  "summary.unpushedNoUpstream": "Sem upstream, nunca enviado: {0} commit(s) no diário",
   "summary.surprisesHeading": "Imprevistos",
   "summary.attachRunLog": "Anexar diário",
   "summary.attachTask": "Anexar",
