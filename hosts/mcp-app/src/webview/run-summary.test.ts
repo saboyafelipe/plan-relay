@@ -324,6 +324,66 @@ describe('run-summary webview component', () => {
 
     view.dispose();
   });
+
+  describe('owner preview of commits not pushed', () => {
+    function ownerPreview(locale: string, git: Partial<RunSummaryViewData['unpushedCommits']>): string[] {
+      const root = document.getElementById('summary-root')!;
+      const view = createRunSummaryView({
+        root,
+        getStrings: (l) => (l === 'pt-BR' ? barPtBR : barEn),
+        canUpdateModelContext: () => false,
+        updateModelContext: vi.fn(async () => ({})),
+        canCallTools: () => false,
+      });
+      const base = makeSummaryData();
+      view.setData(
+        makeSummaryData({
+          locale,
+          waitingTasks: [],
+          ownerInbox: { ...base.ownerInbox, total: 0, decisions: 0, items: [] },
+          shareConflicts: [],
+          unpushedCommits: {
+            ...base.unpushedCommits,
+            journalCommits: [
+              { hash: 'a1b2c3d', repo: 'plan-relay', message: 'Add cards', raw: 'a1b2c3d' },
+              { hash: 'b2c3d4e', repo: 'plan-relay', message: 'Add tests', raw: 'b2c3d4e' },
+              { hash: 'c3d4e5f', repo: 'plan-relay', message: 'Add docs', raw: 'c3d4e5f' },
+            ],
+            aheadCount: 0,
+            aheadCommits: [],
+            ...git,
+          },
+        }),
+      );
+      const lines = [...root.querySelectorAll('.ag-sum-list li.ag-sum-row-text')].map((li) => li.textContent ?? '');
+      view.dispose();
+      return lines;
+    }
+
+    const noUpstream = { hasUpstream: false, upstream: null };
+    const noGit = { gitAvailable: false, isGitRepo: false, hasUpstream: false, upstream: null, gitBranch: null };
+    const notRepo = { gitAvailable: true, isGitRepo: false, hasUpstream: false, upstream: null, gitBranch: null };
+
+    it('says the branch was never pushed when it has no upstream', () => {
+      expect(ownerPreview('en', noUpstream)).toContain('No upstream, never pushed: 3 commit(s) listed in journal');
+      expect(ownerPreview('pt-BR', noUpstream)).toContain('Sem upstream, nunca enviado: 3 commit(s) no diário');
+    });
+
+    it('says the git state is unknown, not never pushed, without git or outside a repository', () => {
+      for (const git of [noGit, notRepo]) {
+        const en = ownerPreview('en', git);
+        expect(en).toContain('Git state unknown: 3 commit(s) listed in journal');
+        expect(en.join('\n')).not.toContain('never pushed');
+        const pt = ownerPreview('pt-BR', git);
+        expect(pt).toContain('Estado do git desconhecido: 3 commit(s) no diário');
+        expect(pt.join('\n')).not.toContain('nunca enviado');
+      }
+    });
+
+    it('keeps the count ahead of the upstream when there is one', () => {
+      expect(ownerPreview('en', { aheadCount: 2 })).toContain('2 ahead of origin/main');
+    });
+  });
 });
 
 describe('run-summary prompt buttons', () => {

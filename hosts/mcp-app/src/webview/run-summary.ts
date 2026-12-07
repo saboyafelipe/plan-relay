@@ -629,13 +629,19 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
       for (const c of data.shareConflicts.slice(0, Math.max(0, 2 - previewLines.length))) {
         previewLines.push(`${c.taskId}: ${c.detail}`);
       }
-      const commits = data.unpushedCommits.aheadCount > 0 ? data.unpushedCommits.aheadCount : data.unpushedCommits.journalCommits.length;
+      const git = data.unpushedCommits;
+      const commits = git.aheadCount > 0 ? git.aheadCount : git.journalCommits.length;
       if (commits > 0 && previewLines.length < 2) {
-        previewLines.push(
-          data.unpushedCommits.upstream
-            ? strings['summary.unpushedAhead'].replace('{0}', String(commits)).replace('{1}', data.unpushedCommits.upstream)
-            : strings['summary.unpushedNoUpstream'].replace('{0}', String(commits)),
-        );
+        // Same three cases as the text line the model reads: git state unknown, no upstream, ahead of upstream.
+        let line: string;
+        if (!git.gitAvailable || !git.isGitRepo) {
+          line = strings['summary.unpushedGitUnknown'].replace('{0}', String(commits));
+        } else if (!git.hasUpstream) {
+          line = strings['summary.unpushedNoUpstream'].replace('{0}', String(commits));
+        } else {
+          line = strings['summary.unpushedAhead'].replace('{0}', String(commits)).replace('{1}', git.upstream ?? 'upstream');
+        }
+        previewLines.push(line);
       }
 
       const ul = doc.createElement('ul');
