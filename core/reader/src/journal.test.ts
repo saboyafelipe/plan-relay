@@ -322,6 +322,17 @@ describe('parseRunJournal', () => {
       ]);
     });
 
+    it('does not open a decision at a marker quoted in backticks or inside a word', () => {
+      expect(
+        read(
+          '[autopilot] Added the `[autopilot]` marker to each piece so the reader splits it — clearer [autopilot] Keep x[autopilot]y whole — safe',
+        ),
+      ).toEqual([
+        'Added the `[autopilot]` marker to each piece so the reader splits it — clearer',
+        'Keep x[autopilot]y whole — safe',
+      ]);
+    });
+
     it('keeps a semicolon inside the text of a marked decision', () => {
       expect(read('[autopilot] Use a map — immutable; alternative: a plain object; [autopilot] Keep it pure — reuse')).toEqual([
         'Use a map — immutable; alternative: a plain object',

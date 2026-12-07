@@ -243,6 +243,33 @@ describe('run-summary webview component', () => {
     expect(updateModelContext).toHaveBeenCalledWith({ content: [{ type: 'text', text: expect.stringContaining('demo') as string }] });
   });
 
+  it('draws a decision with semicolons as paragraphs inside one row', () => {
+    const root = document.getElementById('summary-root')!;
+    const view = createRunSummaryView({
+      root,
+      getStrings: (locale) => (locale === 'pt-BR' ? barPtBR : barEn),
+      canUpdateModelContext: () => false,
+      updateModelContext: vi.fn(async () => ({})),
+      canCallTools: () => false,
+    });
+    const base = makeSummaryData();
+    const first = base.autopilotDecisions[0]!;
+    view.setData(
+      makeSummaryData({
+        autopilotDecisions: [{ ...first, text: 'Kept the reader pure; no Node imports; reused the DTO' }],
+        decisionCounts: { total: 1, pending: 1, approved: 0, needsReview: 0 },
+      }),
+    );
+    root.querySelector<HTMLButtonElement>('[data-ag-tab="decisions"]')?.click();
+    const rows = root.querySelectorAll('[data-decision-id]');
+    expect(rows).toHaveLength(1);
+    expect([...rows[0]!.querySelectorAll('p.ag-sum-para')].map((p) => p.textContent)).toEqual([
+      'Kept the reader pure',
+      'no Node imports',
+      'reused the DTO',
+    ]);
+  });
+
   it('handles zero-journal plans in pt-BR and hides attach controls when unsupported', () => {
     const root = document.getElementById('summary-root')!;
     const view = createRunSummaryView({

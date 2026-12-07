@@ -436,6 +436,10 @@ function splitDecisionLine(raw: string): string[] {
   const lower = raw.toLowerCase();
   const starts: number[] = [];
   for (let at = lower.indexOf(DECISION_MARKER); at >= 0; at = lower.indexOf(DECISION_MARKER, at + DECISION_MARKER.length)) {
+    // A marker quoted in backticks or glued to a word is a mention of the marker, not a new decision.
+    const before = at > 0 ? raw[at - 1]! : '';
+    const inCode = (raw.slice(0, at).match(/`/g) ?? []).length % 2 === 1;
+    if (inCode || (before !== '' && before !== ';' && !isSpace(before))) continue;
     starts.push(at);
   }
   if (starts.length === 0) return raw.trim() ? [raw.trim()] : [];

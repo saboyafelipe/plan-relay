@@ -274,6 +274,35 @@ describe('buildRunSummaryPayload', () => {
     expect(meta[SCREEN_DATA_META_KEY]).toBe(big);
   });
 
+  it('lists a task once among the owner pending items, with the journal action and no repeated ID', async () => {
+    await writeFile(
+      join(planDir, 'phase-1-core', 'F1-04-decision.md'),
+      ['Status: ready', 'Type: decision', 'Tier: senior', '', '# F1-04 - Choose storage', '', '## Options', '- **A (Recommended):** SQLite', '- **B:** JSON file'].join('\n'),
+      'utf8',
+    );
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-03.md'),
+      [
+        '# Autopilot — demo-run — 2026-12-03',
+        '',
+        '## Tasks',
+        '### 03:05 F1-04 - WAITING-ON-OWNER',
+        '- Waiting on owner: F1-04 — pick the storage',
+        '',
+        '## Closing',
+        '- Progress: 0 of 1 (0 %) → 0 of 1 (0 %)',
+        '**Waiting on owner**',
+        '- F1-04 — pick the storage',
+      ].join('\n'),
+      'utf8',
+    );
+    const result = await buildRunSummaryPayload({ planDir, workspaceDir, locale: 'en', strings: stringsFor('en'), gitExec: noGit });
+    if ('error' in result) throw new Error('show_run_summary payload failed');
+    expect(result.waitingTasks.map((w) => [w.taskId, w.action])).toEqual([['F1-04', 'pick the storage']]);
+    expect(result.ownerInbox.items).toEqual([]);
+    expect(result.ownerInbox.total).toBe(0);
+  });
+
   it('handles plans without any run journals cleanly', async () => {
     await rm(join(planDir, 'notes'), { recursive: true, force: true });
     await writeFile(

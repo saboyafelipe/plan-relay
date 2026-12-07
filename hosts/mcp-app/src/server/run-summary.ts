@@ -24,6 +24,14 @@ import { inspectGitPendingState, type GitExec, type UnpushedCommitsInfo } from '
 
 const TASK_ID_RE = /F\d+-\d+(?:\.\d+)*/;
 
+/** The action without the task ID (and the dash or colon after it) that the journal line repeats at its start. */
+function stripLeadingTaskId(action: string, taskId: string): string {
+  const trimmed = action.trim();
+  if (!trimmed.startsWith(taskId)) return action;
+  const rest = trimmed.slice(taskId.length).replace(/^[\s:\u2014\u2013-]+/, '');
+  return rest || action;
+}
+
 export interface RunSummaryWaitingItem {
   taskId: string;
   title: string;
@@ -108,7 +116,7 @@ function collectWaitingItems(
       taskId,
       title: task?.title ?? taskId,
       file: task?.file ?? null,
-      action,
+      action: stripLeadingTaskId(action, taskId),
       resourceUri: task ? planTaskUri(planName, taskId) : null,
     });
   }
@@ -125,7 +133,7 @@ function collectWaitingItems(
         taskId,
         title: task?.title ?? taskId,
         file: task?.file ?? null,
-        action: line,
+        action: stripLeadingTaskId(line, taskId),
         resourceUri: task ? planTaskUri(planName, taskId) : null,
       });
     } else {
@@ -173,7 +181,6 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
   const planName = basename(planDir);
   const review = runJournalReviewView(latestJournal, strings);
   const telemetryView = runTelemetryView(telemetry, strings);
-  const ownerInbox = ownerInboxView(planDir, planName, inbox.items, strings);
 
   const progressCurrent: ProgressSnapshot = {
     done: status.progress.done,
@@ -194,6 +201,15 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
     status.tasks,
     latestJournal?.entries ?? [],
     latestJournal?.closing?.waitingTasks ?? [],
+  );
+
+  // A task waiting on the owner is one pending item: the journal's action wins over its inbox entry.
+  const waitingIds = new Set(waitingTasks.map((w) => w.taskId));
+  const ownerInbox = ownerInboxView(
+    planDir,
+    planName,
+    inbox.items.filter((item) => !waitingIds.has(item.id)),
+    strings,
   );
 
   const surprisesSet = new Set<string>();

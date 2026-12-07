@@ -494,9 +494,17 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     st.className = `ag-inline-pill ag-decision-${d.reviewStatus}`;
     st.textContent = decisionStatusLabel(d.reviewStatus, strings);
 
-    const text = doc.createElement('span');
+    // A decision the worker wrote with "; " reads as paragraphs of the same row, not as one wall of text.
+    const text = doc.createElement('div');
     text.className = 'ag-sum-row-text';
-    text.textContent = d.text;
+    for (const part of d.text.split(/;\s+/)) {
+      const piece = part.trim();
+      if (!piece) continue;
+      const para = doc.createElement('p');
+      para.className = 'ag-sum-para';
+      para.textContent = piece;
+      text.appendChild(para);
+    }
 
     main.append(idCode, st, text);
 

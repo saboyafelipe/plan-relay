@@ -691,6 +691,14 @@ body {
   overflow-wrap: anywhere;
 }
 
+.ag-sum-para {
+  margin: 0 0 4px;
+}
+
+.ag-sum-para:last-child {
+  margin-bottom: 0;
+}
+
 .ag-sum-row-actions {
   display: inline-flex;
   align-items: center;
