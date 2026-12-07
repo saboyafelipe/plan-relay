@@ -21,6 +21,7 @@
     "@plan-relay/reader": "0.0.0"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "marked": "^18.4.0"
   }
 }

@@ -52,6 +52,13 @@ const noReaderNode = {
   message: 'The panel runs in the browser: take the reader without its Node side (@plan-relay/reader).',
 };
 const MOD = ['hosts/claude-mod/src/**/*.ts'];
+// The pane's preview (hosts/claude-mod/preview/): a development tool outside the mod's bundle. Its code turns a tree into
+// strings, with no Node and no editor, so a browser page can run it; its tests run in Node.
+const PREVIEW = ['hosts/claude-mod/preview/src/**/*.ts'];
+const previewNoNode = {
+  regex: nodeModules,
+  message: 'The preview turns a tree into strings, for Node and the browser alike: no Node module.',
+};
 const modVscode = {
   name: 'vscode',
   message: 'The Claude Code mod is another host: the editor API belongs to hosts/vscode.',
@@ -86,7 +93,7 @@ const mcpAppNoAntigravity = {
 export default tseslint.config(
   { ignores: ['**/node_modules/**', '**/dist/**', '**/out/**'] },
   {
-    files: ['hosts/vscode/src/**/*.ts', ...MOD, ...MCP_APP, 'hosts/antigravity/src/**/*.ts', ...CORE],
+    files: ['hosts/vscode/src/**/*.ts', ...MOD, ...PREVIEW, ...MCP_APP, 'hosts/antigravity/src/**/*.ts', ...CORE],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       // Typed rules read each file's types through the TypeScript language service, which finds the
@@ -183,6 +190,16 @@ export default tseslint.config(
     files: ['hosts/claude-mod/src/**/*.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { paths: [modVscode, modPanelBarrel], patterns: [modNoVscodeHost] }],
+    },
+  },
+  {
+    files: PREVIEW,
+    ignores: TESTS,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [modVscode, modPanelBarrel], patterns: [modNoVscodeHost, previewNoNode, modNoReaderNode] },
+      ],
     },
   },
 );

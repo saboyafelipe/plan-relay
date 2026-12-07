@@ -12,6 +12,7 @@ export default defineConfig({
     include: [
       'hosts/vscode/src/**/*.test.ts',
       'hosts/claude-mod/src/**/*.test.ts',
+      'hosts/claude-mod/preview/src/**/*.test.ts',
       'core/reader/src/**/*.test.ts',
       'core/panel/src/**/*.test.ts',
       'core/i18n/src/**/*.test.ts',
@@ -27,6 +28,7 @@ export default defineConfig({
       include: [
         'hosts/vscode/src/**/*.ts',
         'hosts/claude-mod/src/**/*.ts',
+        'hosts/claude-mod/preview/src/**/*.ts',
         'core/reader/src/**/*.ts',
         'core/panel/src/**/*.ts',
         'core/i18n/src/**/*.ts',
@@ -38,6 +40,7 @@ export default defineConfig({
       thresholds: {
         'core/i18n/src/**': { lines: 100, branches: 100, functions: 100 },
         'hosts/claude-mod/src/**': { lines: 100, branches: 100, functions: 100 },
+        'hosts/claude-mod/preview/src/**': { lines: 100, branches: 99, functions: 100 },
         'core/reader/src/**': { lines: 99, branches: 91, functions: 100 },
         'core/panel/src/**': { lines: 99, branches: 94, functions: 99 },
         'hosts/vscode/src/**': { lines: 92, branches: 87, functions: 86 },
