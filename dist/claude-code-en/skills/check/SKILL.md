@@ -10,21 +10,21 @@ The environment is checked in two parts. The script `<plugin>/scripts/check.sh`,
 
 ## Commands
 
-Before the first command, read `<plugin>/COMMANDS.md` and follow it in every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, run nothing and tell the user: "The `plan-relay plugin root:` line is not in this session's context: the plugin's `SessionStart` hook did not run. Check that the plugin is installed and enabled, and open a new session." It is also a finding of the check: without the line, the plugin is not active in this session.
+The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`, and it holds for every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, run nothing and tell the user: "The `plan-relay plugin root:` line is not in this session's context: the plugin's `SessionStart` hook did not run. Check that the plugin is installed and enabled, and open a new session." It is also a finding of the check: without the line, the plugin is not active in this session.
 
 ## Steps
 
 1. Run `sh <plugin>/scripts/check.sh --json` and read the whole output. Exit 0: nothing required is missing; 1: something required is missing; 2: wrong usage (should not happen; show the stderr).
 2. Read the object: `ok` and, in `checks[]`, for each item, `id`, `status` (`ok`, `missing`, `warning`, `unknown`), `required` and `detail`. An `id` this skill does not know is shown the same way, through its `detail`: new ids may appear.
 3. Check the native resources, by the section "Native resources (agent only)" below.
-4. Answer, in this order:
+4. Write the answer as text in the response, whole, before the card of step 5, in this order. The card does not replace it: whoever runs the check came for this list, and some hosts show only the card's question and labels.
    - **A one-line verdict:** "All up to date" when every item is `ok` and every native resource is in the session; "Nothing required is missing, but there are warnings" when `ok` is `true` and some item is not `ok` or some resource is missing; "Something required is missing" when `ok` is `false`.
    - **Missing, and something does not work** (status `missing` or `warning` of every id except `node` and `workflow-disabled`), required first: the `id`, whether it is required or optional, the `detail` (which says how to fix it) and, in one sentence, what stops working without it — from the table "What each check says".
    - **Missing, with a fallback:** each native resource missing from the session and the `node` and `workflow-disabled` ids when not `ok`, one line each: the resource, the `detail` when it comes from the script, and what falls back — from the table of native resources. Nothing breaks here: the plugin works the way it did before the resource.
    - **What could not be known** (status `unknown`): the `id` and the `detail`. `unknown` is never an error: it says the check has no way to answer here (no network, no CLI, no `jq`).
    - **What is up to date:** a single line, with the `ok` ids and the resources found.
    - **Always declared:** the line on hooks from the end of the section of native resources.
-5. If something is missing and the `detail` carries an install or enable command, ask with `AskUserQuestion` whether the user wants you to run that command now, one item per option, plus "No, I'll handle it". Never install, enable, update or log in without that answer. Login (`agent-auth`) always belongs to the user: show the command and do not run it. After running what they chose, run step 1 again and show only what changed.
+5. Only after the answer of step 4 is written: if something is missing and the `detail` carries an install or enable command, ask with `AskUserQuestion` whether the user wants you to run that command now, one item per option, plus "No, I'll handle it". Never install, enable, update or log in without that answer. Login (`agent-auth`) always belongs to the user: show the command and do not run it. After running what they chose, run step 1 again and show only what changed.
 
 ## Native resources (agent only)
 

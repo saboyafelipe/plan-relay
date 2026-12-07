@@ -14,7 +14,7 @@ O pedido pode vir do aviso de contexto do plan-relay, que estima o tamanho da co
 
 ## Comandos
 
-A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, e ele vale para cada comando dela. Na prática: cada chamada `Bash` é um comando só, copiado de um passo abaixo; um arquivo se lê com `Read`. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão; sem essa linha, seguir mesmo assim, com um comando literal por chamada: a passagem não espera pelo plugin.
+A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`, e ele vale para cada comando dela. Na prática: cada chamada `Bash` é um comando só, copiado de um passo abaixo; um arquivo se lê com `Read`. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão; sem essa linha, seguir mesmo assim, com um comando literal por chamada: a passagem não espera pelo plugin.
 
 ## 1. O que registrar
 

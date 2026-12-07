@@ -12,7 +12,7 @@ One skill for every plan of the project: `/plan-relay:plan <plan> [ID]`. The pla
 
 ## Commands
 
-The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, and it holds for every command in it. In practice: each `Bash` call is a single command, copied from a step below with `<plan>` written out; a file is read with `Read`. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context; without that line, go on anyway, with one literal command per call. `<plan>` is replaced by the folder name before running, written out in each call.
+The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`, and it holds for every command in it. In practice: each `Bash` call is a single command, copied from a step below with `<plan>` written out; a file is read with `Read`. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context; without that line, go on anyway, with one literal command per call. `<plan>` is replaced by the folder name before running, written out in each call.
 
 ## 0. Choose the plan
 

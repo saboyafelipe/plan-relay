@@ -12,7 +12,7 @@ O argumento, se vier, é o assunto ou o caminho de um documento. Sem argumento, 
 
 ## Comandos
 
-Antes do primeiro comando, ler `<plugin>/COMMANDS.md` e segui-lo em cada comando desta skill. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, parar e dizer ao usuário que o plugin plan-relay não está carregado nesta sessão: a ideia depende do modelo e do script dele.
+A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`, e ele vale para cada comando dela. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, parar e dizer ao usuário que o plugin plan-relay não está carregado nesta sessão: a ideia depende do modelo e do script dele.
 
 ## 1. Juntar
 

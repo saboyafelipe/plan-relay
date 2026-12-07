@@ -14,7 +14,7 @@ The request may come from the plan-relay context warning, which estimates the si
 
 ## Commands
 
-The first call of this skill is `Read` of `<plugin>/COMMANDS.md`, and it applies to every command of the skill. In practice: each `Bash` call is a single command, copied from a step below; a file is read with `Read`. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context; without that line, go on anyway, with one literal command per call: the handoff does not wait for the plugin.
+The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`, and it applies to every command of the skill. In practice: each `Bash` call is a single command, copied from a step below; a file is read with `Read`. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context; without that line, go on anyway, with one literal command per call: the handoff does not wait for the plugin.
 
 ## 1. What to record
 

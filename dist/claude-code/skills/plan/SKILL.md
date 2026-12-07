@@ -12,7 +12,7 @@ Uma skill para todos os planos do projeto: `/plan-relay-pt-br:plan <plano> [ID]`
 
 ## Comandos
 
-A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, e ele vale para cada comando dela. Na prática: cada chamada `Bash` é um comando só, copiado de um passo abaixo com `<plano>` por extenso; um arquivo se lê com `Read`. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão; sem essa linha, seguir mesmo assim, com um comando literal por chamada. `<plano>` se troca pelo nome da pasta antes de rodar, por extenso em cada chamada.
+A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`, e ele vale para cada comando dela. Na prática: cada chamada `Bash` é um comando só, copiado de um passo abaixo com `<plano>` por extenso; um arquivo se lê com `Read`. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão; sem essa linha, seguir mesmo assim, com um comando literal por chamada. `<plano>` se troca pelo nome da pasta antes de rodar, por extenso em cada chamada.
 
 ## 0. Escolher o plano
 

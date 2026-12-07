@@ -608,6 +608,23 @@ check_skills() {
   for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
     check "$l: skills/$f cites <plugin>/COMMANDS.md" "$(has "$sk/$f" '<plugin>/COMMANDS.md')" "yes"
   done
+  # A skill that only says "read COMMANDS.md" got it read inside a compound command (cat, then the
+  # first script, in one Bash call): the rule broken by the call that reads it. Every skill makes the
+  # first call a Read of the file, alone, before any Bash.
+  case $l in
+    en) first_read='The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`' ;;
+    *) first_read='A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`' ;;
+  esac
+  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
+    check "$l: skills/$f: the first call is a Read of COMMANDS.md, alone" "$(grep -c -F "$first_read" "$sk/$f")" "1"
+  done
+  # The check once went straight to the card of step 5 (reinstall the cached copy) and never wrote the
+  # answer of step 4: the answer is text, whole, before the card, and the card does not replace it.
+  case $l in
+    en) ans_before='before the card of step 5'; ans_card='The card does not replace it'; ans_after='Only after the answer of step 4 is written' ;;
+    *) ans_before='antes do cartão do passo 5'; ans_card='O cartão não a substitui'; ans_after='Só depois de escrita a resposta do passo 4' ;;
+  esac
+  check "$l: check/SKILL.md writes the answer of step 4 before the card, which does not replace it" "$(grep '^4\. ' "$sk/check/SKILL.md" | grep -F "$ans_before" | grep -c -F "$ans_card")$(grep '^5\. ' "$sk/check/SKILL.md" | grep -c -F "$ans_after")" "11"
   check "$l: skills/run/WORKER.md cites {{PLUGIN}}/COMMANDS.md" "$(grep -c '{{PLUGIN}}/COMMANDS.md' "$tr_")" "1"
   # A worker that reads COMMANDS.md with cat gets it refused before it has read why, and one refusal
   # was taken for "every Bash call is refused": the worker reads it with Read, and a refusal is only

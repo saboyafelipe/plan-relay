@@ -13,7 +13,7 @@ The optional argument may bring the time or the days.
 
 ## Commands
 
-Before the first command, read `<plugin>/COMMANDS.md` and follow it in every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, run nothing and tell the user: "The `plan-relay plugin root:` line is not in this session's context: the plugin's `SessionStart` hook did not run. Check that the plugin is installed and enabled, and open a new session."
+The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`, and it holds for every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, run nothing and tell the user: "The `plan-relay plugin root:` line is not in this session's context: the plugin's `SessionStart` hook did not run. Check that the plugin is installed and enabled, and open a new session."
 
 ## 1. Look for the tool
 
@@ -55,7 +55,7 @@ Each run starts from scratch, without this conversation: the prompt says everyth
 ```text
 Write the daily summary of the plans of the project at <root>. Read only: do not create, edit or delete files, do not commit, do not run task.sh, map.sh, the autopilot or any skill. The summary is your final message and nothing else.
 
-1. Look in your context for the line that starts with `plan-relay plugin root:`; the absolute path on it is <plugin>. With the line, read <plugin>/COMMANDS.md and follow it in every command.
+1. Look in your context for the line that starts with `plan-relay plugin root:`; the absolute path on it is <plugin>. With the line, read <plugin>/COMMANDS.md with the Read tool, alone, before any Bash, and follow it in every command.
 2. Run `ls agent_plans`. Each folder with a plan.json is a plan; skip _ideas and _trash.
 3. For each plan, run `sh <plugin>/scripts/summary.sh agent_plans/<plan>` and read the JSON. Without the line of step 1, or if that command fails, run `sh agent_plans/<plan>/status.sh --json` instead.
 4. For each plan, run `ls agent_plans/<plan>/notes`; when there is a run-*.md, read the most recent one, and in its ## Closing the [autopilot] decisions.

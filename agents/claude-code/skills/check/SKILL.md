@@ -10,21 +10,21 @@ O ambiente se confere em duas partes. O script `<plugin>/scripts/check.sh`, a me
 
 ## Comandos
 
-Antes do primeiro comando, ler `<plugin>/COMMANDS.md` e segui-lo em cada comando desta skill. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, não rodar nada e dizer ao usuário: «A linha `plan-relay plugin root:` não está no contexto desta sessão: o hook `SessionStart` do plugin não rodou. Confira se o plugin está instalado e habilitado e abra uma sessão nova.» É também um achado do check: sem a linha, o plugin não está ativo nesta sessão.
+A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`, e ele vale para cada comando dela. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, não rodar nada e dizer ao usuário: «A linha `plan-relay plugin root:` não está no contexto desta sessão: o hook `SessionStart` do plugin não rodou. Confira se o plugin está instalado e habilitado e abra uma sessão nova.» É também um achado do check: sem a linha, o plugin não está ativo nesta sessão.
 
 ## Passos
 
 1. Rodar `sh <plugin>/scripts/check.sh --json` e ler a saída inteira. Código 0: nada obrigatório falta; 1: falta algo obrigatório; 2: uso errado (não deveria acontecer; mostrar o stderr).
 2. Ler o objeto: `ok` e, em `checks[]`, para cada item, `id`, `status` (`ok`, `missing`, `warning`, `unknown`), `required` e `detail`. Um `id` que esta skill não conhece mostra-se do mesmo jeito, pelo `detail`: ids novos podem aparecer.
 3. Conferir os recursos nativos, pela seção «Recursos nativos (só o agente)» abaixo.
-4. Responder, nesta ordem:
+4. Escrever a resposta como texto da mensagem, inteira, antes do cartão do passo 5, nesta ordem. O cartão não a substitui: quem roda o check veio por esta lista, e há onde o cartão mostre só a pergunta e os rótulos.
    - **Uma linha de veredito:** «Tudo em dia» quando todo item está `ok` e todo recurso nativo está na sessão; «Nada obrigatório falta, mas há avisos» quando `ok` é `true` e algum item não está `ok` ou algum recurso falta; «Falta o obrigatório» quando `ok` é `false`.
    - **Falta e algo não funciona** (status `missing` ou `warning` de todo id, menos `node` e `workflow-disabled`), obrigatórios primeiro: o `id`, se é obrigatório ou opcional, o `detail` (que traz como resolver) e, em uma frase, o que deixa de funcionar sem isso — pela tabela «O que cada verificação diz».
    - **Falta e há reserva:** cada recurso nativo que falta na sessão e os ids `node` e `workflow-disabled` quando não estão `ok`, uma linha cada: o recurso, o `detail` quando vem do script e o que cai para a reserva — pela tabela dos recursos nativos. Nada quebra aqui: o plugin funciona como antes do recurso.
    - **O que não deu para saber** (status `unknown`): o `id` e o `detail`. `unknown` nunca é erro: diz que a verificação não tem como responder aqui (sem rede, sem o CLI, sem `jq`).
    - **O que está em dia:** uma linha só, com os ids `ok` e os recursos encontrados.
    - **Sempre declarados:** a linha dos hooks, do fim da seção dos recursos nativos.
-5. Se algo faltar e o `detail` trouxer um comando de instalação ou de ativação, perguntar com `{{AGENT_ASK_TOOL}}` se o usuário quer que você rode esse comando agora, um item por opção, mais «Não, eu resolvo». Nunca instalar, ativar, atualizar nem fazer login sem essa resposta. Login (`agent-auth`) é sempre do usuário: mostrar o comando e não rodá-lo. Depois de rodar o que ele escolheu, rodar o passo 1 de novo e mostrar só o que mudou.
+5. Só depois de escrita a resposta do passo 4: se algo faltar e o `detail` trouxer um comando de instalação ou de ativação, perguntar com `{{AGENT_ASK_TOOL}}` se o usuário quer que você rode esse comando agora, um item por opção, mais «Não, eu resolvo». Nunca instalar, ativar, atualizar nem fazer login sem essa resposta. Login (`agent-auth`) é sempre do usuário: mostrar o comando e não rodá-lo. Depois de rodar o que ele escolheu, rodar o passo 1 de novo e mostrar só o que mudou.
 
 ## Recursos nativos (só o agente)
 

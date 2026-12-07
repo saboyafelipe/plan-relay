@@ -12,7 +12,7 @@ The argument, if any, is the path or the slug of the idea.
 
 ## Commands
 
-Before the first command, read `<plugin>/COMMANDS.md` and follow it in every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, stop and tell the user that the plan-relay plugin is not loaded in this session: the idea's header only changes through its script.
+The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`, and it holds for every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, stop and tell the user that the plan-relay plugin is not loaded in this session: the idea's header only changes through its script.
 
 **The header only changes through `idea.sh`.** `Status:` and `Open questions:` are never written with the editing tools; the body (title, text, decisions, the questions section) is. In the commands below, `<file>` is the path of the idea from the root, `agent_plans/_ideas/<slug>.md`.
 

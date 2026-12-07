@@ -12,7 +12,7 @@ O argumento, se vier, é o caminho ou o slug da ideia.
 
 ## Comandos
 
-Antes do primeiro comando, ler `<plugin>/COMMANDS.md` e segui-lo em cada comando desta skill. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, parar e dizer ao usuário que o plugin plan-relay não está carregado nesta sessão: o cabeçalho da ideia só muda pelo script dele.
+A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`, e ele vale para cada comando dela. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, parar e dizer ao usuário que o plugin plan-relay não está carregado nesta sessão: o cabeçalho da ideia só muda pelo script dele.
 
 **O cabeçalho só muda pelo `idea.sh`.** `Status:` e `Open questions:` nunca se escrevem com as ferramentas de edição; o corpo (título, texto, «Decisões», a seção das perguntas) sim. Nos comandos abaixo, `<arquivo>` é o caminho da ideia a partir da raiz, `agent_plans/_ideas/<slug>.md`.
 

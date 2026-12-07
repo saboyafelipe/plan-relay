@@ -13,7 +13,7 @@ O argumento opcional pode trazer o horário ou os dias.
 
 ## Comandos
 
-Antes do primeiro comando, ler `<plugin>/COMMANDS.md` e segui-lo em cada comando desta skill. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, não rodar nada e dizer ao usuário: «A linha `plan-relay plugin root:` não está no contexto desta sessão: o hook `SessionStart` do plugin não rodou. Confira se o plugin está instalado e habilitado e abra uma sessão nova.»
+A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`, e ele vale para cada comando dela. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, não rodar nada e dizer ao usuário: «A linha `plan-relay plugin root:` não está no contexto desta sessão: o hook `SessionStart` do plugin não rodou. Confira se o plugin está instalado e habilitado e abra uma sessão nova.»
 
 ## 1. Procurar a ferramenta
 
@@ -55,7 +55,7 @@ Cada execução começa do zero, sem esta conversa: o prompt diz tudo. Ele não 
 ```text
 Escreva o resumo diário dos planos do projeto em <raiz>. Só leitura: não crie, edite nem apague arquivos, não faça commit, não rode task.sh, map.sh, o piloto nem skill nenhuma. O resumo é a sua mensagem final e nada mais.
 
-1. Procure no seu contexto a linha que começa por `plan-relay plugin root:`; o caminho absoluto nela é o <plugin>. Com a linha, leia <plugin>/COMMANDS.md e siga-o em cada comando.
+1. Procure no seu contexto a linha que começa por `plan-relay plugin root:`; o caminho absoluto nela é o <plugin>. Com a linha, leia <plugin>/COMMANDS.md com a ferramenta Read, sozinha, antes de qualquer Bash, e siga-o em cada comando.
 2. Rode `ls agent_plans`. Cada pasta com plan.json é um plano; pule _ideas e _trash.
 3. Para cada plano, rode `sh <plugin>/scripts/summary.sh agent_plans/<plano>` e leia o JSON. Sem a linha do passo 1, ou se esse comando falhar, rode `sh agent_plans/<plano>/status.sh --json` no lugar.
 4. Para cada plano, rode `ls agent_plans/<plano>/notes`; quando houver um run-*.md, leia o mais recente e, no ## Closing dele, as decisões [autopilot].
