@@ -1,6 +1,6 @@
 // A `$.ui.resolve` for the mod's tests: each element constructor returns plain data `{ type, props, children }`, and the
 // functions below walk that tree (by type, by text, by key) and press a Button as a surface would. Nothing here draws.
-import type { Elements, RenderChildren, RenderElement } from '../mod-api';
+import type { GraphicElements, RenderChildren, RenderElement } from '../mod-api';
 
 export interface UiNode extends RenderElement {
   readonly type: string;
@@ -8,7 +8,7 @@ export interface UiNode extends RenderElement {
   readonly children: readonly (UiNode | string)[];
 }
 
-export const ELEMENT_TYPES = ['Box', 'Text', 'Button', 'Input', 'Select'] as const;
+export const ELEMENT_TYPES = ['Box', 'Text', 'Button', 'Input', 'Select', 'Markdown', 'Progress', 'Svg'] as const;
 
 function flat(children: RenderChildren | undefined): (UiNode | string)[] {
   if (children === undefined) return [];
@@ -24,14 +24,17 @@ function constructor(type: string) {
   };
 }
 
-/** The elements of the fake surface; `Input` and `Select` too, for the views that come with them. */
-export function fakeElements(): Elements & Record<(typeof ELEMENT_TYPES)[number], (props: object) => UiNode> {
+/** The elements of the fake surface: a graphical surface's table, `Svg` included. */
+export function fakeElements(): GraphicElements & Record<(typeof ELEMENT_TYPES)[number], (props: object) => UiNode> {
   return {
     Box: constructor('Box'),
     Text: constructor('Text'),
     Button: constructor('Button'),
     Input: constructor('Input'),
     Select: constructor('Select'),
+    Markdown: constructor('Markdown'),
+    Progress: constructor('Progress'),
+    Svg: constructor('Svg'),
   };
 }
 

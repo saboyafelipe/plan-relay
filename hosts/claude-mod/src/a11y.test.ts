@@ -676,7 +676,7 @@ describe('the checks themselves', () => {
   });
 
   it('flag a hex color, and states told apart only by color', () => {
-    expect(themeProblems(nodeOf(Text({ color: '#ff0000' as 'error', children: 'x' })))).toEqual(['Text: color #ff0000 is not a theme key']);
+    expect(themeProblems(nodeOf(Text({ color: '#ff0000', children: 'x' })))).toEqual(['Text: color #ff0000 is not a theme key']);
     const ok = nodeOf(Text({ color: 'success', children: 'state' }));
     const failed = nodeOf(Text({ color: 'error', children: 'state' }));
     expect(colorOnlyProblems({ ok, failed })).toEqual(['ok and failed: the same text without color']);

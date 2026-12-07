@@ -55,26 +55,86 @@ export type ThemeKey =
   | 'diffAddedWord'
   | 'diffRemovedWord';
 
+/** A theme key, or a raw color (`#8881`) a surface draws as written; the terminal maps it to its palette. */
+export type Color = ThemeKey | (string & {});
+
+/** A spacing: character cells, or a step a graphical surface maps to its own measure (the terminal, to cells). */
+export type Space = number | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+
+/** What a hover restyles on a Box, applied by the surface with no hook run; nothing lights without a pointer. */
+export interface BoxHoverProps {
+  /** A hover group of this plugin's: every element with the same scope lights together, no keyed Box needed. */
+  scope?: string;
+  backgroundColor?: Color;
+  borderDimColor?: boolean;
+  /** `flex` on a Box drawn `display: 'none'` reveals it under the pointer. */
+  display?: 'flex';
+}
+
 export interface BoxProps {
+  /** Also makes the Box a hover scope for the `hover` of everything beneath it. */
   key?: string;
   flexDirection?: 'row' | 'column' | 'row-reverse' | 'column-reverse';
   flexWrap?: 'nowrap' | 'wrap' | 'wrap-reverse';
-  gap?: number;
-  columnGap?: number;
-  marginTop?: number;
-  paddingX?: number;
-  paddingLeft?: number;
+  flexGrow?: number;
+  flexShrink?: number;
+  alignItems?: 'flex-start' | 'center' | 'flex-end' | 'stretch';
+  justifyContent?: 'flex-start' | 'center' | 'flex-end' | 'space-between' | 'space-around' | 'space-evenly';
+  /** A graphical surface puts `xs` between the Buttons of a row with no gap; the terminal draws what is written. */
+  gap?: Space;
+  columnGap?: Space;
+  rowGap?: Space;
+  /** Cells, or a percentage of the parent (`'100%'`). */
+  width?: number | string;
+  minWidth?: number | string;
+  height?: number | string;
+  marginTop?: Space;
+  padding?: Space;
+  paddingX?: Space;
+  paddingLeft?: Space;
   borderStyle?: string;
-  borderColor?: ThemeKey;
+  borderColor?: Color;
+  borderDimColor?: boolean;
+  backgroundColor?: Color;
   display?: 'flex' | 'none';
+  /** Every surface draws it on hover; the terminal only where it has a pointer. */
+  hover?: BoxHoverProps;
+  /** `scroll` keeps a table's rows lined up and scrolls sideways; the terminal and VS Code cut each Text at the edge. */
+  overflowX?: 'visible' | 'scroll';
+}
+
+/** What a hover restyles on a Text or a Button's label; refused outside a keyed Box unless it names a `scope`. */
+export interface TextHoverProps {
+  scope?: string;
+  color?: Color;
+  backgroundColor?: Color;
+  dimColor?: boolean;
+  bold?: boolean;
+  underline?: boolean;
 }
 
 export interface TextProps {
   key?: string;
+  /** @deprecated Read as `weight: 'semibold'`; use `weight`. */
   bold?: boolean;
+  /** On the terminal, the theme's dim color. */
   dimColor?: boolean;
-  color?: ThemeKey;
-  wrap?: 'wrap' | 'end' | 'middle' | 'truncate' | 'truncate-start' | 'truncate-middle' | 'truncate-end';
+  color?: Color;
+  backgroundColor?: Color;
+  /** Each surface maps the step to its own sizes; the terminal has one size and ignores it. */
+  size?: 'caption' | 'footnote' | 'body' | 'heading' | 'title';
+  /** The nearest weight the surface has; the terminal draws `semibold` and `bold` as bold. */
+  weight?: 'regular' | 'medium' | 'semibold' | 'bold';
+  /** The surface's monospaced face; the terminal already is and ignores it. */
+  mono?: boolean;
+  /** Digits of one width, for a column of numbers; the terminal's already are. */
+  tabular?: boolean;
+  /** The Desktop and VS Code always cut at the end; `clip` leaves no ellipsis, though the terminal draws one. */
+  wrap?: 'wrap' | 'end' | 'middle' | 'truncate' | 'truncate-start' | 'truncate-middle' | 'truncate-end' | 'clip';
+  /** The most rows drawn, a whole number from 1, the last ending in an ellipsis. */
+  maxLines?: number;
+  /** Every surface draws it on hover; the terminal only where it has a pointer. */
+  hover?: TextHoverProps;
 }
 
 /** What a Button's `onPress` receives: the surface the press came from. */
@@ -87,10 +147,61 @@ export interface ButtonProps {
   key?: string;
   /** The text drawn on the button, and its accessible name on the Desktop. */
   label?: string;
+  /** Dim at rest, full strength under the pointer or the focus. */
   dimColor?: boolean;
+  /** The terminal draws a primary in the accent color, the Desktop its primary button; `plain` wins. */
   variant?: 'primary' | 'secondary';
+  /** No chrome: on the terminal, `1: label` or the label alone; the Desktop draws it as text, with no pill. */
+  plain?: true;
+  /** One digit, lowercase letter or ASCII punctuation mark that presses it while the plugin's site holds the focus. */
+  hotkey?: string;
+  /** The Button that closes its site: the Desktop draws its own close control at the edge; the terminal ignores it. */
+  role?: 'dismiss';
   autoFocus?: true;
-  onPress: (e: UiPressArgument) => void;
+  /** Label styles while its keyed Box or `scope` is hovered; under the pointer itself the terminal inverts the button. */
+  hover?: TextHoverProps;
+  /** A returned promise is waited for by the press. */
+  onPress: (e: UiPressArgument) => void | Promise<unknown>;
+}
+
+/** A link pressed in a Markdown: its target as the markdown wrote it. */
+export interface PressedLink {
+  href: string;
+}
+
+export interface MarkdownProps {
+  /** Required with `onLinkPress`: the address of the presses. */
+  key?: string;
+  /** Drawn as each surface draws an answer's text; a link that is not `https:`, `http:` or `file:` draws as text. */
+  text: string;
+  dimColor?: boolean;
+  /** Makes the links the plugin's to answer; a returned promise is waited for. */
+  onLinkPress?: (link: PressedLink, e: UiPressArgument) => void | Promise<unknown>;
+  /** Which links a press belongs to, by `href` as written; absent, every link. */
+  pressableLinks?: readonly string[];
+}
+
+export interface ProgressProps {
+  /** Not blank: drawn and read out. */
+  label: string;
+  /** From 0 to `max`; absent, the work is running with no known end: a spinner in the terminal's pane, `Running…` on the Desktop. */
+  value?: number;
+  max?: number;
+  /** The figure as a person reads it (`2 of 5`); absent, the surface's own percent. */
+  valueText?: string;
+  color?: Color;
+}
+
+export interface SvgProps {
+  /** The SVG document, at most 131 072 characters. */
+  source: string;
+  /** Required: a surface that cannot draw the element draws nothing else of it. */
+  alt: string;
+  /** CSS pixels. */
+  width?: number;
+  height?: number;
+  /** A sandboxed frame where hover and tooltips work on the Desktop; VS Code always draws an image. */
+  isInteractive?: boolean;
 }
 
 export interface InputProps {
@@ -121,13 +232,28 @@ export interface SelectProps {
   onSelect: (value: string) => void;
 }
 
-/** The elements every surface carries that this mod draws with. */
+/** The elements every surface carries that this mod draws with: the terminal's table. */
 export interface Elements {
   Box: ElementConstructor<BoxProps>;
   Text: ElementConstructor<TextProps>;
   Button: ElementConstructor<ButtonProps>;
   Input: ElementConstructor<InputProps>;
   Select: ElementConstructor<SelectProps>;
+  Markdown: ElementConstructor<MarkdownProps>;
+  Progress: ElementConstructor<ProgressProps>;
+}
+
+/** The table of a graphical surface: the common one and `Svg`, which only the terminal lacks. */
+export interface GraphicElements extends Elements {
+  Svg: ElementConstructor<SvgProps>;
+}
+
+/** The elements `$.ui.resolve` hands back on each surface, so the code knows where `Svg` exists. */
+export interface ElementsBySurface {
+  terminal: Elements;
+  desktop: GraphicElements;
+  vscode: GraphicElements;
+  mobile: GraphicElements;
 }
 
 /** One entry of `$.fs.list`, the entry itself: a symbolic link is `other`, and `mtimeMs` is 0 for all but a file. */
@@ -213,7 +339,7 @@ export interface CommandSpec {
 export interface Dollar {
   ui: {
     open: (pane: PaneOpenArgs) => Promise<UiOpenResult>;
-    resolve: (e: { surface: Surface }) => Elements;
+    resolve: <S extends Surface>(e: { surface: S }) => ElementsBySurface[S];
     log: (text: string, options?: UiLogOptions) => void;
     /** Draws the plugin's `ui.render` instances again; ten a second at most, sooner calls fold. */
     invalidate: (event: 'ui.render') => void;
