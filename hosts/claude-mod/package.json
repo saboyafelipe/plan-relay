@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "claude-code": ">=2.1.325"
+    "claude-code": ">=2.1.337"
   },
   "exports": {
     ".": "./src/index.ts"
