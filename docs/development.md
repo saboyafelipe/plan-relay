@@ -81,7 +81,8 @@ hosts/                                  ← one package per panel host (editor o
     esbuild.mjs                         ← `npm run build --workspace=hosts/claude-mod` bundles one self-contained file per language into dist/ (versioned); `--check` rebuilds in memory and fails when a bundle is stale, which `sh tools/build.sh --check` runs when `npm ci` has been done
     dist/                               ← plan-relay-mod.<language>.js, copied by tools/build.sh into hooks/ of each package, next to plan-relay-mod.min-version (the engines["claude-code"] number, one line)
     kit/                                ← the `claude plugin test` tests (`claude-code/testing` only exists inside the binary), outside vitest, tsconfig and dist/
-    preview/                            ← a development tool outside the bundle: draws the pane's element tree as HTML per surface (render.ts, css.ts; measures and colors in theme.ts), with its vitest tests
+    preview/                            ← a development tool outside the bundle: draws the pane's element tree as HTML per surface (render.ts, css.ts; measures and colors in theme.ts), drives the mod's own hooks without Claude Code (session.ts, page.ts) and serves the page on the loopback (server/, the only part on Node), with its vitest tests
+    preview.mjs                         ← `npm run preview` bundles preview/src/server/ into preview/out/ (ignored by git) and starts it ("Preview the pane in a browser")
 package.json, package-lock.json         ← root npm workspaces (core/i18n, core/reader, core/panel, hosts/vscode, hosts/claude-mod) and shared scripts (typecheck, lint, format, test, coverage, build, test:integration, package); hosts/mcp-app and hosts/antigravity stay outside workspaces so root npm audit only audits .vsix runtime dependencies, while root typecheck/lint/format include them
 tsconfig.json, tsconfig.base.json       ← the `tsc -b` solution (references across core/, hosts/vscode, hosts/claude-mod, hosts/mcp-app and hosts/antigravity) and the shared options; each core package has its own composite tsconfig.json and a tsconfig.test.json for the tests
 eslint.config.mjs, vitest.config.mts    ← ESLint (typescript-eslint and the import boundary of each layer) and root vitest
@@ -179,6 +180,20 @@ sh tools/tests/build.sh
 ```
 
 The four end in `all good`. The contract conformance suite is `sh core/contract/conformance/run.sh core/template/status.sh` and the edit cases are `sh core/contract/conformance/edit.sh core/template/task.sh`; with `--self-test` in front of the script path, each one also proves it fails on copies broken on purpose, which is how CI runs them. Shellcheck over every `.sh` is `sh tools/tests/shellcheck.sh`, and the local links of every versioned `.md` are `sh tools/tests/links.sh` (offline: links to the web are not followed); both exit 2 when the tool is not installed. CI also lints the workflows with `actionlint` and `zizmor --offline .github/workflows`. CI takes shellcheck, actionlint, zizmor and lychee from `tools/ci-tools.sh`, at the versions written there; locally, the same versions avoid a finding that only one side sees.
+
+### Preview the pane in a browser
+
+The pane of Claude Code, drawn from the mod's own tree, in a browser, without opening Claude Code:
+
+```sh
+npm run preview -- fixtures/demo-project
+```
+
+It prints the address, `http://127.0.0.1:<port>/`; Ctrl+C stops it. Without a folder it shows the plans of the working folder; `--port <n>` fixes the port and `--lang pt-BR` draws the texts in pt-BR. The bar at the top picks the surface (Desktop, VS Code, terminal), the pane's width in cells and the theme. A press, a text typed, an Enter, a choice in a select and a key that is a Button's `hotkey` (with the focus on the pane) reach the mod's handlers, and the page draws the pane again.
+
+The preview reads the folder's files and writes nothing. What the pane would send to the agent (`$.command.run`, `$.prompt.submit`), a process (`$.process.run`, the plan's `task.sh`) or the clipboard (`$.ui.copy`) goes to the strip beside the pane instead, and each call waits there for an answer the page gives: ran or refused, taken or dropped, exit 0 or exit 1. That is how a notice, a refusal in a confirmation or the end of a give-up can be seen. The chosen tab and filters live while the server runs. The pane reads the plans again on its «Refresh» button, on the stamp of the plugin's `FileChanged` hook when it exists in the folder, and on the minute poll, as in Claude Code; nothing else of the session (turn ends, tool calls) reaches it.
+
+The server listens on `127.0.0.1` only and answers only requests from the loopback that name it (`127.0.0.1` or `localhost` with its port) as the host; an event also has to come from its own page. The finish of each surface is an approximation (`hosts/claude-mod/preview/src/theme.ts`); the structure is the tree Claude Code receives.
 
 ### The sh test harness
 

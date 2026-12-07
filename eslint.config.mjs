@@ -53,8 +53,10 @@ const noReaderNode = {
 };
 const MOD = ['hosts/claude-mod/src/**/*.ts'];
 // The pane's preview (hosts/claude-mod/preview/): a development tool outside the mod's bundle. Its code turns a tree into
-// strings, with no Node and no editor, so a browser page can run it; its tests run in Node.
+// strings, with no Node and no editor, so a browser page can run it; its tests run in Node. Its local server
+// (preview/src/server/) is the one part that runs on Node.
 const PREVIEW = ['hosts/claude-mod/preview/src/**/*.ts'];
+const PREVIEW_SERVER = ['hosts/claude-mod/preview/src/server/**/*.ts'];
 const previewNoNode = {
   regex: nodeModules,
   message: 'The preview turns a tree into strings, for Node and the browser alike: no Node module.',
@@ -194,12 +196,20 @@ export default tseslint.config(
   },
   {
     files: PREVIEW,
-    ignores: TESTS,
+    ignores: [...TESTS, ...PREVIEW_SERVER],
     rules: {
       'no-restricted-imports': [
         'error',
         { paths: [modVscode, modPanelBarrel], patterns: [modNoVscodeHost, previewNoNode, modNoReaderNode] },
       ],
+    },
+  },
+  {
+    // The preview's local server reads the disk and listens on the loopback: Node is allowed there, and only there.
+    files: PREVIEW_SERVER,
+    ignores: TESTS,
+    rules: {
+      'no-restricted-imports': ['error', { paths: [modVscode, modPanelBarrel], patterns: [modNoVscodeHost] }],
     },
   },
 );

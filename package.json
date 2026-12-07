@@ -22,6 +22,7 @@
     "coverage": "vitest run --coverage",
     "build": "npm run build --workspace=hosts/vscode",
     "build:mod": "npm run build --workspace=hosts/claude-mod",
+    "preview": "node hosts/claude-mod/preview.mjs",
     "test:integration": "npm run test:integration --workspace=hosts/vscode",
     "package": "npm run package --workspace=hosts/vscode"
   },
