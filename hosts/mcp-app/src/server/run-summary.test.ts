@@ -277,7 +277,17 @@ describe('buildRunSummaryPayload', () => {
   it('lists a task once among the owner pending items, with the journal action and no repeated ID', async () => {
     await writeFile(
       join(planDir, 'phase-1-core', 'F1-04-decision.md'),
-      ['Status: ready', 'Type: decision', 'Tier: senior', '', '# F1-04 - Choose storage', '', '## Options', '- **A (Recommended):** SQLite', '- **B:** JSON file'].join('\n'),
+      [
+        'Status: ready',
+        'Type: decision',
+        'Tier: senior',
+        '',
+        '# F1-04 - Choose storage',
+        '',
+        '## Options',
+        '- **A (Recommended):** SQLite',
+        '- **B:** JSON file',
+      ].join('\n'),
       'utf8',
     );
     await writeFile(

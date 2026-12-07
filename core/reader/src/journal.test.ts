@@ -327,10 +327,7 @@ describe('parseRunJournal', () => {
         read(
           '[autopilot] Added the `[autopilot]` marker to each piece so the reader splits it — clearer [autopilot] Keep x[autopilot]y whole — safe',
         ),
-      ).toEqual([
-        'Added the `[autopilot]` marker to each piece so the reader splits it — clearer',
-        'Keep x[autopilot]y whole — safe',
-      ]);
+      ).toEqual(['Added the `[autopilot]` marker to each piece so the reader splits it — clearer', 'Keep x[autopilot]y whole — safe']);
     });
 
     it('keeps a semicolon inside the text of a marked decision', () => {
