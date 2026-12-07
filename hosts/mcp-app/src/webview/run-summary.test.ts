@@ -263,7 +263,7 @@ describe('run-summary webview component', () => {
     root.querySelector<HTMLButtonElement>('[data-ag-tab="decisions"]')?.click();
     const rows = root.querySelectorAll('[data-decision-id]');
     expect(rows).toHaveLength(1);
-    expect([...rows[0]!.querySelectorAll('p.ag-sum-para')].map((p) => p.textContent)).toEqual([
+    expect([...rows[0]!.querySelectorAll('p.ag-sum-paragraph')].map((p) => p.textContent)).toEqual([
       'Kept the reader pure',
       'no Node imports',
       'reused the DTO',

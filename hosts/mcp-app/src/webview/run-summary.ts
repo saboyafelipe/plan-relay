@@ -500,10 +500,10 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     for (const part of d.text.split(/;\s+/)) {
       const piece = part.trim();
       if (!piece) continue;
-      const para = doc.createElement('p');
-      para.className = 'ag-sum-para';
-      para.textContent = piece;
-      text.appendChild(para);
+      const paragraph = doc.createElement('p');
+      paragraph.className = 'ag-sum-paragraph';
+      paragraph.textContent = piece;
+      text.appendChild(paragraph);
     }
 
     main.append(idCode, st, text);

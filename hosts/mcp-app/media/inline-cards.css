@@ -699,11 +699,11 @@ body {
   overflow-wrap: anywhere;
 }
 
-.ag-sum-para {
+.ag-sum-paragraph {
   margin: 0 0 4px;
 }
 
-.ag-sum-para:last-child {
+.ag-sum-paragraph:last-child {
   margin-bottom: 0;
 }
 
