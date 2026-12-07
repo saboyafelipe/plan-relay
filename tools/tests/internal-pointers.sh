@@ -10,7 +10,8 @@
 #     skills test, which plant a pointer on purpose to prove their own red. "spec/decisions.md" is
 #     not a pointer: it is where a plan keeps its decisions.
 #   - task IDs: allowed where an ID is data, not a pointer: tests and their fixtures (*.test.ts,
-#     *.suite.ts, testing/, tests/), the demo project fixture (fixtures/), the contract and its conformance suite
+#     *.suite.ts, testing/, tests/), the references of the pane's drawing test, drawn from an example plan
+#     (hosts/claude-mod/preview/drawings/), the demo project fixture (fixtures/), the contract and its conformance suite
 #     (core/contract/), the plan model whose README and scripts document the ID format
 #     (core/template/), the skills (their own test refuses IDs outside an example), the generated
 #     dist/ and the integration suite of the extension (hosts/vscode/src/integration/).
@@ -31,7 +32,7 @@ other_re='[Dd]ecis(ã|a)o [0-9]+|[Dd]ecision [0-9]+|agent_plans/[a-z0-9][a-z0-9-
 # id_allowed <path>: the task ID is data here.
 id_allowed() {
   case "$1" in
-    *.test.ts | *.suite.ts | */testing/* | */tests/* | fixtures/* | core/contract/* | core/template/* | hosts/vscode/src/integration/*) return 0 ;;
+    *.test.ts | *.suite.ts | */testing/* | */tests/* | hosts/claude-mod/preview/drawings/* | fixtures/* | core/contract/* | core/template/* | hosts/vscode/src/integration/*) return 0 ;;
     agents/claude-code/skills/* | agents/claude-code/en/skills/* | agents/antigravity/skills/* | agents/antigravity/en/skills/* | dist/*) return 0 ;;
   esac
   return 1
