@@ -476,6 +476,18 @@ check_skills() {
   check "$l: plan/SKILL.md: branch 4 writes the new task's Tier:, by the tiers section" "$(sed -n '/^## [^ ]* 4 /,$p' "$sk/plan/SKILL.md" | grep 'Tier:' | grep -c -i -F "$tiers" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   check "$l: run does not write Tier: (the autopilot does not change the field)" "$(grep -rn '`Tier:`' "$sk/run" | wc -l | tr -d ' ')" "0"
 
+  printf '%s\n' "session per task $l (no sidebar group; the card in the language of the conversation)"
+  # The app moves a nested session only together with its parent: the group stayed empty.
+  pl="$sk/plan/SKILL.md"
+  check "$l: plan/SKILL.md creates and moves no sidebar group" "$(grep -c -e 'create_group' -e 'move_sessions' -e 'mcp__ccd_sidebar' "$pl")" "0"
+  check "$l: plan/SKILL.md does not promise the plan's group" "$(grep -c -i -e "plan's group" -e 'grupo do plano' "$pl")" "0"
+  # The labels quoted in the package language came out literal in a conversation in another one.
+  case $l in
+    en) lang_rule='in the language of the conversation' ;;
+    *) lang_rule='na língua da conversa' ;;
+  esac
+  check "$l: plan/SKILL.md branch 1 step 3: header, question and labels in the language of the conversation" "$(sed -n '/^## [^ ]* 1 /,/^## /p' "$pl" | sed -n '/^3\. /,/^4\. /p' | grep -c -F "$lang_rule")" "1"
+
   printf '%s\n' "model per tier and escalation $l (the tier → model map belongs to agent.conf)"
   check "$l: step 3 launches with model through the three markers" "$(step "$ru" 3 | grep -o '{{AGENT_TIER_[A-Z]*}}' | sort -u | tr '\n' ' ')" "{{AGENT_TIER_JUNIOR}} {{AGENT_TIER_MID}} {{AGENT_TIER_SENIOR}} "
   check "$l: step 3: without the tier key, senior" "$(step "$ru" 3 | grep -c '{{AGENT_TIER_SENIOR}}`; [^;]*`tier`[^;]*`senior`[);]')" "1"

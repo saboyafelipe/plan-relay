@@ -57,11 +57,12 @@ Com um pedido de cancelar uma task, ramo 5; de desistir dela ou abandoná-la, ra
    - **Precisa de você:** cada task `owner`, com a ação concreta tirada do objetivo dela.
    - **Atenção:** cada task `invalid` (cabeçalho fora do contrato) e cada ID em `waiting_on` marcado `(?)`, que não existe como arquivo.
 3. Mostrar o cartão de escolha com a ferramenta de pergunta ao usuário (`{{AGENT_ASK_TOOL}}`): uma pergunta de escolha única, cabeçalho `Task`, «Que task quer iniciar nesta sessão?».
+   - Língua: cada cabeçalho, pergunta e rótulo do cartão vai na língua da conversa; os textos entre aspas aqui estão em português e, numa conversa em outra língua, vão nessa língua, também a marca «(Recomendada)».
    - Opções: as primeiras quatro opções, na ordem acima; a primeira com « (Recomendada)» no fim do rótulo.
    - Rótulo: `<ID>` e um título curto, em toda opção, também na recomendada (`F1-01 Índice de ingredientes (Recomendada)`): o rótulo se basta sem a descrição. Descrição: o título completo, `desbloqueia <n>`, o tipo, e «precisa de você» quando o grupo é `owner`.
    - Mais de quatro opções: nomear as restantes no briefing; escolhem-se em «Other» ou, onde o cartão não o tem, pelo ID na conversa.
    - Nenhuma opção: sem cartão; dizer o que está em andamento e o que se desbloqueia a seguir.
-   - Com a ferramenta de sessão (seção «Sessão por task»): uma segunda pergunta na mesma chamada, cabeçalho `Sessão`, «Onde executar a task escolhida?», opções «Nova sessão (Recomendada)» (descrição: uma sessão própria, com título e o grupo do plano) e «Fazer aqui». Sem a ferramenta, a pergunta não entra.
+   - Com a ferramenta de sessão (seção «Sessão por task»): uma segunda pergunta na mesma chamada, cabeçalho `Sessão`, «Onde executar a task escolhida?», opções «Nova sessão (Recomendada)» (descrição: uma sessão própria, com título, aninhada sob esta na barra lateral) e «Fazer aqui». Sem a ferramenta, a pergunta não entra.
    - Sem a ferramenta de pergunta: ver «Sem cartão».
 4. Com a resposta: «Nova sessão», seção «Sessão por task»; senão, ramo 2.
 
@@ -84,8 +85,8 @@ Onde o app tem ferramentas de sessão (a aba Code do Claude Desktop), uma task e
    - sem worktree própria (hoje `use_worktree` omitido), para a task rodar na branch do plano desta pasta; o `task.sh claim` impede duas sessões na mesma task;
    - o modelo padrão (o campo do modelo omitido);
    - no campo de iniciativa, a de quem já pediu (hoje `initiation: "user_asked"`), porque o dono escolheu «Nova sessão» no cartão; nunca a que desenha um cartão próprio de aceitar (hoje `offer`), que repetiria a pergunta.
-3. Título `<plano> <ID> — <título da task>`, com menos de 60 caracteres (o título da task cortado quando passar): no `start_session`, se o esquema tem o campo (hoje `title`); senão, por `mcp__ccd_session_mgmt__set_session_title` com o ID da sessão devolvido.
-4. Grupo do plano, com o nome `<plano>`, pelas ferramentas da barra lateral (`mcp__ccd_sidebar__*`, adiadas, carregadas por `ToolSearch`): reaproveitar o grupo se ele já existe, senão `create_group`; depois `move_sessions` com a sessão nova. O título e o grupo são acessórios: uma falha vira uma linha na resposta, sem nova tentativa, e a sessão fica aberta.
+3. Título `<plano> <ID> — <título da task>`, com menos de 60 caracteres (o título da task cortado quando passar): no `start_session`, se o esquema tem o campo (hoje `title`); senão, por `mcp__ccd_session_mgmt__set_session_title` com o ID da sessão devolvido. O título é acessório: uma falha vira uma linha na resposta, sem nova tentativa, e a sessão fica aberta.
+4. Sem grupo na barra lateral: o app já mostra a sessão nova aninhada sob esta, e só move uma sessão aninhada junto com a sessão-mãe.
 5. Dizer ao dono o título da sessão aberta e que a task se reclama e executa lá, e terminar. Esta sessão não executa a task nem espera a outra.
 
 **O que esta skill nunca faz por conta própria:** arquivar, apagar, fixar ou marcar como concluída uma sessão, nem dispensar uma task sugerida. Arquivar é sempre a pedido do dono.

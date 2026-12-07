@@ -57,11 +57,12 @@ With a request to cancel a task, branch 5; to give it up or abandon it, branch 6
    - **Needs you:** each `owner` task, with the concrete action taken from its goal.
    - **Attention:** each `invalid` task (header outside the contract) and each ID in `waiting_on` marked `(?)`, which does not exist as a file.
 3. Show the choice card with the user question tool (`AskUserQuestion`): a single-choice question, header `Task`, "Which task do you want to start in this session?".
+   - Language: each header, question and label of the card goes in the language of the conversation; the texts quoted here are English, and in a conversation in another language they go in that language, the "(Recommended)" mark too.
    - Options: the first four options, in the order above; the first with " (Recommended)" at the end of its label.
    - Label: `<ID>` and a short title, on every option, the recommended one too (`F1-01 Ingredient index (Recommended)`): the label stands on its own without the description. Description: the full title, `unblocks <n>`, the type, and "needs you" when the group is `owner`.
    - More than four options: name the rest in the briefing; they are picked under "Other" or, where the card has none, by ID in the chat.
    - No option: no card; say what is in progress and what unblocks next.
-   - With the session tool (section "Session per task"): a second question in the same call, header `Session`, "Where should the chosen task run?", options "New session (Recommended)" (description: a session of its own, with a title and the plan's group) and "Do it here". Without the tool, the question stays out.
+   - With the session tool (section "Session per task"): a second question in the same call, header `Session`, "Where should the chosen task run?", options "New session (Recommended)" (description: a session of its own, with a title, nested under this one in the sidebar) and "Do it here". Without the tool, the question stays out.
    - Without the question tool: see "No card".
 4. With the answer: "New session", section "Session per task"; otherwise, branch 2.
 
@@ -84,8 +85,8 @@ Where the app has session tools (the Code tab of Claude Desktop), a task chosen 
    - no worktree of its own (today `use_worktree` left out), so the task runs on the plan's branch in this folder; `task.sh claim` keeps two sessions off the same task;
    - the default model (the model field left out);
    - in the initiative field, the one for a request already made (today `initiation: "user_asked"`), because the owner chose "New session" on the card; never the one that draws its own accept card (today `offer`), which would ask again.
-3. Title `<plan> <ID> — <task title>`, under 60 characters (the task title cut when it runs over): in `start_session`, if the schema has the field (today `title`); otherwise, with `mcp__ccd_session_mgmt__set_session_title` and the session ID it returned.
-4. The plan's group, named `<plan>`, through the sidebar tools (`mcp__ccd_sidebar__*`, deferred, loaded with `ToolSearch`): reuse the group if it already exists, otherwise `create_group`; then `move_sessions` with the new session. The title and the group are extras: a failure becomes one line in the answer, with no new attempt, and the session stays open.
+3. Title `<plan> <ID> — <task title>`, under 60 characters (the task title cut when it runs over): in `start_session`, if the schema has the field (today `title`); otherwise, with `mcp__ccd_session_mgmt__set_session_title` and the session ID it returned. The title is an extra: a failure becomes one line in the answer, with no new attempt, and the session stays open.
+4. No sidebar group: the app already shows the new session nested under this one, and moves a nested session only together with its parent.
 5. Tell the owner the title of the opened session and that the task is claimed and run there, and end. This session does not run the task nor wait for the other one.
 
 **What this skill never does on its own:** archive, delete, pin or mark as completed a session, nor dismiss a suggested task. Archiving is always at the owner's request.
