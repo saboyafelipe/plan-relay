@@ -343,6 +343,29 @@ describe('plan-graph prompt buttons', () => {
     view.dispose();
   });
 
+  it('Copy command follows the Run rule: only on a task that can run or resume', () => {
+    const root = document.getElementById('graph-root')!;
+    const view = createPlanGraphView({
+      root,
+      getStrings: () => barEn,
+      canUpdateModelContext: () => false,
+      updateModelContext: vi.fn(async () => ({})),
+      canSendMessage: () => false,
+      sendMessage: vi.fn(async () => ({})),
+      onCopyCommand: vi.fn(async () => undefined),
+    });
+    const base = makeGraphData();
+    const copies = (group: string) => {
+      const nodes = base.nodes.map((n) => (n.id === 'F1-02' ? { ...n, group } : n));
+      view.setData({ ...base, nodes } as PlanGraphViewData);
+      select(root, 'F1-02');
+      return root.querySelector('[data-ag-action="copy-node-cmd"]') !== null;
+    };
+    for (const group of ['available', 'owner', 'in-progress']) expect(copies(group), group).toBe(true);
+    for (const group of ['done', 'cancelled', 'abandoned', 'blocked']) expect(copies(group), group).toBe(false);
+    view.dispose();
+  });
+
   it('Open plan in the header, with the pt-BR package for a pt-BR plan', async () => {
     const { root, view, sendMessage } = mount(true);
     view.setData(makeGraphData({ language: 'pt-BR', locale: 'pt-BR' }));

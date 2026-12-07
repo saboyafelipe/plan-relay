@@ -811,7 +811,8 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       actions.appendChild(openBtn);
     }
 
-    if (options.onCopyCommand) {
+    // The copied command is the Run one: the skill refuses it for a task that is done, cancelled, abandoned or blocked.
+    if (options.onCopyCommand && isExecutable(node.group)) {
       const copyBtn = doc.createElement('button');
       copyBtn.type = 'button';
       copyBtn.className = 'ag-btn ag-btn-sm';
