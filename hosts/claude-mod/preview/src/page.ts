@@ -11,14 +11,17 @@ import type { Theme } from './theme';
 /** The surfaces the bar offers. */
 export const SURFACES: readonly Surface[] = ['desktop', 'vscode', 'terminal'];
 
-/** The widths the bar offers, in cells: the Desktop's pane measured 73, the terminal's 112, and the wide layout starts at 100. */
-export const WIDTHS: readonly number[] = [48, 60, 73, 100, 112, 140];
+/**
+ * The widths the bar offers, in cells: the Desktop's pane measured 98 when the owner looked at it, an early prototype
+ * 73, the terminal's 112; today's wide layout starts at 100, and the terminal shows the pane from a window of 144.
+ */
+export const WIDTHS: readonly number[] = [48, 60, 73, 98, 100, 112, 144];
 
 const SURFACE_NAMES: Readonly<Record<Surface, string>> = { desktop: 'Desktop', vscode: 'VS Code', terminal: 'Terminal', mobile: 'Mobile' };
 
 export const THEMES: readonly Theme[] = ['dark', 'light'];
 
-export const DEFAULT_VIEW: View = { surface: 'desktop', columns: 73, theme: 'dark' };
+export const DEFAULT_VIEW: View = { surface: 'desktop', columns: 98, theme: 'dark' };
 
 /** The narrowest and widest pane the preview draws, in cells. */
 const MIN_COLUMNS = 20;

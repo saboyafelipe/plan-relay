@@ -32,7 +32,8 @@ const BASE = [
   '.pr-border{border:1px solid var(--pr-line)}',
   '.pr-border-dim{border-color:var(--pr-line)}',
   '.pr-double{border-style:double;border-width:3px}',
-  '.pr-button{font:inherit;cursor:pointer;white-space:nowrap;border:0;background:none;color:inherit;padding:0}',
+  // A label starts at the left, as the terminal's text does when its column stretches the Button.
+  '.pr-button{font:inherit;cursor:pointer;white-space:nowrap;border:0;background:none;color:inherit;padding:0;text-align:left}',
   '.pr-markdown p{margin:0 0 4px}',
   '.pr-markdown ol,.pr-markdown ul{margin:4px 0;padding-left:18px}',
   '.pr-markdown a{color:var(--pr-c-suggestion)}',
@@ -52,6 +53,8 @@ const GRAPHICAL = [
   '.pr-tabular{font-variant-numeric:tabular-nums}',
   '.pr-round{border-radius:10px}',
   '.pr-button{background:var(--pr-btn);color:var(--pr-btn-text);padding:3px 10px;border-radius:7px;font-size:12.5px}',
+  // The Desktop draws each pill as wide as its label, even in a column (the owner's screenshots of today's pane).
+  '.pr-root>.pr-button,.pr-col>.pr-button{align-self:flex-start}',
   '.pr-button.pr-primary{background:var(--pr-primary);color:var(--pr-primary-text);font-weight:500}',
   '.pr-button.pr-plain{background:none;color:inherit;padding:0;border-radius:0}',
   '.pr-button.pr-dim{opacity:.55}',

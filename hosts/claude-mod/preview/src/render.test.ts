@@ -57,6 +57,16 @@ describe('renderPane', () => {
       );
     });
 
+    it('a column that does not set its alignment is marked, so a Button in it keeps the width of its label', () => {
+      expect(body(Box({ flexDirection: 'column' }) as TreeNode)).toBe('<div class="pr-box pr-col" style="flex-direction:column"></div>');
+      expect(body(Box({ flexDirection: 'column-reverse' }) as TreeNode)).toBe(
+        '<div class="pr-box pr-col" style="flex-direction:column-reverse"></div>',
+      );
+      expect(body(Box({ flexDirection: 'column', alignItems: 'stretch' }) as TreeNode)).toBe(
+        '<div class="pr-box" style="flex-direction:column;align-items:stretch"></div>',
+      );
+    });
+
     it('the terminal maps the steps to cells', () => {
       expect(body(Box({ gap: 'xs', padding: 'xl' }) as TreeNode, 'terminal')).toBe(
         '<div class="pr-box" style="flex-direction:row;gap:1lh 1ch;padding:4lh 4ch"></div>',

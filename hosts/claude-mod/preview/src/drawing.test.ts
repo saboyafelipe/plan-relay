@@ -48,7 +48,7 @@ function files(): Record<string, string> {
 
 /** The surfaces photographed: the Desktop (graphical, with Svg) and the terminal (text only, no Svg). */
 const VIEWS: Record<string, View> = {
-  desktop: { surface: 'desktop', columns: 73, theme: 'dark' },
+  desktop: { surface: 'desktop', columns: 98, theme: 'dark' },
   terminal: { surface: 'terminal', columns: 112, theme: 'dark' },
 };
 

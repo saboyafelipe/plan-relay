@@ -16,6 +16,13 @@ describe('paneCss', () => {
     expect(paneCss('terminal')).not.toContain('.pr-size-');
     expect(paneCss('terminal')).toContain('ui-monospace');
   });
+
+  it('a label starts at the left; on a graphical surface a Button in a column keeps the width of its label', () => {
+    for (const surface of ['desktop', 'terminal', 'vscode'] as const) expect(paneCss(surface)).toContain('text-align:left');
+    for (const surface of ['desktop', 'vscode'] as const)
+      expect(paneCss(surface)).toContain('.pr-root>.pr-button,.pr-col>.pr-button{align-self:flex-start}');
+    expect(paneCss('terminal')).not.toContain('align-self:flex-start');
+  });
 });
 
 describe('previewDocument', () => {

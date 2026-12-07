@@ -17,7 +17,7 @@ describe('parseView', () => {
   it('falls back to the default on anything else', () => {
     expect(from({})).toEqual(DEFAULT_VIEW);
     expect(from({ surface: 'watch', columns: '9999', theme: 'sepia' })).toEqual(DEFAULT_VIEW);
-    for (const columns of ['', '1e2', '12.5', ' 80', 10, 401, 72.5, null]) expect(from({ columns }).columns).toBe(73);
+    for (const columns of ['', '1e2', '12.5', ' 80', 10, 401, 72.5, null]) expect(from({ columns }).columns).toBe(98);
   });
 });
 
@@ -61,7 +61,8 @@ describe('previewPage', () => {
     expect(html).toContain('<script nonce="n&quot;once">');
 
     const shown = previewPage(session, DEFAULT_VIEW, '/home/dev/project', 'n');
-    expect(shown).toContain('<option value="73" selected>73</option>');
+    expect(shown).toContain('<option value="98" selected>98</option>');
+    for (const width of [60, 144]) expect(shown).toContain(`<option value="${width}">${width}</option>`);
     expect(shown).not.toContain('<option value="90"');
     expect(frame(session, DEFAULT_VIEW)).toMatchObject({ version: session.version, calls: callsHtml([]) });
   });

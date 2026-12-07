@@ -156,6 +156,8 @@ function box(node: TreeNode, run: Run, where: Where): string {
   if (shrink !== undefined) style.push(`flex-shrink:${shrink}`);
   const align = oneOf(p.alignItems, ALIGNS);
   if (align) style.push(`align-items:${align}`);
+  // A column that sets no alignment: on a graphical surface a Button in it keeps the width of its label (css.ts).
+  else if (direction.startsWith('column')) classes.push('pr-col');
   const justify = oneOf(p.justifyContent, JUSTIFIES);
   if (justify) style.push(`justify-content:${justify}`);
   const gap = bothSpace(p.gap, run);
