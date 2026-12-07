@@ -2,6 +2,7 @@
 import type { Group, Tier } from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
+import { languagePrompt } from '../../../../core/panel/src/prompts.ts';
 import { createPromptButton, isExecutable, openPlanText, runTaskPrompt, type SendPrompt } from './prompt-buttons.ts';
 
 export type GraphStrings = typeof barEn;
@@ -819,7 +820,7 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       copyBtn.dataset.agAction = 'copy-node-cmd';
       copyBtn.textContent = strings['graph.copyCommand'];
       copyBtn.addEventListener('click', () => {
-        const cmd = runTaskPrompt(data.planName, node.id, data.language);
+        const cmd = languagePrompt({ plan: data.planName, id: node.id }, data.language);
         void options.onCopyCommand?.(cmd).then(() => {
           copyNotice = strings['graph.copiedNotice'].replace('{0}', cmd);
           render();

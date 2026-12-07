@@ -4,7 +4,9 @@ import {
   inboxAnswerPrompt,
   languagePrompt,
   openPlanPrompt,
+  screenOpenPlanPrompt,
   screenPrompt,
+  screenRunTaskPrompt,
   skillCommand,
   skillPrompt,
   PLUGIN_NAMES,
@@ -71,6 +73,31 @@ describe('screenPrompt', () => {
 
   it('names the tool even in a language with no table of its own', () => {
     expect(screenPrompt('graph', 'recipes', 'fr')).toContain('show_plan_graph');
+  });
+});
+
+describe('screenRunTaskPrompt and screenOpenPlanPrompt', () => {
+  it('a phrase that names the task and quotes the slash command, in English and pt-BR', () => {
+    expect(screenRunTaskPrompt('recipes', 'F0-01', 'en')).toBe('Run the task F0-01 of the plan "recipes": /plan-relay:plan recipes F0-01');
+    expect(screenRunTaskPrompt('recipes', 'F0-01', 'pt-BR')).toBe(
+      'Execute a task F0-01 do plano "recipes": /plan-relay-pt-br:plan recipes F0-01',
+    );
+  });
+
+  it('a phrase that names the plan and quotes the slash command, in English and pt-BR', () => {
+    expect(screenOpenPlanPrompt('recipes', 'en')).toBe('Open the plan "recipes": /plan-relay:plan recipes');
+    expect(screenOpenPlanPrompt('recipes', 'pt-BR')).toBe('Abra o plano "recipes": /plan-relay-pt-br:plan recipes');
+  });
+
+  it('never starts with a slash, and ends with the command the agent pane runs', () => {
+    for (const language of ['en', 'pt-BR', 'fr']) {
+      const run = screenRunTaskPrompt('garden-v2-beta', 'F1-02.3', language);
+      const open = screenOpenPlanPrompt('garden-v2-beta', language);
+      expect(run.startsWith('/')).toBe(false);
+      expect(open.startsWith('/')).toBe(false);
+      expect(run.endsWith(languagePrompt({ plan: 'garden-v2-beta', id: 'F1-02.3' }, language))).toBe(true);
+      expect(open.endsWith(openPlanPrompt('garden-v2-beta', language))).toBe(true);
+    }
   });
 });
 

@@ -2,7 +2,7 @@
 // `sendMessage`, and the person sends it with Enter. The text comes from the shared panel model, the same the agent's
 // pane runs. Drawn only where the host advertises `message` and the host entry brings no prompt buttons of its own.
 import type { McpUiHostCapabilities } from './sdk.ts';
-import { languagePrompt, openPlanPrompt } from '../../../../core/panel/src/prompts.ts';
+import { screenOpenPlanPrompt, screenRunTaskPrompt } from '../../../../core/panel/src/prompts.ts';
 import type barEn from './i18n/en.json';
 
 type PromptStrings = typeof barEn;
@@ -29,14 +29,33 @@ export function isExecutable(group: string): boolean {
   return EXECUTABLE.has(group);
 }
 
-/** The prompt that runs or resumes a task, in the package of the plan's language. */
+/**
+ * The prompt that runs or resumes a task, in the package of the plan's language: a phrase that ends with the skill
+ * command, because the Claude host refuses a screen message that starts with a slash.
+ */
 export function runTaskPrompt(plan: string, id: string, language: string): string {
-  return languagePrompt({ plan, id }, language);
+  return screenRunTaskPrompt(plan, id, language);
 }
 
-/** The prompt that opens a plan (its progress and the next task), in the package of the plan's language. */
+/** The prompt that opens a plan (its progress and the next task): a phrase that ends with the skill command. */
 export function openPlanText(plan: string, language: string): string {
-  return openPlanPrompt(plan, language);
+  return screenOpenPlanPrompt(plan, language);
+}
+
+/** The text of the first text block of a result, trimmed, or undefined. */
+function firstText(res: unknown): string | undefined {
+  const content = (res as { content?: unknown } | undefined)?.content;
+  if (!Array.isArray(content)) return undefined;
+  for (const block of content as Array<{ type?: unknown; text?: unknown }>) {
+    if (block?.type === 'text' && typeof block.text === 'string' && block.text.trim()) return block.text.trim();
+  }
+  return undefined;
+}
+
+/** The host's reason for a refusal: the message of an Error or of a JSON-RPC error object, or undefined. */
+function rejectionReason(err: unknown): string | undefined {
+  const message = (err as { message?: unknown } | null | undefined)?.message;
+  return typeof message === 'string' && message.trim() ? message.trim() : undefined;
 }
 
 export interface PromptButtonOptions {
@@ -68,10 +87,10 @@ export function createPromptButton(options: PromptButtonOptions): HTMLButtonElem
       (res) =>
         options.onDone(
           (res as { isError?: boolean } | undefined)?.isError
-            ? { error: strings['prompt.errorFallback'] }
+            ? { error: firstText(res) ?? strings['prompt.errorFallback'] }
             : { notice: strings['prompt.placed'].replace('{0}', options.text) },
         ),
-      (err: unknown) => options.onDone({ error: err instanceof Error && err.message ? err.message : strings['prompt.errorFallback'] }),
+      (err: unknown) => options.onDone({ error: rejectionReason(err) ?? strings['prompt.errorFallback'] }),
     );
   });
   return btn;

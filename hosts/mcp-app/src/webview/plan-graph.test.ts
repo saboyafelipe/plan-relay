@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
-import { languagePrompt, openPlanPrompt } from '../../../../core/panel/src/prompts.ts';
+import { languagePrompt, openPlanPrompt, screenOpenPlanPrompt, screenRunTaskPrompt } from '../../../../core/panel/src/prompts.ts';
 import type { ModelContextContentBlock } from './model-context.ts';
 import type { PromptMessage } from './prompt-buttons.ts';
 import {
@@ -324,8 +324,8 @@ describe('plan-graph prompt buttons', () => {
     expect(run.title).toBe(barEn['prompt.hint']);
     run.click();
     await settle();
-    const text = languagePrompt({ plan: 'demo', id: 'F1-02' }, 'en');
-    expect(text).toBe('/plan-relay:plan demo F1-02');
+    const text = screenRunTaskPrompt('demo', 'F1-02', 'en');
+    expect(text).toBe(`Run the task F1-02 of the plan "demo": ${languagePrompt({ plan: 'demo', id: 'F1-02' }, 'en')}`);
     expect(sendMessage).toHaveBeenCalledWith({ role: 'user', content: [{ type: 'text', text }] });
     expect(root.querySelector('.ag-prompt-notice')?.textContent).toBe(barEn['prompt.placed'].replace('{0}', text));
     view.dispose();
@@ -366,6 +366,25 @@ describe('plan-graph prompt buttons', () => {
     view.dispose();
   });
 
+  it('Copy command copies the bare slash command, not the message box phrase', () => {
+    const root = document.getElementById('graph-root')!;
+    const onCopyCommand = vi.fn(async () => undefined);
+    const view = createPlanGraphView({
+      root,
+      getStrings: () => barEn,
+      canUpdateModelContext: () => false,
+      updateModelContext: vi.fn(async () => ({})),
+      canSendMessage: () => false,
+      sendMessage: vi.fn(async () => ({})),
+      onCopyCommand,
+    });
+    view.setData(makeGraphData());
+    select(root, 'F1-02');
+    root.querySelector<HTMLButtonElement>('[data-ag-action="copy-node-cmd"]')!.click();
+    expect(onCopyCommand).toHaveBeenCalledWith('/plan-relay:plan demo F1-02');
+    view.dispose();
+  });
+
   it('Open plan in the header, with the pt-BR package for a pt-BR plan', async () => {
     const { root, view, sendMessage } = mount(true);
     view.setData(makeGraphData({ language: 'pt-BR', locale: 'pt-BR' }));
@@ -373,8 +392,8 @@ describe('plan-graph prompt buttons', () => {
     expect(open.textContent).toBe(barPtBR['prompt.openPlan']);
     open.click();
     await settle();
-    expect(sendMessage).toHaveBeenCalledWith({ role: 'user', content: [{ type: 'text', text: openPlanPrompt('demo', 'pt-BR') }] });
-    expect(openPlanPrompt('demo', 'pt-BR')).toBe('/plan-relay-pt-br:plan demo');
+    expect(sendMessage).toHaveBeenCalledWith({ role: 'user', content: [{ type: 'text', text: screenOpenPlanPrompt('demo', 'pt-BR') }] });
+    expect(screenOpenPlanPrompt('demo', 'pt-BR')).toBe(`Abra o plano "demo": ${openPlanPrompt('demo', 'pt-BR')}`);
     view.dispose();
   });
 

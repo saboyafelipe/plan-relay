@@ -111,3 +111,17 @@ export function inboxAnswerPrompt(plan: string, id: string, answer: InboxAnswer,
 export function openPlanPrompt(plan: string, language: string): string {
   return `${skillPrefix(pluginForLanguage(language))}plan ${plan}`;
 }
+
+/**
+ * The text a read screen puts in the host's message box to run or resume a task: a phrase in `language` that names the
+ * task and the plan and ends with the command the agent's pane runs. Never a bare slash command: a host may refuse
+ * a screen message that starts with a slash.
+ */
+export function screenRunTaskPrompt(plan: string, id: string, language: string): string {
+  return stringsFor(language).t('screen.runTaskPrompt', plan, id, languagePrompt({ plan, id }, language));
+}
+
+/** The text a read screen puts in the host's message box to open a plan: a phrase that ends with the plan skill command. */
+export function screenOpenPlanPrompt(plan: string, language: string): string {
+  return stringsFor(language).t('screen.openPlanPrompt', plan, openPlanPrompt(plan, language));
+}

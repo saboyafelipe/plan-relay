@@ -634,6 +634,8 @@
   "mod.promptFailed": "O pedido \"{0}\" não foi enviado: {1}",
   "screen.graphPrompt": "Mostre o grafo de dependências do plano \"{0}\" com a ferramenta {1}.",
   "screen.runSummaryPrompt": "Mostre o resumo da última corrida do piloto do plano \"{0}\" com a ferramenta {1}.",
+  "screen.runTaskPrompt": "Execute a task {1} do plano \"{0}\": {2}",
+  "screen.openPlanPrompt": "Abra o plano \"{0}\": {1}",
   "inbox.empty": "Nada esperando na caixa do dono.",
   "inbox.summary": "{0} item(ns) esperando você ({1} decisão, {2} checklist)",
   "inbox.checklistProgress": "{0}/{1} marcados",

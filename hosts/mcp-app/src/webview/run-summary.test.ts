@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
-import { languagePrompt, openPlanPrompt } from '../../../../core/panel/src/prompts.ts';
+import { languagePrompt, openPlanPrompt, screenOpenPlanPrompt, screenRunTaskPrompt } from '../../../../core/panel/src/prompts.ts';
 import type { ModelContextContentBlock } from './model-context.ts';
 import type { PromptMessage } from './prompt-buttons.ts';
 import { asRunSummaryPayload, createRunSummaryView, type RunSummaryViewData } from './run-summary.ts';
@@ -396,14 +396,16 @@ describe('run-summary prompt buttons', () => {
     expect(open.title).toBe(barEn['prompt.hint']);
     open.click();
     await settle();
-    expect(sendMessage).toHaveBeenLastCalledWith({ role: 'user', content: [{ type: 'text', text: openPlanPrompt('demo', 'en') }] });
+    expect(sendMessage).toHaveBeenLastCalledWith({ role: 'user', content: [{ type: 'text', text: screenOpenPlanPrompt('demo', 'en') }] });
+    expect(screenOpenPlanPrompt('demo', 'en')).toBe(`Open the plan "demo": ${openPlanPrompt('demo', 'en')}`);
 
     view.setTab('owner');
     const resume = root.querySelector<HTMLButtonElement>('[data-ag-action="prompt-resume-waiting"][data-task-id="F1-03"]')!;
     expect(resume.textContent).toBe(barEn['prompt.resumeTask']);
     resume.click();
     await settle();
-    const text = languagePrompt({ plan: 'demo', id: 'F1-03' }, 'en');
+    const text = screenRunTaskPrompt('demo', 'F1-03', 'en');
+    expect(text.endsWith(languagePrompt({ plan: 'demo', id: 'F1-03' }, 'en'))).toBe(true);
     expect(sendMessage).toHaveBeenLastCalledWith({ role: 'user', content: [{ type: 'text', text }] });
     expect(root.querySelector('.ag-prompt-notice')?.textContent).toBe(barEn['prompt.placed'].replace('{0}', text));
     view.dispose();

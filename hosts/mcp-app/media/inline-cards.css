@@ -146,7 +146,7 @@ body {
   cursor: pointer;
 }
 
-.ag-btn:hover:not(:disabled) {
+.ag-btn:not(.ag-btn-pri):hover:not(:disabled) {
   background: var(--pr-bg-tertiary);
 }
 
@@ -164,6 +164,14 @@ body {
   background: var(--pr-btn-bg);
   color: var(--pr-btn-fg);
   border-color: transparent;
+}
+
+/* The primary button keeps its own pair of colors on hover: the label color is the inverse one, so the neutral hover
+   background of the other buttons would hide it. */
+.ag-btn-pri:hover:not(:disabled) {
+  background: var(--pr-btn-bg);
+  color: var(--pr-btn-fg);
+  opacity: 0.88;
 }
 
 .ag-btn:focus-visible,

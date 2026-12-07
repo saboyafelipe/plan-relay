@@ -634,6 +634,8 @@
   "mod.promptFailed": "x-test:mod.promptFailed {0} {1}",
   "screen.graphPrompt": "x-test:screen.graphPrompt {0} {1}",
   "screen.runSummaryPrompt": "x-test:screen.runSummaryPrompt {0} {1}",
+  "screen.runTaskPrompt": "x-test:screen.runTaskPrompt {1} {0} {2}",
+  "screen.openPlanPrompt": "x-test:screen.openPlanPrompt {0} {1}",
   "inbox.empty": "x-test:inbox.empty",
   "inbox.summary": "x-test:inbox.summary {0} {1} {2}",
   "inbox.checklistProgress": "x-test:inbox.checklistProgress {0} {1}",
