@@ -29,6 +29,8 @@
   "agentcheck.workflowOn": "not turned off (no CLAUDE_CODE_DISABLE_WORKFLOWS, no disableWorkflows in the user or project settings)",
   "agentcheck.workflowOffEnv": "turned off by CLAUDE_CODE_DISABLE_WORKFLOWS={0}; the run skill uses subagent mode. To turn it back on: unset the variable",
   "agentcheck.workflowOffSettings": "turned off by \"disableWorkflows\": true in {0}; the run skill uses subagent mode. To turn it back on: remove the key or set it to false",
+  "agentcheck.readPluginCovered": "the plugin folder {0} is named in {1}, so Claude Code reads it without asking",
+  "agentcheck.readPluginAsk": "the plugin folder {0} is outside the working directories: in manual permission mode, Claude Code asks before the first read there (\"Read outside the working directories\"), and a background worker has nobody to approve it, so its read is refused. Auto mode reads without asking. To never be asked, add {1} to \"permissions.allow\" in {2}",
   "contextHook.near": "Context at {0}k tokens, near the {1}k limit. Finish the current step without starting another big one.",
   "contextHook.over": "Context at {0}k tokens, above the {1}k limit. Hand off the baton now: finish the current step, record the Next step: line and follow {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker: return RESULT: INTERRUPTED. Conductor: follow the Baton section of the skill.",
   "window.usage": "Usage: sh window.sh --read [threshold] | --wait [--data <dir>]",

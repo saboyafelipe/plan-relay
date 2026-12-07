@@ -65,6 +65,20 @@ Each native feature is used when the session has it, and has a fallback when it 
 
 Hooks cannot be detected: they are always declared, and a version that does not know an event ignores it.
 
+## Reading the plugin folder
+
+The skills read files from the plugin's own folder (`COMMANDS.md`, the autopilot worker's prompt), which is outside your project. In the manual permission mode, Claude Code asks once per session, on the first of those reads, with the "Read outside the working directories" dialog. Auto mode reads without asking, so you see the dialog only outside it. A background worker of `/plan-relay:run` has nobody to answer the dialog, and its read is refused.
+
+A plugin cannot grant itself that read. To never be asked, save an allow rule for the plugin folder in your user settings (`~/.claude/settings.json`). `/plan-relay:check` prints the exact rule with your folder written out; for a plugin installed from the marketplace it looks like this, with the folder above the version so that an update stays covered:
+
+```json
+{
+  "permissions": {
+    "allow": ["Read(//home/dev/.claude/plugins/cache/plan-relay/plan-relay/**)"]
+  }
+}
+```
+
 ## A task file
 
 Each task is a Markdown file in a phase folder of the plan, `agent_plans/<plan>/phase-<n>-<slug>/`. The lines above the title are the header that the scripts and the panel read; the sections below it are for the agent and for you. Trimmed:

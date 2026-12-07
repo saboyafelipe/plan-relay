@@ -323,6 +323,54 @@ run "$nocli" --json
 check "without claude the Workflow check still runs" "$(wf)" "ok"
 check "nothing on stderr" "$(cat "$tmp/err")" ""
 
+section "check.sh — reading the plugin folder (read-plugin-dir)"
+rp() { status read-plugin-dir; }
+rp_detail() { field '.checks[] | select(.id == "read-plugin-dir") | .detail'; }
+package_dir=$(cd "$tmp/package" && pwd)
+run "$full" --json
+check "no rule → warning, optional" "$(rp) $(required read-plugin-dir)" "warning false"
+check "read-plugin-dir right after workflow-disabled" "$(field '[.checks[].id] | (index("read-plugin-dir") - index("workflow-disabled"))')" "1"
+check "the detail has the exact rule, with the plugin folder written out" "$(rp_detail | grep -cF "Read(/$package_dir/**)")" "1"
+check "the detail says where to save it: the user settings" "$(rp_detail | grep -cF "$tmp/home/.claude/settings.json")" "1"
+check "the detail says auto mode does not ask" "$(rp_detail | grep -c 'uto mode')" "1"
+check "a warning does not bring ok down" "$(field .ok) $rc" "true 0"
+mkdir -p "$tmp/home/.claude" "$tmp/project/.claude" "$tmp/config" || exit 1
+printf '{\n  "permissions": {\n    "allow": ["Read(/%s/**)"]\n  }\n}\n' "$package_dir" > "$tmp/home/.claude/settings.json"
+run "$nocli" --json
+check "user settings with the rule → ok, the detail names the file" "$(rp) $(rp_detail | grep -c 'home/.claude/settings.json')" "ok 1"
+rm -f "$tmp/home/.claude/settings.json"
+printf '{"permissions": {"additionalDirectories": ["%s"]}}\n' "$package_dir" > "$tmp/project/.claude/settings.local.json"
+run "$nocli" --json
+check "the folder in the project's additionalDirectories → ok" "$(rp) $(rp_detail | grep -c 'settings.local.json')" "ok 1"
+rm -f "$tmp/project/.claude/settings.local.json"
+printf '{"permissions": {"allow": ["Read(/%s/**)"]}}\n' "$tmp" > "$tmp/project/.claude/settings.json"
+run "$nocli" --json
+check "a rule for a folder above the plugin → ok" "$(rp)" "ok"
+rm -f "$tmp/project/.claude/settings.json"
+printf '{"permissions": {"allow": ["Read(/%s/**)"]}}\n' "$package_dir" > "$tmp/config/settings.json"
+extra_env="CLAUDE_CONFIG_DIR=$tmp/config"; run "$nocli" --json
+check "CLAUDE_CONFIG_DIR moves the user settings it reads" "$(rp)" "ok"
+rm -f "$tmp/config/settings.json"
+run "$nocli" --json
+check "with CLAUDE_CONFIG_DIR, the detail says to save the rule there" "$(rp) $(rp_detail | grep -cF "$tmp/config/settings.json")" "warning 1"
+extra_env=
+# an installed plugin lives in cache/<marketplace>/<plugin>/<version>: the rule names the
+# folder above the version, so a plugin update stays covered; a rule with ~/ counts too
+cached="$tmp/home/.claude/plugins/cache/mkt/plan-relay/0.2.0"
+mkdir -p "$cached/scripts" || exit 1
+cp "$tmp/package/scripts/check.sh" "$tmp/package/scripts/check-agent.sh" "$cached/scripts/" || exit 1
+cached_dir=$(cd "$cached/.." && pwd)
+run_cached() { (cd "$tmp/project" && env -i HOME="$tmp/home" PATH="$nocli" sh "$cached/scripts/check.sh" --json) > "$tmp/out" 2>"$tmp/err"; }
+run_cached
+check "cache install: the rule covers the folder above the version" "$(rp) $(rp_detail | grep -cF "Read(/$cached_dir/**)")" "warning 1"
+printf '{"permissions": {"allow": ["Read(~/.claude/plugins/cache/mkt/plan-relay/**)"]}}\n' > "$tmp/home/.claude/settings.json"
+run_cached
+check "a rule written with ~/ → ok" "$(rp)" "ok"
+rm -rf "$tmp/project/.claude" "$tmp/home/.claude" "$tmp/config"
+run "$nojq" --json
+check "without jq the read check still runs" "$(rp)" "warning"
+check "nothing on stderr" "$(cat "$tmp/err")" ""
+
 section "check.sh — system"
 if path_wins uname; then
   win="$tmp/win"; bin "$win" sh sed awk jq git
@@ -345,7 +393,7 @@ fi
 section "check.sh — text"
 run "$nojq"
 check "without --json: exit code 1 when a required one is missing" "$rc" "1"
-check "one line per check, with the id" "$(grep -c -E '^ *(ok|missing|warning|unknown) ' "$tmp/out")" "11"
+check "one line per check, with the id" "$(grep -c -E '^ *(ok|missing|warning|unknown) ' "$tmp/out")" "12"
 check "at the end, what is missing and how to fix it" "$(grep -c 'brew install jq' "$tmp/out")" "1"
 run "$full"
 check "everything up to date: exit code 0" "$rc" "0"
@@ -363,8 +411,9 @@ check "the check.sh source has the language marker" "$(grep -cx "language='x-tes
 details() { env -i HOME="$tmp/home" PATH="$1" sh "$checkx" --json | "$jq" -r '.checks[] | select(.id | startswith("agent") or startswith("plugin")) | .detail' | sed 's/ .*//' | tr '\n' ' '; }
 check "without claude: the agent details in x-test" "$(details "$nocli")" "x-test:agentcheck.noCli x-test:agentcheck.noCliLogin x-test:agentcheck.noCliPlugin x-test:agentcheck.noCliVersions "
 check "without jq: the plugin details in x-test" "$(env -i HOME="$tmp/home" PATH="$nojq" sh "$checkx" --json | "$jq" -r '.checks[] | select(.id | startswith("plugin")) | .detail' | sed 's/ .*//' | tr '\n' ' ')" "x-test:agentcheck.noJqList x-test:agentcheck.noJqVersions "
-check "text: check.sh's role and verdict in x-test, with the agent" "$(env -i HOME="$tmp/home" PATH="$nocli" sh "$checkx" | grep -c -e 'x-test:check.optional' -e '^x-test:check.missing$' -e '^  agent-cli: x-test:agentcheck.noCli$')" "12"
+check "text: check.sh's role and verdict in x-test, with the agent" "$(env -i HOME="$tmp/home" PATH="$nocli" sh "$checkx" | grep -c -e 'x-test:check.optional' -e '^x-test:check.missing$' -e '^  agent-cli: x-test:agentcheck.noCli$')" "13"
 check "node and workflow-disabled details in x-test" "$(env -i HOME="$tmp/home" PATH="$nocli" CLAUDE_CODE_DISABLE_WORKFLOWS=1 sh "$checkx" --json | "$jq" -r '.checks[] | select(.id == "node" or .id == "workflow-disabled") | .detail' | sed 's/ .*//' | tr '\n' ' ')" "x-test:agentcheck.noNode x-test:agentcheck.workflowOffEnv "
+check "read-plugin-dir detail in x-test" "$(env -i HOME="$tmp/home" PATH="$nocli" sh "$checkx" --json | "$jq" -r '.checks[] | select(.id == "read-plugin-dir") | .detail' | sed 's/ .*//')" "x-test:agentcheck.readPluginAsk"
 
 check "no HOME touched" "$(ls -A "$tmp/home" 2>/dev/null)" ""
 

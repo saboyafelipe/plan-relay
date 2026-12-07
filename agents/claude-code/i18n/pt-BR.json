@@ -29,6 +29,8 @@
   "agentcheck.workflowOn": "não desligado (sem CLAUDE_CODE_DISABLE_WORKFLOWS, sem disableWorkflows nas configurações do usuário ou do projeto)",
   "agentcheck.workflowOffEnv": "desligado por CLAUDE_CODE_DISABLE_WORKFLOWS={0}; a skill run usa o modo de subagentes. Para religar: remova a variável",
   "agentcheck.workflowOffSettings": "desligado por \"disableWorkflows\": true em {0}; a skill run usa o modo de subagentes. Para religar: remova a chave ou mude para false",
+  "agentcheck.readPluginCovered": "a pasta do plugin {0} está em {1}, então o Claude Code a lê sem perguntar",
+  "agentcheck.readPluginAsk": "a pasta do plugin {0} fica fora das pastas de trabalho: no modo de permissão manual, o Claude Code pergunta antes da primeira leitura nela (\"Read outside the working directories\"), e um trabalhador em segundo plano não tem quem aprove, então a leitura dele é recusada. O auto mode lê sem perguntar. Para nunca ser perguntado, acrescente {1} a \"permissions.allow\" em {2}",
   "contextHook.near": "Contexto em {0}k tokens, perto do limite de {1}k. Feche o passo em curso sem abrir outro grande.",
   "contextHook.over": "Contexto em {0}k tokens, acima do limite de {1}k. Passe o bastão agora: termine o passo em curso, registre o «Next step:» e siga {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. Trabalhador do {{AGENT_PLUGIN_SKILL_PREFIX}}run: devolva RESULT: INTERRUPTED. Condutora: siga a seção «Bastão» da skill.",
   "window.usage": "Uso: sh window.sh --read [limiar] | --wait [--data <dir>]",

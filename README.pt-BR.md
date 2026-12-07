@@ -65,6 +65,20 @@ Cada recurso nativo é usado quando a sessão o tem, e tem uma reserva quando n�
 
 Hooks não se detectam: vão sempre declarados, e uma versão que não conhece um evento o ignora.
 
+## Leitura da pasta do plugin
+
+As skills leem arquivos da própria pasta do plugin (o `COMMANDS.md`, o prompt do trabalhador do piloto), que fica fora do seu projeto. No modo de permissão manual, o Claude Code pergunta uma vez por sessão, na primeira dessas leituras, com o diálogo «Read outside the working directories». O auto mode lê sem perguntar, então o diálogo só aparece fora dele. Um trabalhador do `/plan-relay-pt-br:run` em segundo plano não tem quem responda ao diálogo, e a leitura dele é recusada.
+
+Um plugin não pode se dar essa leitura. Para nunca ser perguntado, salve uma regra de permissão para a pasta do plugin nas configurações do usuário (`~/.claude/settings.json`). O `/plan-relay-pt-br:check` mostra a regra exata, com a sua pasta por extenso; para um plugin instalado do marketplace ela tem esta forma, com a pasta acima da versão para que uma atualização continue coberta:
+
+```json
+{
+  "permissions": {
+    "allow": ["Read(//home/dev/.claude/plugins/cache/plan-relay/plan-relay-pt-br/**)"]
+  }
+}
+```
+
 ## Um arquivo de task
 
 Cada task é um arquivo Markdown numa pasta de fase do plano, `agent_plans/<plano>/phase-<n>-<slug>/`. As linhas acima do título são o cabeçalho que os scripts e o painel leem; as seções abaixo dele são para o agente e para você. Resumido:

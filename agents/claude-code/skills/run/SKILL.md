@@ -59,7 +59,7 @@ Depois do pré-voo o dono está ausente: um comando recusado durante a corrida s
    - **Com `"ok": false`,** falta algo obrigatório. Parar aqui e mostrar ao dono o `detail` de cada verificação com `required: true` e status diferente de `ok` (é o que instalar). Não escrever o diário nem lançar nada até ele resolver e chamar de novo.
    - **As faltas opcionais** seguem para o briefing. Com qualquer peça em falta, ler `<plugin>/skills/run/OPTIONAL.md`, que dá a frase de cada uma. São peças em falta:
      - a janela de 5 h fora de `ok`;
-     - a sessão fora de auto mode;
+     - a sessão fora de auto mode (com o `read-plugin-dir` do `check.sh`, se não estiver `ok`);
      - sem `PushNotification`;
      - `agent-cli` ou `plugin` fora de `ok` no `check.sh`.
    - **Notificação:** na mesma resposta, `ToolSearch` com `select:PushNotification` diz se há.

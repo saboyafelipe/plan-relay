@@ -59,7 +59,7 @@ After the preflight the owner is away: a command refused during the run follows 
    - **With `"ok": false`,** something required is missing. Stop here and show the owner the `detail` of each check with `required: true` and a status other than `ok` (that is what to install). Do not write the journal or launch anything until they fix it and call again.
    - **Optional gaps** go into the briefing. With any piece missing, read `<plugin>/skills/run/OPTIONAL.md`, which gives the sentence for each. These are missing pieces:
      - the 5-hour window other than `ok`;
-     - the session not in auto mode;
+     - the session not in auto mode (with the `check.sh` `read-plugin-dir`, when not `ok`);
      - no `PushNotification`;
      - `agent-cli` or `plugin` other than `ok` in `check.sh`.
    - **Notifications:** in the same response, `ToolSearch` with `select:PushNotification` tells whether there are any.
