@@ -94,6 +94,22 @@ check "Bash: reopen in a session whose transcript opens as a worker is denied" "
 printf '{"type":"user","message":{"content":"hello"}}\n' > "$tr"
 check "Bash: reopen in an ordinary session passes" "$(verdict "$(tr_call 'sh agent_plans/p/task.sh reopen F0-01' "$tr")")" "allow"
 
+# the event Claude Code sends for a Bash call of a background general-purpose subagent, as recorded
+real_event() {
+  jq -n --arg m "$1" '{session_id:"a3e30b65-d1c9-474c-a1c1-2b6ebad26774",transcript_path:"/home/dev/.claude/projects/-home-dev-projeto/a3e30b65-d1c9-474c-a1c1-2b6ebad26774.jsonl",cwd:"/home/dev/projeto",prompt_id:"5c5fd903-0132-4f6d-97f4-d7628bea5435",permission_mode:"default",agent_id:"a4a1a37cc0288cdec",agent_type:"general-purpose",effort:{level:"medium"},hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:$m,description:"Run the exact giveup command"},tool_use_id:"toolu_01XWjamRqoswxHL8JS5h9wFw"}'
+}
+check "Bash: the recorded subagent event (giveup --yes; echo) is denied" "$(verdict "$(real_event 'sh agent_plans/p/task.sh giveup F1-05 --reason "probe" --yes; echo EXIT=$?')")" "deny"
+check "Bash: giveup --yes followed by && in a subagent is denied" "$(verdict "$(real_event 'sh agent_plans/p/task.sh giveup F1-05 --reason "x y" --yes&&echo ok')")" "deny"
+check "Bash: giveup --yes piped in a subagent is denied" "$(verdict "$(real_event 'sh agent_plans/p/task.sh giveup F1-05 --reason "x y" --yes|cat')")" "deny"
+check "Bash: giveup --yes in a subshell of a subagent is denied" "$(verdict "$(real_event '(sh agent_plans/p/task.sh giveup F1-05 --reason "x y" --yes)')")" "deny"
+check "Bash: a quoted --yes in a subagent is denied" "$(verdict "$(real_event 'sh agent_plans/p/task.sh giveup F1-05 --reason "x y" "--yes"')")" "deny"
+check "Bash: a quoted task.sh in a subagent is denied" "$(verdict "$(real_event 'sh "agent_plans/p/task.sh" giveup F1-05 --reason "x y" --yes')")" "deny"
+check "Bash: giveup --yes on a continued line in a subagent is denied" "$(verdict "$(real_event 'sh agent_plans/p/task.sh giveup F1-05 \
+  --reason "x y" --yes')")" "deny"
+check "Bash: reopen followed by ; in a subagent is denied" "$(verdict "$(real_event 'sh agent_plans/p/task.sh reopen F1-05; echo EXIT=$?')")" "deny"
+check "Bash: the giveup preview with ; in a subagent passes" "$(verdict "$(real_event 'sh agent_plans/p/task.sh giveup F1-05; echo EXIT=$?')")" "allow"
+check "Bash: giveup --yesterday is not --yes" "$(verdict "$(real_event 'sh agent_plans/p/task.sh giveup F1-05 --yesterday')")" "allow"
+
 # inputs that do not serve
 check "other tools pass" "$(verdict '{"tool_name":"Read","tool_input":{"file_path":"x"}}')" "allow"
 check "empty stdin → silence" "$(printf '' | sh "$hook_sh")" ""

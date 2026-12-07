@@ -366,6 +366,15 @@ check "run_command giveup --yes with worker transcript -> deny" "$rc $(guard_dec
 run_guard "$(jq_cmd 'sh agent_plans/demo/task.sh reopen F1-01' "" "$worker_transcript")"
 check "run_command reopen in worker context -> deny" "$rc $(guard_decision)" "0 deny"
 
+run_guard "$(jq_cmd 'sh agent_plans/demo/task.sh giveup F1-01 --reason "not needed" --yes; echo EXIT=$?' "" "$worker_transcript")"
+check "run_command giveup --yes followed by ; in worker context -> deny" "$rc $(guard_decision)" "0 deny"
+
+run_guard "$(jq_cmd 'sh "agent_plans/demo/task.sh" giveup F1-01 --reason "not needed" "--yes"&&echo ok' "" "$worker_transcript")"
+check "run_command quoted giveup --yes followed by && in worker context -> deny" "$rc $(guard_decision)" "0 deny"
+
+run_guard "$(jq_cmd 'sh agent_plans/demo/task.sh reopen F1-01; echo EXIT=$?' "" "$worker_transcript")"
+check "run_command reopen followed by ; in worker context -> deny" "$rc $(guard_decision)" "0 deny"
+
 run_guard "$(jq_cmd 'sh agent_plans/demo/task.sh giveup F1-01 --json' "" "$worker_transcript")"
 check "run_command giveup --json preview in worker context -> allowed ({\"decision\":\"allow\"})" "$rc $out" "0 {\"decision\":\"allow\"}"
 

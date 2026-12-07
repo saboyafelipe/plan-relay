@@ -172,10 +172,16 @@ case "$tool_name" in
   run_command)
     cmd=$(printf '%s\n' "$payload" | jq -r '(.toolCall.args.CommandLine // .toolCall.args.command // "") | select(type == "string")' 2>/dev/null)
     [ -n "$cmd" ] || allow
-    if printf '%s\n' "$cmd" | awk '
-      /(^|[ \t\/;&|])task\.sh[ \t]+reopen([ \t]|$)/ { found=1 }
-      /(^|[ \t\/;&|])task\.sh[ \t]+giveup([ \t].*)?[ \t]--yes([ \t]|$)/ { found=1 }
-      END { exit !found }
+    # The shell sees through quotes and line continuations, so the match does too: quotes go,
+    # continued lines join, and a word ends at any character that cannot belong to it (";", "&",
+    # "|", ")" as much as a blank), since an agent often appends "; echo $?" to the command.
+    if printf '%s\n' "$cmd" | tr -d "\"'" | awk '
+      { if (sub(/\\$/, "")) { text = text $0; next } text = text $0 " " }
+      END {
+        if (text ~ /(^|[^A-Za-z0-9_-])task\.sh[ \t]+reopen([^A-Za-z0-9_-]|$)/) found = 1
+        if (text ~ /(^|[^A-Za-z0-9_-])task\.sh[ \t]+giveup([ \t].*)?[ \t]--yes([^A-Za-z0-9_-]|$)/) found = 1
+        exit !found
+      }
     '; then
       is_pilot=0
       last_input=$(printf '%s\n' "$payload" | jq -r '(.lastUserInput // "") | select(type == "string")' 2>/dev/null)
