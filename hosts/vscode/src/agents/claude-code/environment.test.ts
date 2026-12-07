@@ -31,6 +31,7 @@ describe('Claude Code checks', () => {
       ['plugin-current', false],
       ['node', false],
       ['workflow-disabled', false],
+      ['read-plugin-dir', false],
     ]);
     expect(status(v)).toEqual({
       'agent-cli': 'ok',
@@ -40,6 +41,7 @@ describe('Claude Code checks', () => {
       'plugin-current': 'ok',
       node: 'missing',
       'workflow-disabled': 'unknown',
+      'read-plugin-dir': 'unknown',
     });
     expect(v[0]?.detail).toBe('/bin/claude');
     expect(v[2]?.detail).toContain('claude.ai');
@@ -66,6 +68,7 @@ describe('Claude Code checks', () => {
       'plugin-current': 'unknown',
       node: 'missing',
       'workflow-disabled': 'unknown',
+      'read-plugin-dir': 'unknown',
     });
     expect(d.calls).toEqual([]);
   });

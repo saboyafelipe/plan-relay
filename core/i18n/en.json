@@ -200,6 +200,7 @@
   "environment.panelVersionUnchecked": "the panel minimum version is checked by the plugin check, not here",
   "environment.nodeMissing": "node is not on the PATH; the plugin's MCP server (the plan graph and run summary screens) does not start, so the agent answers in text. Install Node.js: https://nodejs.org",
   "environment.workflowUnchecked": "whether Workflow is turned off is checked by the plugin check, in the agent session, not here",
+  "environment.readPluginUnchecked": "whether a rule lets the agent read the plugin folder without asking is checked by the plugin check, in the agent session, not here",
   "environment.authOk": "logged in",
   "environment.authOkMethod": "logged in ({0})",
   "environment.authMissing": "the {0} CLI is not logged in; a new session (a worker's, an isolated test's) stops at the login prompt. Log in with: {0} auth login",

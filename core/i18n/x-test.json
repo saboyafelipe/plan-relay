@@ -200,6 +200,7 @@
   "environment.panelVersionUnchecked": "x-test:environment.panelVersionUnchecked",
   "environment.nodeMissing": "x-test:environment.nodeMissing",
   "environment.workflowUnchecked": "x-test:environment.workflowUnchecked",
+  "environment.readPluginUnchecked": "x-test:environment.readPluginUnchecked",
   "environment.authOk": "x-test:environment.authOk",
   "environment.authOkMethod": "x-test:environment.authOkMethod {0}",
   "environment.authMissing": "x-test:environment.authMissing {0} {0}",

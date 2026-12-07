@@ -1,5 +1,5 @@
 // The Claude Code checks for the panel footer: the same as the adapter's check-agent.sh (agent-cli, panel-version,
-// agent-auth, plugin, plugin-current, node, workflow-disabled; all optional), without sh. The CLI runs through process.ts only for
+// agent-auth, plugin, plugin-current, node, workflow-disabled, read-plugin-dir; all optional), without sh. The CLI runs through process.ts only for
 // `auth status --json`; the plugin comes from the state the panel already read through `plugin list --json`.
 import type { Check } from '@plan-relay/reader';
 import type { PluginView } from '@plan-relay/panel';
@@ -109,21 +109,23 @@ async function pluginOf(plugin: PluginView | undefined, deps: AgentEnvironmentDe
 }
 
 /**
- * node and workflow-disabled, after the others, like check-agent.sh. node is looked for on the PATH (the plugin's MCP
- * server needs it); whether Workflow is turned off depends on the agent session's environment and settings, which
- * the package's check.sh reads, so here it only keeps the id and the order.
+ * node, workflow-disabled and read-plugin-dir, after the others, like check-agent.sh. node is looked for on the PATH
+ * (the plugin's MCP server needs it); whether Workflow is turned off and whether a rule lets the plugin folder be read
+ * depend on the agent session's environment and settings, which the package's check.sh reads, so here they only keep
+ * the id and the order.
  */
 function nativeResources(deps: AgentEnvironmentDeps, t: Strings['t']): Check[] {
   const node = deps.search('node');
   return [
     node ? v('node', 'ok', node) : v('node', 'missing', t('environment.nodeMissing')),
     v('workflow-disabled', 'unknown', t('environment.workflowUnchecked')),
+    v('read-plugin-dir', 'unknown', t('environment.readPluginUnchecked')),
   ];
 }
 
 /**
- * agent-cli, panel-version, agent-auth, plugin, plugin-current, node and workflow-disabled, in this order
- * (check-agent.sh's). Does not reject.
+ * agent-cli, panel-version, agent-auth, plugin, plugin-current, node, workflow-disabled and read-plugin-dir, in this
+ * order (check-agent.sh's). Does not reject.
  */
 export async function claudeCodeChecks(folder: string, plugin: PluginView | undefined, deps: AgentEnvironmentDeps): Promise<Check[]> {
   const { t } = deps.strings ?? stringsFor();
