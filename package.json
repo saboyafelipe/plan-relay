@@ -24,7 +24,8 @@
     "build:mod": "npm run build --workspace=hosts/claude-mod",
     "preview": "node hosts/claude-mod/preview.mjs",
     "test:integration": "npm run test:integration --workspace=hosts/vscode",
-    "package": "npm run package --workspace=hosts/vscode"
+    "package": "npm run package --workspace=hosts/vscode",
+    "test:drawing": "vitest run --config vitest.drawing.config.mts"
   },
   "overrides": {
     "minimatch": "^11.0.1"

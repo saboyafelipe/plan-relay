@@ -73,6 +73,8 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      # Each screen of the Claude Code pane, drawn by the preview, against its reference in hosts/claude-mod/preview/drawings/.
+      - run: npm run test:drawing
       # The same suite with v8 coverage: fails below the floor of a package (vitest.config.mts) and prints the summary.
       - run: npm run coverage
       # The dependencies esbuild bundles into the .vsix, at any severity. The development ones are left to

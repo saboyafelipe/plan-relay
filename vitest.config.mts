@@ -1,5 +1,8 @@
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
+
+/** The drawing test runs on its own (vitest.drawing.config.mts, npm run test:drawing), not in this suite. */
+export const DRAWING_TEST = 'hosts/claude-mod/preview/src/drawing.test.ts';
 
 export default defineConfig({
   resolve: {
@@ -17,6 +20,7 @@ export default defineConfig({
       'core/panel/src/**/*.test.ts',
       'core/i18n/src/**/*.test.ts',
     ],
+    exclude: [...configDefaults.exclude, DRAWING_TEST],
     globals: true,
     environment: 'node',
     // The files reuse one module graph per worker. The only module state the suites share is the Claude Code pane's

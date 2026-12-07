@@ -81,7 +81,7 @@ hosts/                                  ← one package per panel host (editor o
     esbuild.mjs                         ← `npm run build --workspace=hosts/claude-mod` bundles one self-contained file per language into dist/ (versioned); `--check` rebuilds in memory and fails when a bundle is stale, which `sh tools/build.sh --check` runs when `npm ci` has been done
     dist/                               ← plan-relay-mod.<language>.js, copied by tools/build.sh into hooks/ of each package, next to plan-relay-mod.min-version (the engines["claude-code"] number, one line)
     kit/                                ← the `claude plugin test` tests (`claude-code/testing` only exists inside the binary), outside vitest, tsconfig and dist/
-    preview/                            ← a development tool outside the bundle: draws the pane's element tree as HTML per surface (render.ts, css.ts; measures and colors in theme.ts), drives the mod's own hooks without Claude Code (session.ts, page.ts) and serves the page on the loopback (server/, the only part on Node), with its vitest tests
+    preview/                            ← a development tool outside the bundle: draws the pane's element tree as HTML per surface (render.ts, css.ts; measures and colors in theme.ts), drives the mod's own hooks without Claude Code (session.ts, page.ts) and serves the page on the loopback (server/, the only part on Node), with its vitest tests; drawings/ holds the drawing test's references ("The drawing test")
     preview.mjs                         ← `npm run preview` bundles preview/src/server/ into preview/out/ (ignored by git) and starts it ("Preview the pane in a browser")
 package.json, package-lock.json         ← root npm workspaces (core/i18n, core/reader, core/panel, hosts/vscode, hosts/claude-mod) and shared scripts (typecheck, lint, format, test, coverage, build, test:integration, package); hosts/mcp-app and hosts/antigravity stay outside workspaces so root npm audit only audits .vsix runtime dependencies, while root typecheck/lint/format include them
 tsconfig.json, tsconfig.base.json       ← the `tsc -b` solution (references across core/, hosts/vscode, hosts/claude-mod, hosts/mcp-app and hosts/antigravity) and the shared options; each core package has its own composite tsconfig.json and a tsconfig.test.json for the tests
@@ -195,6 +195,22 @@ The preview reads the folder's files and writes nothing. What the pane would sen
 
 The server listens on `127.0.0.1` only and answers only requests from the loopback that name it (`127.0.0.1` or `localhost` with its port) as the host; an event also has to come from its own page. The finish of each surface is an approximation (`hosts/claude-mod/preview/src/theme.ts`); the structure is the tree Claude Code receives.
 
+### The drawing test
+
+Each screen of the pane (Now, Plans with the card closed and open, with its last run, a task's detail, a confirmation, Ideas and the Inbox) has a reference in `hosts/claude-mod/preview/drawings/`, one file per screen and surface (Desktop and terminal): the HTML the preview draws for an example plan held in memory, one element per line with its attributes in order. The test draws each screen again and compares:
+
+```sh
+npm run test:drawing
+```
+
+It runs apart from `npm test`, as its own CI step. The clock is still, the time zone UTC and the language English, so a reference changes only when the drawing does. A failure shows the lines that changed. When the new drawing is the point of the commit, rewrite the references and commit them with the change, so the pull request's diff shows the drawing:
+
+```sh
+npm run test:drawing -- -u
+```
+
+Never rewrite them to make an unintended change pass. A screen with no reference yet gets one from the first local run; CI never writes one, so a reference left out of the commit fails there. A reference whose screen was removed fails the test until it is deleted.
+
 ### The sh test harness
 
 The sh suites share `tools/tests/lib.sh`, which each one sources by a path relative to itself. It gives `ok`, `ko` and `check <case> <got> <expected>` (a failure prints the case, what it got and what it expected), `exit_of`, `fresh_plan` (a new copy of a fixture plan for each block of cases, so no case depends on what an earlier one left), `deadline <seconds> <pid>` (a background child that does not end in time is killed and the case fails), and `suite_start <name> <seconds> [tool…]`, which refuses with `<name>: needs <tool> on the PATH` (exit 2) when a tool is missing and starts a watchdog that ends a hung suite after `<seconds>`.
@@ -241,6 +257,7 @@ npm run typecheck                       # tsc -b over the project references
 npm run lint                            # ESLint, with the import boundary of each layer
 npm run format:check                    # Prettier
 npm test                                # vitest
+npm run test:drawing                    # each screen of the Claude Code pane against its reference
 npm run coverage                        # the same suite with the coverage floors
 npm audit --omit=dev --audit-level=low  # advisories in what the .vsix bundles
 npm run package                         # the .vsix, kept as a workflow artifact
