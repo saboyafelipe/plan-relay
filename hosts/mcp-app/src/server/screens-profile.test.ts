@@ -4,9 +4,14 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSamplePlan, exists } from './generic-server.suite.ts';
 import { createMcpAppServer, type McpAppServerOptions } from './index.ts';
+import { SCREEN_DATA_META_KEY } from './screen-result.ts';
 import { Client, InMemoryTransport } from './testing.ts';
 
 const UI_EXTENSION = 'io.modelcontextprotocol/ui';
+
+const noGit = async (): Promise<never> => {
+  throw new Error('not a git repo');
+};
 
 async function connect(options: McpAppServerOptions, announceUi: boolean) {
   const { server } = createMcpAppServer({ ...options, profile: 'screens' });
@@ -55,6 +60,23 @@ describe('screens profile', () => {
       expect(res.structuredContent).toBeDefined();
       // An explicit workspace is not remembered: the server keeps no state between calls.
       expect(await exists(dataDir)).toBe(false);
+    } finally {
+      await conn.close();
+    }
+  });
+
+  it('sends the screen data in the result _meta and a brief for the model in structuredContent', async () => {
+    const conn = await connect({ dataDir, defaultWorkspace: workspaceDir, gitExec: noGit }, true);
+    try {
+      const graph = await conn.client.callTool({ name: 'show_plan_graph', arguments: { workspaceDir, plan: 'screens-plan' } });
+      expect(graph.isError).toBeFalsy();
+      expect(graph.structuredContent).toMatchObject({ kind: 'plan-graph-brief', planName: 'screens-plan' });
+      expect(graph._meta?.[SCREEN_DATA_META_KEY]).toMatchObject({ kind: 'plan-graph', planName: 'screens-plan' });
+
+      const run = await conn.client.callTool({ name: 'show_run_summary', arguments: { workspaceDir, plan: 'screens-plan' } });
+      expect(run.isError).toBeFalsy();
+      expect(run.structuredContent).toMatchObject({ kind: 'run-summary-brief', planName: 'screens-plan' });
+      expect(run._meta?.[SCREEN_DATA_META_KEY]).toMatchObject({ kind: 'run-summary', planName: 'screens-plan' });
     } finally {
       await conn.close();
     }

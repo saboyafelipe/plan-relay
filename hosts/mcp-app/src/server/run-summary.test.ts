@@ -4,7 +4,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { stringsFor } from '../../../../core/i18n/src/index.ts';
 import { buildRunSummaryPayload, formatRunSummaryText } from './run-summary.ts';
+import { runSummaryBrief, SCREEN_DATA_META_KEY, screenResult } from './screen-result.ts';
 import { WORKFLOW_JOURNAL } from './testing/workflow-journal.ts';
+
+const noGit = async (): Promise<never> => {
+  throw new Error('not a git repo');
+};
 
 describe('buildRunSummaryPayload', () => {
   let tempRoot: string;
@@ -222,6 +227,51 @@ describe('buildRunSummaryPayload', () => {
     expect(summaryText).toContain('demo-run');
     expect(summaryText).toContain('1/4 (25%) -> 2/4 (50%)');
     expect(summaryText).toContain('escalation 25%');
+
+    // The model reads a brief: before and after, and the owner's pending items by ID.
+    const brief = runSummaryBrief(result);
+    expect(brief).toEqual({
+      kind: 'run-summary-brief',
+      planName: 'demo-run',
+      planRelativePath: 'agent_plans/demo-run',
+      journal: { file: 'notes/run-2026-12-03.md', open: result.journalOpen, workspaceMode: 'share' },
+      progressBefore: { done: 1, total: 4, pct: 25 },
+      progressAfter: { done: 2, total: 4, pct: 50 },
+      deltaDone: 1,
+      decisionCounts: { total: 2, pending: 1, approved: 1, needsReview: 0 },
+      pendingDecisions: ['F1-02#1'],
+      waitingTasks: ['F1-03'],
+      ownerInbox: ['F1-04'],
+      shareConflicts: ['F1-03'],
+      unpushedCommits: { branch: 'main', ahead: 1 },
+      surprises: result.surprises.length,
+      telemetry: { runs: 2, executions: 4, escalation: '25%' },
+    });
+  });
+
+  it('keeps the run summary brief small however many decisions the run recorded', async () => {
+    const result = await buildRunSummaryPayload({ planDir, workspaceDir, gitExec: noGit });
+    if ('error' in result) throw new Error('show_run_summary payload failed');
+    const decision = result.autopilotDecisions[0] ?? {
+      id: 'F1-01#1',
+      taskId: 'F1-01',
+      text: '',
+      rationale: null,
+      reviewStatus: 'pending' as const,
+      reviewNote: null,
+      timestamp: null,
+      line: 1,
+    };
+    const many = Array.from({ length: 400 }, (_, i) => ({
+      ...decision,
+      id: `F9-${i}#1`,
+      text: 'A long decision text that the screen draws in full and the model never needs to read. '.repeat(4),
+    }));
+    const big = { ...result, autopilotDecisions: many, surprises: many.map((d) => d.text) };
+    const out = screenResult(formatRunSummaryText(big), runSummaryBrief(big), big);
+    const { _meta: meta, ...modelPart } = out;
+    expect(Buffer.byteLength(JSON.stringify(modelPart), 'utf8')).toBeLessThan(10_000);
+    expect(meta[SCREEN_DATA_META_KEY]).toBe(big);
   });
 
   it('handles plans without any run journals cleanly', async () => {

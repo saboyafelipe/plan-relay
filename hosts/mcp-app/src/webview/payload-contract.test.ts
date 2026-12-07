@@ -6,10 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PlanStatus } from '../../../../core/reader/src/index.ts';
-import { buildPlanGraphPayload } from '../server/plan-graph.ts';
-import { buildRunSummaryPayload } from '../server/run-summary.ts';
-import { PLAN_GRAPH_FIELDS } from './plan-graph.ts';
-import { RUN_SUMMARY_FIELDS } from './run-summary.ts';
+import { buildPlanGraphPayload, formatPlanGraphSummaryText } from '../server/plan-graph.ts';
+import { buildRunSummaryPayload, formatRunSummaryText } from '../server/run-summary.ts';
+import { planGraphBrief, runSummaryBrief, screenResult } from '../server/screen-result.ts';
+import { asPlanGraphPayload, PLAN_GRAPH_FIELDS } from './plan-graph.ts';
+import { asRunSummaryPayload, RUN_SUMMARY_FIELDS } from './run-summary.ts';
+import { toolResultData } from './tool-result.ts';
 
 const sorted = (keys: readonly string[]): string[] => [...keys].sort();
 const keysOf = (value: unknown): string[] => sorted(Object.keys(value as object));
@@ -99,6 +101,17 @@ describe('show_plan_graph payload contract', () => {
     for (const node of payload.nodes) expect(keysOf(node)).toEqual(sorted(PLAN_GRAPH_FIELDS.node));
   });
 
+  it('draws from the result _meta, and from structuredContent when the result has no _meta', () => {
+    const withMeta = screenResult(formatPlanGraphSummaryText(payload), planGraphBrief(payload), payload);
+    const drawn = asPlanGraphPayload(payload);
+    expect(drawn).toBeDefined();
+    expect(asPlanGraphPayload(toolResultData(withMeta))).toEqual(drawn);
+    const asToday = { content: [{ type: 'text', text: formatPlanGraphSummaryText(payload) }], structuredContent: payload };
+    expect(asPlanGraphPayload(toolResultData(asToday))).toEqual(drawn);
+    // A host that drops _meta leaves only the brief: the screen does not take it for its data.
+    expect(asPlanGraphPayload(toolResultData({ structuredContent: withMeta.structuredContent }))).toBeUndefined();
+  });
+
   it('has the graph screen read every field it lists', async () => {
     const source = await screenSource(['./plan-graph.ts', './graph-app.ts'], 'const payload = obj as unknown as PlanGraphPayloadData;');
     expect(source).not.toContain('const phaseTitles');
@@ -155,6 +168,14 @@ describe('show_run_summary payload contract', () => {
     expect(keysOf(payload.decisionCounts)).toEqual(sorted(RUN_SUMMARY_FIELDS.decisionCounts));
     expect(payload.waitingTasks).toHaveLength(1);
     expect(keysOf(payload.waitingTasks[0])).toEqual(sorted(RUN_SUMMARY_FIELDS.waitingTask));
+
+    const withMeta = screenResult(formatRunSummaryText(payload), runSummaryBrief(payload), payload);
+    const drawn = asRunSummaryPayload(payload);
+    expect(drawn).toBeDefined();
+    expect(asRunSummaryPayload(toolResultData(withMeta))).toEqual(drawn);
+    const asToday = { content: [{ type: 'text', text: formatRunSummaryText(payload) }], structuredContent: payload };
+    expect(asRunSummaryPayload(toolResultData(asToday))).toEqual(drawn);
+    expect(asRunSummaryPayload(toolResultData({ structuredContent: withMeta.structuredContent }))).toBeUndefined();
   });
 
   it('has the run summary screen read every field it lists', async () => {

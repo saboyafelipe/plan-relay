@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanStatus, TaskStatus } from '../../../../core/reader/src/index.ts';
 import { buildPlanGraphPayload, formatPlanGraphSummaryText } from './plan-graph.ts';
+import { planGraphBrief, SCREEN_DATA_META_KEY, screenResult } from './screen-result.ts';
 
 function makeTask(overrides: Partial<TaskStatus> & { id: string }): TaskStatus {
   return {
@@ -247,5 +248,26 @@ describe('show_plan_graph result size', () => {
     expect(payload.nodes).toHaveLength(200);
     const result = { content: [{ type: 'text', text: formatPlanGraphSummaryText(payload) }], structuredContent: payload };
     expect(Buffer.byteLength(JSON.stringify(result), 'utf8')).toBeLessThan(CEILING_BYTES);
+  });
+
+  // With the screen data in `_meta`, the model reads only the brief: the 168-task plan that drew
+  // but overflowed the model at 50 KB of structuredContent would now cost a few KB.
+  const MODEL_CEILING_BYTES = 10_000;
+
+  it('keeps what the model reads of a 200-task plan under the model ceiling, with the screen data in _meta', () => {
+    const payload = buildPlanGraphPayload({
+      status: makeLargeStatus(),
+      planDir: '/home/dev/project/agent_plans/large-plan',
+      workspaceDir: '/home/dev/project',
+      locale: 'en',
+    });
+    const result = screenResult(formatPlanGraphSummaryText(payload), planGraphBrief(payload), payload);
+    const { _meta: meta, ...modelPart } = result;
+    expect(Buffer.byteLength(JSON.stringify(modelPart), 'utf8')).toBeLessThan(MODEL_CEILING_BYTES);
+    expect(meta[SCREEN_DATA_META_KEY]).toBe(payload);
+    // The same plan with the data in structuredContent, as the model read it before.
+    expect(Buffer.byteLength(JSON.stringify(payload), 'utf8')).toBeGreaterThan(MODEL_CEILING_BYTES * 3);
+    expect(result.structuredContent.criticalPath).toEqual(payload.criticalPath);
+    expect(result.structuredContent.progress).toEqual(payload.progress);
   });
 });

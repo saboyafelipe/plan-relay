@@ -1,7 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STALL_TIMEOUT_MS, toolResultData, watchForStall } from './tool-result.ts';
+import { SCREEN_DATA_META_KEY as SERVER_SCREEN_DATA_META_KEY } from '../server/screen-result.ts';
+import { SCREEN_DATA_META_KEY, STALL_TIMEOUT_MS, toolResultData, watchForStall } from './tool-result.ts';
 
 describe('toolResultData', () => {
+  it('reads the screen data from the result _meta first, under the key the server writes', () => {
+    expect(SCREEN_DATA_META_KEY).toBe(SERVER_SCREEN_DATA_META_KEY);
+    const data = { kind: 'plan-graph', plan: '/ws/p' };
+    const result = {
+      _meta: { [SCREEN_DATA_META_KEY]: data, other: { kind: 'other' } },
+      structuredContent: { kind: 'plan-graph-brief' },
+      content: [{ type: 'text', text: '{"kind":"other"}' }],
+    };
+    expect(toolResultData(result)).toBe(data);
+  });
+
+  it('ignores a _meta without screen data', () => {
+    const data = { kind: 'plan-graph', plan: '/ws/p' };
+    expect(toolResultData({ _meta: { other: 1 }, structuredContent: data })).toBe(data);
+    expect(toolResultData({ _meta: { [SCREEN_DATA_META_KEY]: 'text' }, structuredContent: data })).toBe(data);
+    expect(toolResultData({ _meta: { [SCREEN_DATA_META_KEY]: [1] }, structuredContent: data })).toBe(data);
+  });
+
   it('prefers structuredContent', () => {
     const data = { kind: 'plan-graph', plan: '/ws/p' };
     expect(toolResultData({ structuredContent: data, content: [{ type: 'text', text: '{"kind":"other"}' }] })).toBe(data);

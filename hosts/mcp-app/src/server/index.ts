@@ -39,6 +39,7 @@ import { buildPlanGraphPayload, formatPlanGraphSummaryText } from './plan-graph.
 import { isInside, registerPlanRelayResources, type PlanRelayResourceRegistry } from './resources.ts';
 import { applyAutopilotDecisionReview, readRunReview, type GitExec } from './run-review.ts';
 import { buildRunSummaryPayload, formatRunSummaryText } from './run-summary.ts';
+import { planGraphBrief, runSummaryBrief, screenResult } from './screen-result.ts';
 import { createPlanWatcher, type PlanWatcher } from './watcher.ts';
 
 export { isInside };
@@ -262,6 +263,10 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
   });
   const extension: ServerExtension = extensionFactory ? extensionFactory({ dataDir, watcher }) : {};
   const screensOnly = options.profile === 'screens';
+  // The screens profile serves Claude, which hands the result `_meta` to the screen and keeps it out of
+  // the model's tool-result limit: the screen data goes there and the model reads a brief. The full
+  // profile serves hosts that may not pass `_meta` on, so the data stays in structuredContent.
+  const screenDataInMeta = screensOnly;
   let lastResolvedFolders: string[] = [];
 
   function toolMeta(tool: string, base: Record<string, unknown>): Record<string, unknown> {
@@ -1179,8 +1184,10 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
         ...(filterPhase !== undefined ? { filterPhase } : {}),
         ...(includeDone !== undefined ? { includeDone } : {}),
       });
+      const text = formatPlanGraphSummaryText(payload);
+      if (screenDataInMeta) return screenResult(text, planGraphBrief(payload), payload);
       return {
-        content: [{ type: 'text', text: formatPlanGraphSummaryText(payload) }],
+        content: [{ type: 'text', text }],
         structuredContent: payload,
       };
     },
@@ -1216,8 +1223,10 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
           content: [{ type: 'text', text: errorMessage(result.error) }],
         };
       }
+      const text = formatRunSummaryText(result);
+      if (screenDataInMeta) return screenResult(text, runSummaryBrief(result), result);
       return {
-        content: [{ type: 'text', text: formatRunSummaryText(result) }],
+        content: [{ type: 'text', text }],
         structuredContent: result,
       };
     },
