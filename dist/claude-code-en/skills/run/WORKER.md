@@ -61,7 +61,7 @@ Stopping is: doing everything that comes before that point, leaving the `## Log`
 Never without `--replaced-by`, never an `in-progress` task (it belongs to another session), never in cascade.
 
 **Tasks of type `decision`** — mode of this run: **{{DECISION_MODE}}**.
-- `prepare`: lay out the options with cost, consequence and a recommendation, and write them in the `## Log`. `Next step: Waiting on owner: choose between …`. `Status:` stays `in-progress`; return `RESULT: WAITING-ON-OWNER`.
+- `prepare`: lay out the options with cost, consequence and a recommendation, and write them in the task as an `## Options` section before `## Done when`, which the owner inbox reads: one item per option, the recommended one first, `- **<short label> (recommended).** <what it does>. Cost: <cost>. Consequence: <consequence>.`, then a `Recommendation: <label>, <why>` line. The `## Log` says in `Done:` that the options are there, with no `Options:` line of its own. `Next step: Waiting on owner: choose between …`. `Status:` stays `in-progress`; return `RESULT: WAITING-ON-OWNER`.
 - `decide`: choose the recommendation, record it where the plan keeps its decisions (`spec/decisions.md`, or the "Decisions" section of `PLAN.md` in a plan without `spec/`) and in the `## Log` with `[autopilot]`, and go on until closing.
 
 ## Context

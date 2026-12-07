@@ -102,6 +102,17 @@ Onde o app tem ferramentas de sessão (a aba Code do Claude Desktop), uma task e
 5. «Fechar»: completar a entrada do `## Log` e rodar `sh agent_plans/<plano>/task.sh close <ID>`. Sessão interrompida: `Next step:` no `## Log`, `Status:` como está.
 6. Rodar `sh agent_plans/<plano>/status.sh --json` e dizer o que ficou livre por causa desta task.
 
+**As opções de uma task `decision` vão para a task antes da pergunta.** Se a sessão parar no card, a inbox do dono, no painel, lê as opções do arquivo e oferece as mesmas. Escrever uma seção `## Opções` antes do `## Done when` (substituí-la se já houver uma): um item por opção, a recomendada primeiro e marcada dentro do negrito, com o que ela faz, `Custo:` e `Consequência:`; depois uma linha `Recomendação:` com o rótulo e o porquê. O rótulo é o mesmo que o card mostra, curto e sem travessão, porque a resposta da inbox (`resposta: <rótulo>`) o devolve. No `## Log`, a linha `Feito:` diz que as opções estão em `## Opções`; nenhuma linha `Opções:`, que a inbox leria no lugar da seção. A forma:
+
+```markdown
+## Opções
+
+- **Polling leve (recomendada).** O painel relê o arquivo a cada 500 ms. Custo: baixo. Consequência: até 500 ms de atraso.
+- **Observador de arquivos.** O painel reage a cada mudança. Custo: médio. Consequência: uma dependência a mais.
+
+Recomendação: Polling leve, a mais barata que já resolve.
+```
+
 **A pergunta de uma task `decision`.** As opções vão num card de `{{AGENT_ASK_TOOL}}`, a recomendada primeiro. Quando o esquema da ferramenta traz o campo `preview` por opção e uma opção se entende melhor vendo o resultado (um trecho de arquivo, uma árvore de pastas, um cabeçalho, um esquema), cada opção leva a sua prévia. O card mostra as prévias uma de cada vez, a da opção marcada, embaixo dela, e desenha o markdown: o trecho de arquivo, a árvore e o trecho com recuo vão num bloco de código cercado, porque fora dele o recuo se perde e um `## Título` do arquivo vira título da prévia. Cada prévia é curta e se lê sozinha, sem contar com as das outras opções. Sem o campo, a consequência vai na descrição de cada opção.
 
 *Feito quando* o `task.sh close` aceitou, ou a task está `in-progress` com um `Next step:` concreto.

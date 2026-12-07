@@ -102,6 +102,17 @@ Where the app has session tools (the Code tab of Claude Desktop), a task chosen 
 5. "Close": complete the `## Log` entry and run `sh agent_plans/<plan>/task.sh close <ID>`. Interrupted session: `Next step:` in the `## Log`, `Status:` as it is.
 6. Run `sh agent_plans/<plan>/status.sh --json` and say what became available because of this task.
 
+**The options of a `decision` task go in the task before the question.** If the session stops at the card, the owner inbox of the pane reads the options from the file and offers the same ones. Write an `## Options` section before `## Done when` (replace it if one is already there): one item per option, the recommended one first and marked inside the bold, with what it does, `Cost:` and `Consequence:`; then a `Recommendation:` line with the label and why. The label is the same one the card shows, short and without a dash, because the inbox answer (`answer: <label>`) brings it back. In the `## Log`, the `Done:` line says the options are in `## Options`; no `Options:` line, which the inbox would read in place of the section. The shape:
+
+```markdown
+## Options
+
+- **Light polling (recommended).** The panel rereads the file every 500 ms. Cost: low. Consequence: up to 500 ms of delay.
+- **File watcher.** The panel reacts to each change. Cost: medium. Consequence: one more dependency.
+
+Recommendation: Light polling, the cheaper one that already does the job.
+```
+
 **The question of a `decision` task.** The options go in a `{{AGENT_ASK_TOOL}}` card, the recommended one first. When the tool's schema has the `preview` field per option and an option is better understood by seeing the result (a file excerpt, a folder tree, a header, a schema), each option carries its preview. The card shows the previews one at a time, the one of the marked option, under it, and renders the markdown: the file excerpt, the tree and the indented piece go in a fenced code block, because outside it the indentation is lost and a `## Heading` of the file becomes a heading of the preview. Each preview is short and reads alone, without counting on the other options'. Without the field, the consequence goes in the description of each option.
 
 *Done when* `task.sh close` accepted, or the task is `in-progress` with a concrete `Next step:`.

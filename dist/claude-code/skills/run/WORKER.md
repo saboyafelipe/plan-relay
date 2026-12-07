@@ -61,7 +61,7 @@ Parar é: fazer tudo o que vem antes desse ponto, deixar o `## Log` terminando e
 Nunca sem `--replaced-by`, nunca uma task `in-progress` (é de outra sessão), nunca em cascata.
 
 **Tasks de tipo `decision`** — modo desta corrida: **{{DECISION_MODE}}**.
-- `prepare`: levantar as opções com custo, consequência e uma recomendação, e escrevê-las no `## Log`. `Next step: Waiting on owner: escolher entre …`. O `Status:` fica `in-progress`; devolver `RESULT: WAITING-ON-OWNER`.
+- `prepare`: levantar as opções com custo, consequência e uma recomendação, e escrevê-las na task, numa seção `## Opções` antes do `## Done when`, que a inbox do dono lê: um item por opção, a recomendada primeiro, `- **<rótulo curto> (recomendada).** <o que ela faz>. Custo: <custo>. Consequência: <consequência>.`, depois uma linha `Recomendação: <rótulo>, <porquê>`. O `## Log` diz no `Feito:` que as opções estão lá, sem linha `Opções:` própria. `Next step: Waiting on owner: escolher entre …`. O `Status:` fica `in-progress`; devolver `RESULT: WAITING-ON-OWNER`.
 - `decide`: escolher a recomendação, registrá-la onde o plano guarda as decisões (`spec/decisions.md`, ou a seção «Decisões» do `PLAN.md` num plano sem `spec/`) e no `## Log` com `[autopilot]`, e seguir até fechar.
 
 ## Contexto
