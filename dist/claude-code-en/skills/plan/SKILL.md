@@ -101,6 +101,8 @@ Where the app has session tools (the Code tab of Claude Desktop), a task chosen 
 5. "Close": complete the `## Log` entry and run `sh agent_plans/<plan>/task.sh close <ID>`. Interrupted session: `Next step:` in the `## Log`, `Status:` as it is.
 6. Run `sh agent_plans/<plan>/status.sh --json` and say what became available because of this task.
 
+**The question of a `decision` task.** The options go in a `AskUserQuestion` card, the recommended one first. When the tool's schema has the `preview` field per option and an option is better understood by seeing the result (a file excerpt, a folder tree, a header, a schema), each option carries its preview. The card shows the previews one at a time, the one of the marked option, under it, and renders the markdown: the file excerpt, the tree and the indented piece go in a fenced code block, because outside it the indentation is lost and a `## Heading` of the file becomes a heading of the preview. Each preview is short and reads alone, without counting on the other options'. Without the field, the consequence goes in the description of each option.
+
 *Done when* `task.sh close` accepted, or the task is `in-progress` with a concrete `Next step:`.
 
 ## Owner's answer in the argument

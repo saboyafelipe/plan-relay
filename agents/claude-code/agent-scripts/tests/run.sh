@@ -416,6 +416,14 @@ check_skills() {
   check "$l: map refuses an idea already mapped and gives the Plan:" "$(grep -c 'Status: mapped.*Plan:' "$m" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   check "$l: map warns about the open questions and suggests refine" "$(grep -c 'Open questions:.*{{AGENT_PLUGIN_SKILL_PREFIX}}refine' "$m" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   check "$l: map goes on with the idea open, refining or ready (does not refuse over questions)" "$(grep -c '`open`, `refining`.*`ready`' "$m")" "1"
+  # The card shows only the preview of the marked option and renders it as markdown: a tree,
+  # an indented structure or a file excerpt keeps its shape only in a fenced code block, and
+  # each preview is read alone.
+  for f_ in map refine plan; do
+    check "$l: $f_/SKILL.md: the preview puts trees and file excerpts in a fenced code block" "$(grep -F '`preview`' "$sk/$f_/SKILL.md" | grep -c -e 'bloco de código cercado' -e 'fenced code block' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+    check "$l: $f_/SKILL.md: the preview is seen one at a time, under the marked option" "$(grep -F '`preview`' "$sk/$f_/SKILL.md" | grep -c -e 'uma de cada vez' -e 'one at a time' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  done
+  check "$l: no skill says to compare the options side by side" "$(grep -rn -e 'lado a lado' -e 'side by side' "$sk" | wc -l | tr -d ' ')" "0"
   rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
   printf '\ncp <plugin>/template/status.sh agent_plans/x/\n' >> "$tmp/skills-red/map/SKILL.md"
   check "$l: a cp from the plugin put back in a skill is caught" "$(copy_from_plugin "$tmp/skills-red" | wc -l | tr -d ' ')" "1"
