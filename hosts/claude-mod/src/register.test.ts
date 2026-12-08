@@ -6,7 +6,7 @@ import { COMMAND, PANE_ID, registerPane } from './register';
 import { settle as flush } from './testing/clock';
 import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, smallPlan, type FakeOptions } from './testing/dollar';
 import { memoryFs } from './testing/fs';
-import { byKey, byType, nodeOf, press, textOf } from './testing/ui';
+import { byKey, nodeOf, press, textOf } from './testing/ui';
 
 /** Lets the opens that the hooks start without waiting settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -226,9 +226,9 @@ describe('ui.render', () => {
     await flush();
     press(await draw(), `card:${PLAN}`);
     press(await draw(), `task:${PLAN}:F0-01`);
-    press(await draw(), 'giveup:F0-01');
+    press(await draw(), `giveup:${PLAN}:F0-01`);
     await flush();
-    const field = byType(await draw(), 'Input')[0];
+    const field = byKey(await draw(), 'giveup-reason:F0-01');
     (field?.props.onInput as (v: string) => void)('not needed');
     const reads = s.fs.calls.read;
     press(await draw(), `confirm-ok:giveup:${PLAN}:F0-01`);

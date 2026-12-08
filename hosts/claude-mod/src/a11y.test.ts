@@ -270,7 +270,7 @@ describe('the Plans tab', () => {
 });
 
 describe('the task detail', () => {
-  /** Plans with a task of each branch; the detail of each is drawn after opening it from its row in the by-state view. */
+  /** Plans with a task of each branch; the detail of each is drawn below its row in the by-state view, opened and closed by the row. */
   const details = async (width: 'narrow' | 'wide') => {
     const pane = await mounted(twoPlans());
     const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
@@ -290,38 +290,25 @@ describe('the task detail', () => {
     const list = await drawAt();
     const rows = byType(list, 'Button').filter((b) => String(b.props.key).startsWith(`task:${PLAN}:`));
     for (const row of rows.slice(0, 4)) {
-      press(await drawAt(), row.props.key as string);
-      const detail = await drawAt();
-      // One tree per task shown: the same task drawn twice is the same state, not two to tell apart.
-      const seen = (tree: UiNode) => {
-        const head = textOf(byKey(tree, 'task-head') ?? '');
-        if (!(head in out)) out[head] = tree;
-      };
-      seen(detail);
-      // Follow the first dependency or link, if any, to see a detail reached from another detail.
-      const next = byType(detail, 'Button').find((b) => /^(dep|unblock|link):/.test(String(b.props.key)));
-      if (next) {
-        press(detail, next.props.key as string);
-        seen(await drawAt());
-      }
-      // Back walks the dependency followed first, then leaves for the list.
-      for (let tree = await drawAt(); byType(tree, 'Button').some((b) => String(b.props.key).startsWith('back:')); tree = await drawAt())
-        press(tree, byType(tree, 'Button').find((b) => String(b.props.key).startsWith('back:'))?.props.key as string);
+      const key = row.props.key as string;
+      press(await drawAt(), key);
+      out[key] = await drawAt();
+      press(out[key], key);
     }
+    // Every one open at once, side by side.
+    for (const row of rows.slice(0, 4)) press(await drawAt(), row.props.key as string);
+    out['all open'] = await drawAt();
     return out;
   };
 
-  it.each(['narrow', 'wide'] as const)(
-    '%s, each detail and a followed dependency: actions are keyed Buttons, colors are theme keys',
-    async (width) => {
-      const all = await details(width);
-      expect(Object.keys(all).length).toBeGreaterThan(0);
-      for (const tree of Object.values(all)) {
-        expect(textOf(tree)).toContain('Go back');
-        expect(allChecks(tree)).toEqual([]);
-      }
-    },
-  );
+  it.each(['narrow', 'wide'] as const)('%s, each detail and all open: actions are keyed Buttons, colors are theme keys', async (width) => {
+    const all = await details(width);
+    expect(Object.keys(all).length).toBeGreaterThan(1);
+    for (const tree of Object.values(all)) {
+      expect(byType(tree, 'Box').some((b) => String(b.props.key).startsWith(`detail:${PLAN}:`))).toBe(true);
+      expect(allChecks(tree)).toEqual([]);
+    }
+  });
 
   it('each detail reads apart without color', async () => {
     expect(colorOnlyProblems(await details('wide'))).toEqual([]);
@@ -466,7 +453,7 @@ describe('the action buttons and the inline confirmation', () => {
     out['card actions'] = await drawAt();
     press(out['card actions'], `task:${PLAN}:F0-01`);
     const task = await drawAt();
-    press(task, 'copy:F0-01');
+    press(task, `copy:${PLAN}:F0-01`);
     await settle();
     out['task actions, not copied'] = await drawAt();
     press(out['task actions, not copied'], 'tab-ideas');
@@ -567,18 +554,20 @@ describe('the confirmations of Give up and Reopen', () => {
     const giveUp = `giveup:${PLAN}:F0-01`;
     press(await draw(), `card:${PLAN}`);
     press(await draw(), `task:${PLAN}:F0-01`);
-    press(await draw(), 'giveup:F0-01');
+    press(await draw(), giveUp);
     await settle();
     out['give up'] = await draw();
     press(out['give up'], `confirm-ok:${giveUp}`);
     out['give up, reason refused'] = await draw();
-    (byType(out['give up, reason refused'], 'Input')[0]?.props.onInput as (v: string) => void)('not needed');
+    (byKey(out['give up, reason refused'], 'giveup-reason:F0-01')?.props.onInput as (v: string) => void)('not needed');
     press(await draw(), `confirm-ok:${giveUp}`);
     await settle();
     out['give up, script refused'] = await draw();
     press(out['give up, script refused'], `confirm-back:${giveUp}`);
-    press(await draw(), 'unblock:F1-01');
-    press(await draw(), 'reopen:F1-01');
+    press(await draw(), `phase:${PLAN}:@abandoned`);
+    press(await draw(), `phase:${PLAN}:phase-1-end`);
+    press(await draw(), `task:${PLAN}:F1-01`);
+    press(await draw(), `reopen:${PLAN}:F1-01`);
     await settle();
     out.reopen = await draw();
     // Leave it, and draw once: the next pane must start with no confirmation and no focus to hand back.

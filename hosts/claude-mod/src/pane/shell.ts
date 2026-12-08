@@ -1,7 +1,7 @@
 // The pane's shell: the title with the time of the last read and the refresh glyph (marked while a read runs), the panel's
 // Now, Plans and Ideas tabs as a segmented row of Buttons with their dim counters (the panel's ones as the VS Code panel
-// shows them) and the keys 1, 2 and 3, the notice of the last action, and the body of the active tab: a task's detail or
-// the tab's own body (Now starts with the cards that wait on the owner). An inline confirmation draws in the row of
+// shows them) and the keys 1, 2 and 3, the notice of the last action, and the body of the active tab (Now starts with
+// the cards that wait on the owner); a task's detail opens inside the tab, below its line. An inline confirmation draws in the row of
 // buttons it was asked from, not here; switching tabs drops it.
 import type { Strings } from '@plan-relay/i18n';
 import { TABS, tabCounters, tabLabels, type PanelState, type Tab } from '@plan-relay/panel/model';
@@ -11,7 +11,7 @@ import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
 import { clearActionState } from './action-state';
 import { drawn, dropConfirmation } from './confirm';
-import { openedTask, taskDetailBody } from './detail';
+import type { OpenTasks } from './detail';
 import { ACTIVE_MARK, TASK_GLYPHS } from './glyphs';
 import { ideasBody } from './ideas';
 import { waitingSection } from './inbox';
@@ -33,6 +33,8 @@ export interface ShellActions {
   act: (transition: (s: PanelState) => PanelState) => void;
   /** What the action buttons call: the host's closures and a redraw. */
   agent: Agent;
+  /** The task details open in this pane; without them, none opens. */
+  details?: OpenTasks;
 }
 
 /** The key that shows each tab: navigation only, the same on every surface. */
@@ -48,19 +50,16 @@ function body(
   inbox: InboxMessage | undefined,
 ): RenderElement {
   const title = el.Text({ key: 'tab-title', bold: true, children: label });
-  const { act, agent } = actions;
-  // A task's detail takes the place of the list of Plans or Now it was opened from; a task gone from the plan leaves the
-  // list.
-  const opened = s.tab === 'ideas' ? undefined : openedTask(s);
+  const { act, agent, details } = actions;
+  // A task's detail opens below its own line, inside the list of Plans or Now.
   let row: RenderElement;
-  if (opened) row = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === 'plans') row = plansBody(el, s, x, act, agent, runs);
+  if (s.tab === 'plans') row = plansBody(el, s, x, act, agent, runs, details);
   else if (s.tab === 'now') {
     // «Waiting on you» opens the tab, above the tab's own sections.
     row = el.Box({
       key: 'now-all',
       flexDirection: 'column',
-      children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act)],
+      children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)],
     });
   } else row = ideasBody(el, s, x, act, agent);
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...noticeRows(el), row] });
@@ -126,5 +125,6 @@ export function shell(
   const tabRow = Box({ key: 'tabs', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, marginTop: 1, children: tabs });
   const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, tabRow, body(el, s, labels[s.tab], x, actions, runs, inbox)] });
   drawn();
+  actions.details?.drawn();
   return tree;
 }

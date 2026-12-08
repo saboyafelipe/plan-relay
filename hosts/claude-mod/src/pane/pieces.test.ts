@@ -75,6 +75,20 @@ describe('sectionRow', () => {
     expect(byKey(child(tree, 1), 'phase:d')?.props.label).toBe(`${OPEN_MARK} Phase 4`);
     expectRightColumn(child(tree, 2), '1/2');
   });
+
+  it('dims the title of a section that is not under way, and only then', () => {
+    const dim = nodeOf(sectionRow(el, { key: 'phase:e', open: false, title: 'Drafts', dim: true, onPress: () => undefined }));
+    expect(byKey(dim, 'phase:e')?.props.dimColor).toBe(true);
+    const plain = nodeOf(sectionRow(el, { key: 'phase:f', open: false, title: 'Work', onPress: () => undefined }));
+    expect(byKey(plain, 'phase:f')?.props.dimColor).toBeUndefined();
+  });
+});
+
+describe('taskLine without a glyph', () => {
+  it('an empty glyph draws nothing before the ID: the section already says the state', () => {
+    const tree = nodeOf(taskLine(el, { key: 'task:a:F1-04', glyph: '', id: 'F1-04', title: 'Flat', onPress: () => undefined }));
+    expect(textOf(byKey(tree, 'task:a:F1-04') as UiNode)).toBe('F1-04 Flat');
+  });
 });
 
 describe('taskLine', () => {

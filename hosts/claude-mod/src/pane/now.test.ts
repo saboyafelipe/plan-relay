@@ -1,6 +1,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { ideasView, PER_PAGE, shortDuration, type PlanView, type TaskGroup, type TaskView } from '@plan-relay/panel/model';
 import { PHASE_VIEW, TASK_VIEW } from '@plan-relay/panel/testing';
+import { fakeAgent } from '../testing/agent';
 import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { CLOSED_MARK, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import { nowBody } from './now';
@@ -42,7 +43,7 @@ function setUp(list: PlanView[] = plans()) {
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   panes.status({ type: 'status', plans: list, updated: '09:05', ideas: ideasView([], []) });
   panes.selectTab('p', 'now');
-  const draw = () => nodeOf(nowBody(fakeElements(), panes.of('p'), x, (t) => panes.change('p', t)));
+  const draw = () => nodeOf(nowBody(fakeElements(), panes.of('p'), x, (t) => panes.change('p', t), fakeAgent(), panes.details('p')));
   return { panes, draw };
 }
 
@@ -165,10 +166,15 @@ describe('the sections', () => {
     expect(byKey(t.draw(), 'more:blocked')).toBeUndefined();
   });
 
-  it('pressing a line opens the task’s detail', () => {
+  it('pressing a line opens the task’s detail below it, and pressing it again closes it', () => {
     const s = setUp();
     press(s.draw(), lineKey(ALPHA, 'A3'));
-    expect(s.panes.of('p').detail).toEqual({ plan: ALPHA, id: 'A3' });
+    const open = s.draw();
+    expect(byKey(open, `detail:${ALPHA}:A3`)).toBeDefined();
+    expect(byKey(byKey(open, `now-task:${ALPHA}:A3`) as UiNode, `detail:${ALPHA}:A3`)).toBeDefined();
+    expect(s.panes.of('p').detail).toBeUndefined();
+    press(open, lineKey(ALPHA, 'A3'));
+    expect(byKey(s.draw(), `detail:${ALPHA}:A3`)).toBeUndefined();
   });
 
   it('a section with no task has no card', () => {
@@ -207,7 +213,7 @@ describe('nothing to show', () => {
 
   it('before the first reading arrives, the same', () => {
     const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
-    const tree = nodeOf(nowBody(fakeElements(), panes.of('p'), x, () => undefined));
+    const tree = nodeOf(nowBody(fakeElements(), panes.of('p'), x, () => undefined, fakeAgent()));
     expect(byType(tree, 'Button')).toEqual([]);
   });
 

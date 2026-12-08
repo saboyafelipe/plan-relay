@@ -72,12 +72,12 @@ interface Keyed {
   node: RenderElement;
 }
 
-function button(c: ActionCtx, key: string, label: string, onPress: (surface: Surface) => void, primary = false): Keyed {
+function button(c: ActionCtx, key: string, label: string, onPress: (surface: Surface) => void, primary = false, focus = false): Keyed {
   const node = c.el.Button({
     key,
     label,
     ...(primary ? { variant: 'primary' as const } : {}),
-    ...(focusReturn() === key ? { autoFocus: true as const } : {}),
+    ...(focus || focusReturn() === key ? { autoFocus: true as const } : {}),
     onPress: (e) => onPress(e.surface),
   });
   return { key, node };
@@ -105,22 +105,29 @@ function row(c: ActionCtx, key: string, buttons: Keyed[]): RenderElement[] {
  * The footer of a task's detail: Run or Resume and Copy command for a task that can run, Give up where the VS Code panel
  * has it, and Reopen on the root of the owner's give-up. Give up and Reopen confirm inline first.
  */
-export function taskActions(c: ActionCtx, p: PlanView, t: TaskView): RenderElement[] {
+export function taskActions(c: ActionCtx, p: PlanView, t: TaskView, focusFirst = false): RenderElement[] {
   const buttons: Keyed[] = [];
+  // The plan and the ID in every key: two details open at once, of two plans, may show the same ID.
+  const at = `${p.id}:${t.id}`;
   if (EXECUTABLE.has(t.group)) {
     const action: AgentAction = { plan: p.name, id: t.id };
     const run = c.x.t(t.group === 'in-progress' ? 'panel.resume' : 'panel.run');
     buttons.push(
-      button(c, `run:${t.id}`, run, () => send(c, action, `run:${t.id}`), true),
-      button(c, `copy:${t.id}`, c.x.t('detail.copyCommand'), (surface) => copyTo(c, action, surface)),
+      button(c, `run:${at}`, run, () => send(c, action, `run:${at}`), true, focusFirst),
+      button(c, `copy:${at}`, c.x.t('detail.copyCommand'), (surface) => copyTo(c, action, surface)),
     );
   }
-  const giveUpKey = `giveup:${t.id}`;
-  if (GIVE_UP_GROUPS.has(t.group)) buttons.push(button(c, giveUpKey, c.x.t('panel.giveUp'), () => void askGiveUp(c, p, t, giveUpKey)));
-  const reopenKey = `reopen:${t.id}`;
+  const giveUpKey = `giveup:${at}`;
+  if (GIVE_UP_GROUPS.has(t.group))
+    buttons.push(
+      button(c, giveUpKey, c.x.t('panel.giveUp'), () => void askGiveUp(c, p, t, giveUpKey), false, focusFirst && buttons.length === 0),
+    );
+  const reopenKey = `reopen:${at}`;
   if (t.group === 'abandoned' && t.ownerGiveUp)
-    buttons.push(button(c, reopenKey, c.x.t('panel.reopen'), () => void askReopen(c, p, t, reopenKey)));
-  return buttons.length === 0 ? [] : row(c, 'task-actions', buttons);
+    buttons.push(
+      button(c, reopenKey, c.x.t('panel.reopen'), () => void askReopen(c, p, t, reopenKey), false, focusFirst && buttons.length === 0),
+    );
+  return buttons.length === 0 ? [] : row(c, `task-actions:${at}`, buttons);
 }
 
 /** A plan card's actions, apart: the card puts the primary on its third line and the secondary ones behind «⋯». */

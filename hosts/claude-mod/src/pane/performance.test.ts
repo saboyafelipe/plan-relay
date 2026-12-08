@@ -61,6 +61,39 @@ describe('performance with the large plan', () => {
     expect(allOpen.ms).toBeLessThan(1000);
     expect(searching.ms).toBeLessThan(250);
   });
+
+  it('only the open details draw their body, and every task open at once stays within the budget; the numbers print', () => {
+    const plan = planView({ folder: PLAN, name: 'big', status: largePlan() }, new Date(2026, 10, 17, 9, 5), x);
+    const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
+    panes.status({ type: 'status', plans: [plan], updated: '09:05', ideas: ideasView([], []) });
+    const lists = plan.phases.map((f) => f.dir);
+    panes.change('p', (s): PanelState => ({
+      ...s,
+      tab: 'plans',
+      expanded: [PLAN],
+      openPhases: { [PLAN]: [...lists, DONE_BLOCK, ABANDONED_BLOCK] },
+      pages: Object.fromEntries(lists.map((dir) => [pageKey(PLAN, dir), plan.tasks.length])),
+    }));
+    const details = panes.details('p');
+    const draw = () => plansBody(fakeElements(), panes.of('p'), x, () => undefined, fakeAgent(), undefined, details);
+    const bodies = () => walk(nodeOf(draw())).filter((w) => String(w.node.props.key).startsWith('detail:')).length;
+    expect(bodies()).toBe(0);
+    details.toggle({ plan: PLAN, id: plan.tasks[0]?.id ?? '' });
+    expect(bodies()).toBe(1);
+
+    // The card closed draws no tree, so no detail, even with one open.
+    panes.change('p', (s) => ({ ...s, expanded: [] }));
+    expect(bodies()).toBe(0);
+    panes.change('p', (s) => ({ ...s, expanded: [PLAN] }));
+
+    for (const t of plan.tasks.slice(1)) details.toggle({ plan: PLAN, id: t.id });
+    const everyDetail = timed(draw);
+    expect(bodies()).toBe(plan.tasks.length);
+    console.info(
+      `Plans tab, large plan (${plan.tasks.length} tasks), every detail open: ${everyDetail.count} elements in ${everyDetail.ms} ms (best of 5)`,
+    );
+    expect(everyDetail.ms).toBeLessThan(1000);
+  });
 });
 
 describe('performance with a large run journal', () => {

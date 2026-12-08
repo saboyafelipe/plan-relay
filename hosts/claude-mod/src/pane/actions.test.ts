@@ -1,7 +1,17 @@
 // The action buttons as the person meets them in the pane: where each one is, the command it runs through the host's
 // `run` closure, the copy through `copy`, the two inline confirmations, and the notice an action can end in.
 import { stringsFor } from '@plan-relay/i18n';
-import { ideasView, planView, screenPrompt, type PlanView, type StatusMessage, type TaskGroup } from '@plan-relay/panel/model';
+import {
+  ABANDONED_BLOCK,
+  DONE_BLOCK,
+  ideasView,
+  pageKey,
+  planView,
+  screenPrompt,
+  type PlanView,
+  type StatusMessage,
+  type TaskGroup,
+} from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
 import type { CommandRunArgs, PromptSubmitArgs, Surface, UiCopyArgs, UiCopyResult } from '../mod-api';
 import { fakeAgent } from '../testing/agent';
@@ -16,6 +26,7 @@ import { PaneStates } from './state';
 const x = stringsFor('en');
 const WHEN = new Date(2026, 10, 17, 9, 5);
 const ROOT = '/home/dev/project/agent_plans';
+const BIG = `${ROOT}/big`;
 
 function status(runOpen: boolean): StatusMessage {
   const view = planView({ folder: `${ROOT}/big`, name: 'big', status: largePlan() }, WHEN, x);
@@ -55,6 +66,7 @@ function setUp({
     selectTab: (tab) => panes.selectTab('p', tab),
     refresh: () => undefined,
     act: (transition) => panes.change('p', transition),
+    details: panes.details('p'),
     agent: {
       ...fakeAgent(),
       run: async (input) => {
@@ -78,13 +90,30 @@ function setUp({
   const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions));
   const big = panes.of('p').last?.plans.find((p) => p.name === 'big') as PlanView;
   const taskOf = (group: TaskGroup) => big.tasks.find((t) => t.group === group)?.id as string;
-  const openTask = (id: string) => panes.change('p', (st) => ({ ...st, tab: 'plans', detail: { plan: big.id, id } }));
+  /** Opens the detail of `id` below its line: the card open, its phase open, its page shown; the detail opened before closes. */
+  let opened: string | undefined;
+  const openTask = (id: string) => {
+    const phase = big.tasks.find((t) => t.id === id)?.phase as string;
+    panes.change('p', (st) => ({
+      ...st,
+      tab: 'plans',
+      expanded: [big.id],
+      openPhases: { [big.id]: [phase, DONE_BLOCK, ABANDONED_BLOCK] },
+      pages: { ...st.pages, [pageKey(big.id, phase)]: big.tasks.length },
+    }));
+    const details = panes.details('p');
+    if (opened !== undefined && details.has({ plan: big.id, id: opened })) details.toggle({ plan: big.id, id: opened });
+    if (!details.has({ plan: big.id, id })) details.toggle({ plan: big.id, id });
+    opened = id;
+  };
+  /** The key of the footer of the detail open. */
+  const footer = () => `task-actions:${big.id}:${opened}`;
   const openIdea = (slug: string) =>
     panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: { idea: `agent_plans/_ideas/${slug}.md` } }));
   const notCopied = (reason: string) => {
     copied = { isCopied: false, reason };
   };
-  return { panes, draw, prompts, submits, copies, redraws, big, taskOf, openTask, openIdea, notCopied };
+  return { panes, draw, prompts, submits, copies, redraws, big, taskOf, openTask, openIdea, notCopied, footer };
 }
 
 /** Each command run, as the person would type it. */
@@ -92,37 +121,37 @@ const texts = (prompts: readonly CommandRunArgs[]) => prompts.map((p) => (p.args
 const isFocused = (tree: UiNode, key: string) => byKey(tree, key)?.props.autoFocus === true;
 
 describe('the task detail', () => {
-  it('a task that can run: Run and Copy command in the footer, after «Unblocks»; Run runs the plan skill by name', () => {
+  it('a task that can run: Run and Copy command at the foot of the detail; Run runs the plan skill by name', () => {
     const pane = setUp();
     const id = pane.taskOf('available');
     pane.openTask(id);
     const tree = pane.draw();
-    const footer = byKey(tree, 'task-actions') as UiNode;
+    const footer = byKey(tree, pane.footer()) as UiNode;
     expect(textOf(footer)).toBe('RunCopy commandGive up');
-    const detail = byKey(tree, 'task-detail') as UiNode;
+    const detail = byKey(tree, `detail:${BIG}:${id}`) as UiNode;
     expect(detail.children.at(-1)).toBe(footer);
-    press(tree, `run:${id}`);
+    press(tree, `run:${BIG}:${id}`);
     expect(pane.prompts).toEqual([{ command: 'plan-relay:plan', args: `big ${id}` }]);
   });
 
   it('a task in progress says Resume; a done one has no action', () => {
     const pane = setUp();
     pane.openTask(pane.taskOf('in-progress'));
-    expect(textOf(byKey(pane.draw(), 'task-actions') as UiNode)).toContain('Resume');
+    expect(textOf(byKey(pane.draw(), pane.footer()) as UiNode)).toContain('Resume');
     pane.openTask(pane.taskOf('done'));
-    expect(byKey(pane.draw(), 'task-actions')).toBeUndefined();
+    expect(byKey(pane.draw(), pane.footer())).toBeUndefined();
   });
 
   it('Copy command copies on the surface of the press and says so; not copied, the notice says why', async () => {
     const pane = setUp();
     const id = pane.taskOf('owner');
     pane.openTask(id);
-    press(pane.draw(), `copy:${id}`, 'desktop');
+    press(pane.draw(), `copy:${BIG}:${id}`, 'desktop');
     expect(pane.copies).toEqual([{ text: `/plan-relay:plan big ${id}`, surface: 'desktop' }]);
     await settle();
     expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe('The command was copied.');
     pane.notCopied('no-clipboard');
-    press(pane.draw(), `copy:${id}`);
+    press(pane.draw(), `copy:${BIG}:${id}`);
     await settle();
     expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe('The command was not copied: no-clipboard');
   });
@@ -131,7 +160,7 @@ describe('the task detail', () => {
     const pane = setUp({ runFails: new Error('no session') });
     const id = pane.taskOf('available');
     pane.openTask(id);
-    press(pane.draw(), `run:${id}`);
+    press(pane.draw(), `run:${BIG}:${id}`);
     await settle();
     const tree = pane.draw();
     expect(textOf(byKey(tree, 'action-state-text') as UiNode)).toBe(`${DROPPED_GLYPH} Dropped: no session`);
@@ -145,11 +174,11 @@ describe('the state of an action, on the line it was pressed from', () => {
     const pane = setUp();
     const id = pane.taskOf('available');
     pane.openTask(id);
-    press(pane.draw(), `run:${id}`);
+    press(pane.draw(), `run:${BIG}:${id}`);
     let tree = pane.draw();
-    expect(byKey(tree, 'task-actions')).toBeUndefined();
-    expect(isInside(tree, `action-state:run:${id}`, 'task-detail')).toBe(true);
-    const queued = byType(byKey(tree, `action-state:run:${id}`) as UiNode, 'Progress')[0] as UiNode;
+    expect(byKey(tree, pane.footer())).toBeUndefined();
+    expect(isInside(tree, `action-state:run:${BIG}:${id}`, `detail:${BIG}:${id}`)).toBe(true);
+    const queued = byType(byKey(tree, `action-state:run:${BIG}:${id}`) as UiNode, 'Progress')[0] as UiNode;
     expect(queued.type).toBe('Progress');
     expect(queued.props).toEqual({ label: x.t('action.queued') });
     expect(byKey(tree, 'action-state-dismiss')?.props.plain).toBe(true);
@@ -159,15 +188,15 @@ describe('the state of an action, on the line it was pressed from', () => {
     press(tree, 'action-state-dismiss');
     tree = pane.draw();
     expect(byKey(tree, 'action-state-text')).toBeUndefined();
-    expect(textOf(byKey(tree, 'task-actions') as UiNode)).toContain('Run');
-    expect(isFocused(tree, `run:${id}`)).toBe(true);
+    expect(textOf(byKey(tree, pane.footer()) as UiNode)).toContain('Run');
+    expect(isFocused(tree, `run:${BIG}:${id}`)).toBe(true);
   });
 
   it('a refused command or a dropped prompt: dropped with the reason, by words and glyph, never by color alone', async () => {
     const refused = setUp({ runFails: new Error('no session') });
     const id = refused.taskOf('available');
     refused.openTask(id);
-    press(refused.draw(), `run:${id}`);
+    press(refused.draw(), `run:${BIG}:${id}`);
     await settle();
     let line = byKey(refused.draw(), 'action-state-text') as UiNode;
     expect(textOf(line)).toBe(`${DROPPED_GLYPH} ${x.t('action.dropped', 'no session')}`);
@@ -184,11 +213,11 @@ describe('the state of an action, on the line it was pressed from', () => {
     const pane = setUp();
     const id = pane.taskOf('available');
     pane.openTask(id);
-    press(pane.draw(), `run:${id}`);
+    press(pane.draw(), `run:${BIG}:${id}`);
     press(pane.draw(), 'action-state-dismiss');
     await settle();
     expect(byKey(pane.draw(), 'action-state-text')).toBeUndefined();
-    expect(byKey(pane.draw(), 'task-actions')).toBeDefined();
+    expect(byKey(pane.draw(), pane.footer())).toBeDefined();
   });
 
   it('shows on the row of the button that asked only: the plan card row, the idea footer and New idea', async () => {
@@ -214,13 +243,13 @@ describe('the state of an action, on the line it was pressed from', () => {
     const pane = setUp();
     const id = pane.taskOf('available');
     pane.openTask(id);
-    press(pane.draw(), `run:${id}`);
+    press(pane.draw(), `run:${BIG}:${id}`);
     await settle();
     pane.panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: undefined }));
     press(pane.draw(), 'new-idea');
     expect(byKey(pane.draw(), 'action-state:new-idea')).toBeDefined();
     pane.openTask(id);
-    expect(byKey(pane.draw(), 'task-actions')).toBeDefined();
+    expect(byKey(pane.draw(), pane.footer())).toBeDefined();
     press(pane.draw(), 'tab-now');
     expect(byKey(pane.draw(), 'action-state-text')).toBeUndefined();
   });
@@ -229,7 +258,7 @@ describe('the state of an action, on the line it was pressed from', () => {
     const pane = setUp();
     const id = pane.taskOf('owner');
     pane.openTask(id);
-    press(pane.draw(), `copy:${id}`);
+    press(pane.draw(), `copy:${BIG}:${id}`);
     await settle();
     const tree = pane.draw();
     expect(byKey(tree, 'action-state-text')).toBeUndefined();

@@ -18,6 +18,7 @@ import {
 } from '@plan-relay/panel/model';
 import type { InboxMessage } from '../data/inbox';
 import type { RunMessage } from '../data/run';
+import { OpenTasks } from './detail';
 
 /** The key of the saved state in `$.store`. */
 export const STORE_KEY = 'panel';
@@ -43,9 +44,20 @@ export class PaneStates {
   private lastInbox: InboxMessage | undefined;
   private lastRuns: RunMessage = new Map();
   private loading = false;
+  private readonly open = new Map<string, OpenTasks>();
 
   constructor(deps: PaneStatesDeps) {
     this.deps = deps;
+  }
+
+  /** The task details open in the pane `id`: the pane's own, never saved, and never in the PanelState the VS Code panel shares. */
+  details(id: string): OpenTasks {
+    let d = this.open.get(id);
+    if (!d) {
+      d = new OpenTasks(() => this.deps.invalidate());
+      this.open.set(id, d);
+    }
+    return d;
   }
 
   /** The state of the pane `id`; a pane not seen yet starts from the saved choices and the last reading. */
@@ -90,6 +102,8 @@ export class PaneStates {
     this.lastRuns = runs ?? new Map();
     this.loading = false;
     for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message), { type: 'loading', active: false }));
+    // A task that left the reading leaves the open details.
+    for (const d of this.open.values()) d.keep(message.plans);
     this.deps.invalidate();
   }
 
@@ -108,6 +122,7 @@ export class PaneStates {
   /** The pane closed: its state goes; the saved choices stay for the next one. */
   forget(id: string): void {
     this.states.delete(id);
+    this.open.delete(id);
   }
 
   /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */

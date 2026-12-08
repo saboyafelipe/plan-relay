@@ -1,7 +1,8 @@
 // The Plans tab's body: the toolbar, the filter panel and the result line (`plans-toolbar.ts`) and a card per plan
-// (`plan-card.ts`) with, open, its tree: the phases (or the state groups) as collapsible Buttons over the task rows,
-// paginated. The API has no tree, so the tree is Boxes and Buttons, one Tab stop per row. The rules are the panel
-// model's (`filter`, the transitions), the same the VS Code panel draws from; only the drawing is this mod's.
+// (`plan-card.ts`) with, open, its tree: the phases (or the state groups) as section rows, a phase led by its ring with
+// «done/total» at the right, over the task lines, paginated; a task's detail opens below its line. The API has no tree,
+// so the tree is Boxes and Buttons, one Tab stop per row. The rules are the panel model's (`filter`, the transitions),
+// the same the VS Code panel draws from; only the drawing is this mod's.
 import type { Strings } from '@plan-relay/i18n';
 import {
   ABANDONED_BLOCK,
@@ -22,32 +23,25 @@ import {
   type PanelState,
   type PhaseView,
   type PlanView,
-  type TaskGroup,
   type TaskRef,
   type TaskView,
 } from '@plan-relay/panel/model';
 import type { RunMessage } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
-import { takeTaskFocusBack } from './detail';
-import { CLOSED_MARK, OPEN_MARK, TASK_GLYPHS } from './glyphs';
+import { OpenTasks, taskDetail } from './detail';
+import { TASK_COLORS, TASK_GLYPHS } from './glyphs';
 import type { Act } from './now';
+import { sectionRow, taskLine } from './pieces';
 import { planCard } from './plan-card';
 import { plansToolbar } from './plans-toolbar';
+import { ringFigure } from './progress';
 import { runReviewRows } from './run-review';
 
 export { progressText } from './plan-card';
 
-const SEPARATOR = ' · ';
-
 /** No run review: what a caller that does not pass any gets. */
 const NO_RUNS: RunMessage = new Map();
-
-/** The counters of a phase, only for the states that ask for attention or have not started yet. */
-const COUNTER_STATES: readonly TaskGroup[] = ['in-progress', 'owner', 'available', 'blocked', 'draft'];
-
-/** Indentation of a subtask row, per level, at most two levels. */
-const INDENT = 2;
 
 /** What every part of the tab needs: the elements, the state, the strings and how to act. */
 interface Ctx {
@@ -57,12 +51,12 @@ interface Ctx {
   act: Act;
   /** A filter is in effect: only the results, everything open. */
   active: boolean;
-  /** The task whose row takes the focus on this draw: the one a detail has just handed back. */
-  back: TaskRef | undefined;
-  /** What the card's action buttons call. */
+  /** What the card's and the details' action buttons call. */
   agent: Agent;
   /** The review of each plan's last run, by plan. */
   runs: RunMessage;
+  /** The details open in this pane, and where the focus goes. */
+  details: OpenTasks;
 }
 
 /** The glyph of a phase: done, abandoned, running, only drafts, or not running yet; its `done/total` says the rest. */
@@ -74,107 +68,111 @@ export function phaseGlyph(f: PhaseView): string {
   return TASK_GLYPHS.available;
 }
 
-/** The subline of a task: the replacement of the cancelled one, the give-up of the abandoned one, duration and next step, what it waits on. */
-function taskSub(t: TaskView, x: Strings): string[] {
-  const sub: string[] = [];
-  if (t.group === 'cancelled' && t.replacement) sub.push(`→ ${t.replacement}`);
-  if (t.group === 'abandoned') {
-    if (t.giveUpRoot) sub.push(x.t('panel.abandonedWith', t.giveUpRoot));
-    else if (t.ownerGiveUp) sub.push(x.t('panel.ownerGiveUp'));
-  }
-  if (t.group === 'in-progress') {
-    if (t.duration !== null) sub.push(minutesText(t.duration, x));
-    if (t.nextStep) sub.push(t.nextStep);
-  }
-  if (t.group === 'blocked' && t.waitingOn.length) sub.push(x.t('panel.waits', t.waitingOn.join(', ')));
-  return sub;
+/** What a task's line says at its right edge: the time of the running one, what the blocked one waits on, the replacement or the give-up, else the state's word. */
+function rightText(t: TaskView, x: Strings): string {
+  if (t.group === 'in-progress' && t.duration !== null) return minutesText(t.duration, x);
+  if (t.group === 'blocked' && t.waitingOn.length) return x.t('panel.waits', t.waitingOn.join(', '));
+  if (t.group === 'cancelled' && t.replacement) return `→ ${t.replacement}`;
+  if (t.group === 'abandoned' && t.giveUpRoot) return x.t('panel.abandonedWith', t.giveUpRoot);
+  if (t.group === 'abandoned' && t.ownerGiveUp) return x.t('panel.ownerGiveUp');
+  return x.t(`detail.status-${t.group}`);
 }
 
-/** A task row: a Button with glyph, ID and title that opens the detail, and its subline; `flat` is the by-state list. */
-function taskRow(c: Ctx, plan: string, t: TaskView, flat: boolean): RenderElement {
-  const { Box, Button, Text } = c.el;
-  const sub = taskSub(t, c.x);
-  const label = flat ? `${t.id} ${t.title}` : `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`;
-  const button = Button({
-    key: `task:${plan}:${t.id}`,
-    label,
-    ...(c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true as const } : {}),
-    onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } })),
-  });
-  const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: 'wrap', children: sub.join(SEPARATOR) })] : [];
+/**
+ * A task's line: glyph, ID and title in a plain Button, what it says at the right edge, and below it, while open, its
+ * detail. The press opens or closes the detail; `flat` is the by-state list, whose group already says the state.
+ */
+function taskRow(c: Ctx, p: PlanView, t: TaskView, flat: boolean): RenderElement[] {
+  const ref: TaskRef = { plan: p.id, id: t.id };
   const depth = flat ? 0 : Math.min(t.depth, 2);
-  return Box({
-    key: `row:${plan}:${t.id}`,
-    flexDirection: 'column',
-    ...(depth > 0 ? { paddingLeft: depth * INDENT } : {}),
-    children: [button, ...line],
+  const color = TASK_COLORS[t.group];
+  const line = taskLine(c.el, {
+    key: `task:${p.id}:${t.id}`,
+    glyph: flat ? '' : TASK_GLYPHS[t.group],
+    ...(color === undefined || flat ? {} : { glyphColor: color }),
+    id: t.id,
+    title: t.title,
+    right: rightText(t, c.x),
+    ...(t.group === 'owner' ? { rightColor: 'warning' as const } : {}),
+    depth,
+    ...(c.details.focusLine(ref) ? { autoFocus: true } : {}),
+    onPress: () => c.details.toggle(ref),
   });
+  return c.details.has(ref) ? [line, taskDetail(c, p, t, depth)] : [line];
 }
 
-/** The tasks of a list, `PER_PAGE` per page, with «show more» while some remain. */
-function taskList(c: Ctx, plan: string, list: string, tasks: readonly TaskView[], flat: boolean): RenderElement[] {
-  const shown = Math.max(c.s.pages[pageKey(plan, list)] ?? PER_PAGE, PER_PAGE);
-  const rows = tasks.slice(0, shown).map((t) => taskRow(c, plan, t, flat));
+/** The tasks of a list, `PER_PAGE` per page, each with its detail while open, and «show more» while some remain. */
+function taskList(c: Ctx, p: PlanView, list: string, tasks: readonly TaskView[], flat: boolean): RenderElement[] {
+  const shown = Math.max(c.s.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
+  const rows = tasks.slice(0, shown).flatMap((t) => taskRow(c, p, t, flat));
   const rest = tasks.length - shown;
   if (rest > 0)
     rows.push(
       c.el.Button({
-        key: `more:${plan}:${list}`,
+        key: `more:${p.id}:${list}`,
+        plain: true,
         label: c.x.t('panel.showMore', Math.min(rest, PER_PAGE), rest),
-        onPress: () => c.act((st) => showMore(st, plan, list)),
+        onPress: () => c.act((st) => showMore(st, p.id, list)),
       }),
     );
   return rows;
 }
 
-/** A collapsible section: its Button (mark, glyph, title, summary) and, open, its body. */
+/** A collapsible section: its row (a figure before it if any, the title, the count at the right) and, open, its body. */
 function section(
   c: Ctx,
   key: string,
-  open: boolean,
-  text: string,
+  head: { open: boolean; title: string; count: string; lead?: RenderElement; dim?: boolean },
   toggle: (s: PanelState) => PanelState,
   body: () => RenderElement[],
 ): RenderElement {
-  const head = c.el.Button({ key, label: `${open ? OPEN_MARK : CLOSED_MARK} ${text}`, onPress: () => c.act(toggle) });
-  return c.el.Box({ key: `sec:${key}`, flexDirection: 'column', children: [head, ...(open ? body() : [])] });
+  const row = sectionRow(c.el, { key, ...head, onPress: () => c.act(toggle) });
+  return c.el.Box({ key: `sec:${key}`, flexDirection: 'column', children: [row, ...(head.open ? body() : [])] });
 }
 
-function phaseSection(c: Ctx, p: PlanView, f: PhaseView, opened: ReadonlySet<string>, inBlock: boolean): RenderElement | undefined {
+/** A phase that has only drafts: nothing in it is ready yet. */
+const onlyDrafts = (f: PhaseView): boolean => f.tasks.length > 0 && f.tasks.every((t) => t.group === 'draft');
+
+function phaseSection(c: Ctx, p: PlanView, f: PhaseView, opened: ReadonlySet<string>): RenderElement | undefined {
   const tasks = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
   if (c.active && tasks.length === 0) return undefined;
-  const counters = COUNTER_STATES.filter((g) => (f.counts[g] ?? 0) > 0)
-    .map((g) => `${TASK_GLYPHS[g]}${f.counts[g]}`)
-    .join(' ');
-  // The abandoned phase has nothing to count (total 0): in place of «0/0», the word.
-  const num = f.abandoned ? c.x.t('panel.abandonedPhase') : `${f.done}/${f.total}`;
-  // In the completed or abandoned block the block already says it: the phases have no glyph.
-  const text = [`${inBlock ? '' : `${phaseGlyph(f)} `}${f.title}`, ...(counters ? [counters] : []), num].join(SEPARATOR);
+  const drafts = onlyDrafts(f);
+  // The abandoned phase has nothing to count (total 0): in place of «0/0», the word; a phase of drafts says how many.
+  let count = `${f.done}/${f.total}`;
+  if (f.abandoned) count = c.x.t('panel.abandonedPhase');
+  else if (drafts) count = `${TASK_GLYPHS.draft} ${f.tasks.length} ${c.x.t('detail.status-draft')}`;
   return section(
     c,
     `phase:${p.id}:${f.dir}`,
-    c.active || opened.has(f.dir),
-    text,
+    {
+      open: c.active || opened.has(f.dir),
+      title: f.title,
+      count,
+      lead: ringFigure(c.el, c.x, { done: f.done, total: f.total, glyph: phaseGlyph(f) }),
+      dim: drafts,
+    },
     (st) => togglePhase(st, p.id, f.dir),
-    () => taskList(c, p.id, f.dir, tasks, false),
+    () => taskList(c, p, f.dir, tasks, false),
   );
 }
 
-/** A block of phases (completed, abandoned), closed until opened; its phases inside, without their glyph. */
+/** A block of phases (completed, abandoned), closed until opened, its title dim and its count of tasks at the right. */
 function phaseBlock(c: Ctx, p: PlanView, block: string, phases: readonly PhaseView[], opened: ReadonlySet<string>): RenderElement[] {
   if (phases.length === 0) return [];
   const done = block === DONE_BLOCK;
   const n = phases.reduce((sum, f) => sum + (done ? f.total : f.tasks.length), 0);
-  const title = c.x.t(done ? 'panel.completedPhases' : 'panel.abandonedPhases');
-  const glyph = TASK_GLYPHS[done ? 'done' : 'abandoned'];
   return [
     section(
       c,
       `phase:${p.id}:${block}`,
-      opened.has(block),
-      `${glyph} ${title}${SEPARATOR}${c.x.t('panel.nTasks', n)}`,
+      {
+        open: opened.has(block),
+        title: c.x.t(done ? 'panel.completedPhases' : 'panel.abandonedPhases'),
+        count: c.x.t('panel.nTasks', n),
+        dim: true,
+      },
       (st) => togglePhase(st, p.id, block),
-      () => phases.map((f) => phaseSection(c, p, f, opened, true)).filter((e): e is RenderElement => e !== undefined),
+      () => phases.map((f) => phaseSection(c, p, f, opened)).filter((e): e is RenderElement => e !== undefined),
     ),
   ];
 }
@@ -183,7 +181,7 @@ function phaseBlock(c: Ctx, p: PlanView, block: string, phases: readonly PhaseVi
 function planPhases(c: Ctx, p: PlanView): RenderElement[] {
   const opened = new Set(c.s.openPhases[p.id] ?? openPhasesByDefault(p));
   const draw = (fs: readonly PhaseView[]) =>
-    fs.map((f) => phaseSection(c, p, f, opened, false)).filter((e): e is RenderElement => e !== undefined);
+    fs.map((f) => phaseSection(c, p, f, opened)).filter((e): e is RenderElement => e !== undefined);
   if (c.active) return draw(p.phases);
   const ongoing = p.phases.filter((f) => !phaseDone(f) && !f.abandoned);
   const completed = p.phases.filter(phaseDone);
@@ -202,10 +200,9 @@ function planGroups(c: Ctx, p: PlanView): RenderElement[] {
       section(
         c,
         `group:${p.id}:${g}`,
-        c.active || opened.has(g),
-        `${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)} (${ofGroup.length})`,
+        { open: c.active || opened.has(g), title: `${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)}`, count: String(ofGroup.length) },
         (st) => toggleGroup(st, p.id, g),
-        () => taskList(c, p.id, `@${g}`, ofGroup, true),
+        () => taskList(c, p, `@${g}`, ofGroup, true),
       ),
     ];
   });
@@ -223,7 +220,15 @@ function card(c: Ctx, p: PlanView): RenderElement {
  * The body of the Plans tab: the toolbar and a card per plan; with no plan, one line; before the first read, nothing. With a
  * filter in effect, only the plans with a result, all open; when cleared, what the person had opened comes back.
  */
-export function plansBody(el: Elements, s: PanelState, x: Strings, act: Act, agent: Agent, runs: RunMessage = NO_RUNS): RenderElement {
+export function plansBody(
+  el: Elements,
+  s: PanelState,
+  x: Strings,
+  act: Act,
+  agent: Agent,
+  runs: RunMessage = NO_RUNS,
+  details: OpenTasks = new OpenTasks(),
+): RenderElement {
   const { Box, Text } = el;
   if (s.last === undefined) return Box({ key: 'plans', flexDirection: 'column', children: [] });
   const plans = s.last.plans;
@@ -233,7 +238,7 @@ export function plansBody(el: Elements, s: PanelState, x: Strings, act: Act, age
       flexDirection: 'column',
       children: [Text({ key: 'empty', dimColor: true, children: x.t('panel.empty', 'agent_plans/') })],
     });
-  const c: Ctx = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent, runs };
+  const c: Ctx = { el, s, x, act, active: activeFilters(s.filters.plans), agent, runs, details };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: 'no-result', dimColor: true, children: x.t('filter.noResult') })] : [];
   return Box({

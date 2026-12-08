@@ -1,6 +1,7 @@
 // The Now tab's body, below «Waiting on you»: «In progress» and «Unblock next», each a card with a collapsible section row
 // and a line per task of every plan, the age or what the task waits on at the right edge. The free tasks lead «Unblock
-// next», marked «free», the ones that unblock most first. There is no filter bar: a filter saved by an earlier version is
+// next», marked «free», the ones that unblock most first. Pressing a line opens the task's detail below it, as in Plans,
+// and pressing it again closes it. There is no filter bar: a filter saved by an earlier version is
 // ignored, so Now always shows everything. The order and the lists are the panel model's (`nowView`), the same the VS
 // Code panel draws from; only the drawing is this mod's.
 import type { Strings } from '@plan-relay/i18n';
@@ -20,7 +21,8 @@ import {
   type TaskRef,
 } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
-import { takeTaskFocusBack } from './detail';
+import type { Agent } from './actions';
+import { OpenTasks, taskDetail, type DetailCtx } from './detail';
 import { TASK_GLYPHS } from './glyphs';
 import { card, sectionRow, taskLine } from './pieces';
 
@@ -51,16 +53,11 @@ function right(r: Row, parts: string[], several: boolean): string | undefined {
   return all.length === 0 ? undefined : all.join(SEPARATOR);
 }
 
-function line(
-  el: Elements,
-  r: Row,
-  text: string | undefined,
-  back: TaskRef | undefined,
-  act: Act,
-  nextStep: string | undefined,
-  x: Strings,
-): RenderElement {
+/** A task's line, the next step under it cut at two lines, and below them, while open, the task's detail. */
+function line(c: DetailCtx, r: Row, text: string | undefined, nextStep: string | undefined): RenderElement {
+  const { el, x } = c;
   const t = r.item.task;
+  const ref: TaskRef = { plan: r.plan.id, id: t.id };
   const key = `${r.plan.id}:${t.id}`;
   const row = taskLine(el, {
     key: `now-line:${key}`,
@@ -69,19 +66,27 @@ function line(
     id: t.id,
     title: t.title,
     ...(text === undefined ? {} : { right: text }),
-    ...(back?.plan === r.plan.id && back.id === t.id ? { autoFocus: true } : {}),
-    onPress: () => act((st) => ({ ...st, detail: { plan: r.plan.id, id: t.id } })),
+    ...(c.details.focusLine(ref) ? { autoFocus: true } : {}),
+    onPress: () => c.details.toggle(ref),
   });
-  if (!nextStep) return row;
-  const sub = el.Text({
-    key: `now-next:${key}`,
-    dimColor: true,
-    size: 'caption',
-    wrap: 'wrap',
-    maxLines: 2,
-    children: `${x.t('detail.nextStep')}: ${nextStep}`,
-  });
-  return el.Box({ key: `now-task:${key}`, flexDirection: 'column', children: [row, sub] });
+  const open = c.details.has(ref);
+  // The detail says the next step whole: the line's cut copy goes while it is open.
+  const sub =
+    nextStep && !open
+      ? [
+          el.Text({
+            key: `now-next:${key}`,
+            dimColor: true,
+            size: 'caption',
+            wrap: 'wrap',
+            maxLines: 2,
+            children: `${x.t('detail.nextStep')}: ${nextStep}`,
+          }),
+        ]
+      : [];
+  const detail = open ? [taskDetail(c, r.plan, t)] : [];
+  if (sub.length === 0 && detail.length === 0) return row;
+  return el.Box({ key: `now-task:${key}`, flexDirection: 'column', children: [row, ...sub, ...detail] });
 }
 
 /** A section: its row, and while open a page of its lines with «show more» for the rest. */
@@ -130,11 +135,18 @@ function section(
  * The body of the Now tab below «Waiting on you»: «In progress» and «Unblock next» over every plan, or one line when there
  * is nothing to do. A section with no task has no card.
  */
-export function nowBody(el: Elements, s: PanelState, x: Strings, act: Act): RenderElement {
+export function nowBody(
+  el: Elements,
+  s: PanelState,
+  x: Strings,
+  act: Act,
+  agent: Agent,
+  details: OpenTasks = new OpenTasks(),
+): RenderElement {
   const { Box, Text } = el;
   const plans = s.last?.plans ?? [];
   if (plans.length === 0) return Box({ key: 'now', flexDirection: 'column', children: [] });
-  const back = takeTaskFocusBack();
+  const c: DetailCtx = { el, x, agent, details };
   const view = nowView(plans);
   const several = plans.length > 1;
   const flat = (pick: (r: (typeof view.plans)[number]) => NowItem[]): Row[] =>
@@ -146,17 +158,17 @@ export function nowBody(el: Elements, s: PanelState, x: Strings, act: Act): Rend
 
   const runningRows = running.map((r) => {
     const t = r.item.task;
-    return line(el, r, right(r, t.duration === null ? [] : [shortDuration(t.duration, x)], several), back, act, t.nextStep ?? undefined, x);
+    return line(c, r, right(r, t.duration === null ? [] : [shortDuration(t.duration, x)], several), t.nextStep ?? undefined);
   });
   const nextRows = [
     ...free.map((r) => {
       const n = r.item.task.pendingUnblocks;
       const parts = [x.t('now.freeTag'), ...(n > 0 ? [x.t('now.unblocks', String(n))] : [])];
-      return line(el, r, right(r, [parts.join(SEPARATOR)], several), back, act, undefined, x);
+      return line(c, r, right(r, [parts.join(SEPARATOR)], several), undefined);
     }),
     ...waiting.map((r) => {
       const on = r.item.task.waitingOn;
-      return line(el, r, right(r, on.length > 0 ? [x.t('panel.waits', on.join(', '))] : [], several), back, act, undefined, x);
+      return line(c, r, right(r, on.length > 0 ? [x.t('panel.waits', on.join(', '))] : [], several), undefined);
     }),
   ];
 

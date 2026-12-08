@@ -117,14 +117,15 @@ test('Run in a task detail runs the plan skill by name on every surface', async 
     await ui.press({ key: `card:${PLAN}` });
     await ui.press({ key: `task:${PLAN}:F0-01` });
     expect(await ui.find({ type: 'Button', text: /^Run$/ })).toBeDefined();
-    await ui.press({ key: 'run:F0-01' });
+    await ui.press({ key: `run:${PLAN}:F0-01` });
     // The click does not wait for the command; let it reach the hook.
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(sent.at(-1)).toEqual({ command: 'plan-relay:plan', args: 'recipes F0-01', origin: 'plugin' });
     // The row of buttons is the state of the action until dismissed.
     expect(await ui.find({ type: 'Text', text: /Sent/ })).toBeDefined();
     await ui.press({ key: 'action-state-dismiss' });
-    await ui.press({ key: 'back:F0-01' });
+    // The line closes its own detail.
+    await ui.press({ key: `task:${PLAN}:F0-01` });
     await ui.press({ key: `card:${PLAN}` });
     await ui.unmount();
   }
@@ -247,14 +248,15 @@ test('Give up in a task detail confirms inline with the reason, then runs the pl
     await ui.find({ type: 'Button', text: /recipes/ });
     await ui.press({ key: `card:${PLAN}` });
     await ui.press({ key: `task:${PLAN}:F0-01` });
-    await ui.press({ key: 'giveup:F0-01' });
+    await ui.press({ key: `giveup:${PLAN}:F0-01` });
     expect(await ui.find({ type: 'Button', text: /Abandon the task/ })).toBeDefined();
     await ui.input({ key: 'giveup-reason:F0-01', text: 'not needed', kind: 'change' });
     await ui.press({ key: confirm });
     // The press does not wait for the script; let the plan's read and the run settle.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await ui.find({ type: 'Text', text: /F0-01 abandoned/ })).toBeDefined();
-    await ui.press({ key: 'back:F0-01' });
+    // The line closes its own detail, so the next surface opens it again.
+    await ui.press({ key: `task:${PLAN}:F0-01` });
     await ui.press({ key: `card:${PLAN}` });
     await ui.unmount();
   }

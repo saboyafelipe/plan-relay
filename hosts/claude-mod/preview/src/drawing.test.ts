@@ -90,7 +90,9 @@ const SCREENS: Record<string, readonly string[]> = {
   'plans-filters': ['tab-plans', 'advanced'],
   'plans-menu': ['tab-plans', `menu:${PLAN}`],
   'task-detail': ['tab-plans', `card:${PLAN}`, `task:${PLAN}:F0-02`],
-  confirmation: ['tab-plans', `card:${PLAN}`, `phase:${PLAN}:phase-1-table`, `task:${PLAN}:F1-01`, 'giveup:F1-01'],
+  'task-detail-two': ['tab-plans', `card:${PLAN}`, `task:${PLAN}:F0-02`, `task:${PLAN}:F0-03`],
+  'now-detail': ['tab-now', `now-line:${PLAN}:F0-02`],
+  confirmation: ['tab-plans', `card:${PLAN}`, `phase:${PLAN}:phase-1-table`, `task:${PLAN}:F1-01`, `giveup:${PLAN}:F1-01`],
   ideas: ['tab-ideas'],
 };
 

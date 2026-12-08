@@ -33,6 +33,8 @@ export interface SectionRowData {
   title: string;
   /** What goes at the right edge, as text (`2/5`). */
   count?: string;
+  /** The title dim, for a section that is not under way (only drafts, the completed phases). */
+  dim?: boolean;
   /** A figure before the Button, outside it (the phase's ring): the press stays on the mark and the title. */
   lead?: RenderElement;
   autoFocus?: boolean;
@@ -42,6 +44,7 @@ export interface SectionRowData {
 export interface TaskLineData {
   /** The Button's key, the address of its press. */
   key: string;
+  /** The state's glyph; empty where the section already says the state (the by-state view). */
   glyph: string;
   /** A theme key; without one the glyph is dim. */
   glyphColor?: Color;
@@ -166,6 +169,7 @@ export function sectionRow(el: Elements, d: SectionRowData): RenderElement {
     key: d.key,
     plain: true,
     label: `${d.open ? OPEN_MARK : CLOSED_MARK} ${d.title}`,
+    ...(d.dim === true ? { dimColor: true } : {}),
     ...(d.autoFocus === true ? { autoFocus: true as const } : {}),
     onPress: d.onPress,
   });
@@ -184,8 +188,7 @@ export function taskLine(el: Elements, d: TaskLineData): RenderElement {
     onPress: d.onPress,
     children: [
       ...(d.mark === undefined ? [] : [Text({ dimColor: true, children: d.mark }), ' ']),
-      glyph,
-      ' ',
+      ...(d.glyph === '' ? [] : [glyph, ' ']),
       Text({ mono: true, dimColor: true, children: d.id }),
       ' ',
       Text({ wrap: 'truncate-end', children: d.title }),

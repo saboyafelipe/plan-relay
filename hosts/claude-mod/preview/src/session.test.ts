@@ -142,7 +142,7 @@ describe('the preview session', () => {
     session.tree(DESKTOP);
     session.dispatch({ kind: 'press', key: `task:${plan}:F1-01` });
     session.tree(DESKTOP);
-    session.dispatch({ kind: 'press', key: 'giveup:F1-01' });
+    session.dispatch({ kind: 'press', key: `giveup:${plan}:F1-01` });
     const hasReason = () => session.html(DESKTOP).includes('data-key="giveup-reason:F1-01"');
     await until(hasReason);
     const tree = session.tree(DESKTOP);

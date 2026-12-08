@@ -17,7 +17,10 @@ import { fakeAgent } from '../testing/agent';
 import { JOURNAL } from '../testing/journal';
 import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
 import { ACTIVE_MARK, CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
+import { OpenTasks } from './detail';
+import { LINE_KEY_PREFIX } from './pieces';
 import { phaseGlyph, plansBody, progressText } from './plans';
+import { RING_SIZE } from './progress';
 import { PaneStates } from './state';
 
 const x = stringsFor('en');
@@ -100,7 +103,12 @@ function setUp(list: PlanView[] | null = [alpha(), beta(), broken()]) {
 const label = (tree: UiNode, key: string) => byKey(tree, key)?.props.label;
 const phaseKey = (dir: string, planId = ALPHA) => `phase:${planId}:${dir}`;
 const rowKey = (id: string, planId = ALPHA) => `task:${planId}:${id}`;
-const sub = (tree: UiNode, id: string) => textOf(byKey(tree, `sub:${ALPHA}:${id}`) ?? '');
+/** The text at the right edge of the line keyed `key` (a section or a task): the line's last child. */
+const rightOf = (tree: UiNode, key: string) => {
+  const line = byKey(tree, `${LINE_KEY_PREFIX}${key}`);
+  const last = line?.children.at(-1);
+  return last === undefined ? '' : textOf(last);
+};
 const keysOf = (tree: UiNode, prefix: string) =>
   walk(tree)
     .map((w) => w.node.props.key)
@@ -254,32 +262,54 @@ describe('the cards', () => {
 });
 
 describe('by phase', () => {
-  it('the phases to do, the running one open by default; each with glyph, title, counters and done/total', () => {
+  it('the phases to do, the running one open by default; each a section row: the ring, the title, done/total at the right', () => {
     const tree = setUp().open();
-    expect(label(tree, phaseKey('phase-2'))).toBe(
-      `${OPEN_MARK} ${TASK_GLYPHS['in-progress']} Reading · ${TASK_GLYPHS['in-progress']}1 ${TASK_GLYPHS.owner}1 ${TASK_GLYPHS.available}1 ${TASK_GLYPHS.blocked}1 · 0/4`,
-    );
-    expect(label(tree, phaseKey('phase-3'))).toBe(
-      `${CLOSED_MARK} ${TASK_GLYPHS.draft} Actions · ${TASK_GLYPHS.draft}${PER_PAGE + 2} · 0/${PER_PAGE + 2}`,
-    );
+    expect(label(tree, phaseKey('phase-2'))).toBe(`${OPEN_MARK} Reading`);
+    expect(rightOf(tree, phaseKey('phase-2'))).toBe('0/4');
+    const [ring] = byKey(tree, `${LINE_KEY_PREFIX}${phaseKey('phase-2')}`)?.children as UiNode[];
+    expect(ring?.type).toBe('Svg');
+    expect(ring?.props.width).toBe(RING_SIZE);
+    expect(ring?.props.alt).toBe(x.t('progress.ringAlt', 0, 4));
     expect(byKey(tree, rowKey('A3'))).toBeDefined();
     expect(byKey(tree, rowKey('D1'))).toBeUndefined();
   });
 
-  it('the completed and the abandoned phases in their own blocks, closed, with the count of tasks', () => {
+  it('a phase of drafts only: the title dim and «◌ n draft» at the right', () => {
     const tree = setUp().open();
-    expect(byKey(tree, phaseKey('phase-1'))).toBeUndefined();
-    expect(label(tree, phaseKey('@done'))).toBe(`${CLOSED_MARK} ${TASK_GLYPHS.done} Completed phases · 1 tasks`);
-    expect(label(tree, phaseKey('@abandoned'))).toBe(`${CLOSED_MARK} ${TASK_GLYPHS.abandoned} Abandoned phases · 2 tasks`);
+    expect(label(tree, phaseKey('phase-3'))).toBe(`${CLOSED_MARK} Actions`);
+    expect(byKey(tree, phaseKey('phase-3'))?.props.dimColor).toBe(true);
+    expect(rightOf(tree, phaseKey('phase-3'))).toBe(`${TASK_GLYPHS.draft} ${PER_PAGE + 2} ${x.t('detail.status-draft')}`);
+    expect(byKey(tree, phaseKey('phase-2'))?.props.dimColor).toBeUndefined();
   });
 
-  it('a block opens to its phases, without their glyph; the abandoned phase says so in place of done/total', () => {
+  it('without Svg the ring is the phase glyph of today', () => {
+    const s = setUp();
+    s.open();
+    const { Svg: _, ...terminal } = fakeElements();
+    const tree = nodeOf(plansBody(terminal, s.panes.of('p'), x, () => undefined, fakeAgent()));
+    const [ring] = byKey(tree, `${LINE_KEY_PREFIX}${phaseKey('phase-2')}`)?.children as UiNode[];
+    expect(ring?.type).toBe('Text');
+    expect(textOf(ring as UiNode)).toBe(TASK_GLYPHS['in-progress']);
+  });
+
+  it('the completed and the abandoned phases in their own blocks, closed, dim, with the count of tasks at the right', () => {
+    const tree = setUp().open();
+    expect(byKey(tree, phaseKey('phase-1'))).toBeUndefined();
+    expect(label(tree, phaseKey('@done'))).toBe(`${CLOSED_MARK} Completed phases`);
+    expect(byKey(tree, phaseKey('@done'))?.props.dimColor).toBe(true);
+    expect(rightOf(tree, phaseKey('@done'))).toBe(x.t('panel.nTasks', 1));
+    expect(label(tree, phaseKey('@abandoned'))).toBe(`${CLOSED_MARK} Abandoned phases`);
+    expect(rightOf(tree, phaseKey('@abandoned'))).toBe(x.t('panel.nTasks', 2));
+  });
+
+  it('a block opens to its phases; the abandoned phase says so in place of done/total', () => {
     const s = setUp();
     press(s.open(), phaseKey('@done'));
     press(s.draw(), phaseKey('@abandoned'));
     const tree = s.draw();
-    expect(label(tree, phaseKey('phase-1'))).toBe(`${CLOSED_MARK} Skeleton · 1/1`);
-    expect(label(tree, phaseKey('phase-4'))).toBe(`${CLOSED_MARK} Dropped · ${x.t('panel.abandonedPhase')}`);
+    expect(label(tree, phaseKey('phase-1'))).toBe(`${CLOSED_MARK} Skeleton`);
+    expect(rightOf(tree, phaseKey('phase-1'))).toBe('1/1');
+    expect(rightOf(tree, phaseKey('phase-4'))).toBe(x.t('panel.abandonedPhase'));
   });
 
   it('a phase collapses and opens by its Button', () => {
@@ -303,46 +333,52 @@ describe('by phase', () => {
 });
 
 describe('the task rows', () => {
-  it('a row is a Button with the glyph, the ID and the title; a subtask is indented by its depth', () => {
+  it('a row is a task line: the glyph, the ID and the title in the Button; a subtask is indented by its depth', () => {
     const tree = setUp().open();
-    expect(label(tree, rowKey('A5'))).toBe(`${TASK_GLYPHS.owner} A5 Title of A5`);
-    expect(byKey(tree, `row:${ALPHA}:A4.1`)?.props.paddingLeft).toBe(2);
-    expect(byKey(tree, `row:${ALPHA}:A5`)?.props.paddingLeft).toBeUndefined();
+    expect(textOf(byKey(tree, rowKey('A5')) as UiNode)).toBe(`${TASK_GLYPHS.owner} A5 Title of A5`);
+    expect(byKey(tree, rowKey('A5'))?.props.plain).toBe(true);
+    expect(byKey(tree, `${LINE_KEY_PREFIX}${rowKey('A4.1')}`)?.props.paddingLeft).toBe(2);
+    expect(byKey(tree, `${LINE_KEY_PREFIX}${rowKey('A5')}`)?.props.paddingLeft).toBeUndefined();
   });
 
-  it('the subline: duration and next step of the running one, what the blocked one waits on; none for the rest', () => {
+  it('at the right edge: the time of the running one, what the blocked one waits on, the state of the rest', () => {
     const tree = setUp().open();
-    expect(sub(tree, 'A3')).toBe(`${minutesText(90, x)} · Wire the reader`);
-    expect(sub(tree, 'A4')).toBe(x.t('panel.waits', 'A3'));
-    expect(byKey(tree, `sub:${ALPHA}:A5`)).toBeUndefined();
+    expect(rightOf(tree, rowKey('A3'))).toBe(minutesText(90, x));
+    expect(rightOf(tree, rowKey('A4'))).toBe(x.t('panel.waits', 'A3'));
+    expect(rightOf(tree, rowKey('A4.1'))).toBe(x.t('detail.status-available'));
+    expect(rightOf(tree, rowKey('A5'))).toBe(x.t('detail.status-owner'));
+    expect(textOf(tree)).not.toContain('Wire the reader');
   });
 
-  it('the subline of the cancelled and the abandoned ones: the replacement, the give-up root, the owner', () => {
+  it('at the right edge of the cancelled and the abandoned ones: the replacement, the give-up root, the owner', () => {
     const s = setUp();
     press(s.open(), phaseKey('@done'));
     press(s.draw(), phaseKey('phase-1'));
     press(s.draw(), phaseKey('@abandoned'));
     press(s.draw(), phaseKey('phase-4'));
     const tree = s.draw();
-    expect(sub(tree, 'A2')).toBe('→ A9');
-    expect(sub(tree, 'Z1')).toBe(x.t('panel.abandonedWith', 'Z2'));
-    expect(sub(tree, 'Z2')).toBe(x.t('panel.ownerGiveUp'));
+    expect(rightOf(tree, rowKey('A2'))).toBe('→ A9');
+    expect(rightOf(tree, rowKey('Z1'))).toBe(x.t('panel.abandonedWith', 'Z2'));
+    expect(rightOf(tree, rowKey('Z2'))).toBe(x.t('panel.ownerGiveUp'));
   });
 
-  it('an abandoned task with neither give-up root nor owner has no subline', () => {
+  it('an abandoned task with neither give-up root nor owner says its state', () => {
     const tasks = [task('Z3', 'abandoned', 'phase-9')];
     const s = setUp([{ ...beta(), id: ALPHA, phases: [phase('phase-9', 'Gone', tasks, true)], tasks }]);
     press(s.open(), phaseKey('@abandoned'));
     press(s.draw(), phaseKey('phase-9'));
-    const tree = s.draw();
-    expect(byKey(tree, rowKey('Z3'))).toBeDefined();
-    expect(byKey(tree, `sub:${ALPHA}:Z3`)).toBeUndefined();
+    expect(rightOf(s.draw(), rowKey('Z3'))).toBe(x.t('detail.status-abandoned'));
   });
 
-  it('pressing a row opens its detail', () => {
+  it('pressing a row opens its detail below it, and the PanelState keeps no detail', () => {
     const s = setUp();
-    press(s.open(), rowKey('A5'));
-    expect(s.panes.of('p').detail).toEqual({ plan: ALPHA, id: 'A5' });
+    const details = new OpenTasks();
+    const draw = () =>
+      nodeOf(plansBody(fakeElements(), s.panes.of('p'), x, (t) => s.panes.change('p', t), fakeAgent(), undefined, details));
+    s.open();
+    press(draw(), rowKey('A5'));
+    expect(byKey(draw(), `detail:${ALPHA}:A5`)).toBeDefined();
+    expect(s.panes.of('p').detail).toBeUndefined();
   });
 
   it(`${PER_PAGE} rows per list and «show more» while some remain`, () => {
@@ -372,14 +408,15 @@ describe('by state', () => {
     expect(keysOf(tree, `group:${ALPHA}:`)).toEqual(
       ['in-progress', 'owner', 'available', 'blocked', 'draft', 'done', 'cancelled', 'abandoned'].map((g) => `group:${ALPHA}:${g}`),
     );
-    expect(label(tree, `group:${ALPHA}:owner`)).toBe(`${OPEN_MARK} ${TASK_GLYPHS.owner} on you (1)`);
-    expect(label(tree, `group:${ALPHA}:done`)).toBe(`${CLOSED_MARK} ${TASK_GLYPHS.done} done (1)`);
+    expect(label(tree, `group:${ALPHA}:owner`)).toBe(`${OPEN_MARK} ${TASK_GLYPHS.owner} on you`);
+    expect(rightOf(tree, `group:${ALPHA}:owner`)).toBe('1');
+    expect(label(tree, `group:${ALPHA}:done`)).toBe(`${CLOSED_MARK} ${TASK_GLYPHS.done} done`);
   });
 
   it('the rows carry neither glyph nor indentation: the group says the state', () => {
     const tree = byState().draw();
-    expect(label(tree, rowKey('A5'))).toBe('A5 Title of A5');
-    expect(byKey(tree, `row:${ALPHA}:A4.1`)?.props.paddingLeft).toBeUndefined();
+    expect(textOf(byKey(tree, rowKey('A5')) as UiNode)).toBe('A5 Title of A5');
+    expect(byKey(tree, `${LINE_KEY_PREFIX}${rowKey('A4.1')}`)?.props.paddingLeft).toBeUndefined();
   });
 
   it('a group opens and closes by its Button, and pages by its own list', () => {
@@ -566,9 +603,7 @@ describe('the filter panel', () => {
     const s = setUp();
     press(s.open(), 'collapse-all');
     const tree = s.draw();
-    expect(label(tree, phaseKey('phase-2'))).toBe(
-      `${CLOSED_MARK} ${TASK_GLYPHS['in-progress']} Reading · ${TASK_GLYPHS['in-progress']}1 ${TASK_GLYPHS.owner}1 ${TASK_GLYPHS.available}1 ${TASK_GLYPHS.blocked}1 · 0/4`,
-    );
+    expect(label(tree, phaseKey('phase-2'))).toBe(`${CLOSED_MARK} Reading`);
     expect(byKey(tree, rowKey('A3'))).toBeUndefined();
   });
 });

@@ -1480,8 +1480,8 @@ function createStrings(language, table) {
 function availableLanguage(requested) {
   if (!requested) return FALLBACK_LANGUAGE;
   const available = languages();
-  const same2 = available.find((l) => l.toLowerCase() === requested.toLowerCase());
-  if (same2) return same2;
+  const same = available.find((l) => l.toLowerCase() === requested.toLowerCase());
+  if (same) return same;
   const base = requested.toLowerCase().split("-")[0];
   return available.find((l) => l.toLowerCase().split("-")[0] === base) ?? FALLBACK_LANGUAGE;
 }
@@ -1576,10 +1576,6 @@ function minutesBetween(started, finished) {
   const b = typeof finished === "string" ? instant(finished) : finished.getTime();
   if (a === void 0 || b === void 0 || b < a) return null;
   return Math.floor((b - a) / 6e4);
-}
-function readableDate(text3) {
-  const m = text3 === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text3);
-  return m ? `${m[1]} ${m[2]} UTC` : "\u2014";
 }
 function shortDuration(minutes, strings2 = stringsFor()) {
   if (minutes < 60) return strings2.t("duration.shortMin", minutes);
@@ -4673,6 +4669,7 @@ function sectionRow(el, d) {
     key: d.key,
     plain: true,
     label: `${d.open ? OPEN_MARK : CLOSED_MARK} ${d.title}`,
+    ...d.dim === true ? { dimColor: true } : {},
     ...d.autoFocus === true ? { autoFocus: true } : {},
     onPress: d.onPress
   });
@@ -4689,8 +4686,7 @@ function taskLine(el, d) {
     onPress: d.onPress,
     children: [
       ...d.mark === void 0 ? [] : [Text({ dimColor: true, children: d.mark }), " "],
-      glyph,
-      " ",
+      ...d.glyph === "" ? [] : [glyph, " "],
       Text({ mono: true, dimColor: true, children: d.id }),
       " ",
       Text({ wrap: "truncate-end", children: d.title })
@@ -5212,12 +5208,12 @@ function send(c, action, key) {
 function copyTo(c, action, surface) {
   copyAction(c.agent.copy, action, c.x, surface, notifier(c.agent.redraw));
 }
-function button(c, key, label, onPress, primary = false) {
+function button(c, key, label, onPress, primary = false, focus = false) {
   const node = c.el.Button({
     key,
     label,
     ...primary ? { variant: "primary" } : {},
-    ...focusReturn() === key ? { autoFocus: true } : {},
+    ...focus || focusReturn() === key ? { autoFocus: true } : {},
     onPress: (e) => onPress(e.surface)
   });
   return { key, node };
@@ -5235,22 +5231,28 @@ function row2(c, key, buttons) {
     drawn2
   );
 }
-function taskActions(c, p, t) {
+function taskActions(c, p, t, focusFirst = false) {
   const buttons = [];
+  const at = `${p.id}:${t.id}`;
   if (EXECUTABLE.has(t.group)) {
     const action = { plan: p.name, id: t.id };
     const run = c.x.t(t.group === "in-progress" ? "panel.resume" : "panel.run");
     buttons.push(
-      button(c, `run:${t.id}`, run, () => send(c, action, `run:${t.id}`), true),
-      button(c, `copy:${t.id}`, c.x.t("detail.copyCommand"), (surface) => copyTo(c, action, surface))
+      button(c, `run:${at}`, run, () => send(c, action, `run:${at}`), true, focusFirst),
+      button(c, `copy:${at}`, c.x.t("detail.copyCommand"), (surface) => copyTo(c, action, surface))
     );
   }
-  const giveUpKey = `giveup:${t.id}`;
-  if (GIVE_UP_GROUPS.has(t.group)) buttons.push(button(c, giveUpKey, c.x.t("panel.giveUp"), () => void askGiveUp(c, p, t, giveUpKey)));
-  const reopenKey = `reopen:${t.id}`;
+  const giveUpKey = `giveup:${at}`;
+  if (GIVE_UP_GROUPS.has(t.group))
+    buttons.push(
+      button(c, giveUpKey, c.x.t("panel.giveUp"), () => void askGiveUp(c, p, t, giveUpKey), false, focusFirst && buttons.length === 0)
+    );
+  const reopenKey = `reopen:${at}`;
   if (t.group === "abandoned" && t.ownerGiveUp)
-    buttons.push(button(c, reopenKey, c.x.t("panel.reopen"), () => void askReopen(c, p, t, reopenKey)));
-  return buttons.length === 0 ? [] : row2(c, "task-actions", buttons);
+    buttons.push(
+      button(c, reopenKey, c.x.t("panel.reopen"), () => void askReopen(c, p, t, reopenKey), false, focusFirst && buttons.length === 0)
+    );
+  return buttons.length === 0 ? [] : row2(c, `task-actions:${at}`, buttons);
 }
 function completed(p) {
   return p.total > 0 && p.done >= p.total;
@@ -5364,100 +5366,6 @@ function ideaActions(c, i, act) {
 function newIdeaButton(c) {
   const [shown] = stateRows(c, ["new-idea"]);
   return shown ?? button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true }, "new-idea")).node;
-}
-
-// hosts/claude-mod/src/pane/detail.ts
-var same = (a, b) => a.plan === b.plan && a.id === b.id;
-var trail = [];
-var focusBack2;
-function takeTaskFocusBack() {
-  const ref = focusBack2;
-  focusBack2 = void 0;
-  return ref;
-}
-function openedTask(s) {
-  const ref = s.detail;
-  if (ref === void 0 || !("plan" in ref)) return void 0;
-  const plan = s.last?.plans.find((p) => p.id === ref.plan);
-  const task = plan?.tasks.find((t) => t.id === ref.id);
-  return plan && task ? { plan, task } : void 0;
-}
-function dependencies(c, kind, ids, missing) {
-  const { Box, Button, Text } = c.el;
-  if (ids.length === 0) return [Text({ key: `none:${kind}`, dimColor: true, children: c.x.t("detail.none") })];
-  const byId = new Map(c.plan.tasks.map((k) => [k.id, k]));
-  const items = ids.map((id) => {
-    const d = byId.get(id);
-    if (!d) return Text({ key: `gone:${kind}:${id}`, dimColor: true, children: `${id} (${c.x.t("detail.notInPlan")})` });
-    const said = missing.includes(id) ? ` (${c.x.t("detail.missing")})` : "";
-    const to = { plan: c.plan.id, id };
-    return Button({
-      key: `${kind}:${id}`,
-      label: `${TASK_GLYPHS[d.group]} ${id}${said}`,
-      onPress: () => {
-        trail.push({ from: c.ref, to });
-        c.act((st) => ({ ...st, detail: to }));
-      }
-    });
-  });
-  return [Box({ key: `list:${kind}`, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: items })];
-}
-function taskDetailBody(el, p, t, x, act, agent) {
-  const { Box, Button, Text } = el;
-  const ref = { plan: p.id, id: t.id };
-  const last = trail.at(-1);
-  if (last !== void 0 && !same(last.to, ref)) trail.length = 0;
-  const c = { el, x, act, plan: p, ref };
-  const label = (key, text3) => Text({ key, bold: true, children: text3 });
-  const field = (name, text3, value) => Text({ key: `field:${name}`, wrap: "wrap", children: `${text3}: ${value === "" ? "\u2014" : value}` });
-  const step = t.nextStep && t.nextStep !== "\u2014" ? [label("label-next-step", x.t("detail.nextStep")), Text({ key: "task-next-step", wrap: "wrap", children: t.nextStep })] : [];
-  let output = [];
-  if (t.group === "cancelled" && t.replacement)
-    output = [label("label-link", x.t("detail.replacedBy")), ...dependencies(c, "link", [t.replacement], [])];
-  else if (t.group === "abandoned" && t.giveUpRoot)
-    output = [label("label-link", x.t("detail.abandonedWith")), ...dependencies(c, "link", [t.giveUpRoot], [])];
-  else if (t.group === "abandoned" && t.ownerGiveUp)
-    output = [Text({ key: "owner-give-up", wrap: "wrap", children: x.t("panel.ownerGiveUp") })];
-  const waiting = t.waitingOn.length ? x.t("detail.countMissing", t.waitingOn.length) : "";
-  return Box({
-    key: "task-detail",
-    flexDirection: "column",
-    children: [
-      Button({
-        key: `back:${t.id}`,
-        label: x.t("giveup.back"),
-        autoFocus: true,
-        onPress: () => {
-          const prev = trail.at(-1);
-          if (prev !== void 0) {
-            trail.pop();
-            act((st) => ({ ...st, detail: prev.from }));
-            return;
-          }
-          focusBack2 = ref;
-          act((st) => ({ ...st, detail: void 0 }));
-        }
-      }),
-      Text({ key: "task-head", bold: true, children: `${TASK_GLYPHS[t.group]} ${t.id} \xB7 ${x.t(`detail.status-${t.group}`)}` }),
-      Text({ key: "task-title", wrap: "wrap", children: t.title }),
-      ...step,
-      ...output,
-      field("phase", x.t("detail.phase"), p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase),
-      field("type", x.t("detail.type"), t.type),
-      field("track", x.t("detail.track"), t.track),
-      field("tier", x.t("detail.tier"), t.tier),
-      field("repos", x.t("detail.repos"), t.repos.join(", ")),
-      field("started", x.t("detail.started"), readableDate(t.started)),
-      field("finished", x.t("detail.finished"), readableDate(t.finished)),
-      field("duration", x.t("detail.duration"), t.duration === null ? "" : shortDuration(t.duration, x)),
-      field("file", x.t("detail.file"), t.file),
-      label("label-depends", `${x.t("detail.dependsOn", t.blockedBy.length)}${waiting}`),
-      ...dependencies(c, "dep", t.blockedBy, t.waitingOn),
-      label("label-unblocks", x.t("detail.unblocks", t.unblocks.length)),
-      ...dependencies(c, "unblock", t.unblocks, []),
-      ...taskActions({ el, x, agent }, p, t)
-    ]
-  });
 }
 
 // hosts/claude-mod/src/pane/ideas.ts
@@ -5824,18 +5732,107 @@ function waitingSection(el, s, inbox, x, agent, act) {
   return Box({ key: "inbox", flexDirection: "column", rowGap: 1, children: [title, ...errors, ...cards] });
 }
 
+// hosts/claude-mod/src/pane/detail.ts
+var SEPARATOR = " \xB7 ";
+var INDENT2 = 2;
+var keyOf = (ref) => `${ref.plan}
+${ref.id}`;
+var detailKey = (ref) => `${ref.plan}:${ref.id}`;
+var OpenTasks = class {
+  open = /* @__PURE__ */ new Set();
+  focus;
+  redraw;
+  constructor(redraw = () => void 0) {
+    this.redraw = redraw;
+  }
+  has(ref) {
+    return this.open.has(keyOf(ref));
+  }
+  /** How many details are open. */
+  get size() {
+    return this.open.size;
+  }
+  /** Opens the detail of `ref` below its line, or closes it when open; the others stay as they are. */
+  toggle(ref) {
+    const key = keyOf(ref);
+    if (this.open.delete(key)) this.focus = { ref: key, on: "line" };
+    else {
+      this.open.add(key);
+      this.focus = { ref: key, on: "detail" };
+    }
+    this.redraw();
+  }
+  /** A new reading: the details of tasks no longer in it close, with no focus handed back. */
+  keep(plans) {
+    const present = new Set(plans.flatMap((p) => p.tasks.map((t) => keyOf({ plan: p.id, id: t.id }))));
+    for (const key of [...this.open]) if (!present.has(key)) this.open.delete(key);
+    if (this.focus !== void 0 && !present.has(this.focus.ref)) this.focus = void 0;
+  }
+  /** Whether the line of `ref` takes the focus on this draw: its detail was just closed. */
+  focusLine(ref) {
+    return this.focus?.on === "line" && this.focus.ref === keyOf(ref);
+  }
+  /** Whether the detail of `ref` takes the focus on this draw: it was just opened. */
+  focusDetail(ref) {
+    return this.focus?.on === "detail" && this.focus.ref === keyOf(ref);
+  }
+  /** A draw is over: the focus was handed, once. */
+  drawn() {
+    this.focus = void 0;
+  }
+};
+function summary(x, t) {
+  const parts = [x.t(`detail.status-${t.group}`)];
+  if (t.type !== "") parts.push(t.type);
+  if (t.track !== "") parts.push(`${x.t("detail.track")} ${t.track}`);
+  parts.push(`${x.t("detail.tier")} ${t.tier}`);
+  if (t.pendingUnblocks > 0) parts.push(x.t("now.unblocks", String(t.pendingUnblocks)));
+  return parts.join(SEPARATOR);
+}
+function outcome(x, t) {
+  if (t.group === "cancelled" && t.replacement) return x.t("panel.replacedBy", t.replacement);
+  if (t.group === "abandoned" && t.giveUpRoot) return x.t("panel.abandonedWith", t.giveUpRoot);
+  if (t.group === "abandoned" && t.ownerGiveUp) return x.t("panel.ownerGiveUp");
+  return void 0;
+}
+function taskDetail(c, p, t, depth = 0) {
+  const { Box, Text } = c.el;
+  const ref = { plan: p.id, id: t.id };
+  const k = detailKey(ref);
+  const step = t.nextStep && t.nextStep !== "\u2014" ? [Text({ key: `detail-next:${k}`, wrap: "wrap", children: `${c.x.t("detail.nextStep")}: ${t.nextStep}` })] : [];
+  const said = outcome(c.x, t);
+  const out = said === void 0 ? [] : [Text({ key: `detail-outcome:${k}`, wrap: "wrap", children: said })];
+  const block = Box({
+    key: `detail:${k}`,
+    flexDirection: "column",
+    rowGap: 1,
+    backgroundColor: LIT_BACKGROUND,
+    paddingX: "sm",
+    children: [
+      Text({ key: `detail-summary:${k}`, dimColor: true, size: "caption", wrap: "wrap", children: summary(c.x, t) }),
+      ...step,
+      ...out,
+      ...taskActions({ el: c.el, x: c.x, agent: c.agent }, p, t, c.details.focusDetail(ref))
+    ]
+  });
+  const level = Math.min(depth, 2);
+  return level > 0 ? Box({ flexDirection: "column", paddingLeft: level * INDENT2, children: [block] }) : block;
+}
+
 // hosts/claude-mod/src/pane/now.ts
 var SCOPE = "";
-var SEPARATOR = " \xB7 ";
+var SEPARATOR2 = " \xB7 ";
 function openedSections(s) {
   return new Set(s.openPhases[nowKey(SCOPE)] ?? nowSectionsByDefault());
 }
 function right(r, parts, several) {
   const all = several ? [r.plan.name, ...parts] : parts;
-  return all.length === 0 ? void 0 : all.join(SEPARATOR);
+  return all.length === 0 ? void 0 : all.join(SEPARATOR2);
 }
-function line(el, r, text3, back, act, nextStep, x) {
+function line(c, r, text3, nextStep) {
+  const { el, x } = c;
   const t = r.item.task;
+  const ref = { plan: r.plan.id, id: t.id };
   const key = `${r.plan.id}:${t.id}`;
   const row3 = taskLine(el, {
     key: `now-line:${key}`,
@@ -5844,19 +5841,23 @@ function line(el, r, text3, back, act, nextStep, x) {
     id: t.id,
     title: t.title,
     ...text3 === void 0 ? {} : { right: text3 },
-    ...back?.plan === r.plan.id && back.id === t.id ? { autoFocus: true } : {},
-    onPress: () => act((st) => ({ ...st, detail: { plan: r.plan.id, id: t.id } }))
+    ...c.details.focusLine(ref) ? { autoFocus: true } : {},
+    onPress: () => c.details.toggle(ref)
   });
-  if (!nextStep) return row3;
-  const sub = el.Text({
-    key: `now-next:${key}`,
-    dimColor: true,
-    size: "caption",
-    wrap: "wrap",
-    maxLines: 2,
-    children: `${x.t("detail.nextStep")}: ${nextStep}`
-  });
-  return el.Box({ key: `now-task:${key}`, flexDirection: "column", children: [row3, sub] });
+  const open = c.details.has(ref);
+  const sub = nextStep && !open ? [
+    el.Text({
+      key: `now-next:${key}`,
+      dimColor: true,
+      size: "caption",
+      wrap: "wrap",
+      maxLines: 2,
+      children: `${x.t("detail.nextStep")}: ${nextStep}`
+    })
+  ] : [];
+  const detail = open ? [taskDetail(c, r.plan, t)] : [];
+  if (sub.length === 0 && detail.length === 0) return row3;
+  return el.Box({ key: `now-task:${key}`, flexDirection: "column", children: [row3, ...sub, ...detail] });
 }
 function section(el, s, group, title, rows2, act, x) {
   const open = openedSections(s).has(group);
@@ -5887,11 +5888,11 @@ function section(el, s, group, title, rows2, act, x) {
     ]
   });
 }
-function nowBody(el, s, x, act) {
+function nowBody(el, s, x, act, agent, details = new OpenTasks()) {
   const { Box, Text } = el;
   const plans = s.last?.plans ?? [];
   if (plans.length === 0) return Box({ key: "now", flexDirection: "column", children: [] });
-  const back = takeTaskFocusBack();
+  const c = { el, x, agent, details };
   const view = nowView(plans);
   const several = plans.length > 1;
   const flat = (pick) => view.plans.flatMap((r) => pick(r).map((item) => ({ plan: r.plan, item })));
@@ -5900,17 +5901,17 @@ function nowBody(el, s, x, act) {
   const waiting = flat((r) => r.next);
   const runningRows = running.map((r) => {
     const t = r.item.task;
-    return line(el, r, right(r, t.duration === null ? [] : [shortDuration(t.duration, x)], several), back, act, t.nextStep ?? void 0, x);
+    return line(c, r, right(r, t.duration === null ? [] : [shortDuration(t.duration, x)], several), t.nextStep ?? void 0);
   });
   const nextRows = [
     ...free.map((r) => {
       const n = r.item.task.pendingUnblocks;
       const parts = [x.t("now.freeTag"), ...n > 0 ? [x.t("now.unblocks", String(n))] : []];
-      return line(el, r, right(r, [parts.join(SEPARATOR)], several), back, act, void 0, x);
+      return line(c, r, right(r, [parts.join(SEPARATOR2)], several), void 0);
     }),
     ...waiting.map((r) => {
       const on = r.item.task.waitingOn;
-      return line(el, r, right(r, on.length > 0 ? [x.t("panel.waits", on.join(", "))] : [], several), back, act, void 0, x);
+      return line(c, r, right(r, on.length > 0 ? [x.t("panel.waits", on.join(", "))] : [], several), void 0);
     })
   ];
   const notice = view.empty === null ? [] : [Text({ key: "notice", dimColor: true, children: x.t(view.empty === "done" ? "now.allDone" : "now.nothingFree") })];
@@ -5924,9 +5925,14 @@ function nowBody(el, s, x, act) {
 // hosts/claude-mod/src/pane/progress.ts
 var BAR_WIDTH = 160;
 var BAR_HEIGHT = 6;
+var RING_SIZE = 14;
+var RING_RADIUS = 5.5;
+var RING_STROKE = 2;
 var BAR_TRACK = "#8883";
+var RING_TRACK = "#8884";
 var BAR_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
 var BAR_COLORS = { done: "#7fb685", "in-progress": "#7aa7d9", owner: "#e0ad4e" };
+var DONE_COLOR = "#7fb685";
 var SVG_OPEN = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
 function hasSvg(el) {
   return "Svg" in el;
@@ -5975,9 +5981,27 @@ function planBar(el, x, d) {
   const svg = el.Svg({ source: barSource(d.counts, d.total), alt: barAlt(x, d), width: BAR_WIDTH, height: BAR_HEIGHT });
   return withCount(el, d.key, svg, whole(d.done), whole(d.total));
 }
+function ringSource(done, total) {
+  const c = RING_SIZE / 2;
+  const circle = (stroke, extra) => `<circle cx="${c}" cy="${c}" r="${RING_RADIUS}" fill="none" stroke="${stroke}" stroke-width="${RING_STROKE}"${extra}/>`;
+  const track = circle(RING_TRACK, "");
+  let arc = "";
+  if (total > 0 && done >= total) arc = circle(DONE_COLOR, "");
+  else if (total > 0 && done > 0) {
+    const circumference = 2 * Math.PI * RING_RADIUS;
+    const dash = `${(circumference * done / total).toFixed(2)} ${circumference.toFixed(2)}`;
+    arc = circle(DONE_COLOR, ` stroke-linecap="round" stroke-dasharray="${dash}" transform="rotate(-90 ${c} ${c})"`);
+  }
+  return `${SVG_OPEN(RING_SIZE, RING_SIZE)}${track}${arc}</svg>`;
+}
+function ringFigure(el, x, d) {
+  const done = whole(d.done);
+  const total = whole(d.total);
+  return hasSvg(el) ? el.Svg({ source: ringSource(done, total), alt: x.t("progress.ringAlt", done, total), width: RING_SIZE, height: RING_SIZE }) : el.Text({ dimColor: true, children: d.glyph });
+}
 
 // hosts/claude-mod/src/pane/plan-card.ts
-var SEPARATOR2 = " \xB7 ";
+var SEPARATOR3 = " \xB7 ";
 var MORE_GLYPH = "\u22EF";
 var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
 var ATTENTION_STATES = ["owner", "in-progress", "available", "blocked"];
@@ -5992,7 +6016,7 @@ var BADGE_LOOK = {
 function progressText(p, x) {
   const n = countOf2(p);
   const legend = LEGEND_STATES.filter((g) => (n[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n[g]} ${x.t(`group.${g}`)}`);
-  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR2);
+  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR3);
 }
 function countOf2(p) {
   const n = {};
@@ -6250,7 +6274,7 @@ function plansToolbar(c) {
 }
 
 // hosts/claude-mod/src/pane/run-review.ts
-var SEPARATOR3 = " \xB7 ";
+var SEPARATOR4 = " \xB7 ";
 function runKey(plan) {
   return `${plan}\0run`;
 }
@@ -6263,7 +6287,7 @@ function rows(c, plan, review) {
       id: "tasks",
       title: c.x.t("run.tasks", review.tasks.length),
       items: review.tasks.map(
-        (t, i) => line2(`run-task:${i}`, [t.taskId, t.resultLabel, ...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR3))
+        (t, i) => line2(`run-task:${i}`, [t.taskId, t.resultLabel, ...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR4))
       )
     },
     {
@@ -6277,7 +6301,7 @@ function rows(c, plan, review) {
             Text({
               key: `run-decision-head:${d.id}:${plan}`,
               bold: true,
-              children: `${d.taskId}${SEPARATOR3}${c.x.t(`run.review-${d.reviewStatus}`)}`
+              children: `${d.taskId}${SEPARATOR4}${c.x.t(`run.review-${d.reviewStatus}`)}`
             }),
             line2(`run-decision-text:${d.id}`, d.text),
             ...d.reviewNote ? [line2(`run-decision-note:${d.id}`, d.reviewNote, true)] : []
@@ -6288,13 +6312,13 @@ function rows(c, plan, review) {
     {
       id: "escalations",
       title: c.x.t("run.escalations", review.escalations.length),
-      items: review.escalations.map((e, i) => line2(`run-escalation:${i}`, `${e.taskId}${SEPARATOR3}${e.text}`))
+      items: review.escalations.map((e, i) => line2(`run-escalation:${i}`, `${e.taskId}${SEPARATOR4}${e.text}`))
     },
     {
       id: "conflicts",
       title: c.x.t("run.conflicts", view.conflicts.length),
       items: view.conflicts.map(
-        (k, i) => line2(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR3}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
+        (k, i) => line2(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR4}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
       )
     },
     {
@@ -6314,7 +6338,7 @@ function runReviewRows(c, p, review) {
     key: `run-head:${p.id}`,
     bold: true,
     wrap: "wrap",
-    children: [c.x.t("run.title"), view.date ?? view.file, view.statusLabel].join(SEPARATOR3)
+    children: [c.x.t("run.title"), view.date ?? view.file, view.statusLabel].join(SEPARATOR4)
   });
   const lists = rows(c, p.id, review).map((r) => {
     const open = opened.has(r.id);
@@ -6329,10 +6353,7 @@ function runReviewRows(c, p, review) {
 }
 
 // hosts/claude-mod/src/pane/plans.ts
-var SEPARATOR4 = " \xB7 ";
 var NO_RUNS = /* @__PURE__ */ new Map();
-var COUNTER_STATES = ["in-progress", "owner", "available", "blocked", "draft"];
-var INDENT2 = 2;
 function phaseGlyph(f) {
   if (f.abandoned) return TASK_GLYPHS.abandoned;
   if (phaseDone(f)) return TASK_GLYPHS.done;
@@ -6340,92 +6361,95 @@ function phaseGlyph(f) {
   if (f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft")) return TASK_GLYPHS.draft;
   return TASK_GLYPHS.available;
 }
-function taskSub(t, x) {
-  const sub = [];
-  if (t.group === "cancelled" && t.replacement) sub.push(`\u2192 ${t.replacement}`);
-  if (t.group === "abandoned") {
-    if (t.giveUpRoot) sub.push(x.t("panel.abandonedWith", t.giveUpRoot));
-    else if (t.ownerGiveUp) sub.push(x.t("panel.ownerGiveUp"));
-  }
-  if (t.group === "in-progress") {
-    if (t.duration !== null) sub.push(minutesText(t.duration, x));
-    if (t.nextStep) sub.push(t.nextStep);
-  }
-  if (t.group === "blocked" && t.waitingOn.length) sub.push(x.t("panel.waits", t.waitingOn.join(", ")));
-  return sub;
+function rightText(t, x) {
+  if (t.group === "in-progress" && t.duration !== null) return minutesText(t.duration, x);
+  if (t.group === "blocked" && t.waitingOn.length) return x.t("panel.waits", t.waitingOn.join(", "));
+  if (t.group === "cancelled" && t.replacement) return `\u2192 ${t.replacement}`;
+  if (t.group === "abandoned" && t.giveUpRoot) return x.t("panel.abandonedWith", t.giveUpRoot);
+  if (t.group === "abandoned" && t.ownerGiveUp) return x.t("panel.ownerGiveUp");
+  return x.t(`detail.status-${t.group}`);
 }
-function taskRow(c, plan, t, flat) {
-  const { Box, Button, Text } = c.el;
-  const sub = taskSub(t, c.x);
-  const label = flat ? `${t.id} ${t.title}` : `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`;
-  const button2 = Button({
-    key: `task:${plan}:${t.id}`,
-    label,
-    ...c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true } : {},
-    onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } }))
-  });
-  const line2 = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR4) })] : [];
+function taskRow(c, p, t, flat) {
+  const ref = { plan: p.id, id: t.id };
   const depth = flat ? 0 : Math.min(t.depth, 2);
-  return Box({
-    key: `row:${plan}:${t.id}`,
-    flexDirection: "column",
-    ...depth > 0 ? { paddingLeft: depth * INDENT2 } : {},
-    children: [button2, ...line2]
+  const color = TASK_COLORS[t.group];
+  const line2 = taskLine(c.el, {
+    key: `task:${p.id}:${t.id}`,
+    glyph: flat ? "" : TASK_GLYPHS[t.group],
+    ...color === void 0 || flat ? {} : { glyphColor: color },
+    id: t.id,
+    title: t.title,
+    right: rightText(t, c.x),
+    ...t.group === "owner" ? { rightColor: "warning" } : {},
+    depth,
+    ...c.details.focusLine(ref) ? { autoFocus: true } : {},
+    onPress: () => c.details.toggle(ref)
   });
+  return c.details.has(ref) ? [line2, taskDetail(c, p, t, depth)] : [line2];
 }
-function taskList(c, plan, list, tasks2, flat) {
-  const shown = Math.max(c.s.pages[pageKey(plan, list)] ?? PER_PAGE, PER_PAGE);
-  const rows2 = tasks2.slice(0, shown).map((t) => taskRow(c, plan, t, flat));
+function taskList(c, p, list, tasks2, flat) {
+  const shown = Math.max(c.s.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
+  const rows2 = tasks2.slice(0, shown).flatMap((t) => taskRow(c, p, t, flat));
   const rest = tasks2.length - shown;
   if (rest > 0)
     rows2.push(
       c.el.Button({
-        key: `more:${plan}:${list}`,
+        key: `more:${p.id}:${list}`,
+        plain: true,
         label: c.x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
-        onPress: () => c.act((st) => showMore(st, plan, list))
+        onPress: () => c.act((st) => showMore(st, p.id, list))
       })
     );
   return rows2;
 }
-function section2(c, key, open, text3, toggle, body2) {
-  const head2 = c.el.Button({ key, label: `${open ? OPEN_MARK : CLOSED_MARK} ${text3}`, onPress: () => c.act(toggle) });
-  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [head2, ...open ? body2() : []] });
+function section2(c, key, head2, toggle, body2) {
+  const row3 = sectionRow(c.el, { key, ...head2, onPress: () => c.act(toggle) });
+  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [row3, ...head2.open ? body2() : []] });
 }
-function phaseSection(c, p, f, opened, inBlock) {
+var onlyDrafts = (f) => f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft");
+function phaseSection(c, p, f, opened) {
   const tasks2 = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
   if (c.active && tasks2.length === 0) return void 0;
-  const counters = COUNTER_STATES.filter((g) => (f.counts[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]}${f.counts[g]}`).join(" ");
-  const num = f.abandoned ? c.x.t("panel.abandonedPhase") : `${f.done}/${f.total}`;
-  const text3 = [`${inBlock ? "" : `${phaseGlyph(f)} `}${f.title}`, ...counters ? [counters] : [], num].join(SEPARATOR4);
+  const drafts = onlyDrafts(f);
+  let count = `${f.done}/${f.total}`;
+  if (f.abandoned) count = c.x.t("panel.abandonedPhase");
+  else if (drafts) count = `${TASK_GLYPHS.draft} ${f.tasks.length} ${c.x.t("detail.status-draft")}`;
   return section2(
     c,
     `phase:${p.id}:${f.dir}`,
-    c.active || opened.has(f.dir),
-    text3,
+    {
+      open: c.active || opened.has(f.dir),
+      title: f.title,
+      count,
+      lead: ringFigure(c.el, c.x, { done: f.done, total: f.total, glyph: phaseGlyph(f) }),
+      dim: drafts
+    },
     (st) => togglePhase(st, p.id, f.dir),
-    () => taskList(c, p.id, f.dir, tasks2, false)
+    () => taskList(c, p, f.dir, tasks2, false)
   );
 }
 function phaseBlock(c, p, block, phases, opened) {
   if (phases.length === 0) return [];
   const done = block === DONE_BLOCK;
   const n = phases.reduce((sum, f) => sum + (done ? f.total : f.tasks.length), 0);
-  const title = c.x.t(done ? "panel.completedPhases" : "panel.abandonedPhases");
-  const glyph = TASK_GLYPHS[done ? "done" : "abandoned"];
   return [
     section2(
       c,
       `phase:${p.id}:${block}`,
-      opened.has(block),
-      `${glyph} ${title}${SEPARATOR4}${c.x.t("panel.nTasks", n)}`,
+      {
+        open: opened.has(block),
+        title: c.x.t(done ? "panel.completedPhases" : "panel.abandonedPhases"),
+        count: c.x.t("panel.nTasks", n),
+        dim: true
+      },
       (st) => togglePhase(st, p.id, block),
-      () => phases.map((f) => phaseSection(c, p, f, opened, true)).filter((e) => e !== void 0)
+      () => phases.map((f) => phaseSection(c, p, f, opened)).filter((e) => e !== void 0)
     )
   ];
 }
 function planPhases(c, p) {
   const opened = new Set(c.s.openPhases[p.id] ?? openPhasesByDefault(p));
-  const draw = (fs) => fs.map((f) => phaseSection(c, p, f, opened, false)).filter((e) => e !== void 0);
+  const draw = (fs) => fs.map((f) => phaseSection(c, p, f, opened)).filter((e) => e !== void 0);
   if (c.active) return draw(p.phases);
   const ongoing = p.phases.filter((f) => !phaseDone(f) && !f.abandoned);
   const completed2 = p.phases.filter(phaseDone);
@@ -6442,10 +6466,9 @@ function planGroups(c, p) {
       section2(
         c,
         `group:${p.id}:${g}`,
-        c.active || opened.has(g),
-        `${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)} (${ofGroup.length})`,
+        { open: c.active || opened.has(g), title: `${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)}`, count: String(ofGroup.length) },
         (st) => toggleGroup(st, p.id, g),
-        () => taskList(c, p.id, `@${g}`, ofGroup, true)
+        () => taskList(c, p, `@${g}`, ofGroup, true)
       )
     ];
   });
@@ -6456,7 +6479,7 @@ function card2(c, p) {
   const below = expanded ? [...runReviewRows(c, p, c.runs.get(p.id)), ...tree] : [];
   return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
 }
-function plansBody(el, s, x, act, agent, runs = NO_RUNS) {
+function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks()) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "plans", flexDirection: "column", children: [] });
   const plans = s.last.plans;
@@ -6466,7 +6489,7 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS) {
       flexDirection: "column",
       children: [Text({ key: "empty", dimColor: true, children: x.t("panel.empty", "agent_plans/") })]
     });
-  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent, runs };
+  const c = { el, s, x, act, active: activeFilters(s.filters.plans), agent, runs, details };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResult") })] : [];
   return Box({
@@ -6483,16 +6506,14 @@ var NO_RUNS2 = /* @__PURE__ */ new Map();
 var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
 function body(el, s, label, x, actions, runs, inbox) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
-  const { act, agent } = actions;
-  const opened = s.tab === "ideas" ? void 0 : openedTask(s);
+  const { act, agent, details } = actions;
   let row3;
-  if (opened) row3 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === "plans") row3 = plansBody(el, s, x, act, agent, runs);
+  if (s.tab === "plans") row3 = plansBody(el, s, x, act, agent, runs, details);
   else if (s.tab === "now") {
     row3 = el.Box({
       key: "now-all",
       flexDirection: "column",
-      children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act)]
+      children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)]
     });
   } else row3 = ideasBody(el, s, x, act, agent);
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row3] });
@@ -6547,6 +6568,7 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
   const tabRow = Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, marginTop: 1, children: tabs });
   const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body(el, s, labels[s.tab], x, actions, runs, inbox)] });
   drawn();
+  actions.details?.drawn();
   return tree;
 }
 
@@ -6564,8 +6586,18 @@ var PaneStates = class {
   lastInbox;
   lastRuns = /* @__PURE__ */ new Map();
   loading = false;
+  open = /* @__PURE__ */ new Map();
   constructor(deps) {
     this.deps = deps;
+  }
+  /** The task details open in the pane `id`: the pane's own, never saved, and never in the PanelState the VS Code panel shares. */
+  details(id) {
+    let d = this.open.get(id);
+    if (!d) {
+      d = new OpenTasks(() => this.deps.invalidate());
+      this.open.set(id, d);
+    }
+    return d;
   }
   /** The state of the pane `id`; a pane not seen yet starts from the saved choices and the last reading. */
   of(id) {
@@ -6604,6 +6636,7 @@ var PaneStates = class {
     this.lastRuns = runs ?? /* @__PURE__ */ new Map();
     this.loading = false;
     for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message2), { type: "loading", active: false }));
+    for (const d of this.open.values()) d.keep(message2.plans);
     this.deps.invalidate();
   }
   /** A read started or ended without a reading; draws again only when asked (the button), so a read draws once. */
@@ -6619,6 +6652,7 @@ var PaneStates = class {
   /** The pane closed: its state goes; the saved choices stay for the next one. */
   forget(id) {
     this.states.delete(id);
+    this.open.delete(id);
   }
   /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */
   change(id, transition) {
@@ -6795,8 +6829,8 @@ async function openPane($, trigger) {
   } catch (error) {
     settled = { ok: false, error };
   }
-  const outcome = outcomeOf(settled);
-  debug($, `pane (${trigger}): ${outcome.kind}${outcome.kind === "placed" ? "" : `, ${outcome.reason}`}`);
+  const outcome2 = outcomeOf(settled);
+  debug($, `pane (${trigger}): ${outcome2.kind}${outcome2.kind === "placed" ? "" : `, ${outcome2.reason}`}`);
 }
 async function hasPlans($) {
   try {
@@ -6938,6 +6972,7 @@ function registerPane(on, strings2) {
         selectTab: (tab) => host.panes.selectTab(id, tab),
         refresh: () => host.refreshNow(),
         act: (transition) => host.panes.change(id, transition),
+        details: host.panes.details(id),
         // The press handlers take this render's closures of `$.command.run`, `$.prompt.submit`, `$.ui.copy` and
         // `$.process.run`, never `$`, and the render's surface.
         agent: {
