@@ -65,6 +65,16 @@ describe('sectionRow', () => {
     expect(byKey(tree, 'phase:b')?.props.label).toBe(`${CLOSED_MARK} Phase 2`);
     expect(tree.children).toHaveLength(1);
   });
+
+  it('puts a leading figure (the phase ring) before the Button, outside it, so the press stays on the title', () => {
+    const ring = el.Text({ children: '◐' });
+    const tree = nodeOf(
+      sectionRow(el, { key: 'phase:d', open: true, title: 'Phase 4', lead: ring, count: '1/2', onPress: () => undefined }),
+    );
+    expect(child(tree, 0)).toEqual(nodeOf(ring));
+    expect(byKey(child(tree, 1), 'phase:d')?.props.label).toBe(`${OPEN_MARK} Phase 4`);
+    expectRightColumn(child(tree, 2), '1/2');
+  });
 });
 
 describe('taskLine', () => {

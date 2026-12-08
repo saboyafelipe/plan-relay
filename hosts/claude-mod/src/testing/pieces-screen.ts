@@ -7,7 +7,7 @@ import { stateLine } from '../pane/action-state';
 import { confirmBlock } from '../pane/confirm';
 import { TASK_COLORS, TASK_GLYPHS } from '../pane/glyphs';
 import { answerRow, card, sectionRow, taskLine } from '../pane/pieces';
-import { phaseRing, planBar } from '../pane/progress';
+import { phaseRing, planBar, ringFigure } from '../pane/progress';
 
 const LONG_TITLE = 'A task whose title is far too long to fit on one line of the pane, so it is cut with an ellipsis at the end';
 
@@ -57,7 +57,14 @@ export function piecesScreen(el: Elements, press: (key: string) => void): Render
         key: 'card:rows',
         children: [
           Text({ key: 'card-title', weight: 'semibold', children: 'recipes' }),
-          sectionRow(el, { key: 'section:open', open: true, title: 'Phase 1 · Base', count: '3/12', onPress: on('section:open') }),
+          sectionRow(el, {
+            key: 'section:open',
+            open: true,
+            title: 'Phase 1 · Base',
+            lead: ringFigure(el, x, { done: 3, total: 12, glyph: TASK_GLYPHS['in-progress'] }),
+            count: '3/12',
+            onPress: on('section:open'),
+          }),
           ...lines,
           taskLine(el, {
             key: 'task:long',
@@ -87,7 +94,14 @@ export function piecesScreen(el: Elements, press: (key: string) => void): Render
             reveal: 'Open ›',
             onPress: on('task:reveal'),
           }),
-          sectionRow(el, { key: 'section:closed', open: false, title: 'Phase 2 · Table', count: '0/4', onPress: on('section:closed') }),
+          sectionRow(el, {
+            key: 'section:closed',
+            open: false,
+            title: 'Phase 2 · Table',
+            lead: ringFigure(el, x, { done: 0, total: 4, glyph: TASK_GLYPHS.available }),
+            count: '0/4',
+            onPress: on('section:closed'),
+          }),
         ],
       }),
       heading('h-warn', 'Card with a warning border'),

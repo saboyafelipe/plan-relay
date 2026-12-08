@@ -33,6 +33,8 @@ export interface SectionRowData {
   title: string;
   /** What goes at the right edge, as text (`2/5`). */
   count?: string;
+  /** A figure before the Button, outside it (the phase's ring): the press stays on the mark and the title. */
+  lead?: RenderElement;
   autoFocus?: boolean;
   onPress: () => void;
 }
@@ -131,7 +133,7 @@ function row(el: Elements, key: string, depth: number, children: readonly Render
 const grow = (el: Elements, button: RenderElement): RenderElement =>
   el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [button] });
 
-/** The head of a collapsible section: the mark and the title in a plain Button, the count at the right. */
+/** The head of a collapsible section: a leading figure if any, the mark and the title in a plain Button, the count at the right. */
 export function sectionRow(el: Elements, d: SectionRowData): RenderElement {
   const button = el.Button({
     key: d.key,
@@ -140,7 +142,8 @@ export function sectionRow(el: Elements, d: SectionRowData): RenderElement {
     ...(d.autoFocus === true ? { autoFocus: true as const } : {}),
     onPress: d.onPress,
   });
-  return row(el, d.key, 0, [grow(el, button), ...(d.count === undefined ? [] : [rightColumn(el, d.count)])]);
+  const lead = d.lead === undefined ? [] : [d.lead];
+  return row(el, d.key, 0, [...lead, grow(el, button), ...(d.count === undefined ? [] : [rightColumn(el, d.count)])]);
 }
 
 /** A task's line: glyph, ID in mono and a title cut on one line in a plain Button; the state at the right. */

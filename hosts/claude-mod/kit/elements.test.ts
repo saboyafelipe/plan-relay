@@ -95,6 +95,8 @@ test('every element and prop the redesign declares mounts in a Pane on each surf
               width: '100%',
               hover: { backgroundColor: '#8883' },
               children: [
+                // The section row leads with the phase's ring, outside the Button; the terminal gets the glyph.
+                Svg ? Svg({ source: PHASE_RING, alt: '2 of 5 done', width: 14, height: 14 }) : Text({ dimColor: true, children: '◐' }),
                 Box({
                   flexGrow: 1,
                   flexShrink: 1,

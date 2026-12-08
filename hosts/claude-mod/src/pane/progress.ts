@@ -138,12 +138,19 @@ function ringSource(done: number, total: number): string {
   return `${SVG_OPEN(RING_SIZE, RING_SIZE)}${track}${arc}</svg>`;
 }
 
-/** The phase's ring: a track circle and an arc of the done part, from the top, and «done/total»; without Svg, the glyph of today. */
-export function phaseRing(el: Elements, x: Strings, d: PhaseRingData): RenderElement {
+/**
+ * The phase's ring alone, with no count: a track circle and an arc of the done part, from the top; without Svg, the glyph
+ * of today. A section row leads with it and keeps «done/total» in its own right column.
+ */
+export function ringFigure(el: Elements, x: Strings, d: Omit<PhaseRingData, 'key'>): RenderElement {
   const done = whole(d.done);
   const total = whole(d.total);
-  const figure = hasSvg(el)
+  return hasSvg(el)
     ? el.Svg({ source: ringSource(done, total), alt: x.t('progress.ringAlt', done, total), width: RING_SIZE, height: RING_SIZE })
     : el.Text({ dimColor: true, children: d.glyph });
-  return withCount(el, d.key, figure, done, total);
+}
+
+/** The phase's ring and «done/total» beside it; without Svg, the glyph of today and the count. */
+export function phaseRing(el: Elements, x: Strings, d: PhaseRingData): RenderElement {
+  return withCount(el, d.key, ringFigure(el, x, d), whole(d.done), whole(d.total));
 }

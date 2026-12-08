@@ -1,7 +1,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import type { Elements } from '../mod-api';
 import { byType, fakeElements, nodeOf, textOf, type UiNode } from '../testing/ui';
-import { BAR_WIDTH, barSegments, hasSvg, phaseRing, planBar, RING_SIZE } from './progress';
+import { BAR_WIDTH, barSegments, hasSvg, phaseRing, planBar, RING_SIZE, ringFigure } from './progress';
 
 const graphic = fakeElements();
 const { Svg: _svg, ...terminal } = graphic;
@@ -182,5 +182,22 @@ describe('phaseRing', () => {
     const tree = nodeOf(phaseRing(terminal, en, data(2, 4)));
     expect(byType(tree, 'Svg')).toEqual([]);
     expect(byType(tree, 'Text').map(textOf)).toEqual(['◐', '2/4']);
+  });
+});
+
+describe('ringFigure', () => {
+  const data = (done: number, total: number) => ({ done, total, glyph: '◐' });
+
+  it('with Svg, is the ring alone, with its alt and no count beside it', () => {
+    const tree = nodeOf(ringFigure(graphic, en, data(2, 4)));
+    expect(tree.type).toBe('Svg');
+    expect(tree.props).toMatchObject({ width: RING_SIZE, height: RING_SIZE, alt: 'Phase progress: 2 of 4 done' });
+    expect(tree.props.source).toBe(sourceOf(nodeOf(phaseRing(graphic, en, { ...data(2, 4), key: 'k' }))));
+  });
+
+  it('without Svg, is the glyph of today alone', () => {
+    const tree = nodeOf(ringFigure(terminal, en, data(2, 4)));
+    expect(tree.type).toBe('Text');
+    expect(textOf(tree)).toBe('◐');
   });
 });
