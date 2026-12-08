@@ -3,6 +3,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { STATE_ORDER } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
+import { stateLine } from '../pane/action-state';
 import { confirmBlock } from '../pane/confirm';
 import { TASK_COLORS, TASK_GLYPHS } from '../pane/glyphs';
 import { answerRow, card, sectionRow, taskLine } from '../pane/pieces';
@@ -120,6 +121,22 @@ export function piecesScreen(el: Elements, press: (key: string) => void): Render
             input: { key: 'answer-reason', placeholder: 'Reason (optional)', value: '', onSubmit: () => undefined },
             button: { key: 'answer-send', label: 'Answer…', onPress: on('answer-send') },
           }),
+        ],
+      }),
+      heading('h-state', 'State of an action, in place of the row of buttons: queued, sent and dropped'),
+      card(el, {
+        key: 'card:state',
+        children: [
+          stateLine(el, x, 'piece-queued', { kind: 'queued' }, on('action-state-dismiss:queued'), 'dismiss:queued'),
+          stateLine(el, x, 'piece-sent', { kind: 'sent' }, on('action-state-dismiss:sent'), 'dismiss:sent'),
+          stateLine(
+            el,
+            x,
+            'piece-dropped',
+            { kind: 'dropped', reason: 'no session is open' },
+            on('action-state-dismiss:dropped'),
+            'dismiss:dropped',
+          ),
         ],
       }),
       heading('h-confirm', 'Confirmation, in place of a row of buttons'),

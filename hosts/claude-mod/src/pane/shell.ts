@@ -7,6 +7,7 @@ import { tabCounters, tabLabels, type PanelState } from '@plan-relay/panel/model
 import type { RunMessage } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
+import { clearActionState } from './action-state';
 import { drawn, dropConfirmation } from './confirm';
 import { openedTask, taskDetailBody } from './detail';
 import { ACTIVE_MARK } from './glyphs';
@@ -77,6 +78,7 @@ export function shell(
       onPress: () => {
         dropConfirmation();
         clearNotice();
+        clearActionState();
         actions.selectTab(tab);
       },
     }),

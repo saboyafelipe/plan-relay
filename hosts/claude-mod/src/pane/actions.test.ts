@@ -6,8 +6,9 @@ import { largePlan } from '@plan-relay/panel/testing';
 import type { CommandRunArgs, PromptSubmitArgs, Surface, UiCopyArgs, UiCopyResult } from '../mod-api';
 import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
-import { byKey, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { byKey, byType, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
+import { clearActionState, DROPPED_GLYPH, SENT_GLYPH } from './action-state';
 import { clearNotice } from './notice';
 import { shell, type ShellActions } from './shell';
 import { PaneStates } from './state';
@@ -37,10 +38,12 @@ function setUp({
   runFails,
   surface = 'terminal',
   submitFails,
-}: { runOpen?: boolean; runFails?: Error; surface?: Surface; submitFails?: Error } = {}) {
+  submitDrop,
+}: { runOpen?: boolean; runFails?: Error; surface?: Surface; submitFails?: Error; submitDrop?: string } = {}) {
   // What a pane confirms and its notice live in the modules: each test starts with neither.
   dropConfirmation();
   clearNotice();
+  clearActionState();
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   panes.status(status(runOpen));
   const prompts: CommandRunArgs[] = [];
@@ -67,7 +70,7 @@ function setUp({
       submit: async (input) => {
         submits.push(input);
         if (submitFails) throw submitFails;
-        return {};
+        return submitDrop === undefined ? {} : { drop: submitDrop };
       },
       surface,
     },
@@ -124,16 +127,113 @@ describe('the task detail', () => {
     expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe('The command was not copied: no-clipboard');
   });
 
-  it('a command that fails leaves a notice; the next action clears it, and so does a tab change', async () => {
+  it('a command that fails leaves its line dropped with the reason, and no notice at the top', async () => {
     const pane = setUp({ runFails: new Error('no session') });
     const id = pane.taskOf('available');
     pane.openTask(id);
     press(pane.draw(), `run:${id}`);
     await settle();
-    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toContain('could not be run: no session');
+    const tree = pane.draw();
+    expect(textOf(byKey(tree, 'action-state-text') as UiNode)).toBe(`${DROPPED_GLYPH} Dropped: no session`);
+    expect(byKey(tree, 'notice')).toBeUndefined();
     expect(pane.redraws.count).toBeGreaterThan(0);
+  });
+});
+
+describe('the state of an action, on the line it was pressed from', () => {
+  it('queued with a Progress with no value, then sent with a glyph and a word; Dismiss brings the buttons back, with the focus', async () => {
+    const pane = setUp();
+    const id = pane.taskOf('available');
+    pane.openTask(id);
+    press(pane.draw(), `run:${id}`);
+    let tree = pane.draw();
+    expect(byKey(tree, 'task-actions')).toBeUndefined();
+    expect(isInside(tree, `action-state:run:${id}`, 'task-detail')).toBe(true);
+    const queued = byType(byKey(tree, `action-state:run:${id}`) as UiNode, 'Progress')[0] as UiNode;
+    expect(queued.type).toBe('Progress');
+    expect(queued.props).toEqual({ label: x.t('action.queued') });
+    expect(byKey(tree, 'action-state-dismiss')?.props.plain).toBe(true);
+    await settle();
+    tree = pane.draw();
+    expect(textOf(byKey(tree, 'action-state-text') as UiNode)).toBe(`${SENT_GLYPH} ${x.t('action.sent')}`);
+    press(tree, 'action-state-dismiss');
+    tree = pane.draw();
+    expect(byKey(tree, 'action-state-text')).toBeUndefined();
+    expect(textOf(byKey(tree, 'task-actions') as UiNode)).toContain('Run');
+    expect(isFocused(tree, `run:${id}`)).toBe(true);
+  });
+
+  it('a refused command or a dropped prompt: dropped with the reason, by words and glyph, never by color alone', async () => {
+    const refused = setUp({ runFails: new Error('no session') });
+    const id = refused.taskOf('available');
+    refused.openTask(id);
+    press(refused.draw(), `run:${id}`);
+    await settle();
+    let line = byKey(refused.draw(), 'action-state-text') as UiNode;
+    expect(textOf(line)).toBe(`${DROPPED_GLYPH} ${x.t('action.dropped', 'no session')}`);
+    expect(line.props.color).toBe('error');
+    const hooked = setUp({ surface: 'desktop', submitDrop: 'blocked by policy' });
+    press(hooked.draw(), `card:${hooked.big.id}`);
+    press(hooked.draw(), `screen-graph:${hooked.big.id}`);
+    await settle();
+    line = byKey(hooked.draw(), 'action-state-text') as UiNode;
+    expect(textOf(line)).toBe(`${DROPPED_GLYPH} ${x.t('action.dropped', 'blocked by policy')}`);
+  });
+
+  it('Dismiss while queued drops the line, and the answer that comes late does not bring it back', async () => {
+    const pane = setUp();
+    const id = pane.taskOf('available');
+    pane.openTask(id);
+    press(pane.draw(), `run:${id}`);
+    press(pane.draw(), 'action-state-dismiss');
+    await settle();
+    expect(byKey(pane.draw(), 'action-state-text')).toBeUndefined();
+    expect(byKey(pane.draw(), 'task-actions')).toBeDefined();
+  });
+
+  it('shows on the row of the button that asked only: the plan card row, the idea footer and New idea', async () => {
+    const pane = setUp({ surface: 'desktop' });
+    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `screen-run-summary:${pane.big.id}`);
+    // Never submitted a second time: the row is the state, with no buttons to press again.
+    expect(byKey(pane.draw(), `screen-graph:${pane.big.id}`)).toBeUndefined();
+    expect(byKey(pane.draw(), `action-state:screen-run-summary:${pane.big.id}`)).toBeDefined();
+    press(pane.draw(), 'tab-ideas');
+    pane.openIdea('b');
+    press(pane.draw(), 'map:agent_plans/_ideas/b.md');
+    await settle();
+    expect(byKey(pane.draw(), 'idea-actions')).toBeUndefined();
+    expect(textOf(byKey(pane.draw(), 'action-state-text') as UiNode)).toBe(`${SENT_GLYPH} Sent`);
+    pane.panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: undefined }));
+    press(pane.draw(), 'new-idea');
+    expect(byKey(pane.draw(), 'new-idea')).toBeUndefined();
+    expect(byKey(pane.draw(), 'action-state:new-idea')).toBeDefined();
+  });
+
+  it('the next action takes the place of the one shown; a tab change clears it', async () => {
+    const pane = setUp();
+    const id = pane.taskOf('available');
+    pane.openTask(id);
+    press(pane.draw(), `run:${id}`);
+    await settle();
+    pane.panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: undefined }));
+    press(pane.draw(), 'new-idea');
+    expect(byKey(pane.draw(), 'action-state:new-idea')).toBeDefined();
+    pane.openTask(id);
+    expect(byKey(pane.draw(), 'task-actions')).toBeDefined();
     press(pane.draw(), 'tab-now');
-    expect(byKey(pane.draw(), 'notice')).toBeUndefined();
+    expect(byKey(pane.draw(), 'action-state-text')).toBeUndefined();
+  });
+
+  it('Copy command keeps its notice at the top: a copy is not sent to the agent', async () => {
+    const pane = setUp();
+    const id = pane.taskOf('owner');
+    pane.openTask(id);
+    press(pane.draw(), `copy:${id}`);
+    await settle();
+    const tree = pane.draw();
+    expect(byKey(tree, 'action-state-text')).toBeUndefined();
+    expect(byKey(tree, 'notice')).toBeDefined();
   });
 });
 
@@ -156,8 +256,8 @@ describe('the plan card', () => {
   it('Run plan with no run open sends the run skill at once; Copy run command copies it', () => {
     const pane = setUp();
     press(pane.draw(), `card:${pane.big.id}`);
-    press(pane.draw(), `run-plan:${pane.big.id}`);
     press(pane.draw(), `copy-plan:${pane.big.id}`);
+    press(pane.draw(), `run-plan:${pane.big.id}`);
     expect(texts(pane.prompts)).toEqual(['/plan-relay:run agent_plans/big']);
     expect(pane.copies.map((c) => c.text)).toEqual(['/plan-relay:run agent_plans/big']);
   });
@@ -262,21 +362,21 @@ describe('the screen buttons of the plan card', () => {
     const pane = setUp({ surface: 'desktop', runOpen: true });
     press(pane.draw(), `card:${pane.big.id}`);
     press(pane.draw(), `screen-graph:${pane.big.id}`);
+    await settle();
+    press(pane.draw(), 'action-state-dismiss');
     press(pane.draw(), `screen-run-summary:${pane.big.id}`);
     expect(pane.submits).toEqual([{ text: screenPrompt('graph', 'big', 'en') }, { text: screenPrompt('run-summary', 'big', 'en') }]);
     expect(pane.prompts).toEqual([]);
     await settle();
-    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe(x.t('mod.screenSent'));
+    expect(byKey(pane.draw(), 'notice')).toBeUndefined();
   });
 
-  it('a request that is not sent leaves a notice with the request and why', async () => {
+  it('a request that is not sent leaves its line dropped with why', async () => {
     const pane = setUp({ surface: 'desktop', submitFails: new Error('no session') });
     press(pane.draw(), `card:${pane.big.id}`);
     press(pane.draw(), `screen-graph:${pane.big.id}`);
     await settle();
-    expect(textOf(byKey(pane.draw(), 'notice') as UiNode)).toBe(
-      `The request "${screenPrompt('graph', 'big', 'en')}" was not sent: no session`,
-    );
+    expect(textOf(byKey(pane.draw(), 'action-state-text') as UiNode)).toBe(`${DROPPED_GLYPH} Dropped: no session`);
   });
 });
 
@@ -330,8 +430,9 @@ describe('the Ideas tab', () => {
     await settle();
     press(pane.draw(), `confirm-ok:${key}`);
     expect(texts(pane.prompts)).toEqual(['/plan-relay:map agent_plans/_ideas/a.md']);
-    expect(isFocused(pane.draw(), key)).toBe(true);
-    expect(isFocused(pane.draw(), 'back')).toBe(true);
+    // The row of buttons is now the state of the action, which takes the focus.
+    expect(byKey(pane.draw(), `action-state:${key}`)).toBeDefined();
+    expect(isFocused(pane.draw(), 'action-state-dismiss')).toBe(true);
   });
 
   it('an unknown count of questions confirms too, in its own words', async () => {

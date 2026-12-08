@@ -624,7 +624,6 @@ var pt_BR_default = {
   "gate.noFolder": "abra uma pasta para ligar ou desligar o port\xE3o da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} \u2192 {1}",
   "mod.command": "Abre o painel do Plan Relay",
-  "mod.commandFailed": "O comando {0} n\xE3o p\xF4de ser executado: {1}",
   "mod.notCopied": "O comando n\xE3o foi copiado: {0}",
   "mod.scriptNotRun": "O script do plano n\xE3o rodou ({0}), e nada mudou. Voc\xEA pode pedir a a\xE7\xE3o ao agente.",
   "mod.trash": "Apagar move a pasta do plano (agent_plans/{0}/) para agent_plans/_trash/, de onde d\xE1 para recuper\xE1-la.",
@@ -633,8 +632,6 @@ var pt_BR_default = {
   "mod.trashOldScripts": "Os scripts deste plano s\xE3o anteriores ao Apagar. Mova agent_plans/{0}/ para agent_plans/_trash/ \xE0 m\xE3o, ou pe\xE7a ao agente.",
   "mod.screenGraph": "Ver grafo",
   "mod.screenRunSummary": "Ver resumo da corrida",
-  "mod.screenSent": "Pedido enviado ao agente: a tela aparece na conversa quando a sess\xE3o ficar livre.",
-  "mod.promptFailed": 'O pedido "{0}" n\xE3o foi enviado: {1}',
   "screen.graphPrompt": 'Mostre o grafo de depend\xEAncias do plano "{0}" com a ferramenta {1}.',
   "screen.runSummaryPrompt": 'Mostre o resumo da \xFAltima corrida do piloto do plano "{0}" com a ferramenta {1}.',
   "screen.runTaskPrompt": 'Execute a task {1} do plano "{0}": {2}',
@@ -708,7 +705,10 @@ var pt_BR_default = {
   "inbox.confirmDone": "Avisar o agente de que a {0} est\xE1 feita?",
   "inbox.confirmDetail": "O agente roda este comando, grava a resposta pelas regras do plano e fecha a task:",
   "inbox.confirmSend": "Enviar",
-  "inbox.answerSent": "Enviado ao agente: roda quando a sess\xE3o ficar livre."
+  "action.queued": "Na fila: roda quando a sess\xE3o ficar livre",
+  "action.sent": "Enviada",
+  "action.dropped": "Descartada: {0}",
+  "action.dismiss": "Dispensar"
 };
 
 // core/i18n/en.json
@@ -1337,7 +1337,6 @@ var en_default = {
   "gate.noFolder": "open a folder to turn the 5-hour window gate on or off.",
   "log.windowGate": "5-hour window: {0} \u2192 {1}",
   "mod.command": "Opens the Plan Relay panel",
-  "mod.commandFailed": "The command {0} could not be run: {1}",
   "mod.notCopied": "The command was not copied: {0}",
   "mod.scriptNotRun": "The plan script did not run ({0}), and nothing changed. You can ask the agent to do it.",
   "mod.trash": "Deleting moves the plan folder (agent_plans/{0}/) to agent_plans/_trash/, where it can be recovered.",
@@ -1346,8 +1345,6 @@ var en_default = {
   "mod.trashOldScripts": "This plan's scripts are older than Delete. Move agent_plans/{0}/ into agent_plans/_trash/ by hand, or ask the agent to.",
   "mod.screenGraph": "View graph",
   "mod.screenRunSummary": "View run summary",
-  "mod.screenSent": "Asked the agent for the screen: it shows in the conversation once the session is free.",
-  "mod.promptFailed": 'The request "{0}" was not sent: {1}',
   "screen.graphPrompt": 'Show the dependency graph of the plan "{0}" with the {1} tool.',
   "screen.runSummaryPrompt": 'Show the summary of the last autopilot run of the plan "{0}" with the {1} tool.',
   "screen.runTaskPrompt": 'Run the task {1} of the plan "{0}": {2}',
@@ -1421,7 +1418,10 @@ var en_default = {
   "inbox.confirmDone": "Tell the agent that {0} is done?",
   "inbox.confirmDetail": "The agent runs this command, records it by the plan's rules and closes the task:",
   "inbox.confirmSend": "Send",
-  "inbox.answerSent": "Sent to the agent: it runs once the session is free."
+  "action.queued": "Queued: it runs once the session is free",
+  "action.sent": "Sent",
+  "action.dropped": "Dropped: {0}",
+  "action.dismiss": "Dismiss"
 };
 
 // core/i18n/src/index.ts
@@ -2260,15 +2260,15 @@ function giveUpClosure(tasks2, id) {
   const parent = /* @__PURE__ */ new Map([[root.id, null]]);
   const children = /* @__PURE__ */ new Map();
   const queue = [root];
-  for (const current2 of queue) {
+  for (const current3 of queue) {
     const its = [];
-    for (const d of dependents(tasks2, current2.id)) {
+    for (const d of dependents(tasks2, current3.id)) {
       if (parent.has(d.id) || !isAlive(d.status)) continue;
-      parent.set(d.id, current2.id);
+      parent.set(d.id, current3.id);
       its.push(d);
       queue.push(d);
     }
-    children.set(current2.id, its);
+    children.set(current3.id, its);
   }
   const inOrder = [];
   const visit = (t, depth) => {
@@ -3294,15 +3294,15 @@ function splitSections(text3) {
     }
   }
   const sections = [];
-  let current2 = null;
+  let current3 = null;
   const start = titleIdx >= 0 ? titleIdx + 1 : 0;
   for (const [i, line] of rawLines.entries()) {
     if (i < start) continue;
     if (line.startsWith("## ")) {
-      current2 = { heading: line, lines: [] };
-      sections.push(current2);
-    } else if (current2) {
-      current2.lines.push({ text: line, lineNo: i + 1 });
+      current3 = { heading: line, lines: [] };
+      sections.push(current3);
+    } else if (current3) {
+      current3.lines.push({ text: line, lineNo: i + 1 });
     }
   }
   return { title, sections };
@@ -4553,6 +4553,9 @@ function end(c, redraw) {
   returnTo = c.origin;
   redraw();
 }
+function returnFocusTo(key) {
+  returnTo = key;
+}
 function closeConfirmation(key, redraw) {
   if (pending?.key === key) end(pending, redraw);
 }
@@ -4605,32 +4608,78 @@ function confirmBlock({ el, x, agent }, c, back) {
   });
 }
 
+// hosts/claude-mod/src/pane/action-state.ts
+var SENT_GLYPH = "\u2713";
+var DROPPED_GLYPH = "\u2715";
+var current;
+function reporter(key, redraw) {
+  const mine = { key, phase: { kind: "queued" } };
+  const settle = (phase) => {
+    if (current !== mine) return;
+    mine.phase = phase;
+    redraw();
+  };
+  current = mine;
+  redraw();
+  return { sent: () => settle({ kind: "sent" }), dropped: (reason) => settle({ kind: "dropped", reason }) };
+}
+function clearActionState() {
+  current = void 0;
+}
+function stateLine(el, x, key, phase, onDismiss, dismissKey = "action-state-dismiss") {
+  const { Box, Text, Button, Progress } = el;
+  const what = phase.kind === "queued" ? Progress({ label: x.t("action.queued") }) : phase.kind === "sent" ? Text({ key: "action-state-text", color: "success", wrap: "wrap", children: `${SENT_GLYPH} ${x.t("action.sent")}` }) : Text({
+    key: "action-state-text",
+    color: "error",
+    wrap: "wrap",
+    children: `${DROPPED_GLYPH} ${x.t("action.dropped", phase.reason)}`
+  });
+  return Box({
+    key: `action-state:${key}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      Box({ flexGrow: 1, flexShrink: 1, children: [what] }),
+      Button({ key: dismissKey, label: x.t("action.dismiss"), plain: true, autoFocus: true, onPress: onDismiss })
+    ]
+  });
+}
+function stateRows(c, keys) {
+  const s = current;
+  if (s === void 0 || !keys.includes(s.key)) return [];
+  return [
+    stateLine(c.el, c.x, s.key, s.phase, () => {
+      if (current === s) current = void 0;
+      returnFocusTo(s.key);
+      c.agent.redraw();
+    })
+  ];
+}
+
 // hosts/claude-mod/src/actions/prompt.ts
 function errorText2(error) {
   return error instanceof Error ? error.message : String(error);
 }
-function askScreen(submit, screen, plan, strings2, notify) {
+function askScreen(submit, screen, plan, strings2, report) {
   const text3 = screenPrompt(screen, plan, strings2.language);
-  const failed = (why) => notify(strings2.t("mod.promptFailed", text3, why));
-  notify(strings2.t("mod.screenSent"));
   submit({ text: text3 }).then(
-    (result) => result.drop === void 0 ? void 0 : failed(result.drop),
-    (error) => failed(errorText2(error))
+    (result) => result.drop === void 0 ? report.sent() : report.dropped(result.drop),
+    (error) => report.dropped(errorText2(error))
   );
 }
-function sendAnswer(run, plan, id, answer, strings2, notify) {
-  notify(strings2.t("inbox.answerSent"));
+function sendAnswer(run, plan, id, answer, strings2, report) {
   run(inboxAnswerCommand(plan, id, answer, strings2.language)).then(
-    () => void 0,
-    (error) => notify(strings2.t("mod.commandFailed", inboxAnswerPrompt(plan, id, answer, strings2.language), errorText2(error)))
+    () => report.sent(),
+    (error) => report.dropped(errorText2(error))
   );
 }
-function runAction(run, action, strings2, notify) {
+function runAction(run, action, strings2, report) {
   const { command, args } = skillCommand(action, pluginForLanguage(strings2.language));
-  notify(void 0);
   run(args ? { command, args } : { command }).then(
-    () => void 0,
-    (error) => notify(strings2.t("mod.commandFailed", languagePrompt(action, strings2.language), errorText2(error)))
+    () => report.sent(),
+    (error) => report.dropped(errorText2(error))
   );
 }
 
@@ -4644,19 +4693,19 @@ function copyAction(copy, action, strings2, surface, notify) {
 }
 
 // hosts/claude-mod/src/pane/notice.ts
-var current;
+var current2;
 function notifier(redraw) {
   return (text3) => {
-    if (text3 === current) return;
-    current = text3;
+    if (text3 === current2) return;
+    current2 = text3;
     redraw();
   };
 }
 function clearNotice() {
-  current = void 0;
+  current2 = void 0;
 }
 function noticeRows(el) {
-  return current === void 0 ? [] : [el.Text({ key: "notice", wrap: "wrap", children: current })];
+  return current2 === void 0 ? [] : [el.Text({ key: "notice", wrap: "wrap", children: current2 })];
 }
 
 // hosts/claude-mod/src/actions/write.ts
@@ -4975,8 +5024,8 @@ function ideaDetailBody(el, plans, i, x, act, footer) {
 
 // hosts/claude-mod/src/pane/actions.ts
 var EXECUTABLE = /* @__PURE__ */ new Set(["available", "owner", "in-progress"]);
-function send(c, action) {
-  runAction(c.agent.run, action, c.x, notifier(c.agent.redraw));
+function send(c, action, key) {
+  runAction(c.agent.run, action, c.x, reporter(key, c.agent.redraw));
 }
 function copyTo(c, action, surface) {
   copyAction(c.agent.copy, action, c.x, surface, notifier(c.agent.redraw));
@@ -4992,6 +5041,11 @@ function button(c, key, label, onPress, primary = false) {
   return { key, node };
 }
 function row(c, key, buttons) {
+  const shown = stateRows(
+    c,
+    buttons.map((b) => b.key)
+  );
+  if (shown.length > 0) return shown;
   const drawn2 = [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons.map((b) => b.node) })];
   return actionsOrConfirmation(
     c,
@@ -5005,7 +5059,7 @@ function taskActions(c, p, t) {
     const action = { plan: p.name, id: t.id };
     const run = c.x.t(t.group === "in-progress" ? "panel.resume" : "panel.run");
     buttons.push(
-      button(c, `run:${t.id}`, run, () => send(c, action), true),
+      button(c, `run:${t.id}`, run, () => send(c, action, `run:${t.id}`), true),
       button(c, `copy:${t.id}`, c.x.t("detail.copyCommand"), (surface) => copyTo(c, action, surface))
     );
   }
@@ -5024,7 +5078,7 @@ function planActions(c, p) {
   const key = `run-plan:${p.id}`;
   const run = () => {
     if (!p.runOpen) {
-      send(c, action);
+      send(c, action, key);
       return;
     }
     askConfirmation(
@@ -5034,7 +5088,7 @@ function planActions(c, p) {
         detail: c.x.t("notice.runOpenDispute"),
         confirm: c.x.t("option.run"),
         origin: key,
-        onConfirm: () => send(c, action)
+        onConfirm: () => send(c, action, key)
       },
       c.agent.redraw
     );
@@ -5048,10 +5102,13 @@ function planActions(c, p) {
 }
 function screenButtons(c, p) {
   if (c.agent.surface !== "desktop") return [];
-  const ask = (screen) => askScreen(c.agent.submit, screen, p.name, c.x, notifier(c.agent.redraw));
-  const graph = button(c, `screen-graph:${p.id}`, c.x.t("mod.screenGraph"), () => ask("graph"));
+  const ask = (screen, key) => askScreen(c.agent.submit, screen, p.name, c.x, reporter(key, c.agent.redraw));
+  const graph = button(c, `screen-graph:${p.id}`, c.x.t("mod.screenGraph"), () => ask("graph", `screen-graph:${p.id}`));
   if (p.log === void 0) return [graph];
-  return [graph, button(c, `screen-run-summary:${p.id}`, c.x.t("mod.screenRunSummary"), () => ask("run-summary"))];
+  return [
+    graph,
+    button(c, `screen-run-summary:${p.id}`, c.x.t("mod.screenRunSummary"), () => ask("run-summary", `screen-run-summary:${p.id}`))
+  ];
 }
 function questionsNotice(x, i) {
   return i.questions === null ? x.t("notice.ideaQuestionsUnknown", i.title) : x.t("notice.ideaQuestions", i.title, i.questions);
@@ -5073,7 +5130,7 @@ function deleteAndMap(c, i, path, existing, origin, act) {
         }
       })
     ],
-    after: () => send(c, { map: path })
+    after: () => send(c, { map: path }, origin)
   });
 }
 function ideaActions(c, i, act) {
@@ -5086,7 +5143,7 @@ function ideaActions(c, i, act) {
     const existing = await existingPlan(c, path);
     if (existing) return deleteAndMap(c, i, path, existing, mapKey, act);
     if (i.questions === 0) {
-      send(c, { map: path });
+      send(c, { map: path }, mapKey);
       return;
     }
     askConfirmation(
@@ -5096,17 +5153,18 @@ function ideaActions(c, i, act) {
         detail: c.x.t("notice.ideaRefine"),
         confirm: c.x.t("option.map-anyway"),
         origin: mapKey,
-        onConfirm: () => send(c, { map: path })
+        onConfirm: () => send(c, { map: path }, mapKey)
       },
       c.agent.redraw
     );
   };
-  const refineButton = button(c, `refine:${i.id}`, c.x.t("ideas.refine"), () => send(c, { refine: path }), !ready);
+  const refineButton = button(c, `refine:${i.id}`, c.x.t("ideas.refine"), () => send(c, { refine: path }, `refine:${i.id}`), !ready);
   const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), () => void map(), ready);
   return row(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
 }
 function newIdeaButton(c) {
-  return button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true })).node;
+  const [shown] = stateRows(c, ["new-idea"]);
+  return shown ?? button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true }, "new-idea")).node;
 }
 
 // hosts/claude-mod/src/pane/detail.ts
@@ -5346,7 +5404,7 @@ function confirmAnswer(c, plan, t, origin, answer, sent) {
       command: inboxAnswerPrompt(plan, t.id, answer, x.language),
       onConfirm: () => {
         sent();
-        sendAnswer(agent.run, plan, t.id, answer, x, notifier(agent.redraw));
+        sendAnswer(agent.run, plan, t.id, answer, x, reporter(origin, agent.redraw));
       }
     },
     agent.redraw
@@ -5399,6 +5457,8 @@ function decisionAnswer(c, plan, key, t, d) {
     const answer = a.reason.trim() === "" ? { choice: picked } : { choice: picked, reason: a.reason };
     confirmAnswer(c, plan, t, origin, answer, () => answers.delete(key));
   };
+  const shown = stateRows(c, [origin]);
+  if (shown.length > 0) return shown;
   return actionsOrConfirmation(c, [origin], [...choice, ...custom, reason, actionButton(c, origin, x.t("inbox.answerButton"), press)]);
 }
 function humanAnswer(c, plan, key, t) {
@@ -5407,6 +5467,8 @@ function humanAnswer(c, plan, key, t) {
     notifier(c.agent.redraw)(void 0);
     confirmAnswer(c, plan, t, origin, { done: true }, () => void 0);
   };
+  const shown = stateRows(c, [origin]);
+  if (shown.length > 0) return shown;
   return actionsOrConfirmation(c, [origin], [actionButton(c, origin, c.x.t("inbox.doneButton"), press)]);
 }
 
@@ -6132,6 +6194,7 @@ function shell(el, s, x, actions, inbox = NO_INBOX, runs = NO_RUNS2) {
       onPress: () => {
         dropConfirmation();
         clearNotice();
+        clearActionState();
         actions.selectTab(tab);
       }
     })

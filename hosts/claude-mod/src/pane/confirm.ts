@@ -86,6 +86,11 @@ function end(c: Confirmation, redraw: () => void): void {
   redraw();
 }
 
+/** Hands the focus to the button `key` on the next draw, once: what stood in its place (an action's state) was dismissed. */
+export function returnFocusTo(key: string): void {
+  returnTo = key;
+}
+
 /** Ends the confirmation of `key`, if it is still the one shown, as «Go back» would. */
 export function closeConfirmation(key: string, redraw: () => void): void {
   if (pending?.key === key) end(pending, redraw);

@@ -11,6 +11,7 @@ import { settle } from '../testing/clock';
 import { byKey, byType, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { forgetAnswers } from './inbox-actions';
+import { clearActionState, DROPPED_GLYPH, SENT_GLYPH } from './action-state';
 import { clearNotice } from './notice';
 import { shell, type ShellActions } from './shell';
 import { PaneStates } from './state';
@@ -28,6 +29,7 @@ const CARD = `${ALPHA}:F0-01`;
 function setUp({ fails }: { fails?: Error } = {}) {
   dropConfirmation();
   clearNotice();
+  clearActionState();
   forgetAnswers();
   const runs: CommandRunArgs[] = [];
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
@@ -115,8 +117,12 @@ describe('the answers of the inbox cards', () => {
     await settle();
     expect(runs).toEqual([{ command: 'plan-relay:plan', args: 'alpha F0-01 answer: SQLite — reason: one "small" file' }]);
     tree = draw();
-    expect(textOf(byKey(tree, 'notice') ?? '')).toBe(x.t('inbox.answerSent'));
-    // The card is back with its form cleared, and Answer has the focus again.
+    expect(byKey(tree, 'notice')).toBeUndefined();
+    expect(textOf(byKey(tree, 'action-state-text') ?? '')).toBe(`${SENT_GLYPH} ${x.t('action.sent')}`);
+    expect(byKey(tree, `inbox-answer:${CARD}`)).toBeUndefined();
+    // Dismissed, the card is back with its form cleared, and Answer has the focus again.
+    press(tree, 'action-state-dismiss');
+    tree = draw();
     expect(byKey(tree, `inbox-choice:${CARD}`)?.props.value).toBe('postgres');
     expect(byKey(tree, `inbox-reason:${CARD}`)?.props.value).toBe('');
     expect(byKey(tree, `inbox-answer:${CARD}`)?.props.autoFocus).toBe(true);
@@ -198,12 +204,13 @@ describe('the answers of the inbox cards', () => {
     expect(runs).toEqual([{ command: 'plan-relay:plan', args: 'alpha F0-02 done' }]);
   });
 
-  it('a command that could not run: a notice with the command as typed and why', async () => {
+  it('a command that could not run: the line of the button says dropped and why', async () => {
     const { draw } = setUp({ fails: new Error('no session') });
     press(draw(), `inbox-done:${ALPHA}:F0-02`);
     press(draw(), `confirm-ok:inbox-done:${ALPHA}:F0-02`);
     await settle();
-    expect(textOf(byKey(draw(), 'notice') ?? '')).toBe(x.t('mod.commandFailed', '/plan-relay:plan alpha F0-02 done', 'no session'));
+    expect(textOf(byKey(draw(), 'action-state-text') ?? '')).toBe(`${DROPPED_GLYPH} ${x.t('action.dropped', 'no session')}`);
+    expect(byKey(draw(), 'notice')).toBeUndefined();
   });
 
   it('every state: the actions are keyed Buttons, the fields Inputs and Selects, theme colors only', () => {

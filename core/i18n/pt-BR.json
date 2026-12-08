@@ -623,7 +623,6 @@
   "gate.noFolder": "abra uma pasta para ligar ou desligar o portão da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} → {1}",
   "mod.command": "Abre o painel do Plan Relay",
-  "mod.commandFailed": "O comando {0} não pôde ser executado: {1}",
   "mod.notCopied": "O comando não foi copiado: {0}",
   "mod.scriptNotRun": "O script do plano não rodou ({0}), e nada mudou. Você pode pedir a ação ao agente.",
   "mod.trash": "Apagar move a pasta do plano (agent_plans/{0}/) para agent_plans/_trash/, de onde dá para recuperá-la.",
@@ -632,8 +631,6 @@
   "mod.trashOldScripts": "Os scripts deste plano são anteriores ao Apagar. Mova agent_plans/{0}/ para agent_plans/_trash/ à mão, ou peça ao agente.",
   "mod.screenGraph": "Ver grafo",
   "mod.screenRunSummary": "Ver resumo da corrida",
-  "mod.screenSent": "Pedido enviado ao agente: a tela aparece na conversa quando a sessão ficar livre.",
-  "mod.promptFailed": "O pedido \"{0}\" não foi enviado: {1}",
   "screen.graphPrompt": "Mostre o grafo de dependências do plano \"{0}\" com a ferramenta {1}.",
   "screen.runSummaryPrompt": "Mostre o resumo da última corrida do piloto do plano \"{0}\" com a ferramenta {1}.",
   "screen.runTaskPrompt": "Execute a task {1} do plano \"{0}\": {2}",
@@ -707,5 +704,8 @@
   "inbox.confirmDone": "Avisar o agente de que a {0} está feita?",
   "inbox.confirmDetail": "O agente roda este comando, grava a resposta pelas regras do plano e fecha a task:",
   "inbox.confirmSend": "Enviar",
-  "inbox.answerSent": "Enviado ao agente: roda quando a sessão ficar livre."
+  "action.queued": "Na fila: roda quando a sessão ficar livre",
+  "action.sent": "Enviada",
+  "action.dropped": "Descartada: {0}",
+  "action.dismiss": "Dispensar"
 }

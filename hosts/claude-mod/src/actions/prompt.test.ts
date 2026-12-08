@@ -45,6 +45,12 @@ describe('the prompt text, from the shared panel model', () => {
   });
 });
 
+/** A report that records what it was told. */
+function fakeReport() {
+  const told: string[] = [];
+  return { told, report: { sent: () => told.push('sent'), dropped: (why: string) => told.push(`dropped: ${why}`) } };
+}
+
 describe('runAction', () => {
   it.each(rows)('%j: runs the skill by name with its arguments, in both packages', (action, english, portuguese) => {
     for (const [strings, typed] of [
@@ -52,7 +58,7 @@ describe('runAction', () => {
       [pt, portuguese],
     ] as const) {
       const fake = fakeRun();
-      runAction(fake.run, action, strings, () => undefined);
+      runAction(fake.run, action, strings, fakeReport().report);
       expect(fake.calls).toHaveLength(1);
       const { command, args = '' } = fake.calls[0] as CommandRunArgs;
       // Typed with its slash, it is the same text the VS Code panel sends.
@@ -60,75 +66,65 @@ describe('runAction', () => {
     }
   });
 
-  it('runs the command once, never as a slash prompt, and returns before it ran', () => {
+  it('runs the command once, never as a slash prompt, and returns before it ran: nothing is told yet', () => {
     const fake = fakeRun();
-    const notices: (string | undefined)[] = [];
-    runAction(fake.run, { plan: 'recipes', id: 'F0-01' }, en, (t) => notices.push(t));
+    const { told, report } = fakeReport();
+    runAction(fake.run, { plan: 'recipes', id: 'F0-01' }, en, report);
     expect(fake.calls).toEqual([{ command: 'plan-relay:plan', args: 'recipes F0-01' }]);
-    // The handler did not wait: nothing beyond clearing the old notice happened yet.
-    expect(notices).toEqual([undefined]);
+    expect(told).toEqual([]);
   });
 
-  it('ran: no notice', async () => {
+  it('ran: sent', async () => {
     const fake = fakeRun();
-    const notices: (string | undefined)[] = [];
-    runAction(fake.run, { run: 'recipes' }, en, (t) => notices.push(t));
+    const { told, report } = fakeReport();
+    runAction(fake.run, { run: 'recipes' }, en, report);
     fake.answer({});
     await settle();
-    expect(notices).toEqual([undefined]);
+    expect(told).toEqual(['sent']);
   });
 
-  it('rejected: a notice with the command and the error, an Error or anything else', async () => {
+  it('rejected: dropped with the error, an Error or anything else', async () => {
     const fake = fakeRun();
-    const notices: (string | undefined)[] = [];
-    runAction(fake.run, { idea: true }, pt, (t) => notices.push(t));
+    const { told, report } = fakeReport();
+    runAction(fake.run, { idea: true }, pt, report);
     fake.fail(new Error('no session'));
     await settle();
-    runAction(fake.run, { idea: true }, en, (t) => notices.push(t));
+    runAction(fake.run, { idea: true }, en, report);
     fake.fail('gone');
     await settle();
-    expect(notices).toEqual([
-      undefined,
-      'O comando /plan-relay-pt-br:idea não pôde ser executado: no session',
-      undefined,
-      'The command /plan-relay:idea could not be run: gone',
-    ]);
+    expect(told).toEqual(['dropped: no session', 'dropped: gone']);
   });
 });
 
-/** A `submit` closure that records each call and answers what the test says, when the test says. */
 describe('sendAnswer', () => {
-  it('runs the plan skill with the answer after the ID, says it was sent, and returns before it ran', () => {
+  it('runs the plan skill with the answer after the ID and returns before it ran', () => {
     const fake = fakeRun();
-    const notices: (string | undefined)[] = [];
-    sendAnswer(fake.run, 'recipes', 'F0-02', { choice: 'Gas', reason: 'fast' }, en, (t) => notices.push(t));
+    const { told, report } = fakeReport();
+    sendAnswer(fake.run, 'recipes', 'F0-02', { choice: 'Gas', reason: 'fast' }, en, report);
     expect(fake.calls).toEqual([{ command: 'plan-relay:plan', args: 'recipes F0-02 answer: Gas — reason: fast' }]);
-    expect(notices).toEqual([en.t('inbox.answerSent')]);
+    expect(told).toEqual([]);
   });
 
-  it('ran: the sent notice stays', async () => {
+  it('ran: sent', async () => {
     const fake = fakeRun();
-    const notices: (string | undefined)[] = [];
-    sendAnswer(fake.run, 'recipes', 'F0-03', { done: true }, pt, (t) => notices.push(t));
+    const { told, report } = fakeReport();
+    sendAnswer(fake.run, 'recipes', 'F0-03', { done: true }, pt, report);
     expect(fake.calls).toEqual([{ command: 'plan-relay-pt-br:plan', args: 'recipes F0-03 feita' }]);
     fake.answer({});
     await settle();
-    expect(notices).toEqual([pt.t('inbox.answerSent')]);
+    expect(told).toEqual(['sent']);
   });
 
-  it('rejected: a notice with the command as typed and the error, an Error or anything else', async () => {
+  it('rejected: dropped with the error, an Error or anything else', async () => {
     const fake = fakeRun();
-    const notices: (string | undefined)[] = [];
-    sendAnswer(fake.run, 'recipes', 'F0-03', { done: true }, en, (t) => notices.push(t));
+    const { told, report } = fakeReport();
+    sendAnswer(fake.run, 'recipes', 'F0-03', { done: true }, en, report);
     fake.fail(new Error('no session'));
     await settle();
-    sendAnswer(fake.run, 'recipes', 'F0-02', { choice: 'Gas' }, en, (t) => notices.push(t));
+    sendAnswer(fake.run, 'recipes', 'F0-02', { choice: 'Gas' }, en, report);
     fake.fail('gone');
     await settle();
-    expect(notices.filter((t) => t !== en.t('inbox.answerSent'))).toEqual([
-      'The command /plan-relay:plan recipes F0-03 done could not be run: no session',
-      'The command /plan-relay:plan recipes F0-02 answer: Gas could not be run: gone',
-    ]);
+    expect(told).toEqual(['dropped: no session', 'dropped: gone']);
   });
 });
 
@@ -153,35 +149,31 @@ describe('askScreen', () => {
       [pt, 'run-summary'],
     ] as const) {
       const fake = fakeSubmit();
-      const notices: (string | undefined)[] = [];
-      askScreen(fake.submit, screen, 'garden-v2', strings, (t) => notices.push(t));
+      const { told, report } = fakeReport();
+      askScreen(fake.submit, screen, 'garden-v2', strings, report);
       expect(fake.calls).toEqual([{ text: screenPrompt(screen, 'garden-v2', strings.language) }]);
-      // Sent, not yet taken: the notice says where the screen shows and that it waits for the session.
-      expect(notices).toEqual([strings.t('mod.screenSent')]);
+      expect(told).toEqual([]);
     }
   });
 
-  it('taken: the notice stays', async () => {
+  it('taken: sent', async () => {
     const fake = fakeSubmit();
-    const notices: (string | undefined)[] = [];
-    askScreen(fake.submit, 'graph', 'recipes', en, (t) => notices.push(t));
+    const { told, report } = fakeReport();
+    askScreen(fake.submit, 'graph', 'recipes', en, report);
     fake.answer({});
     await settle();
-    expect(notices).toEqual(['Asked the agent for the screen: it shows in the conversation once the session is free.']);
+    expect(told).toEqual(['sent']);
   });
 
-  it('rejected or dropped by a hook: a notice with the request and why', async () => {
+  it('rejected or dropped by a hook: dropped with why', async () => {
     const fake = fakeSubmit();
-    const notices: (string | undefined)[] = [];
-    askScreen(fake.submit, 'graph', 'recipes', pt, (t) => notices.push(t));
+    const { told, report } = fakeReport();
+    askScreen(fake.submit, 'graph', 'recipes', pt, report);
     fake.fail(new Error('no session'));
     await settle();
-    askScreen(fake.submit, 'run-summary', 'recipes', en, (t) => notices.push(t));
+    askScreen(fake.submit, 'run-summary', 'recipes', en, report);
     fake.answer({ drop: 'blocked by policy' });
     await settle();
-    expect(notices.filter((_, i) => i % 2 === 1)).toEqual([
-      `O pedido "${screenPrompt('graph', 'recipes', 'pt-BR')}" não foi enviado: no session`,
-      `The request "${screenPrompt('run-summary', 'recipes', 'en')}" was not sent: blocked by policy`,
-    ]);
+    expect(told).toEqual(['dropped: no session', 'dropped: blocked by policy']);
   });
 });

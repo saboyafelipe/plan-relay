@@ -195,8 +195,8 @@ describe('ui.render', () => {
     await draw();
     await flush();
     press(await draw(), `card:${PLAN}`);
-    press(await draw(), `run-plan:${PLAN}`);
     press(await draw(), `copy-plan:${PLAN}`, 'desktop');
+    press(await draw(), `run-plan:${PLAN}`);
     expect(s.runs).toEqual([{ command: 'plan-relay:run', args: 'agent_plans/recipes' }]);
     expect(s.copies).toEqual([{ text: '/plan-relay:run agent_plans/recipes', surface: 'desktop' }]);
     const before = s.redraws.count;
@@ -245,7 +245,7 @@ describe('ui.render', () => {
     expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe('F0-01 abandoned');
   });
 
-  it('a command the session refuses shows its notice in the pane', async () => {
+  it('a command the session refuses shows as dropped on the line of its button', async () => {
     const s = setUp({ runFails: new Error('no session') });
     const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
     await draw();
@@ -253,9 +253,7 @@ describe('ui.render', () => {
     press(await draw(), `card:${PLAN}`);
     press(await draw(), `run-plan:${PLAN}`);
     await flush();
-    expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe(
-      'The command /plan-relay:run agent_plans/recipes could not be run: no session',
-    );
+    expect(textOf(byKey(await draw(), 'action-state-text') ?? '')).toBe('✕ Dropped: no session');
   });
 
   it('the poll reads again only when a file changed; «Refresh» reads at once', async () => {

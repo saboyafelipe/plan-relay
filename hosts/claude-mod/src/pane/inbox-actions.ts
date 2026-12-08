@@ -9,6 +9,7 @@ import { isValidReason } from '@plan-relay/reader';
 import { sendAnswer } from '../actions/prompt';
 import type { RenderElement } from '../mod-api';
 import type { ActionCtx } from './actions';
+import { reporter, stateRows } from './action-state';
 import { actionsOrConfirmation, askConfirmation, focusReturn } from './confirm';
 import { notifier } from './notice';
 
@@ -56,7 +57,7 @@ function confirmAnswer(c: ActionCtx, plan: string, t: InboxTaskView, origin: str
       command: inboxAnswerPrompt(plan, t.id, answer, x.language),
       onConfirm: () => {
         sent();
-        sendAnswer(agent.run, plan, t.id, answer, x, notifier(agent.redraw));
+        sendAnswer(agent.run, plan, t.id, answer, x, reporter(origin, agent.redraw));
       },
     },
     agent.redraw,
@@ -118,6 +119,8 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
     confirmAnswer(c, plan, t, origin, answer, () => answers.delete(key));
   };
   // The confirmation takes the place of the fields too: what it sends was read from them on the press.
+  const shown = stateRows(c, [origin]);
+  if (shown.length > 0) return shown;
   return actionsOrConfirmation(c, [origin], [...choice, ...custom, reason, actionButton(c, origin, x.t('inbox.answerButton'), press)]);
 }
 
@@ -128,5 +131,7 @@ export function humanAnswer(c: ActionCtx, plan: string, key: string, t: InboxTas
     notifier(c.agent.redraw)(undefined);
     confirmAnswer(c, plan, t, origin, { done: true }, () => undefined);
   };
+  const shown = stateRows(c, [origin]);
+  if (shown.length > 0) return shown;
   return actionsOrConfirmation(c, [origin], [actionButton(c, origin, c.x.t('inbox.doneButton'), press)]);
 }

@@ -82,33 +82,47 @@ describe('the preview session', () => {
     const plan = await openCard(session);
     session.tree(DESKTOP);
 
+    // The row of the card's buttons is the state of the action pressed from it, until dismissed.
+    const dismiss = () => {
+      expect(session.dispatch({ kind: 'press', key: 'action-state-dismiss' })).toBe(true);
+      session.tree(DESKTOP);
+    };
     expect(session.dispatch({ kind: 'press', key: `run-plan:${plan}` })).toBe(true);
+    session.tree(DESKTOP);
+    const before = session.version;
+    expect(session.dispatch({ kind: 'answer', call: 1, outcome: 'fail' })).toBe(true);
+    await tick();
+    expect(session.version).toBeGreaterThan(before);
+    expect(session.html(DESKTOP)).toContain('refused in the preview');
+    dismiss();
     expect(session.dispatch({ kind: 'press', key: `screen-graph:${plan}` })).toBe(true);
+    session.tree(DESKTOP);
+    expect(session.dispatch({ kind: 'answer', call: 2, outcome: 'fail' })).toBe(true);
+    await tick();
+    expect(session.html(DESKTOP)).toContain('dropped in the preview');
+    dismiss();
     expect(session.dispatch({ kind: 'press', key: `copy-plan:${plan}` })).toBe(true);
     await tick();
     const [run, screen, copy] = session.calls;
-    expect(run).toMatchObject({ id: 1, kind: 'command.run', answer: undefined });
+    expect(run).toMatchObject({ id: 1, kind: 'command.run' });
     expect(run?.text).toMatch(/^\/plan-relay:run /);
-    expect(screen).toMatchObject({ id: 2, kind: 'prompt.submit', answer: undefined });
+    expect(screen).toMatchObject({ id: 2, kind: 'prompt.submit' });
     expect(copy).toMatchObject({ id: 3, kind: 'ui.copy', answer: 'copied' });
-
-    const before = session.version;
-    expect(session.dispatch({ kind: 'answer', call: 1, outcome: 'fail' })).toBe(true);
-    expect(session.dispatch({ kind: 'answer', call: 2, outcome: 'fail' })).toBe(true);
-    await tick();
-    expect(session.version).toBeGreaterThan(before);
     expect(session.calls.map((c) => c.answer)).toEqual([OUTCOMES['command.run'].fail, OUTCOMES['prompt.submit'].fail, 'copied']);
-    // The dropped prompt is the last notice the pane shows.
-    expect(session.html(DESKTOP)).toContain('dropped in the preview');
 
     // An answered call, a copy and an unknown id take no answer.
     expect(session.dispatch({ kind: 'answer', call: 1, outcome: 'ok' })).toBe(false);
     expect(session.dispatch({ kind: 'answer', call: 3, outcome: 'ok' })).toBe(false);
     expect(session.dispatch({ kind: 'answer', call: 99, outcome: 'ok' })).toBe(false);
 
+    session.tree(DESKTOP);
     session.dispatch({ kind: 'press', key: `run-plan:${plan}` });
-    session.dispatch({ kind: 'press', key: `screen-graph:${plan}` });
+    session.tree(DESKTOP);
     expect(session.dispatch({ kind: 'answer', call: 4, outcome: 'ok' })).toBe(true);
+    await tick();
+    expect(session.html(DESKTOP)).toContain('Sent');
+    dismiss();
+    session.dispatch({ kind: 'press', key: `screen-graph:${plan}` });
     expect(session.dispatch({ kind: 'answer', call: 5, outcome: 'ok' })).toBe(true);
     await tick();
     expect(session.calls.slice(3).map((c) => c.answer)).toEqual(['ran', 'taken']);

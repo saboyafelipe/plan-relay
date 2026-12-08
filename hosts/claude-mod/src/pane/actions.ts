@@ -19,6 +19,7 @@ import { askScreen, runAction, type RunCommand, type SubmitPrompt } from '../act
 import type { RunProcess } from '../actions/write';
 import type { ModFs } from '../data/files';
 import type { Elements, RenderElement, Surface } from '../mod-api';
+import { stateRows, reporter } from './action-state';
 import { actionsOrConfirmation, askConfirmation, dropConfirmation, focusReturn } from './confirm';
 import { askDelete, askTrash, existingPlan, type TargetPlan } from './delete-confirm';
 import { ideaSlug, isWorked } from './idea-detail';
@@ -56,8 +57,9 @@ export interface ActionCtx {
 /** The groups whose tasks have Run (available, owner) or Resume (in progress), as in the VS Code panel. */
 const EXECUTABLE: ReadonlySet<string> = new Set(['available', 'owner', 'in-progress']);
 
-function send(c: ActionCtx, action: AgentAction): void {
-  runAction(c.agent.run, action, c.x, notifier(c.agent.redraw));
+/** Runs the skill of the action; its state shows on the line of the button `key` it was pressed from. */
+function send(c: ActionCtx, action: AgentAction, key: string): void {
+  runAction(c.agent.run, action, c.x, reporter(key, c.agent.redraw));
 }
 
 function copyTo(c: ActionCtx, action: AgentAction, surface: Surface): void {
@@ -86,6 +88,11 @@ function button(c: ActionCtx, key: string, label: string, onPress: (surface: Sur
  * no button to show.
  */
 function row(c: ActionCtx, key: string, buttons: Keyed[]): RenderElement[] {
+  const shown = stateRows(
+    c,
+    buttons.map((b) => b.key),
+  );
+  if (shown.length > 0) return shown;
   const drawn = [c.el.Box({ key, flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: buttons.map((b) => b.node) })];
   return actionsOrConfirmation(
     c,
@@ -104,7 +111,7 @@ export function taskActions(c: ActionCtx, p: PlanView, t: TaskView): RenderEleme
     const action: AgentAction = { plan: p.name, id: t.id };
     const run = c.x.t(t.group === 'in-progress' ? 'panel.resume' : 'panel.run');
     buttons.push(
-      button(c, `run:${t.id}`, run, () => send(c, action), true),
+      button(c, `run:${t.id}`, run, () => send(c, action, `run:${t.id}`), true),
       button(c, `copy:${t.id}`, c.x.t('detail.copyCommand'), (surface) => copyTo(c, action, surface)),
     );
   }
@@ -128,7 +135,7 @@ export function planActions(c: ActionCtx, p: PlanView): RenderElement[] {
   const key = `run-plan:${p.id}`;
   const run = () => {
     if (!p.runOpen) {
-      send(c, action);
+      send(c, action, key);
       return;
     }
     askConfirmation(
@@ -138,7 +145,7 @@ export function planActions(c: ActionCtx, p: PlanView): RenderElement[] {
         detail: c.x.t('notice.runOpenDispute'),
         confirm: c.x.t('option.run'),
         origin: key,
-        onConfirm: () => send(c, action),
+        onConfirm: () => send(c, action, key),
       },
       c.agent.redraw,
     );
@@ -157,10 +164,13 @@ export function planActions(c: ActionCtx, p: PlanView): RenderElement[] {
  */
 function screenButtons(c: ActionCtx, p: PlanView): Keyed[] {
   if (c.agent.surface !== 'desktop') return [];
-  const ask = (screen: Screen) => askScreen(c.agent.submit, screen, p.name, c.x, notifier(c.agent.redraw));
-  const graph = button(c, `screen-graph:${p.id}`, c.x.t('mod.screenGraph'), () => ask('graph'));
+  const ask = (screen: Screen, key: string) => askScreen(c.agent.submit, screen, p.name, c.x, reporter(key, c.agent.redraw));
+  const graph = button(c, `screen-graph:${p.id}`, c.x.t('mod.screenGraph'), () => ask('graph', `screen-graph:${p.id}`));
   if (p.log === undefined) return [graph];
-  return [graph, button(c, `screen-run-summary:${p.id}`, c.x.t('mod.screenRunSummary'), () => ask('run-summary'))];
+  return [
+    graph,
+    button(c, `screen-run-summary:${p.id}`, c.x.t('mod.screenRunSummary'), () => ask('run-summary', `screen-run-summary:${p.id}`)),
+  ];
 }
 
 /** The questions notice of Create tasks: the count, or that it is not known. */
@@ -190,7 +200,7 @@ function deleteAndMap(c: ActionCtx, i: IdeaView, path: string, existing: TargetP
         },
       }),
     ],
-    after: () => send(c, { map: path }),
+    after: () => send(c, { map: path }, origin),
   });
 }
 
@@ -209,7 +219,7 @@ export function ideaActions(c: ActionCtx, i: IdeaView, act: Act): RenderElement[
     const existing = await existingPlan(c, path);
     if (existing) return deleteAndMap(c, i, path, existing, mapKey, act);
     if (i.questions === 0) {
-      send(c, { map: path });
+      send(c, { map: path }, mapKey);
       return;
     }
     askConfirmation(
@@ -219,17 +229,18 @@ export function ideaActions(c: ActionCtx, i: IdeaView, act: Act): RenderElement[
         detail: c.x.t('notice.ideaRefine'),
         confirm: c.x.t('option.map-anyway'),
         origin: mapKey,
-        onConfirm: () => send(c, { map: path }),
+        onConfirm: () => send(c, { map: path }, mapKey),
       },
       c.agent.redraw,
     );
   };
-  const refineButton = button(c, `refine:${i.id}`, c.x.t('ideas.refine'), () => send(c, { refine: path }), !ready);
+  const refineButton = button(c, `refine:${i.id}`, c.x.t('ideas.refine'), () => send(c, { refine: path }, `refine:${i.id}`), !ready);
   const mapButton = button(c, mapKey, c.x.t('ideas.createTasks'), () => void map(), ready);
   return row(c, 'idea-actions', ready ? [mapButton, refineButton] : [refineButton, mapButton]);
 }
 
 /** New idea, at the top of the Ideas tab. */
 export function newIdeaButton(c: ActionCtx): RenderElement {
-  return button(c, 'new-idea', c.x.t('ideas.new'), () => send(c, { idea: true })).node;
+  const [shown] = stateRows(c, ['new-idea']);
+  return shown ?? button(c, 'new-idea', c.x.t('ideas.new'), () => send(c, { idea: true }, 'new-idea')).node;
 }

@@ -527,10 +527,10 @@ describe('the screen buttons on the Desktop', () => {
     return out;
   };
 
-  it.each(['narrow', 'wide'] as const)('%s: View graph is a keyed Button with its text, the notice is text', async (width) => {
+  it.each(['narrow', 'wide'] as const)('%s: View graph is a keyed Button with its text, its state is text', async (width) => {
     const all = await states(width);
     expect(byKey(all['card actions'] as UiNode, `screen-graph:${PLAN}`)?.props.label).toBe('View graph');
-    expect(textOf(all['graph asked'] as UiNode)).toContain('it shows in the conversation');
+    expect(textOf(all['graph asked'] as UiNode)).toContain('Sent');
     for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
   });
 

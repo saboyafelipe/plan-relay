@@ -458,8 +458,59 @@
           <button class="pr-button pr-primary" data-key="answer-send" type="button">
             "Answer…"
     <span class="pr-text pr-size-footnote pr-weight-semibold pr-dim">
+      "State of an action, in place of the row of buttons: queued, sent and dropped"
+    <div class="pr-box pr-col pr-border pr-round pr-k27" data-key="card:state">
+      ; flex-direction:column
+      ; padding-left:8px
+      ; padding-right:8px
+      ; background-color:#8881
+      <div class="pr-box pr-k28" data-key="action-state:piece-queued">
+        ; flex-direction:row
+        ; flex-wrap:wrap
+        ; align-items:center
+        ; column-gap:1ch
+        <div class="pr-box">
+          ; flex-direction:row
+          ; flex-grow:1
+          ; flex-shrink:1
+          <div aria-label="Queued: it runs once the session is free" class="pr-progress pr-running" role="progressbar">
+            <span class="pr-progress-label">
+              "Queued: it runs once the session is free"
+            <span class="pr-progress-value">
+              "Running…"
+        <button autofocus class="pr-button pr-plain" data-key="dismiss:queued" type="button">
+          "Dismiss"
+      <div class="pr-box pr-k29" data-key="action-state:piece-sent">
+        ; flex-direction:row
+        ; flex-wrap:wrap
+        ; align-items:center
+        ; column-gap:1ch
+        <div class="pr-box">
+          ; flex-direction:row
+          ; flex-grow:1
+          ; flex-shrink:1
+          <span class="pr-text">
+            ; color:var(--pr-c-success)
+            "✓ Sent"
+        <button autofocus class="pr-button pr-plain" data-key="dismiss:sent" type="button">
+          "Dismiss"
+      <div class="pr-box pr-k30" data-key="action-state:piece-dropped">
+        ; flex-direction:row
+        ; flex-wrap:wrap
+        ; align-items:center
+        ; column-gap:1ch
+        <div class="pr-box">
+          ; flex-direction:row
+          ; flex-grow:1
+          ; flex-shrink:1
+          <span class="pr-text">
+            ; color:var(--pr-c-error)
+            "✕ Dropped: no session is open"
+        <button autofocus class="pr-button pr-plain" data-key="dismiss:dropped" type="button">
+          "Dismiss"
+    <span class="pr-text pr-size-footnote pr-weight-semibold pr-dim">
       "Confirmation, in place of a row of buttons"
-    <div class="pr-box pr-col pr-border pr-round pr-k27" data-key="confirm:piece-answer">
+    <div class="pr-box pr-col pr-border pr-round pr-k31" data-key="confirm:piece-answer">
       ; flex-direction:column
       ; padding-left:8px
       ; padding-right:8px
@@ -470,7 +521,7 @@
         "The agent runs this command, records it by the plan&#39;s rules and closes the task:"
       <span class="pr-text pr-mono">
         "/plan-relay:plan recipes F0-01 answer: SQLite"
-      <div class="pr-box pr-k28" data-key="confirm-buttons">
+      <div class="pr-box pr-k32" data-key="confirm-buttons">
         ; flex-direction:row
         ; flex-wrap:wrap
         ; justify-content:flex-end
@@ -481,7 +532,7 @@
           "Send"
     <span class="pr-text pr-size-footnote pr-weight-semibold pr-dim">
       "Confirmation that destroys, with a reason"
-    <div class="pr-box pr-col pr-border pr-round pr-k29" data-key="confirm:piece-giveup">
+    <div class="pr-box pr-col pr-border pr-round pr-k33" data-key="confirm:piece-giveup">
       ; flex-direction:column
       ; padding-left:8px
       ; padding-right:8px
@@ -492,7 +543,7 @@
       <span class="pr-text">
         "To undo it, use “Reopen” on F1-02."
       <input aria-label="Why give up? The reason goes to the ## Log of F1-02." class="pr-input" data-key="piece-reason" type="text" value="">
-      <div class="pr-box pr-k30" data-key="confirm-buttons">
+      <div class="pr-box pr-k34" data-key="confirm-buttons">
         ; flex-direction:row
         ; flex-wrap:wrap
         ; justify-content:flex-end

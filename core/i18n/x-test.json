@@ -623,7 +623,6 @@
   "gate.noFolder": "x-test:gate.noFolder",
   "log.windowGate": "x-test:log.windowGate {0} {1}",
   "mod.command": "x-test:mod.command",
-  "mod.commandFailed": "x-test:mod.commandFailed {0} {1}",
   "mod.notCopied": "x-test:mod.notCopied {0}",
   "mod.scriptNotRun": "x-test:mod.scriptNotRun {0}",
   "mod.trash": "x-test:mod.trash {0}",
@@ -632,8 +631,6 @@
   "mod.trashOldScripts": "x-test:mod.trashOldScripts {0}",
   "mod.screenGraph": "x-test:mod.screenGraph",
   "mod.screenRunSummary": "x-test:mod.screenRunSummary",
-  "mod.screenSent": "x-test:mod.screenSent",
-  "mod.promptFailed": "x-test:mod.promptFailed {0} {1}",
   "screen.graphPrompt": "x-test:screen.graphPrompt {0} {1}",
   "screen.runSummaryPrompt": "x-test:screen.runSummaryPrompt {0} {1}",
   "screen.runTaskPrompt": "x-test:screen.runTaskPrompt {1} {0} {2}",
@@ -707,5 +704,8 @@
   "inbox.confirmDone": "x-test:inbox.confirmDone {0}",
   "inbox.confirmDetail": "x-test:inbox.confirmDetail",
   "inbox.confirmSend": "x-test:inbox.confirmSend",
-  "inbox.answerSent": "x-test:inbox.answerSent"
+  "action.queued": "x-test:action.queued",
+  "action.sent": "x-test:action.sent",
+  "action.dropped": "x-test:action.dropped {0}",
+  "action.dismiss": "x-test:action.dismiss"
 }

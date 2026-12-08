@@ -98,6 +98,9 @@ test('Run in a task detail runs the plan skill by name on every surface', async 
     // The click does not wait for the command; let it reach the hook.
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(sent.at(-1)).toEqual({ command: 'plan-relay:plan', args: 'recipes F0-01', origin: 'plugin' });
+    // The row of buttons is the state of the action until dismissed.
+    expect(await ui.find({ type: 'Text', text: /Sent/ })).toBeDefined();
+    await ui.press({ key: 'action-state-dismiss' });
     await ui.press({ key: 'back:F0-01' });
     await ui.press({ key: `card:${PLAN}` });
     await ui.unmount();
@@ -125,7 +128,8 @@ test('View graph on an open card asks the agent by prompt on the Desktop, and ex
       await ui.press({ key: `screen-graph:${PLAN}` });
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(asked.at(-1)).toBe('Show the dependency graph of the plan "recipes" with the show_plan_graph tool.');
-      expect(await ui.find({ type: 'Text', text: /was not sent: kit: no turn/ })).toBeDefined();
+      expect(await ui.find({ type: 'Text', text: /Dropped: kit: no turn/ })).toBeDefined();
+      await ui.press({ key: 'action-state-dismiss' });
     } else {
       expect(graph).toBeUndefined();
     }
