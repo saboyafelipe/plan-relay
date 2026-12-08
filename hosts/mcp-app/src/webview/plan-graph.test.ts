@@ -462,7 +462,7 @@ describe('plan-graph in the pane look', () => {
     }
     // The ID text carries no color-only critical mark: the star is gone, the stroke and the label say it.
     expect(root.querySelector('g[data-task-id="F2-01"] .ag-dag-node-id')?.textContent).toBe('F2-01');
-    expect(root.querySelector('g[data-task-id="F2-01"]')?.getAttribute('aria-label')).toContain(barEn['graph.criticalBadge']);
+    expect(root.querySelector('g[data-task-id="F2-01"]')?.getAttribute('aria-label')).toContain(', critical path');
     expect(root.querySelector('g[data-task-id="F2-04"] .ag-dag-node-box')?.getAttribute('stroke-dasharray')).toBe('4 3');
   });
 
@@ -479,7 +479,7 @@ describe('plan-graph in the pane look', () => {
       '◆with you',
       '⊘waiting',
       '◌draft',
-      `━${barEn['graph.legendCritical']}`,
+      '━critical path',
     ]);
     expect(root.querySelector('.ag-graph-legend')).toBeNull();
   });
@@ -516,7 +516,7 @@ describe('plan-graph in the pane look', () => {
     expect(card.querySelector('.pl-glyph')?.textContent).toBe('◐');
     expect(card.querySelector('.pl-id')?.textContent).toBe('F2-01');
     expect(card.querySelector('.pl-heading')?.textContent).toBe('Inline card view');
-    expect(card.querySelector('.pl-badge')?.textContent).toBe(barEn['graph.criticalBadge']);
+    expect(card.querySelector('.pl-badge')?.textContent).toBe('critical path');
     expect(card.querySelector('.pl-caption')?.textContent).toBe('in progress · Phase 2 — UI · code · senior');
   });
 
@@ -525,6 +525,7 @@ describe('plan-graph in the pane look', () => {
     const words = [...root.querySelectorAll('.pl-legend > span')].map((i) => i.textContent);
     expect(words).toContain('◆com você');
     expect(words).toContain('⊘esperando');
+    expect(words).toContain('━caminho crítico');
   });
 
   it('leaves the Antigravity drawing as it was when the look is not switched on', () => {

@@ -238,6 +238,7 @@
   "graph.paneTitle": "grafo",
   "graph.paneCount": "{0} tasks",
   "graph.paneCritical": "caminho crítico de {0}",
+  "graph.paneCriticalPath": "caminho crítico",
   "graph.stateOwner": "com você",
   "graph.stateBlocked": "esperando",
   "summary.title": "Resumo da corrida do piloto",

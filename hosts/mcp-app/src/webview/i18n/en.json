@@ -238,6 +238,7 @@
   "graph.paneTitle": "graph",
   "graph.paneCount": "{0} tasks",
   "graph.paneCritical": "critical path of {0}",
+  "graph.paneCriticalPath": "critical path",
   "graph.stateOwner": "with you",
   "graph.stateBlocked": "waiting",
   "summary.title": "Autopilot Run Summary",

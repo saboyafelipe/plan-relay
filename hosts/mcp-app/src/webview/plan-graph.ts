@@ -669,13 +669,11 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       g.setAttribute('role', 'button');
       g.setAttribute('tabindex', '0');
       const word = pane ? paneStatusLabel(node.group, strings) : statusLabel(node.group, strings);
-      g.setAttribute(
-        'aria-label',
-        `${node.id} — ${node.title}, ${word}${node.onCriticalPath ? `, ${strings['graph.criticalBadge']}` : ''}`,
-      );
+      const criticalWord = pane ? strings['graph.paneCriticalPath'] : strings['graph.criticalBadge'];
+      g.setAttribute('aria-label', `${node.id} — ${node.title}, ${word}${node.onCriticalPath ? `, ${criticalWord}` : ''}`);
 
       const titleEl = createSvgElement(doc, 'title');
-      titleEl.textContent = `${node.id} — ${node.title} [${word}]${pane && node.onCriticalPath ? ` ${strings['graph.criticalBadge']}` : ''}`;
+      titleEl.textContent = `${node.id} — ${node.title} [${word}]${pane && node.onCriticalPath ? ` · ${criticalWord}` : ''}`;
       g.appendChild(titleEl);
 
       const box = createSvgElement(doc, 'rect');
@@ -788,7 +786,7 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       if (node.onCriticalPath) {
         const badge = doc.createElement('span');
         badge.className = 'pl-badge';
-        badge.textContent = strings['graph.criticalBadge'];
+        badge.textContent = strings['graph.paneCriticalPath'];
         titleWrap.appendChild(badge);
       }
     } else {
@@ -1127,7 +1125,7 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
         ['owner', PANE_GLYPHS.owner, strings['graph.stateOwner']],
         ['blocked', PANE_GLYPHS.blocked, strings['graph.stateBlocked']],
         ['draft', PANE_GLYPHS.draft, strings['graph.statusDraft']],
-        ['critical', '━', strings['graph.legendCritical']],
+        ['critical', '━', strings['graph.paneCriticalPath']],
       ];
       for (const [cls, glyph, label] of items) {
         const item = doc.createElement('span');
