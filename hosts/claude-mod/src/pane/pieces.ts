@@ -52,6 +52,47 @@ export interface TaskLineData {
   onPress: () => void;
 }
 
+export interface AnswerRowData {
+  /** The row's key; the Select, the Input and the Button keep their own. */
+  key: string;
+  select: { key: string; options: readonly { value: string; label?: string }[]; value?: string; onSelect: (value: string) => void };
+  input: { key: string; placeholder?: string; value?: string; onInput?: (value: string) => void; onSubmit: (value: string) => void };
+  button: { key: string; label: string; onPress: () => void };
+}
+
+/** The reason field never gets narrower than this many cells: what does not fit goes to the next line. */
+const REASON_MIN_WIDTH = 40;
+
+/**
+ * The answer line of a decision card: the Select, the reason field and the primary Button, one row that wraps. Where it is
+ * wide they sit on one line with the Button at the right edge; where it is not, the reason field drops to the line below
+ * with the Button, and no width is ever asked for.
+ */
+export function answerRow(el: Elements, d: AnswerRowData): RenderElement {
+  const { Box, Select, Input, Button } = el;
+  return Box({
+    key: d.key,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 1,
+    children: [
+      Select({ ...d.select }),
+      Box({
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: REASON_MIN_WIDTH,
+        children: [Input({ ...d.input })],
+      }),
+      Box({
+        flexShrink: 0,
+        justifyContent: 'flex-end',
+        children: [Button({ key: d.button.key, label: d.button.label, variant: 'primary', onPress: d.button.onPress })],
+      }),
+    ],
+  });
+}
+
 /** A Box with a round border, the card's background and a horizontal padding, around what it is given. */
 export function card(el: Elements, d: CardData): RenderElement {
   return el.Box({

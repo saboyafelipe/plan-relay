@@ -8,7 +8,6 @@ import { byKey, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '.
 import { CLOSED_MARK, OPEN_MARK } from './glyphs';
 import { runKey, runReviewRows } from './run-review';
 import { PaneStates } from './state';
-import type { Layout } from './width';
 
 const x = stringsFor('en');
 const PLAN = '/home/dev/project/agent_plans/alpha';
@@ -19,13 +18,20 @@ const review = (): RunReview => runReview(parseRunJournal(JOURNAL, 'notes/run-20
 function setUp(over: (r: RunReview) => RunReview = (r) => r) {
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   /** `null` draws a plan that has no review. */
-  const draw = (layout: Layout, r: RunReview | null = over(review())) => {
+  const draw = (r: RunReview | null = over(review())) => {
     const s: PanelState = panes.of('p');
-    const rows = runReviewRows({ el: fakeElements(), x, s, layout, act: (t) => panes.change('p', t) }, plan, r ?? undefined);
+    const rows = runReviewRows({ el: fakeElements(), x, s, act: (t) => panes.change('p', t) }, plan, r ?? undefined);
     return nodeOf({ type: 'Box', props: {}, children: rows });
   };
-  return { draw };
+  /** Draws with every list open, as a person who pressed each toggle would see it. */
+  const drawOpen = () => {
+    panes.change('p', (s) => ({ ...s, openPhases: { ...s.openPhases, [runKey(PLAN)]: SECTIONS } }));
+    return draw();
+  };
+  return { draw, drawOpen };
 }
+
+const SECTIONS = ['tasks', 'decisions', 'escalations', 'conflicts', 'pushes'];
 
 const keys = (tree: UiNode, prefix: string) =>
   walk(tree)
@@ -34,25 +40,26 @@ const keys = (tree: UiNode, prefix: string) =>
 
 describe('the Last run section', () => {
   it('a plan with no journal has nothing', () => {
-    expect(setUp().draw('wide', null).children).toEqual([]);
+    expect(setUp().draw(null).children).toEqual([]);
   });
 
-  it('wide: the heading and every list open, with their counts', () => {
-    const tree = setUp().draw('wide');
+  it('the heading and a toggle per list, with their counts, every list open once pressed', () => {
+    const tree = setUp().drawOpen();
     expect(textOf(byKey(tree, `run-head:${PLAN}`) ?? '')).toBe(`${x.t('run.title')} · 2026-12-03 · ${x.t('journal.closed')}`);
     expect(keys(tree, 'run-section:')).toEqual(
       ['tasks', 'decisions', 'escalations', 'conflicts', 'pushes'].map((id) => `run-section:${id}:${PLAN}`),
     );
-    expect(textOf(byKey(tree, `run-title:tasks:${PLAN}`) ?? '')).toBe(x.t('run.tasks', 4));
-    expect(textOf(byKey(tree, `run-title:decisions:${PLAN}`) ?? '')).toBe(x.t('run.decisions', 3));
-    expect(textOf(byKey(tree, `run-title:escalations:${PLAN}`) ?? '')).toBe(x.t('run.escalations', 1));
-    expect(textOf(byKey(tree, `run-title:conflicts:${PLAN}`) ?? '')).toBe(x.t('run.conflicts', 1));
-    expect(textOf(byKey(tree, `run-title:pushes:${PLAN}`) ?? '')).toBe(x.t('run.pendingPush', 4));
-    expect(keys(tree, 'run-toggle:')).toEqual([]);
+    const title = (id: string) => byKey(tree, `run-toggle:${id}:${PLAN}`)?.props.label;
+    expect(title('tasks')).toBe(`${OPEN_MARK} ${x.t('run.tasks', 4)}`);
+    expect(title('decisions')).toBe(`${OPEN_MARK} ${x.t('run.decisions', 3)}`);
+    expect(title('escalations')).toBe(`${OPEN_MARK} ${x.t('run.escalations', 1)}`);
+    expect(title('conflicts')).toBe(`${OPEN_MARK} ${x.t('run.conflicts', 1)}`);
+    expect(title('pushes')).toBe(`${OPEN_MARK} ${x.t('run.pendingPush', 4)}`);
+    expect(keys(tree, 'run-title:')).toEqual([]);
   });
 
   it('the result of each task, with its tier and model', () => {
-    const tree = setUp().draw('wide');
+    const tree = setUp().drawOpen();
     expect(textOf(byKey(tree, `run-task:0:${PLAN}`) ?? '')).toBe(`F1-01 · ${x.t('run.result-COMPLETED')} · junior · flash_lite`);
     expect(textOf(byKey(tree, `run-task:1:${PLAN}`) ?? '')).toBe(`F1-02 · ${x.t('run.result-INTERRUPTED')} · mid · flash`);
     expect(textOf(byKey(tree, `run-task:3:${PLAN}`) ?? '')).toContain(x.t('run.result-BLOCKED'));
@@ -62,7 +69,7 @@ describe('the Last run section', () => {
     const tree = setUp((r) => ({
       ...r,
       tasks: [{ taskId: 'F9-01', result: 'UNKNOWN', resultLabel: x.t('run.result-UNKNOWN'), tier: null, model: null }],
-    })).draw('wide');
+    })).drawOpen();
     expect(textOf(byKey(tree, `run-task:0:${PLAN}`) ?? '')).toBe(`F9-01 · ${x.t('run.result-UNKNOWN')}`);
   });
 
@@ -73,7 +80,7 @@ describe('the Last run section', () => {
         ...r.view,
         decisions: r.view.decisions.map((d, i) => (i === 0 ? { ...d, reviewStatus: 'needs-review', reviewNote: 'check cost' } : d)),
       },
-    })).draw('wide');
+    })).drawOpen();
     const first = r0(tree);
     expect(textOf(first)).toContain(`F1-01 · ${x.t('run.review-needs-review')}`);
     expect(textOf(first)).toContain('check cost');
@@ -85,7 +92,7 @@ describe('the Last run section', () => {
   });
 
   it('an escalation, a conflict with its branch and the commits to push', () => {
-    const tree = setUp().draw('wide');
+    const tree = setUp().drawOpen();
     expect(textOf(byKey(tree, `run-escalation:0:${PLAN}`) ?? '')).toContain('F1-02 · ');
     expect(textOf(byKey(tree, `run-conflict:0:${PLAN}`) ?? '')).toContain(`F1-03 · ${x.t('run.branch', 'wf-f1-03')} — `);
     expect(textOf(byKey(tree, `run-push:0:${PLAN}`) ?? '')).toBe('a1b2c3d (F1-01)');
@@ -99,7 +106,7 @@ describe('the Last run section', () => {
         conflicts: [{ taskId: 'F2-01', branch: null, commits: [], files: [], detail: 'clash', timestamp: null, line: 1 }],
         pendingPush: { ...r.view.pendingPush, commits: [{ hash: 'abc1234', repo: null, message: 'Add it', raw: 'abc1234' }] },
       },
-    })).draw('wide');
+    })).drawOpen();
     expect(textOf(byKey(tree, `run-conflict:0:${PLAN}`) ?? '')).toBe('F2-01 — clash');
     expect(textOf(byKey(tree, `run-push:0:${PLAN}`) ?? '')).toBe('abc1234 — Add it');
   });
@@ -110,41 +117,41 @@ describe('the Last run section', () => {
       tasks: [],
       escalations: [],
       view: { ...r.view, decisions: [], conflicts: [], pendingPush: { branch: null, count: 0, commits: [], rawLines: [] } },
-    })).draw('wide');
+    })).drawOpen();
     expect(keys(empty, 'run-section:')).toEqual([]);
     expect(byKey(empty, `run-head:${PLAN}`)).toBeDefined();
   });
 
   it('a journal with no date is named by its file, and an open run says so', () => {
-    const tree = setUp((r) => ({ ...r, view: { ...r.view, date: null, open: true, statusLabel: x.t('journal.open') } })).draw('wide');
+    const tree = setUp((r) => ({ ...r, view: { ...r.view, date: null, open: true, statusLabel: x.t('journal.open') } })).drawOpen();
     expect(textOf(byKey(tree, `run-head:${PLAN}`) ?? '')).toBe(`${x.t('run.title')} · notes/run-2026-12-03.md · ${x.t('journal.open')}`);
   });
 
-  it('narrow: every list collapsed behind a Button with its count; pressing one opens it, pressing again closes it', () => {
+  it('every list starts collapsed behind a Button with its count; pressing one opens it, pressing again closes it', () => {
     const s = setUp();
-    const closed = s.draw('narrow');
+    const closed = s.draw();
     expect(keys(closed, 'run-title:')).toEqual([]);
     expect(byKey(closed, `run-toggle:tasks:${PLAN}`)?.props.label).toBe(`${CLOSED_MARK} ${x.t('run.tasks', 4)}`);
     expect(keys(closed, 'run-task:')).toEqual([]);
     press(closed, `run-toggle:tasks:${PLAN}`);
-    const opened = s.draw('narrow');
+    const opened = s.draw();
     expect(byKey(opened, `run-toggle:tasks:${PLAN}`)?.props.label).toBe(`${OPEN_MARK} ${x.t('run.tasks', 4)}`);
     expect(keys(opened, 'run-task:')).toHaveLength(4);
     expect(keys(opened, 'run-decision-head:')).toEqual([]);
     press(opened, `run-toggle:tasks:${PLAN}`);
-    expect(keys(s.draw('narrow'), 'run-task:')).toEqual([]);
+    expect(keys(s.draw(), 'run-task:')).toEqual([]);
   });
 
   it('the lists open under a key of their own, so the plan phases and groups are untouched', () => {
     expect(runKey(PLAN)).not.toBe(PLAN);
     const s = setUp();
-    press(s.draw('narrow'), `run-toggle:decisions:${PLAN}`);
-    expect(keys(s.draw('narrow'), 'run-decision-head:').length).toBeGreaterThan(0);
+    press(s.draw(), `run-toggle:decisions:${PLAN}`);
+    expect(keys(s.draw(), 'run-decision-head:').length).toBeGreaterThan(0);
   });
 
-  it('passes the accessibility checks in both layouts: no color alone, every button named and focusable', () => {
-    for (const layout of ['wide', 'narrow'] as const) {
-      const tree = setUp().draw(layout);
+  it('passes the accessibility checks closed and open: no color alone, every button named and focusable', () => {
+    for (const drawn of [() => setUp().draw(), () => setUp().drawOpen()]) {
+      const tree = drawn();
       expect(actionProblems(tree)).toEqual([]);
       expect(themeProblems(tree)).toEqual([]);
       expect(textOf(colorless(tree))).toContain(x.t('run.title'));

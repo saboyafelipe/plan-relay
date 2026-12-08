@@ -35,8 +35,7 @@ function setUp(list: IdeaInput[] | null = IDEAS, plans: PlanView[] = [alpha]) {
   const panes = new PaneStates({ invalidate: () => (redraws += 1), persist: () => undefined });
   if (list) panes.status({ type: 'status', plans, updated: '09:05', ideas: ideasView(list, []) });
   panes.selectTab('p', 'ideas');
-  const draw = (layout: 'narrow' | 'wide' = 'wide') =>
-    nodeOf(ideasBody(fakeElements(), panes.of('p'), layout, x, (t) => panes.change('p', t), fakeAgent()));
+  const draw = () => nodeOf(ideasBody(fakeElements(), panes.of('p'), x, (t) => panes.change('p', t), fakeAgent()));
   const type = (tree: UiNode, text: string) => (byKey(tree, 'search')?.props.onInput as (v: string) => void)(text);
   return { panes, draw, type, redraws: () => redraws };
 }
@@ -195,10 +194,10 @@ describe('the bar', () => {
     expect(textOf(byKey(none, 'n-of-m') ?? '')).toBe(x.t('filter.nOfM', 0, 9));
   });
 
-  it('wide: the search and its row side by side; narrow: stacked', () => {
-    const s = setUp();
-    expect(byKey(s.draw('wide'), 'search-row')?.props.flexDirection).toBe('row');
-    expect(byKey(s.draw('narrow'), 'search-row')?.props.flexDirection).toBe('column');
+  it('the search sits in a row that wraps where it does not fit', () => {
+    const row = byKey(setUp().draw(), 'search-row');
+    expect(row?.props.flexDirection).toBe('row');
+    expect(row?.props.flexWrap).toBe('wrap');
   });
 });
 

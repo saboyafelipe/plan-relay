@@ -1,6 +1,6 @@
 // The Now tab's body: the filter bar (search, a chip per group, the plan when there is more than one, «clear») and a card per
 // plan with something to do, each with its sections (in progress, waiting on you, free, unblock next) as collapsible
-// Buttons over the task rows. The rules are the panel model's (`nowView`, `filter`, `layout`), the same the VS Code panel
+// Buttons over the task rows. The rules are the panel model's (`nowView`, `filter`), the same the VS Code panel
 // draws from; only the drawing is this mod's.
 import type { Strings } from '@plan-relay/i18n';
 import {
@@ -31,7 +31,6 @@ import {
 import type { Elements, RenderElement } from '../mod-api';
 import { takeTaskFocusBack } from './detail';
 import { ACTIVE_MARK, CLOSED_MARK, OPEN_MARK, TASK_GLYPHS } from './glyphs';
-import type { Layout } from './width';
 
 /** Applies a transition of the panel's state to the pane. */
 export type Act = (transition: (s: PanelState) => PanelState) => void;
@@ -156,7 +155,7 @@ function planSelect(el: Elements, plans: readonly PlanView[], chosen: string, x:
  * The body of the Now tab: the bar and a card per plan with something to do; with nothing to do, one line. The chips count
  * by the search and the plan, not by their own group (they show what selecting them would bring).
  */
-export function nowBody(el: Elements, s: PanelState, layout: Layout, x: Strings, act: Act): RenderElement {
+export function nowBody(el: Elements, s: PanelState, x: Strings, act: Act): RenderElement {
   const { Box, Text, Button, Input } = el;
   const plans = s.last?.plans ?? [];
   if (plans.length === 0) return Box({ key: 'now', flexDirection: 'column', children: [] });
@@ -210,7 +209,7 @@ export function nowBody(el: Elements, s: PanelState, layout: Layout, x: Strings,
     key: 'filters',
     flexDirection: 'column',
     children: [
-      Box({ key: 'search-row', flexDirection: layout === 'wide' ? 'row' : 'column', columnGap: 2, children: searchRow }),
+      Box({ key: 'search-row', flexDirection: 'row', flexWrap: 'wrap', columnGap: 2, children: searchRow }),
       Box({ key: 'chips', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: chips }),
       ...clear,
     ],

@@ -1,7 +1,7 @@
 // The Plans tab's body: the filter bar (search, a chip per state, the advanced part with track, tier and the grouping,
 // «clear», «collapse all») and a card per plan with its name, badge and progress in text and, open, its tree: the phases
 // (or the state groups) as collapsible Buttons over the task rows, paginated. The API has no tree, so the tree is Boxes
-// and Buttons, one Tab stop per row. The rules are the panel model's (`filter`, `layout`, the transitions), the same the
+// and Buttons, one Tab stop per row. The rules are the panel model's (`filter`, the transitions), the same the
 // VS Code panel draws from; only the drawing is this mod's.
 import type { Strings } from '@plan-relay/i18n';
 import {
@@ -45,7 +45,6 @@ import { takeTaskFocusBack } from './detail';
 import { ACTIVE_MARK, CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import { ALL_PLANS, type Act } from './now';
 import { runReviewRows } from './run-review';
-import type { Layout } from './width';
 
 const SEPARATOR = ' · ';
 
@@ -76,7 +75,6 @@ interface Ctx {
   back: TaskRef | undefined;
   /** What the card's action buttons call. */
   agent: Agent;
-  layout: Layout;
   /** The review of each plan's last run, by plan. */
   runs: RunMessage;
 }
@@ -314,7 +312,7 @@ function advancedPart(c: Ctx, all: readonly TaskView[], f: Filters): RenderEleme
   });
 }
 
-function bar(c: Ctx, plans: readonly PlanView[], layout: Layout): RenderElement {
+function bar(c: Ctx, plans: readonly PlanView[]): RenderElement {
   const { Box, Button, Input, Text } = c.el;
   const f = c.s.filters.plans;
   const all = plans.flatMap((p) => p.tasks);
@@ -368,7 +366,7 @@ function bar(c: Ctx, plans: readonly PlanView[], layout: Layout): RenderElement 
     key: 'filters',
     flexDirection: 'column',
     children: [
-      Box({ key: 'search-row', flexDirection: layout === 'wide' ? 'row' : 'column', columnGap: 2, children: searchRow }),
+      Box({ key: 'search-row', flexDirection: 'row', flexWrap: 'wrap', columnGap: 2, children: searchRow }),
       Box({ key: 'chips', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: chips }),
       ...(c.s.advanced ? [advancedPart(c, all, f)] : []),
       ...clear,
@@ -380,15 +378,7 @@ function bar(c: Ctx, plans: readonly PlanView[], layout: Layout): RenderElement 
  * The body of the Plans tab: the bar and a card per plan; with no plan, one line; before the first read, nothing. With a
  * filter in effect, only the plans with a result, all open; when cleared, what the person had opened comes back.
  */
-export function plansBody(
-  el: Elements,
-  s: PanelState,
-  layout: Layout,
-  x: Strings,
-  act: Act,
-  agent: Agent,
-  runs: RunMessage = NO_RUNS,
-): RenderElement {
+export function plansBody(el: Elements, s: PanelState, x: Strings, act: Act, agent: Agent, runs: RunMessage = NO_RUNS): RenderElement {
   const { Box, Text } = el;
   if (s.last === undefined) return Box({ key: 'plans', flexDirection: 'column', children: [] });
   const plans = s.last.plans;
@@ -398,12 +388,12 @@ export function plansBody(
       flexDirection: 'column',
       children: [Text({ key: 'empty', dimColor: true, children: x.t('panel.empty', 'agent_plans/') })],
     });
-  const c: Ctx = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent, layout, runs };
+  const c: Ctx = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent, runs };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: 'no-result', dimColor: true, children: x.t('filter.noResult') })] : [];
   return Box({
     key: 'plans',
     flexDirection: 'column',
-    children: [bar(c, plans, layout), ...visible.map((p) => card(c, p)), ...noResult],
+    children: [bar(c, plans), ...visible.map((p) => card(c, p)), ...noResult],
   });
 }

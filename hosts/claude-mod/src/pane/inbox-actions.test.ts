@@ -54,7 +54,7 @@ function setUp({ fails }: { fails?: Error } = {}) {
       },
     }),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions, { active: true, message: inboxMessage(inboxes, x) }));
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions, { active: true, message: inboxMessage(inboxes, x) }));
   return { draw, runs };
 }
 

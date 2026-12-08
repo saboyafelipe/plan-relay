@@ -9,7 +9,6 @@ import { existsSync, readdirSync } from 'node:fs';
 import { fakeClock } from '../../src/testing/clock';
 import { memoryFs } from '../../src/testing/fs';
 import { WORKFLOW_JOURNAL } from '../../src/testing/workflow-journal';
-import type { Surface } from '../../src/mod-api';
 import type { TreeNode } from './render';
 import { PreviewSession, type Screen, type View } from './session';
 
@@ -46,9 +45,10 @@ function files(): Record<string, string> {
   };
 }
 
-/** The surfaces photographed: the Desktop (graphical, with Svg) and the terminal (text only, no Svg). */
+/** The views photographed: the Desktop at its own width and at a narrow one (graphical, with Svg) and the terminal (text only, no Svg). */
 const VIEWS: Record<string, View> = {
   desktop: { surface: 'desktop', columns: 98, theme: 'dark' },
+  'desktop-narrow': { surface: 'desktop', columns: 60, theme: 'dark' },
   terminal: { surface: 'terminal', columns: 112, theme: 'dark' },
 };
 
@@ -154,29 +154,29 @@ function normalize(html: string): string {
   return `${lines.join('\n')}\n`;
 }
 
-const reference = (screen: string, surface: Surface) => `../drawings/${screen}.${surface}.html`;
+const reference = (screen: string, name: string) => `../drawings/${screen}.${name}.html`;
 
 /** The screens of the preview's own, drawn from a fixed tree with no presses: each piece of the pane in its states. */
 const FIXED: readonly Screen[] = ['pieces'];
 
 describe('the drawing of each screen', () => {
   for (const screen of FIXED)
-    for (const [surface, view] of Object.entries(VIEWS))
-      it(`${screen} on the ${surface}`, async () => {
+    for (const [name, view] of Object.entries(VIEWS))
+      it(`${screen} on the ${name}`, async () => {
         const session = new PreviewSession({ fs: memoryFs({}), root: ROOT, clock: fakeClock(NOW).clock, language: 'en' });
         await expect(
           normalize(session.html({ ...view, screen })),
-          `The drawing of ${screen} on the ${surface} changed. ${UPDATE}`,
-        ).toMatchFileSnapshot(reference(screen, view.surface));
+          `The drawing of ${screen} on the ${name} changed. ${UPDATE}`,
+        ).toMatchFileSnapshot(reference(screen, name));
       });
 
   for (const [screen, presses] of Object.entries(SCREENS))
-    for (const [surface, view] of Object.entries(VIEWS))
-      it(`${screen} on the ${surface}`, async () => {
+    for (const [name, view] of Object.entries(VIEWS))
+      it(`${screen} on the ${name}`, async () => {
         const session = await opened(view);
         for (const key of presses) await press(session, view, key);
-        await expect(normalize(session.html(view)), `The drawing of ${screen} on the ${surface} changed. ${UPDATE}`).toMatchFileSnapshot(
-          reference(screen, view.surface),
+        await expect(normalize(session.html(view)), `The drawing of ${screen} on the ${name} changed. ${UPDATE}`).toMatchFileSnapshot(
+          reference(screen, name),
         );
       });
 
@@ -212,7 +212,7 @@ describe('the drawing of each screen', () => {
 describe('the references', () => {
   it('belong each to a screen and a surface photographed', () => {
     const folder = new URL('../drawings/', import.meta.url);
-    const expected = new Set([...Object.keys(SCREENS), ...FIXED].flatMap((s) => Object.values(VIEWS).map((v) => `${s}.${v.surface}.html`)));
+    const expected = new Set([...Object.keys(SCREENS), ...FIXED].flatMap((s) => Object.keys(VIEWS).map((name) => `${s}.${name}.html`)));
     const kept = existsSync(folder) ? readdirSync(folder) : [];
     expect(
       kept.filter((name) => !expected.has(name)),

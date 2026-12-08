@@ -5,7 +5,7 @@ import { STATE_ORDER } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
 import { confirmBlock } from '../pane/confirm';
 import { TASK_COLORS, TASK_GLYPHS } from '../pane/glyphs';
-import { card, sectionRow, taskLine } from '../pane/pieces';
+import { answerRow, card, sectionRow, taskLine } from '../pane/pieces';
 import { phaseRing, planBar } from '../pane/progress';
 
 const LONG_TITLE = 'A task whose title is far too long to fit on one line of the pane, so it is cut with an ellipsis at the end';
@@ -101,6 +101,27 @@ export function piecesScreen(el: Elements, press: (key: string) => void): Render
       ...BARS.map((b) => planBar(el, x, { ...b, key: `bar:${b.key}`, text: x.t('panel.progress', b.pct, b.done, b.total) })),
       heading('h-ring', 'Phase progress: none, part and all done'),
       ...RINGS.map((r) => phaseRing(el, x, { ...r, key: `ring:${r.key}` })),
+      heading('h-answer', 'Answer line of a decision card: Select, reason and button, one row that wraps'),
+      card(el, {
+        key: 'card:answer',
+        children: [
+          Text({ key: 'answer-title', weight: 'semibold', children: 'F0-03 · Serve' }),
+          answerRow(el, {
+            key: 'answer-row',
+            select: {
+              key: 'answer-select',
+              options: [
+                { value: 'hot', label: 'Hot (recommended)' },
+                { value: 'cold', label: 'Cold' },
+              ],
+              value: 'hot',
+              onSelect: () => undefined,
+            },
+            input: { key: 'answer-reason', placeholder: 'Reason (optional)', value: '', onSubmit: () => undefined },
+            button: { key: 'answer-send', label: 'Answer…', onPress: on('answer-send') },
+          }),
+        ],
+      }),
       heading('h-confirm', 'Confirmation, in place of a row of buttons'),
       confirmBlock(
         ctx,

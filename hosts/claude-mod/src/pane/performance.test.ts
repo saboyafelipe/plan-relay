@@ -11,6 +11,7 @@ import { fakeAgent } from '../testing/agent';
 import { fakeElements, nodeOf, walk } from '../testing/ui';
 import { inboxBody } from './inbox';
 import { plansBody } from './plans';
+import { runKey } from './run-review';
 import { PaneStates } from './state';
 
 const x = stringsFor('en');
@@ -34,7 +35,7 @@ describe('performance with the large plan', () => {
     const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
     panes.status({ type: 'status', plans: [plan], updated: '09:05', ideas: ideasView([], []) });
     panes.change('p', (s) => ({ ...s, tab: 'plans', expanded: [PLAN] }));
-    const draw = () => plansBody(fakeElements(), panes.of('p'), 'wide', x, () => undefined, fakeAgent());
+    const draw = () => plansBody(fakeElements(), panes.of('p'), x, () => undefined, fakeAgent());
     const byDefault = timed(draw);
 
     const lists = plan.phases.map((f) => f.dir);
@@ -63,7 +64,7 @@ describe('performance with the large plan', () => {
 });
 
 describe('performance with a large run journal', () => {
-  it('the card of a plan with a 200-entry journal draws within the budget, wide and with every list open; the numbers print', () => {
+  it('the card of a plan with a 200-entry journal draws within the budget, with every list open; the numbers print', () => {
     const entries = Array.from(
       { length: 200 },
       (_, i) =>
@@ -78,18 +79,14 @@ describe('performance with a large run journal', () => {
     const plan = planView({ folder: PLAN, name: 'big', status: largePlan() }, new Date(2026, 10, 17, 9, 5), x);
     const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
     panes.status({ type: 'status', plans: [plan], updated: '09:05', ideas: ideasView([], []) });
-    panes.change('p', (s) => ({ ...s, tab: 'plans', expanded: [PLAN] }));
-    const draw = (layout: 'narrow' | 'wide') => () =>
-      plansBody(fakeElements(), panes.of('p'), layout, x, () => undefined, fakeAgent(), runs);
-    const wide = timed(draw('wide'));
-    const narrow = timed(draw('narrow'));
-    const shown = walk(nodeOf(draw('wide')())).filter((w) => String(w.node.props.key).startsWith('run-task:')).length;
+    const lists = ['tasks', 'decisions', 'escalations', 'conflicts', 'pushes'];
+    panes.change('p', (s) => ({ ...s, tab: 'plans', expanded: [PLAN], openPhases: { [runKey(PLAN)]: lists } }));
+    const draw = () => plansBody(fakeElements(), panes.of('p'), x, () => undefined, fakeAgent(), runs);
+    const open = timed(draw);
+    const shown = walk(nodeOf(draw())).filter((w) => String(w.node.props.key).startsWith('run-task:')).length;
     expect(shown).toBe(200);
-    console.info(
-      `Last run, 200 entries: wide ${wide.count} elements in ${wide.ms} ms; narrow ${narrow.count} elements in ${narrow.ms} ms (best of 5)`,
-    );
-    expect(wide.ms).toBeLessThan(250);
-    expect(narrow.ms).toBeLessThan(250);
+    console.info(`Last run, 200 entries: ${open.count} elements in ${open.ms} ms (best of 5)`);
+    expect(open.ms).toBeLessThan(250);
   });
 });
 

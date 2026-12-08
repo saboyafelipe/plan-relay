@@ -65,7 +65,7 @@ function setUp(plans: PlanView[] = [planOf(ALPHA, ALPHA_TASKS), planOf(BETA, [ta
   const draw = (tab: 'plans' | 'now' = 'plans') => {
     panes.selectTab('p', tab);
     return nodeOf(
-      shell(fakeElements(), panes.of('p'), 'wide', x, {
+      shell(fakeElements(), panes.of('p'), x, {
         selectTab: () => undefined,
         refresh: () => undefined,
         act: (t) => panes.change('p', t),
@@ -269,7 +269,7 @@ describe('navigation', () => {
     expect(byKey(s.draw('plans'), 'task-head')).toBeDefined();
     s.panes.selectTab('p', 'ideas');
     const ideas = nodeOf(
-      shell(fakeElements(), s.panes.of('p'), 'wide', x, {
+      shell(fakeElements(), s.panes.of('p'), x, {
         selectTab: () => undefined,
         refresh: () => undefined,
         act: () => undefined,

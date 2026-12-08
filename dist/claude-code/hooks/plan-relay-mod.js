@@ -5222,7 +5222,7 @@ function ideaRow(c, i, focus) {
     ]
   });
 }
-function bar(el, items, f, active, matching, x, act, layout) {
+function bar(el, items, f, active, matching, x, act) {
   const { Box, Button, Input, Text } = el;
   const counts = countIdeasByState(items, f);
   const chips = IDEA_STATES2.filter((e) => (counts[e] ?? 0) > 0 || f.states.includes(e)).map((e) => {
@@ -5251,7 +5251,8 @@ function bar(el, items, f, active, matching, x, act, layout) {
     children: [
       Box({
         key: "search-row",
-        flexDirection: layout === "wide" ? "row" : "column",
+        flexDirection: "row",
+        flexWrap: "wrap",
         columnGap: 2,
         children: [
           Input({
@@ -5268,7 +5269,7 @@ function bar(el, items, f, active, matching, x, act, layout) {
     ]
   });
 }
-function ideasBody(el, s, layout, x, act, agent) {
+function ideasBody(el, s, x, act, agent) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "ideas", flexDirection: "column", children: [] });
   const view = s.last.ideas;
@@ -5314,7 +5315,7 @@ function ideasBody(el, s, layout, x, act, agent) {
   return Box({
     key: "ideas",
     flexDirection: "column",
-    children: [newIdeaButton(actions), bar(el, view.items, f, active, items.length, x, act, layout), ...sections, ...none]
+    children: [newIdeaButton(actions), bar(el, view.items, f, active, items.length, x, act), ...sections, ...none]
   });
 }
 
@@ -5570,7 +5571,7 @@ function planSelect(el, plans, chosen, x, act) {
     onSelect: (value) => act((st) => setField(st, "plan", value === ALL_PLANS ? "" : value))
   });
 }
-function nowBody(el, s, layout, x, act) {
+function nowBody(el, s, x, act) {
   const { Box, Text, Button, Input } = el;
   const plans = s.last?.plans ?? [];
   if (plans.length === 0) return Box({ key: "now", flexDirection: "column", children: [] });
@@ -5620,7 +5621,7 @@ function nowBody(el, s, layout, x, act) {
     key: "filters",
     flexDirection: "column",
     children: [
-      Box({ key: "search-row", flexDirection: layout === "wide" ? "row" : "column", columnGap: 2, children: searchRow }),
+      Box({ key: "search-row", flexDirection: "row", flexWrap: "wrap", columnGap: 2, children: searchRow }),
       Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
       ...clear
     ]
@@ -5710,8 +5711,8 @@ function runReviewRows(c, p, review) {
     children: [c.x.t("run.title"), view.date ?? view.file, view.statusLabel].join(SEPARATOR2)
   });
   const lists = rows(c, p.id, review).map((r) => {
-    const open = c.layout === "wide" || opened.has(r.id);
-    const title = c.layout === "wide" ? Text({ key: `run-title:${r.id}:${p.id}`, bold: true, children: r.title }) : Button({
+    const open = opened.has(r.id);
+    const title = Button({
       key: `run-toggle:${r.id}:${p.id}`,
       label: `${open ? OPEN_MARK : CLOSED_MARK} ${r.title}`,
       onPress: () => c.act((st) => togglePhase(st, runKey(p.id), r.id))
@@ -5921,7 +5922,7 @@ function advancedPart(c, all, f) {
     children: [fieldSelect(c, "track", tracks, f.track), fieldSelect(c, "tier", tiers, f.tier), viewButton("phase"), viewButton("status")]
   });
 }
-function bar2(c, plans, layout) {
+function bar2(c, plans) {
   const { Box, Button, Input, Text } = c.el;
   const f = c.s.filters.plans;
   const all = plans.flatMap((p) => p.tasks);
@@ -5973,14 +5974,14 @@ function bar2(c, plans, layout) {
     key: "filters",
     flexDirection: "column",
     children: [
-      Box({ key: "search-row", flexDirection: layout === "wide" ? "row" : "column", columnGap: 2, children: searchRow }),
+      Box({ key: "search-row", flexDirection: "row", flexWrap: "wrap", columnGap: 2, children: searchRow }),
       Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
       ...c.s.advanced ? [advancedPart(c, all, f)] : [],
       ...clear
     ]
   });
 }
-function plansBody(el, s, layout, x, act, agent, runs = NO_RUNS) {
+function plansBody(el, s, x, act, agent, runs = NO_RUNS) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "plans", flexDirection: "column", children: [] });
   const plans = s.last.plans;
@@ -5990,13 +5991,13 @@ function plansBody(el, s, layout, x, act, agent, runs = NO_RUNS) {
       flexDirection: "column",
       children: [Text({ key: "empty", dimColor: true, children: x.t("panel.empty", "agent_plans/") })]
     });
-  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent, layout, runs };
+  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent, runs };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResult") })] : [];
   return Box({
     key: "plans",
     flexDirection: "column",
-    children: [bar2(c, plans, layout), ...visible.map((p) => card4(c, p)), ...noResult]
+    children: [bar2(c, plans), ...visible.map((p) => card4(c, p)), ...noResult]
   });
 }
 
@@ -6106,18 +6107,18 @@ function tabText(label, count, ofOwner, active, x) {
   const owner = ofOwner > 0 ? ` \xB7 ${x.t("tabs.ofOwner", ofOwner)}` : "";
   return `${active ? `${ACTIVE_MARK} ` : ""}${label} (${count})${owner}`;
 }
-function body(el, s, label, layout, x, actions, runs) {
+function body(el, s, label, x, actions, runs) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
   const { act, agent } = actions;
   const opened = s.tab === "ideas" ? void 0 : openedTask(s);
   let row2;
   if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === "plans") row2 = plansBody(el, s, layout, x, act, agent, runs);
-  else if (s.tab === "now") row2 = nowBody(el, s, layout, x, act);
-  else row2 = ideasBody(el, s, layout, x, act, agent);
+  else if (s.tab === "plans") row2 = plansBody(el, s, x, act, agent, runs);
+  else if (s.tab === "now") row2 = nowBody(el, s, x, act);
+  else row2 = ideasBody(el, s, x, act, agent);
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row2] });
 }
-function shell(el, s, layout, x, actions, inbox = NO_INBOX, runs = NO_RUNS2) {
+function shell(el, s, x, actions, inbox = NO_INBOX, runs = NO_RUNS2) {
   const { Box, Text, Button } = el;
   const labels = { [INBOX_TAB]: x.t("inbox.tab"), ...tabLabels(x) };
   const { counters: panel, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
@@ -6146,7 +6147,8 @@ function shell(el, s, layout, x, actions, inbox = NO_INBOX, runs = NO_RUNS2) {
   const updated = s.last ? [Text({ key: "updated", dimColor: true, children: x.t("panel.updatedAt", s.last.updated) })] : [];
   const top = Box({
     key: "top",
-    flexDirection: layout === "wide" ? "row" : "column",
+    flexDirection: "row",
+    flexWrap: "wrap",
     columnGap: 2,
     children: [
       Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: tabs }),
@@ -6162,16 +6164,10 @@ function shell(el, s, layout, x, actions, inbox = NO_INBOX, runs = NO_RUNS2) {
       ...noticeRows(el),
       inboxBody(el, inbox.message, x, actions.agent)
     ]
-  }) : body(el, s, labels[s.tab], layout, x, actions, runs);
+  }) : body(el, s, labels[s.tab], x, actions, runs);
   const tree = Box({ key: "pane", flexDirection: "column", children: [top, shown] });
   drawn();
   return tree;
-}
-
-// hosts/claude-mod/src/pane/width.ts
-var WIDE_FROM = 100;
-function layoutOf(viewport) {
-  return viewport !== void 0 && viewport.columns >= WIDE_FROM ? "wide" : "narrow";
 }
 
 // hosts/claude-mod/src/refresh.ts
@@ -6472,7 +6468,6 @@ function registerPane(on, strings2) {
     return shell(
       $.ui.resolve(e),
       host.panes.of(id),
-      layoutOf(e.viewport),
       strings2,
       {
         selectTab: (tab) => host.panes.selectTab(id, tab),

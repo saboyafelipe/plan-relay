@@ -72,7 +72,7 @@ function setUp({
       surface,
     },
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions));
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions));
   const big = panes.of('p').last?.plans.find((p) => p.name === 'big') as PlanView;
   const taskOf = (group: TaskGroup) => big.tasks.find((t) => t.group === group)?.id as string;
   const openTask = (id: string) => panes.change('p', (st) => ({ ...st, tab: 'plans', detail: { plan: big.id, id } }));

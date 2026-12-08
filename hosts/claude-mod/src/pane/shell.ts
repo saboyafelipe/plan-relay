@@ -16,7 +16,6 @@ import { clearNotice, noticeRows } from './notice';
 import { nowBody } from './now';
 import { plansBody } from './plans';
 import { INBOX_TAB, MOD_TABS, type InboxPane, type ModTab } from './state';
-import type { Layout } from './width';
 
 export const TITLE = 'Plan Relay';
 
@@ -43,15 +42,7 @@ export function tabText(label: string, count: number, ofOwner: number, active: b
   return `${active ? `${ACTIVE_MARK} ` : ''}${label} (${count})${owner}`;
 }
 
-function body(
-  el: Elements,
-  s: PanelState,
-  label: string,
-  layout: Layout,
-  x: Strings,
-  actions: ShellActions,
-  runs: RunMessage,
-): RenderElement {
+function body(el: Elements, s: PanelState, label: string, x: Strings, actions: ShellActions, runs: RunMessage): RenderElement {
   const title = el.Text({ key: 'tab-title', bold: true, children: label });
   const { act, agent } = actions;
   // A task's detail takes the place of the list of Plans or Now it was opened from; a task gone from the plan leaves the
@@ -59,16 +50,15 @@ function body(
   const opened = s.tab === 'ideas' ? undefined : openedTask(s);
   let row: RenderElement;
   if (opened) row = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === 'plans') row = plansBody(el, s, layout, x, act, agent, runs);
-  else if (s.tab === 'now') row = nowBody(el, s, layout, x, act);
-  else row = ideasBody(el, s, layout, x, act, agent);
+  else if (s.tab === 'plans') row = plansBody(el, s, x, act, agent, runs);
+  else if (s.tab === 'now') row = nowBody(el, s, x, act);
+  else row = ideasBody(el, s, x, act, agent);
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...noticeRows(el), row] });
 }
 
 export function shell(
   el: Elements,
   s: PanelState,
-  layout: Layout,
   x: Strings,
   actions: ShellActions,
   inbox: InboxPane = NO_INBOX,
@@ -102,7 +92,8 @@ export function shell(
   const updated = s.last ? [Text({ key: 'updated', dimColor: true, children: x.t('panel.updatedAt', s.last.updated) })] : [];
   const top = Box({
     key: 'top',
-    flexDirection: layout === 'wide' ? 'row' : 'column',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     columnGap: 2,
     children: [
       Box({ key: 'tabs', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: tabs }),
@@ -120,7 +111,7 @@ export function shell(
           inboxBody(el, inbox.message, x, actions.agent),
         ],
       })
-    : body(el, s, labels[s.tab], layout, x, actions, runs);
+    : body(el, s, labels[s.tab], x, actions, runs);
   const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, shown] });
   drawn();
   return tree;

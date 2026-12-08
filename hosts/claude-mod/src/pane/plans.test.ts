@@ -86,8 +86,7 @@ function setUp(list: PlanView[] | null = [alpha(), beta(), broken()]) {
   if (list) panes.status({ type: 'status', plans: list, updated: '09:05', ideas: ideasView([], []) });
   panes.selectTab('p', 'plans');
   redraws = 0;
-  const draw = (layout: 'narrow' | 'wide' = 'wide') =>
-    nodeOf(plansBody(fakeElements(), panes.of('p'), layout, x, (t) => panes.change('p', t), fakeAgent()));
+  const draw = () => nodeOf(plansBody(fakeElements(), panes.of('p'), x, (t) => panes.change('p', t), fakeAgent()));
   const type = (tree: UiNode, text: string) => (byKey(tree, 'search')?.props.onInput as (v: string) => void)(text);
   const pick = (tree: UiNode, key: string, value: string) => (byKey(tree, key)?.props.onSelect as (v: string) => void)(value);
   /** Draws with the card of alpha open. */
@@ -109,15 +108,15 @@ const keysOf = (tree: UiNode, prefix: string) =>
 
 describe('the Last run section of a card', () => {
   const runs = new Map([[ALPHA, runReview(parseRunJournal(JOURNAL, 'notes/run-2026-12-03.md'), x)]]);
-  const drawWith = (s: ReturnType<typeof setUp>, layout: 'narrow' | 'wide') =>
-    nodeOf(plansBody(fakeElements(), s.panes.of('p'), layout, x, (t) => s.panes.change('p', t), fakeAgent(), runs));
+  const drawWith = (s: ReturnType<typeof setUp>) =>
+    nodeOf(plansBody(fakeElements(), s.panes.of('p'), x, (t) => s.panes.change('p', t), fakeAgent(), runs));
 
   it('only an open card has it, under the progress and before the tree, and a plan with no journal has none', () => {
     const s = setUp();
-    expect(byKey(drawWith(s, 'wide'), `run-head:${ALPHA}`)).toBeUndefined();
+    expect(byKey(drawWith(s), `run-head:${ALPHA}`)).toBeUndefined();
     press(s.draw(), `card:${ALPHA}`);
     press(s.draw(), `card:${BETA}`);
-    const tree = drawWith(s, 'wide');
+    const tree = drawWith(s);
     const card = byKey(tree, `plan:${ALPHA}`);
     const keys = (card?.children ?? []).map((c) => (typeof c === 'string' ? '' : String(c.props.key)));
     expect(keys.indexOf(`progress:${ALPHA}`)).toBeLessThan(keys.indexOf(`run:${ALPHA}`));
@@ -125,10 +124,10 @@ describe('the Last run section of a card', () => {
     expect(byKey(tree, `run-head:${BETA}`)).toBeUndefined();
   });
 
-  it('is drawn in the narrow layout too, with its lists collapsed', () => {
+  it('has its lists collapsed behind a toggle each', () => {
     const s = setUp();
     press(s.draw(), `card:${ALPHA}`);
-    const tree = drawWith(s, 'narrow');
+    const tree = drawWith(s);
     expect(byKey(tree, `run-toggle:tasks:${ALPHA}`)).toBeDefined();
     expect(byKey(tree, `run-task:0:${ALPHA}`)).toBeUndefined();
   });
@@ -422,10 +421,10 @@ describe('the bar', () => {
     expect(byKey(tree, rowKey('A3'))).toBeUndefined();
   });
 
-  it('narrow stacks the search over its buttons, wide puts them on one row', () => {
-    const s = setUp();
-    expect(byKey(s.draw('narrow'), 'search-row')?.props.flexDirection).toBe('column');
-    expect(byKey(s.draw('wide'), 'search-row')?.props.flexDirection).toBe('row');
+  it('the search and its buttons share one row that wraps where it does not fit', () => {
+    const row = byKey(setUp().draw(), 'search-row');
+    expect(row?.props.flexDirection).toBe('row');
+    expect(row?.props.flexWrap).toBe('wrap');
   });
 });
 

@@ -70,7 +70,7 @@ async function setUp({ processed = { exitCode: 0, stdout: '', stderr: '' } }: { 
       reload: () => reloads.count++,
     }),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions));
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions));
   const open = (id: string) => panes.change('p', (st) => ({ ...st, tab: 'plans', detail: { plan: PLAN, id } }));
   /** Presses the button of `key` and lets the read of the plan settle. */
   const pressed = async (key: string) => {

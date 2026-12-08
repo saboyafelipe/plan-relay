@@ -41,6 +41,23 @@ describe('the shell', () => {
     expect(allChecks(await pane.draw())).toEqual([]);
   });
 
+  it('draws the same tree at 60, 98 and 144 columns: the width does not pick the structure', async () => {
+    const pane = await mounted(twoPlans());
+    const at = async (columns: number) =>
+      JSON.stringify(
+        nodeOf(
+          await pane.hookOf('ui.render')(
+            pane.$,
+            { surface: 'desktop', component: 'Pane', requestId: PANE_ID, viewport: { columns, rows: 30 }, props: {} },
+            fakeNext({}).next,
+          ),
+        ),
+      );
+    const narrow = await at(60);
+    expect(await at(98)).toBe(narrow);
+    expect(await at(144)).toBe(narrow);
+  });
+
   it('with a plan that could not be read: the same, and the error reads without its color', async () => {
     const pane = await mounted(broken);
     const tree = await pane.draw();

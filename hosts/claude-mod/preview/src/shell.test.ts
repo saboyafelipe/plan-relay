@@ -46,7 +46,7 @@ function draw(tab: 'now' | 'plans' | 'ideas' | 'inbox') {
   );
   panes.status(status(), inboxMessage([{ name: 'receitas', folder: FOLDER, items: [decision] }], x));
   panes.selectTab('p', tab);
-  return nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions, panes.inboxOf('p')));
+  return nodeOf(shell(fakeElements(), panes.of('p'), x, actions, panes.inboxOf('p')));
 }
 
 describe('the preview of the real pane', () => {

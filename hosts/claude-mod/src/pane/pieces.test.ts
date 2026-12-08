@@ -3,7 +3,7 @@ import { actionProblems, colorless, THEME_KEYS } from '../testing/a11y';
 import { piecesScreen } from '../testing/pieces-screen';
 import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
 import { CLOSED_MARK, OPEN_MARK, TASK_COLORS, TASK_GLYPHS } from './glyphs';
-import { card, CARD_BACKGROUND, LIT_BACKGROUND, sectionRow, taskLine } from './pieces';
+import { answerRow, card, CARD_BACKGROUND, LIT_BACKGROUND, sectionRow, taskLine } from './pieces';
 
 const el = fakeElements();
 
@@ -151,6 +151,42 @@ describe('taskLine', () => {
   it('keeps the glyph, the ID and the state word with every color removed', () => {
     const text = textOf(colorless(line()));
     for (const part of [TASK_GLYPHS['in-progress'], 'F1-02', 'in progress']) expect(text).toContain(part);
+  });
+});
+
+describe('answerRow', () => {
+  const pressed: string[] = [];
+  const tree = nodeOf(
+    answerRow(el, {
+      key: 'answer-row',
+      select: { key: 'sel', options: [{ value: 'a', label: 'A' }, { value: 'b' }], value: 'a', onSelect: () => undefined },
+      input: { key: 'why', placeholder: 'Reason', value: '', onSubmit: () => undefined },
+      button: { key: 'send', label: 'Answer…', onPress: () => pressed.push('send') },
+    }),
+  );
+
+  it('is one row that wraps, with the Select, the reason field and the primary Button in that order', () => {
+    expect(tree.props).toMatchObject({ key: 'answer-row', flexDirection: 'row', flexWrap: 'wrap' });
+    expect(
+      walk(tree)
+        .map(({ node }) => node.props.key)
+        .filter((k) => typeof k === 'string'),
+    ).toEqual(['answer-row', 'sel', 'why', 'send']);
+    expect(byKey(tree, 'send')?.props.variant).toBe('primary');
+  });
+
+  it('lets the reason field grow, never below a width of its own, and keeps the Button from shrinking at the right', () => {
+    const field = walk(tree).find(({ node }) => node.children.some((c) => typeof c !== 'string' && c.props.key === 'why'))?.node;
+    expect(field?.props).toMatchObject({ flexGrow: 1, flexShrink: 1 });
+    expect(typeof field?.props.minWidth).toBe('number');
+    const action = walk(tree).find(({ node }) => node.children.some((c) => typeof c !== 'string' && c.props.key === 'send'))?.node;
+    expect(action?.props).toMatchObject({ flexShrink: 0, justifyContent: 'flex-end' });
+  });
+
+  it('asks for no width of the pane: the row never picks its structure from the viewport', () => {
+    expect(tree.props.width).toBeUndefined();
+    press(tree, 'send');
+    expect(pressed).toEqual(['send']);
   });
 });
 

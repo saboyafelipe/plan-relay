@@ -14,7 +14,6 @@ import type { Dollar, On, Surface, TimerCall } from './mod-api';
 import { outcomeOf, shouldOpen, type OpenSettled, type Trigger } from './open';
 import { shell, TITLE } from './pane/shell';
 import { PaneStates, STORE_KEY } from './pane/state';
-import { layoutOf } from './pane/width';
 import { Refresh, SIGNAL_FILE, touchesPlans, type RefreshReason } from './refresh';
 
 /** The pane's id: `$.ui.open` takes it and `ui.render` hands it back as `e.requestId`. */
@@ -227,7 +226,6 @@ export function registerPane(on: On, strings: Strings): void {
     return shell(
       $.ui.resolve(e),
       host.panes.of(id),
-      layoutOf(e.viewport),
       strings,
       {
         selectTab: (tab) => host.panes.selectTab(id, tab),

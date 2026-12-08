@@ -9,7 +9,6 @@ import type { RunReview } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
 import { CLOSED_MARK, OPEN_MARK } from './glyphs';
 import type { Act } from './now';
-import type { Layout } from './width';
 
 const SEPARATOR = ' · ';
 
@@ -26,7 +25,6 @@ interface Ctx {
   x: Strings;
   act: Act;
   s: PanelState;
-  layout: Layout;
 }
 
 function rows(c: Ctx, plan: string, review: RunReview): { id: Section; title: string; items: RenderElement[] }[] {
@@ -95,15 +93,12 @@ export function runReviewRows(c: Ctx, p: PlanView, review: RunReview | undefined
     children: [c.x.t('run.title'), view.date ?? view.file, view.statusLabel].join(SEPARATOR),
   });
   const lists = rows(c, p.id, review).map((r) => {
-    const open = c.layout === 'wide' || opened.has(r.id);
-    const title =
-      c.layout === 'wide'
-        ? Text({ key: `run-title:${r.id}:${p.id}`, bold: true, children: r.title })
-        : Button({
-            key: `run-toggle:${r.id}:${p.id}`,
-            label: `${open ? OPEN_MARK : CLOSED_MARK} ${r.title}`,
-            onPress: () => c.act((st) => togglePhase(st, runKey(p.id), r.id)),
-          });
+    const open = opened.has(r.id);
+    const title = Button({
+      key: `run-toggle:${r.id}:${p.id}`,
+      label: `${open ? OPEN_MARK : CLOSED_MARK} ${r.title}`,
+      onPress: () => c.act((st) => togglePhase(st, runKey(p.id), r.id)),
+    });
     return Box({ key: `run-section:${r.id}:${p.id}`, flexDirection: 'column', children: [title, ...(open ? r.items : [])] });
   });
   return [Box({ key: `run:${p.id}`, flexDirection: 'column', marginTop: 1, children: [head, ...lists] })];

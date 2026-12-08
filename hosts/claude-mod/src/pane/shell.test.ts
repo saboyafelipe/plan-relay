@@ -43,11 +43,18 @@ function setUp() {
     act: (transition) => panes.change('p', transition),
     agent: fakeAgent(),
   };
-  const draw = (layout: 'narrow' | 'wide' = 'wide') => nodeOf(shell(fakeElements(), panes.of('p'), layout, x, actions, panes.inboxOf('p')));
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions, panes.inboxOf('p')));
   return { panes, refreshed, draw };
 }
 
 describe('shell', () => {
+  it('the tabs and the actions share one row that wraps where it does not fit', () => {
+    const top = byKey(setUp().draw(), 'top');
+    expect(top?.props.flexDirection).toBe('row');
+    expect(top?.props.flexWrap).toBe('wrap');
+    expect(byType(setUp().draw(), 'Button')).toHaveLength(5);
+  });
+
   it('three tabs as Buttons, Plans active by default and marked in text', () => {
     const s = setUp();
     const tree = s.draw();
@@ -142,12 +149,5 @@ describe('shell', () => {
     tree = s.draw();
     expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Plans');
     expect(byKey(tree, 'inbox')).toBeUndefined();
-  });
-
-  it('narrow stacks the tabs over the actions, wide puts them on one row', () => {
-    const s = setUp();
-    expect(byKey(s.draw('narrow'), 'top')?.props.flexDirection).toBe('column');
-    expect(byKey(s.draw('wide'), 'top')?.props.flexDirection).toBe('row');
-    expect(byType(s.draw('narrow'), 'Button')).toHaveLength(5);
   });
 });

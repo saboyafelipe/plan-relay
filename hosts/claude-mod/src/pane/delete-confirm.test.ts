@@ -81,7 +81,7 @@ async function setUp(o: Plan = {}) {
       reload: () => reloads.count++,
     }),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions));
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions));
   const openCard = () => panes.change('p', (st) => ({ ...st, tab: 'plans', expanded: [PLAN] }));
   const openIdea = () => panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: { idea: IDEA } }));
   const pressed = async (key: string) => {

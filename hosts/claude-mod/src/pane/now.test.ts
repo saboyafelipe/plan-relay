@@ -45,8 +45,7 @@ function setUp(list: PlanView[] = plans()) {
   panes.status({ type: 'status', plans: list, updated: '09:05', ideas: ideasView([], []) });
   panes.selectTab('p', 'now');
   redraws = 0;
-  const draw = (layout: 'narrow' | 'wide' = 'wide') =>
-    nodeOf(nowBody(fakeElements(), panes.of('p'), layout, x, (t) => panes.change('p', t)));
+  const draw = () => nodeOf(nowBody(fakeElements(), panes.of('p'), x, (t) => panes.change('p', t)));
   const type = (tree: UiNode, text: string) => (byKey(tree, 'search')?.props.onInput as (v: string) => void)(text);
   const pick = (tree: UiNode, value: string) => (byKey(tree, 'plan-filter')?.props.onSelect as (v: string) => void)(value);
   return { panes, draw, type, pick, redraws: () => redraws };
@@ -305,10 +304,10 @@ describe('the filter bar', () => {
     expect(byKey(cleared, 'clear')).toBeUndefined();
   });
 
-  it('wide puts the search and the plan on one row; narrow stacks them', () => {
-    const s = setUp();
-    expect(byKey(s.draw('wide'), 'search-row')?.props.flexDirection).toBe('row');
-    expect(byKey(s.draw('narrow'), 'search-row')?.props.flexDirection).toBe('column');
+  it('the search and the plan share one row that wraps where it does not fit', () => {
+    const row = byKey(setUp().draw(), 'search-row');
+    expect(row?.props.flexDirection).toBe('row');
+    expect(row?.props.flexWrap).toBe('wrap');
   });
 });
 
@@ -321,7 +320,7 @@ describe('nothing to show', () => {
 
   it('before the first reading arrives, the same', () => {
     const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
-    const tree = nodeOf(nowBody(fakeElements(), panes.of('p'), 'wide', x, () => undefined));
+    const tree = nodeOf(nowBody(fakeElements(), panes.of('p'), x, () => undefined));
     expect(byType(tree, 'Button')).toEqual([]);
     expect(byKey(tree, 'search')).toBeUndefined();
   });
