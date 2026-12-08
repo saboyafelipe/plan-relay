@@ -13,10 +13,14 @@ import {
   type ShareConflictView,
 } from '../../../../core/panel/src/index.ts';
 import {
+  minutesBetweenIsoUtc,
   type Failure,
   type JournalTaskEntry,
+  type PhaseStatus,
   type ProgressSnapshot,
+  type RunResultCode,
   type TaskStatus,
+  type Tier,
   type WorkspaceMode,
 } from '../../../../core/reader/src/index.ts';
 import { readPlanCommandSnapshot } from '../../../../core/reader/src/node.ts';
@@ -39,6 +43,42 @@ export interface RunSummaryWaitingItem {
   file: string | null;
   action: string;
   resourceUri: string | null;
+}
+
+/** One task of the latest run: its entries in the journal folded into one row. */
+export interface RunSummaryTaskRow {
+  id: string;
+  /** The task's title in the plan; its ID when no phase holds it. */
+  title: string;
+  /** The result of the task's last entry. */
+  result: RunResultCode;
+  /** The tier and model of the last entry: a relaunch runs on the model it was relaunched on. */
+  tier: Tier | null;
+  model: string | null;
+  /** Launch to entry, summed over the entries that have it; else `Started:` to `Finished:`; else null. */
+  seconds: number | null;
+  /** The tokens of the entries that have them; null when none has. */
+  tokens: number | null;
+  /** True when any entry of the task was escalated. */
+  escalated: boolean;
+}
+
+/** A phase of the plan with the tasks the run went through, in the order the journal first names them. */
+export interface RunSummaryPhase {
+  /** The phase folder; null for the group of the tasks no phase holds, which goes last. */
+  dir: string | null;
+  title: string | null;
+  /** The sum of the tasks' known times; null when no task has one. */
+  seconds: number | null;
+  tasks: RunSummaryTaskRow[];
+}
+
+/** The header of the run: tasks run, summed time, escalated tasks and the tokens of the entries that have them. */
+export interface RunSummaryTotals {
+  tasks: number;
+  seconds: number | null;
+  escalations: number;
+  tokens: number | null;
 }
 
 // The payload carries only what the run summary screen draws: the result counts against the
@@ -73,6 +113,10 @@ export interface RunSummaryPayload {
   telemetry: RunTelemetryView;
   /** The tokens of each entry of the latest journal and their total; no journal, no entries. */
   tokens: RunTokensView;
+  /** The latest run's header; the progress before and after are `progressBefore` and `progressAfter`. */
+  totals: RunSummaryTotals;
+  /** The latest run's tasks by plan phase, in the plan's order; no journal, no phases. */
+  phases: RunSummaryPhase[];
 }
 
 export interface BuildRunSummaryOptions {
@@ -167,6 +211,71 @@ function collectWaitingItems(
   return items;
 }
 
+const sumKnown = (values: ReadonlyArray<number | null>): number | null =>
+  values.reduce<number | null>((sum, v) => (v === null ? sum : (sum ?? 0) + v), null);
+
+/** One row per task of the journal, in the order the journal first names it. */
+function taskRows(tasks: readonly TaskStatus[], entries: readonly JournalTaskEntry[]): RunSummaryTaskRow[] {
+  const taskById = new Map<string, TaskStatus>(tasks.map((t) => [t.id, t]));
+  const entriesByTask = new Map<string, JournalTaskEntry[]>();
+  for (const entry of entries) {
+    const list = entriesByTask.get(entry.taskId);
+    if (list) list.push(entry);
+    else entriesByTask.set(entry.taskId, [entry]);
+  }
+  const rows: RunSummaryTaskRow[] = [];
+  for (const [id, list] of entriesByTask) {
+    const task = taskById.get(id);
+    const last = list[list.length - 1]!;
+    const entryMinutes = sumKnown(list.map((e) => e.durationMinutes));
+    const minutes = entryMinutes ?? minutesBetweenIsoUtc(task?.started ?? null, task?.finished ?? null);
+    rows.push({
+      id,
+      title: task?.title ?? id,
+      result: last.result,
+      tier: last.tier,
+      model: last.model,
+      seconds: minutes === null ? null : minutes * 60,
+      tokens: sumKnown(list.map((e) => e.tokens ?? null)),
+      escalated: list.some((e) => e.escalation?.escalated === true),
+    });
+  }
+  return rows;
+}
+
+/** The rows by plan phase, in the plan's order; the rows of tasks no phase holds go last, in a group with no phase. */
+function groupByPhase(phases: readonly PhaseStatus[], tasks: readonly TaskStatus[], rows: readonly RunSummaryTaskRow[]): RunSummaryPhase[] {
+  const phaseDirOf = new Map<string, string>();
+  for (const t of tasks) {
+    const dir = t.file.split('/')[0];
+    if (dir !== undefined && phases.some((p) => p.dir === dir)) phaseDirOf.set(t.id, dir);
+  }
+  const group = (dir: string | null, title: string | null, inGroup: RunSummaryTaskRow[]): RunSummaryPhase => ({
+    dir,
+    title,
+    seconds: sumKnown(inGroup.map((r) => r.seconds)),
+    tasks: inGroup,
+  });
+  const out: RunSummaryPhase[] = [];
+  for (const p of phases) {
+    const inPhase = rows.filter((r) => phaseDirOf.get(r.id) === p.dir);
+    if (inPhase.length > 0) out.push(group(p.dir, p.title, inPhase));
+  }
+  const orphans = rows.filter((r) => !phaseDirOf.has(r.id));
+  if (orphans.length > 0) out.push(group(null, null, orphans));
+  return out;
+}
+
+function runTotals(phases: readonly RunSummaryPhase[], entries: readonly JournalTaskEntry[]): RunSummaryTotals {
+  const rows = phases.flatMap((p) => p.tasks);
+  return {
+    tasks: rows.length,
+    seconds: sumKnown(phases.map((p) => p.seconds)),
+    escalations: rows.filter((r) => r.escalated).length,
+    tokens: sumKnown(entries.map((e) => e.tokens ?? null)),
+  };
+}
+
 /** Builds the complete run closing summary + local telemetry payload for `show_run_summary`. */
 export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): Promise<RunSummaryPayload | Failure> {
   const { planDir, workspaceDir, gitExec, gitTimeoutMs } = options;
@@ -227,6 +336,9 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
 
   const branch = gitState.gitBranch ?? review?.pendingPush.branch ?? null;
 
+  const runEntries = latestJournal?.entries ?? [];
+  const phases = groupByPhase(status.phases, status.tasks, taskRows(status.tasks, runEntries));
+
   return {
     kind: 'run-summary',
     plan: planDir,
@@ -260,6 +372,8 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
     surprises: [...surprisesSet],
     telemetry: telemetryView,
     tokens: review?.tokens ?? { entries: [], total: null },
+    totals: runTotals(phases, runEntries),
+    phases,
   };
 }
 
@@ -273,6 +387,13 @@ export function describeUnpushed(info: UnpushedCommitsInfo): string {
     return `branch${name ? ` ${name}` : ''} has no upstream (never pushed), ${info.journalCommits.length} commit(s) listed in the journal as not pushed`;
   }
   return `${info.aheadCount} ahead commit(s) of ${info.upstream ?? 'its upstream'}`;
+}
+
+/** A duration for the model: `45m`, `2h 20m`. */
+function formatSeconds(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
 /** Formats a concise textual closing summary for the model tool result. */
@@ -291,6 +412,13 @@ export function formatRunSummaryText(payload: RunSummaryPayload): string {
   lines.push(
     `Telemetry: ${payload.telemetry.totalRuns} run(s), ${payload.telemetry.totalExecutions} execution(s), models [${modelParts}], escalation ${payload.telemetry.escalationRateLabel}, avg task ${payload.telemetry.averageTaskDurationLabel}.`,
   );
+  const t = payload.totals;
+  lines.push(
+    `Run: ${t.tasks} task(s), ${t.seconds === null ? 'time unknown' : `time ${formatSeconds(t.seconds)}`}, ${t.escalations} escalation(s), ${t.tokens === null ? 'tokens unknown' : `${t.tokens} token(s)`}.`,
+  );
+  for (const p of payload.phases) {
+    lines.push(`- ${p.title ?? 'No phase'}: ${p.tasks.length} task(s), ${p.seconds === null ? 'time unknown' : formatSeconds(p.seconds)}.`);
+  }
   lines.push(
     `Owner attention: ${payload.decisionCounts.total} [autopilot] decision(s) (${payload.decisionCounts.pending} pending), ${payload.waitingTasks.length} waiting task(s), ${payload.ownerInbox.total} inbox item(s), ${payload.shareConflicts.length} share conflict(s), ${describeUnpushed(payload.unpushedCommits)}.`,
   );

@@ -449,6 +449,18 @@ describe('parseRunJournal', () => {
     expect(summarizeRunTelemetry([parsed]).byModel).toEqual({ haiku: 3, opus: 1 });
   });
 
+  it('times each run from its own launch line, also a launch line written after other entries', () => {
+    const parsed = parseRunJournal(HAND_WRITTEN, 'notes/run-2026-12-05.md');
+    const runs = parsed.entries.filter((e) => e.taskId === 'F1-03');
+    expect(runs.map((e) => [e.launchedAt, e.durationMinutes])).toEqual([
+      ['00:35', 1],
+      ['00:38', 1],
+    ]);
+    // The launch line ends the entry above it: its text is not that entry's field.
+    const f101 = parsed.entries.find((e) => e.taskId === 'F1-01');
+    expect(f101).toMatchObject({ launchedAt: '00:35', durationMinutes: 2, escalation: { escalated: false } });
+  });
+
   it.each([
     ['junior (escalated to opus)', 'opus'],
     ['junior (escalada) em opus', 'opus'],

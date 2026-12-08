@@ -7,7 +7,7 @@ import type {
   RunTokensView,
   ShareConflictView,
 } from '../../../../core/panel/src/index.ts';
-import type { DecisionReviewStatus, ProgressSnapshot, WorkspaceMode } from '../../../../core/reader/src/index.ts';
+import type { DecisionReviewStatus, ProgressSnapshot, RunResultCode, Tier, WorkspaceMode } from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
 import { createPromptButton, openPlanText, runTaskPrompt, type SendPrompt } from './prompt-buttons.ts';
@@ -46,12 +46,45 @@ export const RUN_SUMMARY_FIELDS = {
     'surprises',
     'telemetry',
     'tokens',
+    'totals',
+    'phases',
   ],
   decisionCounts: ['total', 'pending', 'approved', 'needsReview'],
   waitingTask: ['taskId', 'title', 'file', 'action', 'resourceUri'],
   tokens: ['entries', 'total'],
   tokenEntry: ['taskId', 'line', 'tokens'],
+  totals: ['tasks', 'seconds', 'escalations', 'tokens'],
+  phase: ['dir', 'title', 'seconds', 'tasks'],
+  phaseTask: ['id', 'title', 'result', 'tier', 'model', 'seconds', 'tokens', 'escalated'],
 } as const;
+
+/** The header of the latest run; a time or a token total the journal does not give is null. */
+export interface RunSummaryTotalsData {
+  tasks: number;
+  seconds: number | null;
+  escalations: number;
+  tokens: number | null;
+}
+
+/** One task of the latest run, its journal entries folded into one row. */
+export interface RunSummaryTaskRowData {
+  id: string;
+  title: string;
+  result: RunResultCode;
+  tier: Tier | null;
+  model: string | null;
+  seconds: number | null;
+  tokens: number | null;
+  escalated: boolean;
+}
+
+/** A phase of the plan with the run's tasks in it; `dir` and `title` are null for the tasks no phase holds. */
+export interface RunSummaryPhaseData {
+  dir: string | null;
+  title: string | null;
+  seconds: number | null;
+  tasks: RunSummaryTaskRowData[];
+}
 
 export interface RunSummaryWaitingItemData {
   taskId: string;
@@ -90,6 +123,8 @@ export interface RunSummaryViewData {
   surprises: string[];
   telemetry: RunTelemetryView;
   tokens: RunTokensView;
+  totals: RunSummaryTotalsData;
+  phases: RunSummaryPhaseData[];
 }
 
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -101,11 +136,50 @@ export type RunSummaryFieldsCheck = [
   Assert<SameKeys<keyof RunSummaryWaitingItemData, (typeof RUN_SUMMARY_FIELDS.waitingTask)[number]>>,
   Assert<SameKeys<keyof RunTokensView, (typeof RUN_SUMMARY_FIELDS.tokens)[number]>>,
   Assert<SameKeys<keyof RunEntryTokensView, (typeof RUN_SUMMARY_FIELDS.tokenEntry)[number]>>,
+  Assert<SameKeys<keyof RunSummaryTotalsData, (typeof RUN_SUMMARY_FIELDS.totals)[number]>>,
+  Assert<SameKeys<keyof RunSummaryPhaseData, (typeof RUN_SUMMARY_FIELDS.phase)[number]>>,
+  Assert<SameKeys<keyof RunSummaryTaskRowData, (typeof RUN_SUMMARY_FIELDS.phaseTask)[number]>>,
 ];
 
 /** A token count as the payload sends it: a whole number, or `null` where the journal has none. */
 const isTokenCount = (value: unknown): boolean =>
   value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+const isCount = (value: unknown): boolean => value !== null && isTokenCount(value);
+const isSeconds = (value: unknown): boolean => value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
+const isTextOrNull = (value: unknown): boolean => value === null || typeof value === 'string';
+
+/** The header of the run: counts, and a time and a token total that may be unknown. */
+function isRunTotals(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const t = raw as Partial<Record<keyof RunSummaryTotalsData, unknown>>;
+  return isCount(t.tasks) && isSeconds(t.seconds) && isCount(t.escalations) && isTokenCount(t.tokens);
+}
+
+/** A task row: text, the result code, and a time and tokens that may be unknown. */
+function isRunTaskRow(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const r = raw as Partial<Record<keyof RunSummaryTaskRowData, unknown>>;
+  return (
+    typeof r.id === 'string' &&
+    typeof r.title === 'string' &&
+    typeof r.result === 'string' &&
+    isTextOrNull(r.tier) &&
+    isTextOrNull(r.model) &&
+    isSeconds(r.seconds) &&
+    isTokenCount(r.tokens) &&
+    typeof r.escalated === 'boolean'
+  );
+}
+
+/** The phases of the run, each with its rows. */
+function isRunPhases(raw: unknown): boolean {
+  if (!Array.isArray(raw)) return false;
+  return raw.every((phase: unknown) => {
+    if (!phase || typeof phase !== 'object') return false;
+    const p = phase as Partial<Record<keyof RunSummaryPhaseData, unknown>>;
+    return isTextOrNull(p.dir) && isTextOrNull(p.title) && isSeconds(p.seconds) && Array.isArray(p.tasks) && p.tasks.every(isRunTaskRow);
+  });
+}
 
 /** The `tokens` block holds per-entry counts and their total; anything else is not a run summary. */
 function isRunTokens(raw: unknown): boolean {
@@ -159,7 +233,7 @@ export function asRunSummaryPayload(raw: unknown): RunSummaryViewData | undefine
   if (obj.kind !== 'run-summary') return undefined;
   if (typeof obj.plan !== 'string' || typeof obj.planName !== 'string' || typeof obj.hasJournal !== 'boolean') return undefined;
   if (!obj.telemetry || typeof obj.telemetry !== 'object' || !Array.isArray(obj.autopilotDecisions)) return undefined;
-  if (!isRunTokens(obj.tokens)) return undefined;
+  if (!isRunTokens(obj.tokens) || !isRunTotals(obj.totals) || !isRunPhases(obj.phases)) return undefined;
   return obj as unknown as RunSummaryViewData;
 }
 

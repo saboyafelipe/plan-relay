@@ -367,7 +367,8 @@ function parseExplicitDurationMinutes(raw: string): number | null {
   return null;
 }
 
-function minutesBetweenIsoUtc(started: string | null, finished: string | null): number | null {
+/** Whole minutes from a task's `Started:` to its `Finished:` (both `YYYY-MM-DDTHH:MMZ`); null when either is missing or invalid. */
+export function minutesBetweenIsoUtc(started: string | null, finished: string | null): number | null {
   if (!started || !finished) return null;
   const parse = (text: string): number | undefined => {
     const m = ISO_UTC_RE.exec(text);
@@ -1242,18 +1243,20 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
       continue;
     }
 
-    if (!currentEntry) {
-      // `- HH:MM [UTC] <text naming tasks>`: the time, a space or tab, and a line that names a task.
-      const launchLine = line.trim();
-      const lm = LAUNCH_HEAD_RE.exec(launchLine);
-      const launched = lm ? launchLine.slice(lm[0].length) : '';
-      if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
-        for (const idMatch of launched.matchAll(new RegExp(TASK_ID_RE.source, 'g'))) {
-          launchByTask.set(idMatch[0], lm[1]!);
-        }
+    // `- HH:MM [UTC] <text naming tasks>`: the time, a space or tab, and a line that names a task. Outside an entry
+    // the line may be indented; inside one, only a line at the margin is a launch (an entry field never starts with
+    // a time), and it ends the entry above: the conductor writes it before each batch, after the entries collected.
+    const launchLine = currentEntry && /^[ \t]/.test(line) ? '' : line.trim();
+    const lm = LAUNCH_HEAD_RE.exec(launchLine);
+    const launched = lm ? launchLine.slice(lm[0].length) : '';
+    if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
+      finalizeEntry();
+      for (const idMatch of launched.matchAll(new RegExp(TASK_ID_RE.source, 'g'))) {
+        launchByTask.set(idMatch[0], lm[1]!);
       }
       continue;
     }
+    if (!currentEntry) continue;
 
     if (/^[ \t]{2,}[-*][ \t]+/.test(line) && activeEntryField) {
       const subItem = line.replace(/^[ \t]*[-*][ \t]+/, '').trim();

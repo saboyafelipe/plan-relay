@@ -55,6 +55,8 @@ export interface RunSummaryBrief {
   };
   surprises: number;
   telemetry: { runs: number; executions: number; escalation: string };
+  /** The latest run's totals and a line per phase; the rows of each task stay in the screen's data. */
+  run: RunSummaryPayload['totals'] & { phases: Array<{ title: string | null; tasks: number; seconds: number | null }> };
 }
 
 export function planGraphBrief(payload: PlanGraphPayload): PlanGraphBrief {
@@ -112,6 +114,10 @@ export function runSummaryBrief(payload: RunSummaryPayload): RunSummaryBrief {
       runs: payload.telemetry.totalRuns,
       executions: payload.telemetry.totalExecutions,
       escalation: payload.telemetry.escalationRateLabel,
+    },
+    run: {
+      ...payload.totals,
+      phases: payload.phases.map((p) => ({ title: p.title, tasks: p.tasks.length, seconds: p.seconds })),
     },
   };
 }

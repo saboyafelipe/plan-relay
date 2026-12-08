@@ -50,6 +50,7 @@ export {
 export { appendToLog, cancel, giveUp, rewriteHeader, reopen, type LogKey, type Write, type EditResult, type TaskTexts } from './edit';
 export {
   compareRunLogNames,
+  minutesBetweenIsoUtc,
   parseRunJournal,
   parseRunLogFilename,
   readPlanJournalsFromFiles,

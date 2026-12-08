@@ -218,6 +218,56 @@ describe('show_run_summary payload contract', () => {
     expect(asRunSummaryPayload(payload)?.tokens).toEqual(payload.tokens);
   });
 
+  it('sends the totals of the run and its tasks grouped by phase, with the fields the screen lists', async () => {
+    await mkdir(join(planDir, 'notes'), { recursive: true });
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-01.md'),
+      [
+        '# Autopilot — agent_plans/demo — 2026-12-01',
+        '',
+        '## Tasks',
+        '- 10:00 launched F1-01 (mid, sonnet)',
+        '### 10:30 F1-01 - WAITING-ON-OWNER',
+        '- Tier: mid (sonnet)',
+        '- Tokens: 1,500',
+        '### 10:40 F7-01 - COMPLETED',
+        '- Escalation: escalated from junior: tests failed',
+      ].join('\n'),
+      'utf8',
+    );
+    const payload = await buildRunSummaryPayload({
+      planDir,
+      workspaceDir,
+      gitExec: async () => {
+        throw new Error('not a git repo');
+      },
+    });
+    if ('error' in payload) throw new Error('show_run_summary payload failed');
+    expect(keysOf(payload.totals)).toEqual(sorted(RUN_SUMMARY_FIELDS.totals));
+    expect(payload.totals).toEqual({ tasks: 2, seconds: 1800, escalations: 1, tokens: 1500 });
+    expect(payload.phases.map((p) => [p.dir, p.tasks.map((t) => t.id)])).toEqual([
+      ['phase-1-core', ['F1-01']],
+      [null, ['F7-01']],
+    ]);
+    for (const phase of payload.phases) {
+      expect(keysOf(phase)).toEqual(sorted(RUN_SUMMARY_FIELDS.phase));
+      for (const task of phase.tasks) expect(keysOf(task)).toEqual(sorted(RUN_SUMMARY_FIELDS.phaseTask));
+    }
+    expect(payload.phases[1]?.tasks[0]).toEqual({
+      id: 'F7-01',
+      title: 'F7-01',
+      result: 'COMPLETED',
+      tier: null,
+      model: null,
+      seconds: null,
+      tokens: null,
+      escalated: true,
+    });
+    expect(asRunSummaryPayload(payload)?.phases).toEqual(payload.phases);
+    expect(asRunSummaryPayload({ ...payload, totals: undefined })).toBeUndefined();
+    expect(asRunSummaryPayload({ ...payload, phases: [{ ...payload.phases[0], tasks: [{ id: 'F1-01' }] }] })).toBeUndefined();
+  });
+
   it('sends no token total when the plan has no journal', async () => {
     const payload = await buildRunSummaryPayload({
       planDir,
@@ -238,6 +288,9 @@ describe('show_run_summary payload contract', () => {
       ...RUN_SUMMARY_FIELDS.waitingTask,
       ...RUN_SUMMARY_FIELDS.tokens,
       ...RUN_SUMMARY_FIELDS.tokenEntry,
+      ...RUN_SUMMARY_FIELDS.totals,
+      ...RUN_SUMMARY_FIELDS.phase,
+      ...RUN_SUMMARY_FIELDS.phaseTask,
     ];
     expect(unreadFields(source, all)).toEqual([]);
   });

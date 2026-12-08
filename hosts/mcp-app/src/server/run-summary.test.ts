@@ -252,6 +252,14 @@ describe('buildRunSummaryPayload', () => {
       },
       surprises: result.surprises.length,
       telemetry: { runs: 2, executions: 4, escalation: '25%' },
+      // Only the latest run: F1-02's two entries (3 + 12 min) and F1-03 (8 min).
+      run: {
+        tasks: 2,
+        seconds: 1380,
+        escalations: 1,
+        tokens: null,
+        phases: [{ title: 'phase-1-core', tasks: 2, seconds: 1380 }],
+      },
     });
   });
 
@@ -307,7 +315,23 @@ describe('buildRunSummaryPayload', () => {
       id: `F9-${i}#1`,
       text: 'A long decision text that the screen draws in full and the model never needs to read. '.repeat(4),
     }));
-    const big = { ...result, autopilotDecisions: many, surprises: many.map((d) => d.text) };
+    // Twelve phases of forty tasks each: the model reads a line per phase, never a line per task.
+    const row = {
+      title: 'A task title of ordinary length',
+      result: 'COMPLETED' as const,
+      tier: 'mid' as const,
+      model: 'sonnet',
+      seconds: 900,
+      tokens: 45_000,
+      escalated: false,
+    };
+    const phases = Array.from({ length: 12 }, (_, f) => ({
+      dir: `phase-${f}-a-long-phase-folder-name`,
+      title: `Phase ${f} - A long phase title`,
+      seconds: 36_000,
+      tasks: Array.from({ length: 40 }, (_, i) => ({ ...row, id: `F${f}-${i}` })),
+    }));
+    const big = { ...result, autopilotDecisions: many, surprises: many.map((d) => d.text), phases };
     const out = screenResult(formatRunSummaryText(big), runSummaryBrief(big), big);
     const { _meta: meta, ...modelPart } = out;
     expect(Buffer.byteLength(JSON.stringify(modelPart), 'utf8')).toBeLessThan(10_000);
@@ -381,6 +405,164 @@ describe('buildRunSummaryPayload', () => {
     expect(result.telemetry.totalRuns).toBe(0);
     expect(result.autopilotDecisions).toEqual([]);
     expect(result.waitingTasks).toEqual([]);
+  });
+
+  it('groups the tasks of the run by plan phase, with the time, tier, model, tokens and escalation of each', async () => {
+    await mkdir(join(planDir, 'phase-2-ui'), { recursive: true });
+    await writeFile(join(planDir, 'phase-1-core', 'PHASE.md'), '# Phase 1 - Core\n', 'utf8');
+    await writeFile(join(planDir, 'phase-2-ui', 'PHASE.md'), '# Phase 2 - UI\n', 'utf8');
+    const task = (dir: string, file: string, header: string[], title: string): Promise<void> =>
+      writeFile(join(planDir, dir, file), [...header, '', `# ${title}`, '', '## Done when', '- [x] Done'].join('\n'), 'utf8');
+    await task(
+      'phase-1-core',
+      'F1-01-base.md',
+      ['Status: done', 'Type: code', 'Started: 2026-12-05T13:00Z', 'Finished: 2026-12-05T13:30Z'],
+      'F1-01 - Base',
+    );
+    await task(
+      'phase-1-core',
+      'F1-02-retry.md',
+      ['Status: done', 'Type: code', 'Started: 2026-12-05T13:00Z', 'Finished: 2026-12-05T14:20Z'],
+      'F1-02 - Retried',
+    );
+    await task(
+      'phase-2-ui',
+      'F2-01-screen.md',
+      ['Status: done', 'Type: code', 'Started: 2026-12-05T12:05Z', 'Finished: 2026-12-05T12:50Z'],
+      'F2-01 - Screen',
+    );
+    await task('phase-2-ui', 'F2-02-colour.md', ['Status: in-progress', 'Type: code', 'Started: 2026-12-05T14:00Z'], 'F2-02 - Colour');
+    await task('phase-2-ui', 'F2-03-later.md', ['Status: ready', 'Type: code'], 'F2-03 - Later');
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-05.md'),
+      [
+        '# Autopilot — demo-run — 2026-12-05',
+        '',
+        '## Preflight',
+        '- Starting progress: 0 of 5 (0 %)',
+        '',
+        '## Tasks',
+        '### 09:50 F2-01 - COMPLETED',
+        '- Tier: junior (haiku)',
+        '- Escalation: —',
+        '',
+        '- 10:00 launched F1-01 (mid, sonnet); F1-02 (mid, sonnet)',
+        '### 10:25 F1-01 - COMPLETED',
+        '- Tier: mid (sonnet)',
+        '- Tokens: 1,000',
+        '### 10:40 F1-02 - INTERRUPTED',
+        '- Tier: mid (sonnet)',
+        '- Tokens: 500',
+        '',
+        '- 10:45 launched F1-02 (senior, opus)',
+        '### 11:15 F1-02 - COMPLETED',
+        '- Tier: senior (opus)',
+        '- Tokens: 700',
+        '- Escalation: escalated from mid: interrupted twice',
+        '### 11:20 F2-02 - BLOCKED',
+        '- Tier: mid (sonnet)',
+        '- Waiting on owner: choose the colour',
+        '### 11:30 F9-01 - COMPLETED',
+        '- Tier: junior (haiku)',
+        '- Tokens: 300',
+        '',
+        '## Closing',
+        '- Progress: 0 of 5 (0 %) → 3 of 5 (60 %)',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const result = await buildRunSummaryPayload({ planDir, workspaceDir, locale: 'en', strings: stringsFor('en'), gitExec: noGit });
+    if ('error' in result) throw new Error('show_run_summary payload failed');
+
+    expect(result.phases).toEqual([
+      {
+        dir: 'phase-1-core',
+        title: 'Phase 1 - Core',
+        seconds: 5700,
+        tasks: [
+          // From the launch line to the entry.
+          { id: 'F1-01', title: 'Base', result: 'COMPLETED', tier: 'mid', model: 'sonnet', seconds: 1500, tokens: 1000, escalated: false },
+          // Relaunched: both launches add up, the row shows the last tier and model and the tokens of both entries.
+          {
+            id: 'F1-02',
+            title: 'Retried',
+            result: 'COMPLETED',
+            tier: 'senior',
+            model: 'opus',
+            seconds: 4200,
+            tokens: 1200,
+            escalated: true,
+          },
+        ],
+      },
+      {
+        dir: 'phase-2-ui',
+        title: 'Phase 2 - UI',
+        seconds: 2700,
+        tasks: [
+          // No launch line: from the task's Started to its Finished.
+          {
+            id: 'F2-01',
+            title: 'Screen',
+            result: 'COMPLETED',
+            tier: 'junior',
+            model: 'haiku',
+            seconds: 2700,
+            tokens: null,
+            escalated: false,
+          },
+          // Neither a launch line nor a Finished: no time.
+          { id: 'F2-02', title: 'Colour', result: 'BLOCKED', tier: 'mid', model: 'sonnet', seconds: null, tokens: null, escalated: false },
+        ],
+      },
+      // A task of the journal that no phase holds goes last, in a group with no phase.
+      {
+        dir: null,
+        title: null,
+        seconds: null,
+        tasks: [
+          {
+            id: 'F9-01',
+            title: 'F9-01',
+            result: 'COMPLETED',
+            tier: 'junior',
+            model: 'haiku',
+            seconds: null,
+            tokens: 300,
+            escalated: false,
+          },
+        ],
+      },
+    ]);
+    expect(result.totals).toEqual({ tasks: 5, seconds: 8400, escalations: 1, tokens: 2500 });
+
+    const text = formatRunSummaryText(result);
+    expect(text).toContain('Run: 5 task(s), time 2h 20m, 1 escalation(s), 2500 token(s).');
+    expect(text).toContain('- Phase 1 - Core: 2 task(s), 1h 35m.');
+    expect(text).toContain('- Phase 2 - UI: 2 task(s), 45m.');
+    expect(text).toContain('- No phase: 1 task(s), time unknown.');
+
+    expect(runSummaryBrief(result).run).toEqual({
+      tasks: 5,
+      seconds: 8400,
+      escalations: 1,
+      tokens: 2500,
+      phases: [
+        { title: 'Phase 1 - Core', tasks: 2, seconds: 5700 },
+        { title: 'Phase 2 - UI', tasks: 2, seconds: 2700 },
+        { title: null, tasks: 1, seconds: null },
+      ],
+    });
+  });
+
+  it('sends empty totals and no phases when the plan has no journal', async () => {
+    await rm(join(planDir, 'notes'), { recursive: true, force: true });
+    const result = await buildRunSummaryPayload({ planDir, workspaceDir, gitExec: noGit });
+    if ('error' in result) throw new Error('show_run_summary payload failed');
+    expect(result.totals).toEqual({ tasks: 0, seconds: null, escalations: 0, tokens: null });
+    expect(result.phases).toEqual([]);
+    expect(formatRunSummaryText(result)).toContain('Run: 0 task(s), time unknown, 0 escalation(s), tokens unknown.');
   });
 
   it('summarizes a real Workflow-mode journal: parallel tasks, the escalation and the share conflict', async () => {

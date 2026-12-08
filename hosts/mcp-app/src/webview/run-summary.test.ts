@@ -137,6 +137,36 @@ function makeSummaryData(overrides: Partial<RunSummaryViewData> = {}): RunSummar
       ],
       total: 1200,
     },
+    totals: { tasks: 2, seconds: 1500, escalations: 0, tokens: 1200 },
+    phases: [
+      {
+        dir: 'phase-1-core',
+        title: 'Phase 1 - Core',
+        seconds: 1500,
+        tasks: [
+          {
+            id: 'F1-01',
+            title: 'Parser',
+            result: 'COMPLETED',
+            tier: 'mid',
+            model: 'sonnet',
+            seconds: 1500,
+            tokens: 1200,
+            escalated: false,
+          },
+          {
+            id: 'F1-03',
+            title: 'Resolve conflict',
+            result: 'BLOCKED',
+            tier: 'senior',
+            model: 'opus',
+            seconds: null,
+            tokens: null,
+            escalated: false,
+          },
+        ],
+      },
+    ],
     ...overrides,
   };
 }
@@ -162,6 +192,9 @@ describe('run-summary webview component', () => {
     expect(
       asRunSummaryPayload({ ...data, tokens: { entries: [{ taskId: 'F1-01', line: 1, tokens: '12' }], total: null } }),
     ).toBeUndefined();
+    expect(asRunSummaryPayload({ ...data, totals: { tasks: 2, seconds: -1, escalations: 0, tokens: null } })).toBeUndefined();
+    expect(asRunSummaryPayload({ ...data, phases: [{ dir: null, title: null, seconds: null, tasks: [{ id: 'F9-01' }] }] })).toBeUndefined();
+    expect(asRunSummaryPayload({ ...data, phases: undefined })).toBeUndefined();
 
     const root = document.getElementById('summary-root')!;
     const updateModelContext = vi.fn(async (_params: { content: ModelContextContentBlock[] }) => ({}));

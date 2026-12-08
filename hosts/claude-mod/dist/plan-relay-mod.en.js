@@ -3217,17 +3217,17 @@ function parseRunJournal(text3, file = "") {
       finalizeEntry();
       continue;
     }
-    if (!currentEntry) {
-      const launchLine = line2.trim();
-      const lm = LAUNCH_HEAD_RE.exec(launchLine);
-      const launched = lm ? launchLine.slice(lm[0].length) : "";
-      if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
-        for (const idMatch of launched.matchAll(new RegExp(TASK_ID_RE.source, "g"))) {
-          launchByTask.set(idMatch[0], lm[1]);
-        }
+    const launchLine = currentEntry && /^[ \t]/.test(line2) ? "" : line2.trim();
+    const lm = LAUNCH_HEAD_RE.exec(launchLine);
+    const launched = lm ? launchLine.slice(lm[0].length) : "";
+    if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
+      finalizeEntry();
+      for (const idMatch of launched.matchAll(new RegExp(TASK_ID_RE.source, "g"))) {
+        launchByTask.set(idMatch[0], lm[1]);
       }
       continue;
     }
+    if (!currentEntry) continue;
     if (/^[ \t]{2,}[-*][ \t]+/.test(line2) && activeEntryField) {
       const subItem = line2.replace(/^[ \t]*[-*][ \t]+/, "").trim();
       if (activeEntryField === "decisions") {
