@@ -69,6 +69,8 @@
   "group.owner": "com você",
   "group.draft": "rascunho",
   "group.available": "livres",
+  "progress.barAlt": "Progresso do plano: {0} de {1} concluídas, {2}%",
+  "progress.ringAlt": "Progresso da fase: {0} de {1} concluídas",
   "panel.openFile": "Abrir arquivo",
   "panel.showMore": "Mostrar mais {0} · faltam {1}",
   "panel.completedPhases": "Fases concluídas",

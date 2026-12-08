@@ -69,6 +69,8 @@
   "group.owner": "x-test:group.owner",
   "group.draft": "x-test:group.draft",
   "group.available": "x-test:group.available",
+  "progress.barAlt": "x-test:progress.barAlt {0} {1} {2}",
+  "progress.ringAlt": "x-test:progress.ringAlt {0} {1}",
   "panel.openFile": "x-test:panel.openFile",
   "panel.showMore": "x-test:panel.showMore {0} {1}",
   "panel.completedPhases": "x-test:panel.completedPhases",

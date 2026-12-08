@@ -69,6 +69,8 @@
   "group.owner": "on you",
   "group.draft": "draft",
   "group.available": "free",
+  "progress.barAlt": "Plan progress: {0} of {1} done, {2}%",
+  "progress.ringAlt": "Phase progress: {0} of {1} done",
   "panel.openFile": "Open file",
   "panel.showMore": "Show {0} more · {1} left",
   "panel.completedPhases": "Completed phases",

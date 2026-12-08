@@ -6,8 +6,23 @@ import type { Elements, RenderElement } from '../mod-api';
 import { confirmBlock } from '../pane/confirm';
 import { TASK_COLORS, TASK_GLYPHS } from '../pane/glyphs';
 import { card, sectionRow, taskLine } from '../pane/pieces';
+import { phaseRing, planBar } from '../pane/progress';
 
 const LONG_TITLE = 'A task whose title is far too long to fit on one line of the pane, so it is cut with an ellipsis at the end';
+
+/** The plan bars of the screen: nothing done, part done with every colored state, everything done. */
+const BARS = [
+  { key: 'none', counts: { available: 3, draft: 2 }, done: 0, total: 5, pct: 0 },
+  { key: 'part', counts: { done: 8, 'in-progress': 2, owner: 3, blocked: 3, available: 2 }, done: 8, total: 18, pct: 44 },
+  { key: 'all', counts: { done: 12 }, done: 12, total: 12, pct: 100 },
+] as const;
+
+/** The phase rings of the screen, with the glyph a phase shows today at each point. */
+const RINGS = [
+  { key: 'none', done: 0, total: 5, glyph: TASK_GLYPHS.available },
+  { key: 'part', done: 2, total: 4, glyph: TASK_GLYPHS['in-progress'] },
+  { key: 'all', done: 6, total: 6, glyph: TASK_GLYPHS.done },
+] as const;
 
 /** The tree of the screen; `press` hears the key of every Button pressed. */
 export function piecesScreen(el: Elements, press: (key: string) => void): RenderElement {
@@ -82,6 +97,10 @@ export function piecesScreen(el: Elements, press: (key: string) => void): Render
           sectionRow(el, { key: 'section:warn', open: false, title: 'Phase 3 · Clean up', count: '1/1', onPress: on('section:warn') }),
         ],
       }),
+      heading('h-bar', 'Plan progress: none, part and all done'),
+      ...BARS.map((b) => planBar(el, x, { ...b, key: `bar:${b.key}`, text: x.t('panel.progress', b.pct, b.done, b.total) })),
+      heading('h-ring', 'Phase progress: none, part and all done'),
+      ...RINGS.map((r) => phaseRing(el, x, { ...r, key: `ring:${r.key}` })),
       heading('h-confirm', 'Confirmation, in place of a row of buttons'),
       confirmBlock(
         ctx,
