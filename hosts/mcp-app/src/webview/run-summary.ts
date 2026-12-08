@@ -7,7 +7,15 @@ import type {
   RunTokensView,
   ShareConflictView,
 } from '../../../../core/panel/src/index.ts';
-import type { DecisionReviewStatus, ProgressSnapshot, RunResultCode, Tier, WorkspaceMode } from '../../../../core/reader/src/index.ts';
+import type {
+  DecisionMode,
+  DecisionReviewStatus,
+  ProgressSnapshot,
+  RunMode,
+  RunResultCode,
+  Tier,
+  WorkspaceMode,
+} from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
 import { createPromptButton, openPlanText, runTaskPrompt, type SendPrompt } from './prompt-buttons.ts';
@@ -34,6 +42,9 @@ export const RUN_SUMMARY_FIELDS = {
     'journalFile',
     'journalOpen',
     'workspaceMode',
+    'parallel',
+    'decisionMode',
+    'runMode',
     'progressBefore',
     'progressAfter',
     'deltaDone',
@@ -106,6 +117,9 @@ export interface RunSummaryViewData {
   journalFile: string | null;
   journalOpen: boolean;
   workspaceMode: WorkspaceMode;
+  parallel: number | null;
+  decisionMode: DecisionMode | null;
+  runMode: RunMode | null;
   progressBefore: ProgressSnapshot | null;
   progressAfter: ProgressSnapshot;
   deltaDone: number;
@@ -147,6 +161,8 @@ const isTokenCount = (value: unknown): boolean =>
 const isCount = (value: unknown): boolean => value !== null && isTokenCount(value);
 const isSeconds = (value: unknown): boolean => value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
 const isTextOrNull = (value: unknown): boolean => value === null || typeof value === 'string';
+const isOneOfOrNull = (value: unknown, allowed: readonly string[]): boolean =>
+  value === null || (typeof value === 'string' && allowed.includes(value));
 
 /** The header of the run: counts, and a time and a token total that may be unknown. */
 function isRunTotals(raw: unknown): boolean {
@@ -234,6 +250,13 @@ export function asRunSummaryPayload(raw: unknown): RunSummaryViewData | undefine
   if (typeof obj.plan !== 'string' || typeof obj.planName !== 'string' || typeof obj.hasJournal !== 'boolean') return undefined;
   if (!obj.telemetry || typeof obj.telemetry !== 'object' || !Array.isArray(obj.autopilotDecisions)) return undefined;
   if (!isRunTokens(obj.tokens) || !isRunTotals(obj.totals) || !isRunPhases(obj.phases)) return undefined;
+  if (
+    !isTokenCount(obj.parallel) ||
+    !isOneOfOrNull(obj.decisionMode, ['prepare', 'decide']) ||
+    !isOneOfOrNull(obj.runMode, ['workflow', 'subagents'])
+  ) {
+    return undefined;
+  }
   return obj as unknown as RunSummaryViewData;
 }
 
@@ -1277,16 +1300,25 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     return box;
   };
 
+  // «autopilot · 2 in parallel · decisions prepared for you · Workflow»: each piece only when the journal has it.
+  const paneModeCaption = (data: RunSummaryViewData, strings: SummaryStrings): string => {
+    const pieces = [strings['summary.paneMode']];
+    if (data.parallel !== null) pieces.push(strings['summary.paneParallel'].replace('{0}', String(data.parallel)));
+    if (data.decisionMode === 'prepare') pieces.push(strings['summary.paneDecisionPrepare']);
+    else if (data.decisionMode === 'decide') pieces.push(strings['summary.paneDecisionDecide']);
+    if (data.runMode === 'workflow') pieces.push(strings['summary.paneRunWorkflow']);
+    else if (data.runMode === 'subagents') pieces.push(strings['summary.paneRunSubagents']);
+    if (data.workspaceMode === 'share') pieces.push(strings['summary.paneShared']);
+    return pieces.join(SEPARATOR);
+  };
+
   const renderPaneHead = (data: RunSummaryViewData, strings: SummaryStrings): HTMLElement => {
     const head = el('header', 'ag-inline-head pl-run-head');
     const text = el('div', 'ag-inline-title-wrap pl-head-text');
     const date = runDate(data.journalFile, data.locale || data.language);
     const what = data.hasJournal && date ? strings['summary.paneRunOf'].replace('{0}', date) : strings['summary.paneNoRun'];
     text.appendChild(el('strong', 'ag-inline-title pl-title', `${data.planName}${SEPARATOR}${what}`));
-    const caption =
-      data.hasJournal && data.journalFile
-        ? strings['summary.paneMode'].replace('{0}', data.journalFile).replace('{1}', data.workspaceMode)
-        : strings['summary.noJournal'];
+    const caption = data.hasJournal && data.journalFile ? paneModeCaption(data, strings) : strings['summary.noJournal'];
     text.appendChild(el('span', 'pl-caption pl-dim', caption));
     head.appendChild(text);
     if (data.hasJournal) {

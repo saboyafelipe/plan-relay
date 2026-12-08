@@ -19,6 +19,9 @@ function makeSummaryData(overrides: Partial<RunSummaryViewData> = {}): RunSummar
     journalFile: 'notes/run-2026-12-03.md',
     journalOpen: false,
     workspaceMode: 'share',
+    parallel: null,
+    decisionMode: null,
+    runMode: null,
     progressBefore: { done: 2, total: 6, pct: 33 },
     progressAfter: { done: 5, total: 6, pct: 83 },
     deltaDone: 3,
@@ -508,6 +511,46 @@ describe('run-summary in the pane look', () => {
         },
       ],
     });
+
+  describe('the caption under the title', () => {
+    const caption = (root: HTMLElement) => root.querySelector('.pl-head-text .pl-caption')?.textContent ?? null;
+    const preflight = { parallel: 2, decisionMode: 'prepare', runMode: 'workflow', workspaceMode: 'inherit' } as const;
+
+    it('says the parallelism, who settles the decisions and the run mode, and not the journal name', () => {
+      const { root } = mount(makeSummaryData(preflight));
+      expect(caption(root)).toBe('autopilot · 2 in parallel · decisions prepared for you · Workflow');
+      expect(caption(root)).not.toContain('run-2026');
+    });
+
+    it('says the decisions were made by the autopilot and the subagents mode', () => {
+      const { root } = mount(makeSummaryData({ ...preflight, parallel: 1, decisionMode: 'decide', runMode: 'subagents' }));
+      expect(caption(root)).toBe('autopilot · 1 in parallel · decisions made by the autopilot · subagents');
+    });
+
+    it('leaves out each piece the journal does not give', () => {
+      const { root } = mount(makeSummaryData({ ...preflight, parallel: null, decisionMode: null }));
+      expect(caption(root)).toBe('autopilot · Workflow');
+      const bare = mount(makeSummaryData({ ...preflight, runMode: null, decisionMode: null, parallel: null }));
+      expect(caption(bare.root)).toBe('autopilot');
+    });
+
+    it('ends with the shared workspace when the run shares one', () => {
+      const { root } = mount(makeSummaryData({ ...preflight, workspaceMode: 'share' }));
+      expect(caption(root)).toBe('autopilot · 2 in parallel · decisions prepared for you · Workflow · shared workspace');
+    });
+
+    it('is written in pt-BR for a pt-BR plan', () => {
+      const { root } = mount(
+        makeSummaryData({ ...preflight, locale: 'pt-BR', language: 'pt-BR', decisionMode: 'decide', runMode: 'subagents' }),
+      );
+      expect(caption(root)).toBe('piloto automático · 2 em paralelo · decisões tomadas pelo piloto · subagentes');
+    });
+
+    it('keeps the no-journal caption without a journal', () => {
+      const { root } = mount(makeSummaryData({ hasJournal: false, journalFile: null, ...preflight }));
+      expect(caption(root)).toBe('No autopilot run journal yet');
+    });
+  });
 
   it('draws the head as the workflow screen: title with the run date, the closed badge and the totals', () => {
     const { root } = mount(makeSummaryData());

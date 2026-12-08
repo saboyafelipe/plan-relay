@@ -175,6 +175,7 @@ describe('parseRunJournal', () => {
       parallel: 2,
       workspaceMode: 'share',
       decisionMode: 'decide',
+      runMode: null,
       conductor: { label: 'condutora', conversationId: 'conv-cond-1', uri: 'conversation://conv-cond-1' },
       progressStart: { done: 1, total: 6, pct: 17 },
       ownerBoundary: ['F1-04 — aprovar token'],
@@ -368,6 +369,30 @@ describe('parseRunJournal', () => {
     expect(parsed.conflicts).toHaveLength(1);
     expect(parsed.conflicts[0]).toMatchObject({ taskId: 'F1-01', branch: 'wf/demo/F1-01', files: ['notes.txt'], timestamp: '11:18' });
     expect(parsed.conflicts[0]?.commits).toContain('5529749');
+  });
+
+  describe('run mode of the preflight', () => {
+    const modeOf = (line: string | null): unknown => {
+      const lines = ['# Run — 2026-12-08', '', '## Preflight', '- Parallelism: 1 · Workspace: inherit · Decisions: decide'];
+      if (line !== null) lines.push(line);
+      return parseRunJournal(lines.join('\n') + '\n', 'notes/run-2026-12-08.md').preflight.runMode;
+    };
+
+    it('reads Workflow from the Mode line, in English and in pt-BR', () => {
+      expect(modeOf('- Mode: Workflow (wf_ab12) · Review: phase · Smoke test: —')).toBe('workflow');
+      expect(modeOf('- Modo: Workflow (wf_ab12) · Revisão: off · Teste de fumaça: —')).toBe('workflow');
+    });
+
+    it('reads subagents from the Mode line, in English and in pt-BR', () => {
+      expect(modeOf("- Mode: subagents (the owner's choice)")).toBe('subagents');
+      expect(modeOf('- Modo: subagentes (escolha do dono)')).toBe('subagents');
+    });
+
+    it('is null without the line or with a value it does not know', () => {
+      expect(modeOf(null)).toBeNull();
+      expect(modeOf('- Mode: carrier pigeons (why not)')).toBeNull();
+      expect(modeOf('- Mode:')).toBeNull();
+    });
   });
 
   // A journal the subagent conductor wrote by hand (no Workflow tool): the relaunched run of F1-03 says its

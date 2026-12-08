@@ -78,6 +78,7 @@ export {
   type RunTelemetry,
   type ShareConflict,
   type TaskDurationMetric,
+  type RunMode,
   type TelemetryTaskInput,
   type TierCounts,
   type WaveDurationMetric,

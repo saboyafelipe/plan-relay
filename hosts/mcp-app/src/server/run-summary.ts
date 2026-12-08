@@ -14,10 +14,12 @@ import {
 } from '../../../../core/panel/src/index.ts';
 import {
   minutesBetweenIsoUtc,
+  type DecisionMode,
   type Failure,
   type JournalTaskEntry,
   type PhaseStatus,
   type ProgressSnapshot,
+  type RunMode,
   type RunResultCode,
   type TaskStatus,
   type Tier,
@@ -95,6 +97,12 @@ export interface RunSummaryPayload {
   journalFile: string | null;
   journalOpen: boolean;
   workspaceMode: WorkspaceMode;
+  /** The preflight's parallelism, `null` without a journal or without the number. */
+  parallel: number | null;
+  /** Who settles the `decision` tasks of the run, from the preflight. */
+  decisionMode: DecisionMode | null;
+  /** How the run launches workers, from the preflight's `Mode:` line. */
+  runMode: RunMode | null;
   progressBefore: ProgressSnapshot | null;
   progressAfter: ProgressSnapshot;
   deltaDone: number;
@@ -350,6 +358,9 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
     journalFile: review?.file ?? null,
     journalOpen: review?.open ?? false,
     workspaceMode: review?.workspaceMode ?? 'inherit',
+    parallel: latestJournal?.preflight.parallel ?? null,
+    decisionMode: latestJournal?.preflight.decisionMode ?? null,
+    runMode: latestJournal?.preflight.runMode ?? null,
     progressBefore,
     progressAfter,
     deltaDone,

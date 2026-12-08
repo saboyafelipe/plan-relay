@@ -2889,6 +2889,7 @@ function parsePreflightLines(lines) {
     parallel: null,
     workspaceMode: "inherit",
     decisionMode: null,
+    runMode: null,
     conductor: null,
     progressStart: null,
     ownerBoundary: [],
@@ -2917,6 +2918,14 @@ function parsePreflightLines(lines) {
       if (wsMatch?.[1]) preflight.workspaceMode = wsMatch[1].toLowerCase();
       const decMatch = /(?:Decis\u00f5es|Decisions):[ \t]*(prepare|decide)\b/i.exec(body3);
       if (decMatch?.[1]) preflight.decisionMode = decMatch[1].toLowerCase();
+      continue;
+    }
+    const modeM = /^(?:Mode|Modo):/i.exec(body3);
+    if (modeM) {
+      activeList = null;
+      const value = body3.slice(modeM[0].length).trim().toLowerCase();
+      if (value.startsWith("workflow")) preflight.runMode = "workflow";
+      else if (value.startsWith("subagent")) preflight.runMode = "subagents";
       continue;
     }
     if (/^(?:Condutora|Conductor):/i.test(body3)) {

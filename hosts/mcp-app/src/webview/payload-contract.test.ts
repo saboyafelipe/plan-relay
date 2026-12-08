@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PlanStatus } from '../../../../core/reader/src/index.ts';
 import { buildPlanGraphPayload, formatPlanGraphSummaryText } from '../server/plan-graph.ts';
-import { buildRunSummaryPayload, formatRunSummaryText } from '../server/run-summary.ts';
+import { buildRunSummaryPayload, formatRunSummaryText, type RunSummaryPayload } from '../server/run-summary.ts';
 import { planGraphBrief, runSummaryBrief, screenResult } from '../server/screen-result.ts';
 import { asPlanGraphPayload, PLAN_GRAPH_FIELDS } from './plan-graph.ts';
 import { asRunSummaryPayload, RUN_SUMMARY_FIELDS } from './run-summary.ts';
@@ -216,6 +216,42 @@ describe('show_run_summary payload contract', () => {
       total: 4000,
     });
     expect(asRunSummaryPayload(payload)?.tokens).toEqual(payload.tokens);
+  });
+
+  it('sends the parallelism, the decision mode and the run mode of the preflight, null for a run without them', async () => {
+    const build = async (): Promise<RunSummaryPayload> => {
+      const payload = await buildRunSummaryPayload({
+        planDir,
+        workspaceDir,
+        gitExec: async () => {
+          throw new Error('not a git repo');
+        },
+      });
+      if ('error' in payload) throw new Error('show_run_summary payload failed');
+      return payload;
+    };
+    const noJournal = await build();
+    expect([noJournal.parallel, noJournal.decisionMode, noJournal.runMode]).toEqual([null, null, null]);
+
+    await mkdir(join(planDir, 'notes'), { recursive: true });
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-01.md'),
+      [
+        '# Autopilot — agent_plans/demo — 2026-12-01',
+        '',
+        '## Preflight',
+        '- Parallelism: 2 · Workspace: inherit · Decisions: prepare',
+        '- Mode: Workflow (wf_1) · Review: off · Smoke test: —',
+        '',
+        '## Tasks',
+        '### 10:30 F1-01 - COMPLETED',
+      ].join('\n'),
+      'utf8',
+    );
+    const withPreflight = await build();
+    expect([withPreflight.parallel, withPreflight.decisionMode, withPreflight.runMode]).toEqual([2, 'prepare', 'workflow']);
+    const drawn = asRunSummaryPayload(withPreflight);
+    expect([drawn?.parallel, drawn?.decisionMode, drawn?.runMode]).toEqual([2, 'prepare', 'workflow']);
   });
 
   it('sends the totals of the run and its tasks grouped by phase, with the fields the screen lists', async () => {

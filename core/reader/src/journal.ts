@@ -8,6 +8,7 @@ import { afterSeparator, hasLineBreak, hasWordAt, isBlank, isDigit, isSpace, ski
 export type RunResultCode = 'COMPLETED' | 'INTERRUPTED' | 'BLOCKED' | 'WAITING-ON-OWNER' | 'UNKNOWN';
 export type WorkspaceMode = 'inherit' | 'share';
 export type DecisionMode = 'prepare' | 'decide';
+export type RunMode = 'workflow' | 'subagents';
 export type DecisionReviewStatus = 'pending' | 'approved' | 'needs-review';
 
 export interface ConversationLink {
@@ -26,6 +27,8 @@ export interface JournalPreflight {
   parallel: number | null;
   workspaceMode: WorkspaceMode;
   decisionMode: DecisionMode | null;
+  /** How the run launches workers, from the `- Mode:`/`- Modo:` line; `null` when the line is missing or unknown. */
+  runMode: RunMode | null;
   conductor: ConversationLink | null;
   progressStart: ProgressSnapshot | null;
   ownerBoundary: string[];
@@ -871,6 +874,7 @@ function parsePreflightLines(lines: readonly string[]): JournalPreflight {
     parallel: null,
     workspaceMode: 'inherit',
     decisionMode: null,
+    runMode: null,
     conductor: null,
     progressStart: null,
     ownerBoundary: [],
@@ -900,6 +904,15 @@ function parsePreflightLines(lines: readonly string[]): JournalPreflight {
       if (wsMatch?.[1]) preflight.workspaceMode = wsMatch[1].toLowerCase() as WorkspaceMode;
       const decMatch = /(?:Decis\u00f5es|Decisions):[ \t]*(prepare|decide)\b/i.exec(body);
       if (decMatch?.[1]) preflight.decisionMode = decMatch[1].toLowerCase() as DecisionMode;
+      continue;
+    }
+
+    const modeM = /^(?:Mode|Modo):/i.exec(body);
+    if (modeM) {
+      activeList = null;
+      const value = body.slice(modeM[0].length).trim().toLowerCase();
+      if (value.startsWith('workflow')) preflight.runMode = 'workflow';
+      else if (value.startsWith('subagent')) preflight.runMode = 'subagents';
       continue;
     }
 
