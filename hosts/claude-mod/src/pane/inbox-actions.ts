@@ -1,7 +1,7 @@
 // The answers of the Inbox cards. A decision's card gets a Select of its options (the recommended one chosen and said in
 // words) with «Other» last, an Input for the owner's own decision when «Other» is chosen or no option was prepared, an
 // Input for an optional reason, and «Answer…»; a human task's card gets «Mark as done…». Each opens the inline
-// confirmation with the exact command it will send, and «Send» runs the plan skill with the answer after the ID through
+// confirmation in the card, in place of the fields and the button, with the exact command it will send, and «Send» runs the plan skill with the answer after the ID through
 // `$.command.run`: the agent records it by the plan's rules and closes the task. The mod writes no file of the plan. What
 // was typed lives in the module, by card, like the confirmation, and is cleared once sent.
 import { inboxAnswerPrompt, type InboxAnswer, type InboxDecisionView, type InboxTaskView } from '@plan-relay/panel/model';
@@ -9,7 +9,7 @@ import { isValidReason } from '@plan-relay/reader';
 import { sendAnswer } from '../actions/prompt';
 import type { RenderElement } from '../mod-api';
 import type { ActionCtx } from './actions';
-import { askConfirmation, focusReturn } from './confirm';
+import { actionsOrConfirmation, askConfirmation, focusReturn } from './confirm';
 import { notifier } from './notice';
 
 /** The Select value of «Other»: never an option's id, which is a slug. */
@@ -53,7 +53,7 @@ function confirmAnswer(c: ActionCtx, plan: string, t: InboxTaskView, origin: str
       detail: x.t('inbox.confirmDetail'),
       confirm: x.t('inbox.confirmSend'),
       origin,
-      rows: (el) => [el.Text({ key: 'inbox-confirm-command', wrap: 'wrap', children: inboxAnswerPrompt(plan, t.id, answer, x.language) })],
+      command: inboxAnswerPrompt(plan, t.id, answer, x.language),
       onConfirm: () => {
         sent();
         sendAnswer(agent.run, plan, t.id, answer, x, notifier(agent.redraw));
@@ -117,7 +117,8 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
     const answer: InboxAnswer = a.reason.trim() === '' ? { choice: picked } : { choice: picked, reason: a.reason };
     confirmAnswer(c, plan, t, origin, answer, () => answers.delete(key));
   };
-  return [...choice, ...custom, reason, actionButton(c, origin, x.t('inbox.answerButton'), press)];
+  // The confirmation takes the place of the fields too: what it sends was read from them on the press.
+  return actionsOrConfirmation(c, [origin], [...choice, ...custom, reason, actionButton(c, origin, x.t('inbox.answerButton'), press)]);
 }
 
 /** «Mark as done…» of a human task's card. */
@@ -127,5 +128,5 @@ export function humanAnswer(c: ActionCtx, plan: string, key: string, t: InboxTas
     notifier(c.agent.redraw)(undefined);
     confirmAnswer(c, plan, t, origin, { done: true }, () => undefined);
   };
-  return [actionButton(c, origin, c.x.t('inbox.doneButton'), press)];
+  return actionsOrConfirmation(c, [origin], [actionButton(c, origin, c.x.t('inbox.doneButton'), press)]);
 }

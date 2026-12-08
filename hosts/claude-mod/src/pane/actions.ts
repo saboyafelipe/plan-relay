@@ -19,7 +19,7 @@ import { askScreen, runAction, type RunCommand, type SubmitPrompt } from '../act
 import type { RunProcess } from '../actions/write';
 import type { ModFs } from '../data/files';
 import type { Elements, RenderElement, Surface } from '../mod-api';
-import { askConfirmation, dropConfirmation, focusReturn } from './confirm';
+import { actionsOrConfirmation, askConfirmation, dropConfirmation, focusReturn } from './confirm';
 import { askDelete, askTrash, existingPlan, type TargetPlan } from './delete-confirm';
 import { ideaSlug, isWorked } from './idea-detail';
 import { notifier } from './notice';
@@ -64,19 +64,34 @@ function copyTo(c: ActionCtx, action: AgentAction, surface: Surface): void {
   copyAction(c.agent.copy, action, c.x, surface, notifier(c.agent.redraw));
 }
 
-function button(c: ActionCtx, key: string, label: string, onPress: (surface: Surface) => void, primary = false): RenderElement {
-  return c.el.Button({
+/** A button with its key, which the row needs to know whether a confirmation was asked from it. */
+interface Keyed {
+  key: string;
+  node: RenderElement;
+}
+
+function button(c: ActionCtx, key: string, label: string, onPress: (surface: Surface) => void, primary = false): Keyed {
+  const node = c.el.Button({
     key,
     label,
     ...(primary ? { variant: 'primary' as const } : {}),
     ...(focusReturn() === key ? { autoFocus: true as const } : {}),
     onPress: (e) => onPress(e.surface),
   });
+  return { key, node };
 }
 
-/** A row of buttons; the callers return before it when there is no button to show. */
-function row(c: ActionCtx, key: string, buttons: RenderElement[]): RenderElement[] {
-  return [c.el.Box({ key, flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: buttons })];
+/**
+ * A row of buttons, or the confirmation one of them asked for in its place; the callers return before it when there is
+ * no button to show.
+ */
+function row(c: ActionCtx, key: string, buttons: Keyed[]): RenderElement[] {
+  const drawn = [c.el.Box({ key, flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: buttons.map((b) => b.node) })];
+  return actionsOrConfirmation(
+    c,
+    buttons.map((b) => b.key),
+    drawn,
+  );
 }
 
 /**
@@ -84,7 +99,7 @@ function row(c: ActionCtx, key: string, buttons: RenderElement[]): RenderElement
  * has it, and Reopen on the root of the owner's give-up. Give up and Reopen confirm inline first.
  */
 export function taskActions(c: ActionCtx, p: PlanView, t: TaskView): RenderElement[] {
-  const buttons: RenderElement[] = [];
+  const buttons: Keyed[] = [];
   if (EXECUTABLE.has(t.group)) {
     const action: AgentAction = { plan: p.name, id: t.id };
     const run = c.x.t(t.group === 'in-progress' ? 'panel.resume' : 'panel.run');
@@ -140,7 +155,7 @@ export function planActions(c: ActionCtx, p: PlanView): RenderElement[] {
  * View graph and, for a plan with a run log, View run summary: they ask the agent for the read screen of the plugin's
  * MCP server, which shows in the conversation. Only where the screens draw, the Desktop; elsewhere, none.
  */
-function screenButtons(c: ActionCtx, p: PlanView): RenderElement[] {
+function screenButtons(c: ActionCtx, p: PlanView): Keyed[] {
   if (c.agent.surface !== 'desktop') return [];
   const ask = (screen: Screen) => askScreen(c.agent.submit, screen, p.name, c.x, notifier(c.agent.redraw));
   const graph = button(c, `screen-graph:${p.id}`, c.x.t('mod.screenGraph'), () => ask('graph'));
@@ -216,5 +231,5 @@ export function ideaActions(c: ActionCtx, i: IdeaView, act: Act): RenderElement[
 
 /** New idea, at the top of the Ideas tab. */
 export function newIdeaButton(c: ActionCtx): RenderElement {
-  return button(c, 'new-idea', c.x.t('ideas.new'), () => send(c, { idea: true }));
+  return button(c, 'new-idea', c.x.t('ideas.new'), () => send(c, { idea: true })).node;
 }

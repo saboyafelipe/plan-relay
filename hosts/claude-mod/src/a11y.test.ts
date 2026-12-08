@@ -566,13 +566,14 @@ describe('the confirmations of Give up and Reopen', () => {
     return out;
   };
 
-  it('are keyed Buttons with the reason an Input, colors are theme keys, «Go back» focused', async () => {
+  it('are keyed Buttons with the reason an Input, colors are theme keys, the reason or «Go back» focused', async () => {
     const all = await states();
     expect(textOf(all['give up'] as UiNode)).toContain('Giving up F0-01 abandons 2 tasks');
     expect(textOf(all['give up, reason refused'] as UiNode)).toContain('The reason is not valid.');
     expect(textOf(all['give up, script refused'] as UiNode)).toContain('Another session holds the lock.');
     expect(textOf(all.reopen as UiNode)).toContain('Reopen F1-01?');
-    expect(byKey(all['give up'] as UiNode, `confirm-back:giveup:${PLAN}:F0-01`)?.props.autoFocus).toBe(true);
+    expect(byKey(all['give up'] as UiNode, 'giveup-reason:F0-01')?.props.autoFocus).toBe(true);
+    expect(byKey(all.reopen as UiNode, `confirm-back:reopen:${PLAN}:F1-01`)?.props.autoFocus).toBe(true);
     for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
   });
 
@@ -680,6 +681,14 @@ describe('the checks themselves', () => {
     const ok = nodeOf(Text({ color: 'success', children: 'state' }));
     const failed = nodeOf(Text({ color: 'error', children: 'state' }));
     expect(colorOnlyProblems({ ok, failed })).toEqual(['ok and failed: the same text without color']);
+  });
+
+  it('let the card’s translucent background through, and only as a background', () => {
+    expect(themeProblems(nodeOf(Box({ backgroundColor: '#8881', children: 'x' })))).toEqual([]);
+    expect(themeProblems(nodeOf(Box({ backgroundColor: '#8882', children: 'x' })))).toEqual([
+      'Box: backgroundColor #8882 is not a theme key',
+    ]);
+    expect(themeProblems(nodeOf(Text({ color: '#8881', children: 'x' })))).toEqual(['Text: color #8881 is not a theme key']);
   });
 
   it('flag a timer that animates and two polls at once', () => {

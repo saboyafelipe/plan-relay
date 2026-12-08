@@ -9,7 +9,7 @@ import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
 import { PLAN, ROOT } from '../testing/dollar';
 import { memoryFs, type MemoryFs } from '../testing/fs';
-import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { byKey, byType, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { clearNotice } from './notice';
 import { shell, type ShellActions } from './shell';
@@ -123,8 +123,22 @@ describe('Give up', () => {
     expect(text(tree, 'fall:F1-02')).toBe('◌ F1-02 — Salad · phase-1-more · draft · also depends on F2-01');
     expect(byKey(tree, 'fall:F1-02')?.props.paddingLeft).toBe(4);
     expect(reasonField(tree).props.label).toBe('Why give up? The reason goes to the ## Log of F0-01.');
-    expect(byKey(tree, `confirm-back:${GIVE_UP}`)?.props.autoFocus).toBe(true);
+    // The reason's field takes the focus, not «Go back».
+    expect(reasonField(tree).props.autoFocus).toBe(true);
+    expect(byKey(tree, `confirm-back:${GIVE_UP}`)?.props.autoFocus).toBeUndefined();
     expect(byKey(tree, `confirm-ok:${GIVE_UP}`)?.props.label).toBe('Abandon 3 tasks');
+  });
+
+  it('opens inside the task’s detail, in place of its buttons, with the error border; the rest of the body stays', async () => {
+    const pane = await setUp();
+    pane.open('F0-01');
+    const tree = await pane.pressed('giveup:F0-01');
+    expect(isInside(tree, `confirm:${GIVE_UP}`, 'task-detail')).toBe(true);
+    expect(byKey(tree, 'task-actions')).toBeUndefined();
+    expect(byKey(tree, 'task-title')).toBeDefined();
+    expect(byKey(tree, 'tab-title')).toBeDefined();
+    expect(byKey(tree, 'tab-plans')).toBeDefined();
+    expect(byKey(tree, `confirm:${GIVE_UP}`)?.props.borderColor).toBe('error');
   });
 
   it('«Go back» writes nothing and hands the focus back to Give up', async () => {

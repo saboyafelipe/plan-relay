@@ -8,7 +8,7 @@ import { inboxMessage, type PlanInbox } from '../data/inbox';
 import { actionProblems, themeProblems } from '../testing/a11y';
 import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
-import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { byKey, byType, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { forgetAnswers } from './inbox-actions';
 import { clearNotice } from './notice';
@@ -96,13 +96,20 @@ describe('the answers of the inbox cards', () => {
     input(tree, `inbox-reason:${CARD}`, 'one "small"\nfile');
     press(draw(), `inbox-answer:${CARD}`);
     tree = draw();
-    // The confirmation takes the place of the cards.
-    expect(byKey(tree, `inbox-card:${CARD}`)).toBeUndefined();
+    // The confirmation opens in the card, in place of the fields and the button; the card's question and the other cards stay.
+    const block = `confirm:inbox-answer:${CARD}`;
+    expect(isInside(tree, block, `inbox-card:${CARD}`)).toBe(true);
+    expect(byKey(tree, `inbox-choice:${CARD}`)).toBeUndefined();
+    expect(byKey(tree, `inbox-reason:${CARD}`)).toBeUndefined();
+    expect(byKey(tree, `inbox-answer:${CARD}`)).toBeUndefined();
+    expect(byKey(tree, `inbox-prompt:${CARD}`)).toBeDefined();
+    expect(byKey(tree, `inbox-card:${ALPHA}:F0-02`)).toBeDefined();
+    expect(byKey(tree, block)?.props.borderColor).toBeUndefined();
+    expect(byKey(tree, `confirm-back:inbox-answer:${CARD}`)?.props.autoFocus).toBe(true);
     expect(textOf(byKey(tree, 'confirm-text') ?? '')).toBe(x.t('inbox.confirmAnswer', 'F0-01'));
     expect(textOf(byKey(tree, 'confirm-detail') ?? '')).toBe(x.t('inbox.confirmDetail'));
-    expect(textOf(byKey(tree, 'inbox-confirm-command') ?? '')).toBe(
-      '/plan-relay:plan alpha F0-01 answer: SQLite — reason: one "small" file',
-    );
+    expect(byKey(tree, 'confirm-command')?.props.mono).toBe(true);
+    expect(textOf(byKey(tree, 'confirm-command') ?? '')).toBe('/plan-relay:plan alpha F0-01 answer: SQLite — reason: one "small" file');
     expect(runs).toEqual([]);
     press(tree, `confirm-ok:inbox-answer:${CARD}`);
     await settle();
@@ -185,7 +192,7 @@ describe('the answers of the inbox cards', () => {
     press(tree, `inbox-done:${card}`);
     tree = draw();
     expect(textOf(byKey(tree, 'confirm-text') ?? '')).toBe(x.t('inbox.confirmDone', 'F0-02'));
-    expect(textOf(byKey(tree, 'inbox-confirm-command') ?? '')).toBe('/plan-relay:plan alpha F0-02 done');
+    expect(textOf(byKey(tree, 'confirm-command') ?? '')).toBe('/plan-relay:plan alpha F0-02 done');
     press(tree, `confirm-ok:inbox-done:${card}`);
     await settle();
     expect(runs).toEqual([{ command: 'plan-relay:plan', args: 'alpha F0-02 done' }]);

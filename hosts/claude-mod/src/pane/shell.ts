@@ -1,13 +1,13 @@
 // The pane's shell: the mod's Inbox tab, then the panel's Now, Plans and Ideas tabs, as Buttons with their counters (the
 // panel's ones as the VS Code panel shows them), «Refresh» (marked while a read runs), the time of the last read, the
-// notice of the last action, and the body of the active tab: an inline confirmation, else the inbox, a task's detail or
-// the tab's own body.
+// notice of the last action, and the body of the active tab: the inbox, a task's detail or the tab's own body. An inline
+// confirmation draws in the row of buttons it was asked from, not here; switching tabs drops it.
 import type { Strings } from '@plan-relay/i18n';
 import { tabCounters, tabLabels, type PanelState } from '@plan-relay/panel/model';
 import type { RunMessage } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
-import { confirmBody, drawn, dropConfirmation } from './confirm';
+import { drawn, dropConfirmation } from './confirm';
 import { openedTask, taskDetailBody } from './detail';
 import { ACTIVE_MARK } from './glyphs';
 import { ideasBody } from './ideas';
@@ -54,13 +54,11 @@ function body(
 ): RenderElement {
   const title = el.Text({ key: 'tab-title', bold: true, children: label });
   const { act, agent } = actions;
-  // A confirmation takes the place of the body; a task's detail, that of the list of Plans or Now it was opened from; a
-  // task gone from the plan leaves the list.
-  const asked = confirmBody(el, x, agent.redraw);
+  // A task's detail takes the place of the list of Plans or Now it was opened from; a task gone from the plan leaves the
+  // list.
   const opened = s.tab === 'ideas' ? undefined : openedTask(s);
   let row: RenderElement;
-  if (asked) row = asked;
-  else if (opened) row = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
+  if (opened) row = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
   else if (s.tab === 'plans') row = plansBody(el, s, layout, x, act, agent, runs);
   else if (s.tab === 'now') row = nowBody(el, s, layout, x, act);
   else row = ideasBody(el, s, layout, x, act, agent);
@@ -119,8 +117,7 @@ export function shell(
         children: [
           Text({ key: 'tab-title', bold: true, children: labels[INBOX_TAB] }),
           ...noticeRows(el),
-          // An answer's confirmation takes the place of the cards, as elsewhere of the body.
-          confirmBody(el, x, actions.agent.redraw) ?? inboxBody(el, inbox.message, x, actions.agent),
+          inboxBody(el, inbox.message, x, actions.agent),
         ],
       })
     : body(el, s, labels[s.tab], layout, x, actions, runs);

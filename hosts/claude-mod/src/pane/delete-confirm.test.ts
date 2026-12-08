@@ -10,7 +10,7 @@ import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
 import { PLAN, ROOT } from '../testing/dollar';
 import { memoryFs } from '../testing/fs';
-import { byKey, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { byKey, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { TRASH_SCRIPTS_VERSION } from './delete-confirm';
 import { clearNotice } from './notice';
@@ -116,6 +116,17 @@ describe('Delete plan, on the open card', () => {
     expect(text(tree, 'confirm-detail')).toBe(x.t('mod.trash', 'recipes'));
     expect(byKey(tree, `confirm-back:${DELETE}`)?.props.autoFocus).toBe(true);
     expect(byKey(tree, `confirm-ok:${DELETE}`)?.props.label).toBe('Delete');
+  });
+
+  it('opens inside the card, in place of its row, with the error border; the card and the tab stay', async () => {
+    const pane = await setUp();
+    pane.openCard();
+    const tree = await pane.pressed(`delete-plan:${PLAN}`);
+    expect(isInside(tree, `confirm:${DELETE}`, `plan:${PLAN}`)).toBe(true);
+    expect(byKey(tree, `plan-actions:${PLAN}`)).toBeUndefined();
+    expect(byKey(tree, `card:${PLAN}`)).toBeDefined();
+    expect(byKey(tree, 'tab-title')).toBeDefined();
+    expect(byKey(tree, `confirm:${DELETE}`)?.props.borderColor).toBe('error');
   });
 
   it('the warning is strong with a task in progress, with an open run, and with a state not read', async () => {
@@ -235,6 +246,10 @@ describe('Create tasks of an idea that already produced a plan', () => {
     expect(text(tree, 'confirm-detail')).toBe(x.t('mod.trash', 'recipes'));
     expect(text(tree, 'confirm-buttons')).toBe('Go backOpen the existing oneDelete and map again');
     expect(byKey(tree, 'confirm-questions')).toBeUndefined();
+    // In the idea's detail, in place of its footer, with the error border.
+    expect(isInside(tree, `confirm:${DELETE_AND_MAP}`, 'idea-detail')).toBe(true);
+    expect(byKey(tree, 'idea-actions')).toBeUndefined();
+    expect(byKey(tree, `confirm:${DELETE_AND_MAP}`)?.props.borderColor).toBe('error');
     tree = await pane.pressed(`confirm-back:${DELETE_AND_MAP}`);
     expect(byKey(tree, `map:${IDEA}`)?.props.autoFocus).toBe(true);
     expect(pane.processes).toEqual([]);

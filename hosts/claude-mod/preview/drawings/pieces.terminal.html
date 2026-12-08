@@ -374,3 +374,47 @@
           ; flex-shrink:0
           <span class="pr-text pr-dim">
             "1/1"
+    <span class="pr-text pr-weight-bold pr-dim">
+      "Confirmation, in place of a row of buttons"
+    <div class="pr-box pr-col pr-border pr-round pr-k19" data-key="confirm:piece-answer">
+      ; flex-direction:column
+      ; padding-left:1ch
+      ; padding-right:1ch
+      ; background-color:#8881
+      <span class="pr-text pr-weight-bold">
+        "Send your answer to F0-01 to the agent?"
+      <span class="pr-text">
+        "The agent runs this command, records it by the plan&#39;s rules and closes the task:"
+      <span class="pr-text">
+        "/plan-relay:plan recipes F0-01 answer: SQLite"
+      <div class="pr-box pr-k20" data-key="confirm-buttons">
+        ; flex-direction:row
+        ; flex-wrap:wrap
+        ; justify-content:flex-end
+        ; column-gap:1ch
+        <button autofocus class="pr-button pr-plain" data-key="confirm-back:piece-answer" type="button">
+          "Go back"
+        <button class="pr-button pr-primary" data-key="confirm-ok:piece-answer" type="button">
+          "[ Send ]"
+    <span class="pr-text pr-weight-bold pr-dim">
+      "Confirmation that destroys, with a reason"
+    <div class="pr-box pr-col pr-border pr-round pr-k21" data-key="confirm:piece-giveup">
+      ; flex-direction:column
+      ; padding-left:1ch
+      ; padding-right:1ch
+      ; border-color:var(--pr-c-error)
+      ; background-color:#8881
+      <span class="pr-text pr-weight-bold">
+        "Giving up F1-02 abandons 2 tasks"
+      <span class="pr-text">
+        "To undo it, use “Reopen” on F1-02."
+      <input aria-label="Why give up? The reason goes to the ## Log of F1-02." class="pr-input" data-key="piece-reason" type="text" value="">
+      <div class="pr-box pr-k22" data-key="confirm-buttons">
+        ; flex-direction:row
+        ; flex-wrap:wrap
+        ; justify-content:flex-end
+        ; column-gap:1ch
+        <button class="pr-button pr-plain" data-key="confirm-back:piece-giveup" type="button">
+          "Go back"
+        <button class="pr-button pr-primary pr-dim" data-key="confirm-ok:piece-giveup" type="button">
+          "[ Abandon 2 tasks ]"

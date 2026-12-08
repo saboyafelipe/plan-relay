@@ -60,6 +60,8 @@ export interface Verb {
   explain?: (refusal: string) => Promise<string>;
   /** After exit 0, its notice and the read: what the press goes on to do. */
   after?: () => void;
+  /** The verb destroys (a give-up, a deletion): the block gets the error border. */
+  destructive?: true;
 }
 
 /** The check of a task verb: the plan read again against what was shown. */
@@ -115,6 +117,9 @@ export function confirmWrite(c: ActionCtx, origin: string, verb: Verb): void {
       confirm: verb.confirm,
       origin,
       ...(verb.buttons ? { buttons: verb.buttons } : {}),
+      ...(verb.destructive ? { destructive: true as const } : {}),
+      // The reason's field takes the focus itself.
+      ...(verb.needsReason ? { ownFocus: true as const } : {}),
       keepOpen: true,
       ready: () => valid() && !open.running,
       rows: (el) => [
@@ -178,6 +183,7 @@ export async function askGiveUp(c: ActionCtx, p: PlanView, t: TaskView, origin: 
     detail: x.t('giveup.after', t.id),
     confirm: n === 1 ? x.t('giveup.buttonOnly') : x.t('giveup.button', n),
     needsReason: true,
+    destructive: true,
     rows: (el, open) => [
       ...preview.abandoned_phases.map((f) =>
         el.Text({ key: `abandoned-phase:${f}`, bold: true, wrap: 'wrap', children: x.t('giveup.phase', phases(f)) }),
@@ -187,6 +193,7 @@ export async function askGiveUp(c: ActionCtx, p: PlanView, t: TaskView, origin: 
         key: `giveup-reason:${t.id}`,
         label: x.t('giveup.reasonQuestion', t.id),
         value: open.reason,
+        autoFocus: true,
         onInput: (value) => {
           const was = isValidReason(open.reason);
           open.reason = value;

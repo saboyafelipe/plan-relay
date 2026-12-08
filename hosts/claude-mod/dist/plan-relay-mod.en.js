@@ -4484,9 +4484,48 @@ function outcomeOf(settled) {
   return settled.value.isPlaced ? { kind: "placed" } : { kind: "waiting", reason: settled.value.reason };
 }
 
+// hosts/claude-mod/src/pane/glyphs.ts
+var TASK_GLYPHS = {
+  "in-progress": "\u25D0",
+  available: "\u25CB",
+  owner: "\u25C6",
+  blocked: "\u2298",
+  draft: "\u25CC",
+  done: "\u25CF",
+  cancelled: "\u2715",
+  abandoned: "\u2300",
+  invalid: "!"
+};
+var IDEA_GLYPHS = {
+  open: "\u25CB",
+  refining: "\u25D0",
+  ready: "\u25C9",
+  mapped: "\u25CF",
+  invalid: "!"
+};
+var ACTIVE_MARK = "\u25B8";
+var OPEN_MARK = "\u25BE";
+var CLOSED_MARK = "\u25B8";
+var ERROR_GLYPH = "\u26A0";
+
+// hosts/claude-mod/src/pane/pieces.ts
+var CARD_BACKGROUND = "#8881";
+function card(el, d) {
+  return el.Box({
+    key: d.key,
+    flexDirection: "column",
+    borderStyle: "round",
+    ...d.borderColor === void 0 ? {} : { borderColor: d.borderColor },
+    backgroundColor: CARD_BACKGROUND,
+    paddingX: "sm",
+    children: [...d.children]
+  });
+}
+
 // hosts/claude-mod/src/pane/confirm.ts
 var pending;
 var returnTo;
+var placed = false;
 function askConfirmation(c, redraw) {
   pending = c;
   redraw();
@@ -4502,6 +4541,8 @@ function focusReturn() {
 }
 function drawn() {
   returnTo = void 0;
+  if (!placed) pending = void 0;
+  placed = false;
 }
 function end(c, redraw) {
   pending = void 0;
@@ -4511,25 +4552,38 @@ function end(c, redraw) {
 function closeConfirmation(key, redraw) {
   if (pending?.key === key) end(pending, redraw);
 }
-function confirmBody(el, x, redraw) {
-  const c = pending;
-  if (c === void 0) return void 0;
+function actionsOrConfirmation(c, keys, row2) {
+  const asked = pending;
+  if (asked === void 0 || !keys.includes(asked.origin)) return [...row2];
+  placed = true;
+  return [confirmBlock(c, asked, () => end(asked, c.agent.redraw))];
+}
+function confirmBlock({ el, x, agent }, c, back) {
   const { Box, Button, Text } = el;
   const ready = c.ready?.() ?? true;
-  return Box({
+  const command = c.command === void 0 ? [] : [Text({ key: "confirm-command", mono: true, wrap: "wrap", children: c.command })];
+  return card(el, {
     key: `confirm:${c.key}`,
-    flexDirection: "column",
+    ...c.destructive ? { borderColor: "error" } : {},
     children: [
       Text({ key: "confirm-text", bold: true, wrap: "wrap", children: c.text }),
       Text({ key: "confirm-detail", wrap: "wrap", children: c.detail }),
+      ...command,
       ...c.rows?.(el) ?? [],
       Box({
         key: "confirm-buttons",
         flexDirection: "row",
         flexWrap: "wrap",
+        justifyContent: "flex-end",
         columnGap: 1,
         children: [
-          Button({ key: `confirm-back:${c.key}`, label: x.t("giveup.back"), autoFocus: true, onPress: () => end(c, redraw) }),
+          Button({
+            key: `confirm-back:${c.key}`,
+            label: x.t("giveup.back"),
+            plain: true,
+            ...c.ownFocus ? {} : { autoFocus: true },
+            onPress: back
+          }),
           ...c.buttons?.(el) ?? [],
           Button({
             key: `confirm-ok:${c.key}`,
@@ -4537,7 +4591,7 @@ function confirmBody(el, x, redraw) {
             variant: "primary",
             ...ready ? {} : { dimColor: true },
             onPress: () => {
-              if (!c.keepOpen) end(c, redraw);
+              if (!c.keepOpen) end(c, agent.redraw);
               c.onConfirm();
             }
           })
@@ -4632,30 +4686,6 @@ async function runWrite(exec, root, plan, w) {
   }
 }
 
-// hosts/claude-mod/src/pane/glyphs.ts
-var TASK_GLYPHS = {
-  "in-progress": "\u25D0",
-  available: "\u25CB",
-  owner: "\u25C6",
-  blocked: "\u2298",
-  draft: "\u25CC",
-  done: "\u25CF",
-  cancelled: "\u2715",
-  abandoned: "\u2300",
-  invalid: "!"
-};
-var IDEA_GLYPHS = {
-  open: "\u25CB",
-  refining: "\u25D0",
-  ready: "\u25C9",
-  mapped: "\u25CF",
-  invalid: "!"
-};
-var ACTIVE_MARK = "\u25B8";
-var OPEN_MARK = "\u25BE";
-var CLOSED_MARK = "\u25B8";
-var ERROR_GLYPH = "\u26A0";
-
 // hosts/claude-mod/src/pane/write-confirm.ts
 function refusalText(r, folder, x) {
   return r.key === "task.notFound" ? x.t(r.key, ...r.args, folder) : x.t(r.key, ...r.args);
@@ -4708,6 +4738,9 @@ function confirmWrite(c, origin, verb) {
       confirm: verb.confirm,
       origin,
       ...verb.buttons ? { buttons: verb.buttons } : {},
+      ...verb.destructive ? { destructive: true } : {},
+      // The reason's field takes the focus itself.
+      ...verb.needsReason ? { ownFocus: true } : {},
       keepOpen: true,
       ready: () => valid() && !open.running,
       rows: (el) => [
@@ -4763,6 +4796,7 @@ async function askGiveUp(c, p, t, origin) {
     detail: x.t("giveup.after", t.id),
     confirm: n === 1 ? x.t("giveup.buttonOnly") : x.t("giveup.button", n),
     needsReason: true,
+    destructive: true,
     rows: (el, open) => [
       ...preview.abandoned_phases.map(
         (f) => el.Text({ key: `abandoned-phase:${f}`, bold: true, wrap: "wrap", children: x.t("giveup.phase", phases(f)) })
@@ -4772,6 +4806,7 @@ async function askGiveUp(c, p, t, origin) {
         key: `giveup-reason:${t.id}`,
         label: x.t("giveup.reasonQuestion", t.id),
         value: open.reason,
+        autoFocus: true,
         onInput: (value) => {
           const was = isValidReason(open.reason);
           open.reason = value;
@@ -4863,6 +4898,7 @@ async function askTrash(c, target, origin, o) {
     confirm: o.confirm,
     plan: target.name,
     needsReason: false,
+    destructive: true,
     rows: (el) => o.rows?.(el) ?? [],
     ...o.buttons ? { buttons: o.buttons } : {},
     check: async () => JSON.stringify(await readWork(c, target.folder) ?? null) === shown ? void 0 : x.t("giveup.changed", x.t("mod.workChanged")),
@@ -4942,16 +4978,22 @@ function copyTo(c, action, surface) {
   copyAction(c.agent.copy, action, c.x, surface, notifier(c.agent.redraw));
 }
 function button(c, key, label, onPress, primary = false) {
-  return c.el.Button({
+  const node = c.el.Button({
     key,
     label,
     ...primary ? { variant: "primary" } : {},
     ...focusReturn() === key ? { autoFocus: true } : {},
     onPress: (e) => onPress(e.surface)
   });
+  return { key, node };
 }
 function row(c, key, buttons) {
-  return [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons })];
+  const drawn2 = [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons.map((b) => b.node) })];
+  return actionsOrConfirmation(
+    c,
+    buttons.map((b) => b.key),
+    drawn2
+  );
 }
 function taskActions(c, p, t) {
   const buttons = [];
@@ -5060,7 +5102,7 @@ function ideaActions(c, i, act) {
   return row(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
 }
 function newIdeaButton(c) {
-  return button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true }));
+  return button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true })).node;
 }
 
 // hosts/claude-mod/src/pane/detail.ts
@@ -5296,7 +5338,7 @@ function confirmAnswer(c, plan, t, origin, answer, sent) {
       detail: x.t("inbox.confirmDetail"),
       confirm: x.t("inbox.confirmSend"),
       origin,
-      rows: (el) => [el.Text({ key: "inbox-confirm-command", wrap: "wrap", children: inboxAnswerPrompt(plan, t.id, answer, x.language) })],
+      command: inboxAnswerPrompt(plan, t.id, answer, x.language),
       onConfirm: () => {
         sent();
         sendAnswer(agent.run, plan, t.id, answer, x, notifier(agent.redraw));
@@ -5352,7 +5394,7 @@ function decisionAnswer(c, plan, key, t, d) {
     const answer = a.reason.trim() === "" ? { choice: picked } : { choice: picked, reason: a.reason };
     confirmAnswer(c, plan, t, origin, answer, () => answers.delete(key));
   };
-  return [...choice, ...custom, reason, actionButton(c, origin, x.t("inbox.answerButton"), press)];
+  return actionsOrConfirmation(c, [origin], [...choice, ...custom, reason, actionButton(c, origin, x.t("inbox.answerButton"), press)]);
 }
 function humanAnswer(c, plan, key, t) {
   const origin = `inbox-done:${key}`;
@@ -5360,7 +5402,7 @@ function humanAnswer(c, plan, key, t) {
     notifier(c.agent.redraw)(void 0);
     confirmAnswer(c, plan, t, origin, { done: true }, () => void 0);
   };
-  return [actionButton(c, origin, c.x.t("inbox.doneButton"), press)];
+  return actionsOrConfirmation(c, [origin], [actionButton(c, origin, c.x.t("inbox.doneButton"), press)]);
 }
 
 // hosts/claude-mod/src/pane/inbox.ts
@@ -5406,7 +5448,7 @@ function humanRows(el, key, h, x) {
   ];
   return [...goal, ...steps, ...checklist];
 }
-function card(el, plan, t, x, agent) {
+function card2(el, plan, t, x, agent) {
   const { Box, Text } = el;
   const c = { el, x, agent };
   const key = `${plan.planId}:${t.id}`;
@@ -5432,7 +5474,7 @@ function inboxBody(el, inbox, x, agent) {
   const errors = inbox.errors.map(
     (e) => Text({ key: `inbox-error:${e.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${e.name}: ${e.error}` })
   );
-  const cards = inbox.views.flatMap((plan) => plan.items.map((t) => card(el, plan, t, x, agent)));
+  const cards = inbox.views.flatMap((plan) => plan.items.map((t) => card2(el, plan, t, x, agent)));
   return Box({ key: "inbox", flexDirection: "column", children: [summary, ...errors, ...cards] });
 }
 
@@ -5492,7 +5534,7 @@ function section(el, r, s, s0, x, act, back) {
   }
   return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head, ...rows2] });
 }
-function card2(el, r, s, x, act, back) {
+function card3(el, r, s, x, act, back) {
   const p = r.plan;
   const marks = [];
   if (p.badge !== void 0) marks.push(el.Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(p.badge, x) }));
@@ -5592,7 +5634,7 @@ function nowBody(el, s, layout, x, act) {
   return Box({
     key: "now",
     flexDirection: "column",
-    children: [bar3, ...notice, ...view.plans.map((r) => card2(el, r, s, x, act, back))]
+    children: [bar3, ...notice, ...view.plans.map((r) => card3(el, r, s, x, act, back))]
   });
 }
 
@@ -5805,7 +5847,7 @@ function progressText(p, x) {
   const legend = LEGEND_STATES.filter((g) => (n.get(g) ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n.get(g)} ${x.t(`group.${g}`)}`);
   return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR3);
 }
-function card3(c, p) {
+function card4(c, p) {
   const { Box, Button, Text } = c.el;
   const expanded = c.active || c.s.expanded.includes(p.id);
   const badge = p.error !== void 0 ? "error" : p.badge;
@@ -5950,7 +5992,7 @@ function plansBody(el, s, layout, x, act, agent, runs = NO_RUNS) {
   return Box({
     key: "plans",
     flexDirection: "column",
-    children: [bar2(c, plans, layout), ...visible.map((p) => card3(c, p)), ...noResult]
+    children: [bar2(c, plans, layout), ...visible.map((p) => card4(c, p)), ...noResult]
   });
 }
 
@@ -6063,11 +6105,9 @@ function tabText(label, count, ofOwner, active, x) {
 function body(el, s, label, layout, x, actions, runs) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
   const { act, agent } = actions;
-  const asked = confirmBody(el, x, agent.redraw);
   const opened = s.tab === "ideas" ? void 0 : openedTask(s);
   let row2;
-  if (asked) row2 = asked;
-  else if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
+  if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
   else if (s.tab === "plans") row2 = plansBody(el, s, layout, x, act, agent, runs);
   else if (s.tab === "now") row2 = nowBody(el, s, layout, x, act);
   else row2 = ideasBody(el, s, layout, x, act, agent);
@@ -6116,8 +6156,7 @@ function shell(el, s, layout, x, actions, inbox = NO_INBOX, runs = NO_RUNS2) {
     children: [
       Text({ key: "tab-title", bold: true, children: labels[INBOX_TAB] }),
       ...noticeRows(el),
-      // An answer's confirmation takes the place of the cards, as elsewhere of the body.
-      confirmBody(el, x, actions.agent.redraw) ?? inboxBody(el, inbox.message, x, actions.agent)
+      inboxBody(el, inbox.message, x, actions.agent)
     ]
   }) : body(el, s, labels[s.tab], layout, x, actions, runs);
   const tree = Box({ key: "pane", flexDirection: "column", children: [top, shown] });

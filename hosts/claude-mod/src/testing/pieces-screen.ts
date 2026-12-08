@@ -3,6 +3,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { STATE_ORDER } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
+import { confirmBlock } from '../pane/confirm';
 import { TASK_COLORS, TASK_GLYPHS } from '../pane/glyphs';
 import { card, sectionRow, taskLine } from '../pane/pieces';
 
@@ -13,6 +14,7 @@ export function piecesScreen(el: Elements, press: (key: string) => void): Render
   const { Box, Text } = el;
   const x = stringsFor('en');
   const on = (key: string) => () => press(key);
+  const ctx = { el, x, agent: { redraw: () => undefined } };
   const heading = (key: string, text: string) => Text({ key, weight: 'semibold', size: 'footnote', dimColor: true, children: text });
   const lines = STATE_ORDER.map((g, i) => {
     const color = TASK_COLORS[g];
@@ -80,6 +82,46 @@ export function piecesScreen(el: Elements, press: (key: string) => void): Render
           sectionRow(el, { key: 'section:warn', open: false, title: 'Phase 3 · Clean up', count: '1/1', onPress: on('section:warn') }),
         ],
       }),
+      heading('h-confirm', 'Confirmation, in place of a row of buttons'),
+      confirmBlock(
+        ctx,
+        {
+          key: 'piece-answer',
+          text: x.t('inbox.confirmAnswer', 'F0-01'),
+          detail: x.t('inbox.confirmDetail'),
+          command: '/plan-relay:plan recipes F0-01 answer: SQLite',
+          confirm: x.t('inbox.confirmSend'),
+          origin: 'piece-answer',
+          keepOpen: true,
+          onConfirm: on('confirm-ok:piece-answer'),
+        },
+        on('confirm-back:piece-answer'),
+      ),
+      heading('h-confirm-danger', 'Confirmation that destroys, with a reason'),
+      confirmBlock(
+        ctx,
+        {
+          key: 'piece-giveup',
+          text: 'Giving up F1-02 abandons 2 tasks',
+          detail: x.t('giveup.after', 'F1-02'),
+          confirm: x.t('giveup.button', 2),
+          origin: 'piece-giveup',
+          destructive: true,
+          ownFocus: true,
+          keepOpen: true,
+          ready: () => false,
+          rows: () => [
+            el.Input({
+              key: 'piece-reason',
+              label: x.t('giveup.reasonQuestion', 'F1-02'),
+              value: '',
+              onSubmit: () => undefined,
+            }),
+          ],
+          onConfirm: on('confirm-ok:piece-giveup'),
+        },
+        on('confirm-back:piece-giveup'),
+      ),
     ],
   });
 }

@@ -3,9 +3,11 @@
 // 1. Every action is a Button with `onPress`, a non-empty text and a key of its own, and none is only reachable inside a
 //    Box hidden until `hover`.
 // 2. With every color prop removed, the states stay apart by their text or glyph.
-// 3. Every color is a key of the person's theme, never a hex or a free name.
+// 3. Every color is a key of the person's theme, never a hex or a free name; the card's translucent background is the
+//    one exception.
 // 4. The clock only polls: the one repeating timer is the minute's poll; the debounce is the only one-shot timer.
 import type { ThemeKey } from '../mod-api';
+import { CARD_BACKGROUND } from '../pane/pieces';
 import { DEBOUNCE_MS, POLL_MS, SIGNAL_MS } from '../refresh';
 import type { TimerRecord } from './clock';
 import { textOf, walk, type UiNode } from './ui';
@@ -84,13 +86,14 @@ export function colorOnlyProblems(states: Readonly<Record<string, UiNode>>): str
   return problems;
 }
 
-/** Check 3: only theme keys as colors. */
+/** Check 3: only theme keys as colors; the one raw color is the card's translucent gray, a background that suits both themes. */
 export function themeProblems(tree: UiNode): string[] {
   const problems: string[] = [];
   for (const { node } of walk(tree)) {
     for (const prop of ['color', 'backgroundColor', 'borderColor']) {
       const value = node.props[prop];
       if (value === undefined || (THEME_KEYS as readonly unknown[]).includes(value)) continue;
+      if (prop === 'backgroundColor' && value === CARD_BACKGROUND) continue;
       const shown = typeof value === 'string' ? value : JSON.stringify(value);
       problems.push(`${name(node)}: ${prop} ${shown} is not a theme key`);
     }

@@ -6,7 +6,7 @@ import { largePlan } from '@plan-relay/panel/testing';
 import type { CommandRunArgs, PromptSubmitArgs, Surface, UiCopyArgs, UiCopyResult } from '../mod-api';
 import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
-import { byKey, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { byKey, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { clearNotice } from './notice';
 import { shell, type ShellActions } from './shell';
@@ -169,7 +169,12 @@ describe('the plan card', () => {
     press(pane.draw(), key);
     let tree = pane.draw();
     expect(pane.prompts).toEqual([]);
-    expect(byKey(tree, `plan:${pane.big.id}`)).toBeUndefined();
+    // In the card, in place of its row of actions; the card's head and the tab's title stay.
+    expect(isInside(tree, `confirm:${key}`, `plan:${pane.big.id}`)).toBe(true);
+    expect(byKey(tree, `plan-actions:${pane.big.id}`)).toBeUndefined();
+    expect(byKey(tree, `card:${pane.big.id}`)).toBeDefined();
+    expect(byKey(tree, 'tab-title')).toBeDefined();
+    expect(byKey(tree, `confirm:${key}`)?.props.borderColor).toBeUndefined();
     expect(textOf(byKey(tree, 'confirm-text') as UiNode)).toBe('There is an open run (runs/run-1.md); running the plan resumes it.');
     expect(textOf(byKey(tree, 'confirm-detail') as UiNode)).toContain('compete for the same tasks');
     expect(isFocused(tree, `confirm-back:${key}`)).toBe(true);
@@ -202,6 +207,20 @@ describe('the plan card', () => {
     press(pane.draw(), 'tab-ideas');
     press(pane.draw(), 'tab-plans');
     expect(byKey(pane.draw(), `confirm:run-plan:${pane.big.id}`)).toBeUndefined();
+    expect(pane.prompts).toEqual([]);
+  });
+
+  it('closing the card drops the confirmation without sending: it does not come back when the card opens again', () => {
+    const pane = setUp({ runOpen: true });
+    const key = `run-plan:${pane.big.id}`;
+    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), key);
+    press(pane.draw(), `card:${pane.big.id}`);
+    expect(byKey(pane.draw(), `confirm:${key}`)).toBeUndefined();
+    press(pane.draw(), `card:${pane.big.id}`);
+    const tree = pane.draw();
+    expect(byKey(tree, `confirm:${key}`)).toBeUndefined();
+    expect(byKey(tree, `plan-actions:${pane.big.id}`)).toBeDefined();
     expect(pane.prompts).toEqual([]);
   });
 });
@@ -297,6 +316,9 @@ describe('the Ideas tab', () => {
     press(pane.draw(), key);
     await settle();
     let tree = pane.draw();
+    // In the idea's detail, in place of its footer.
+    expect(isInside(tree, `confirm:${key}`, 'idea-detail')).toBe(true);
+    expect(byKey(tree, 'idea-actions')).toBeUndefined();
     expect(textOf(byKey(tree, 'confirm-text') as UiNode)).toBe('The idea "A" has 1 open questions.');
     expect(textOf(byKey(tree, 'confirm-detail') as UiNode)).toContain('refining the idea first');
     press(tree, `confirm-back:${key}`);

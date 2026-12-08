@@ -74,6 +74,12 @@ export function findAll(tree: UiNode, test: (node: UiNode) => boolean): UiNode[]
 
 export const byType = (tree: UiNode, type: string): UiNode[] => findAll(tree, (n) => n.type === type);
 
+/** Whether the node of `key` is drawn inside the node of `outer`. */
+export function isInside(tree: UiNode, key: string, outer: string): boolean {
+  const found = walk(tree).find((w) => w.node.props.key === key);
+  return found !== undefined && found.ancestors.some((a) => a.props.key === outer);
+}
+
 export function byKey(tree: UiNode, key: string): UiNode | undefined {
   return findAll(tree, (n) => n.props.key === key)[0];
 }
