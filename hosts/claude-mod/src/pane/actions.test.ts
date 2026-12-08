@@ -173,7 +173,7 @@ describe('the state of an action, on the line it was pressed from', () => {
     expect(textOf(line)).toBe(`${DROPPED_GLYPH} ${x.t('action.dropped', 'no session')}`);
     expect(line.props.color).toBe('error');
     const hooked = setUp({ surface: 'desktop', submitDrop: 'blocked by policy' });
-    press(hooked.draw(), `card:${hooked.big.id}`);
+    press(hooked.draw(), `menu:${hooked.big.id}`);
     press(hooked.draw(), `screen-graph:${hooked.big.id}`);
     await settle();
     line = byKey(hooked.draw(), 'action-state-text') as UiNode;
@@ -193,7 +193,7 @@ describe('the state of an action, on the line it was pressed from', () => {
 
   it('shows on the row of the button that asked only: the plan card row, the idea footer and New idea', async () => {
     const pane = setUp({ surface: 'desktop' });
-    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `menu:${pane.big.id}`);
     press(pane.draw(), `screen-run-summary:${pane.big.id}`);
     // Never submitted a second time: the row is the state, with no buttons to press again.
     expect(byKey(pane.draw(), `screen-graph:${pane.big.id}`)).toBeUndefined();
@@ -238,24 +238,32 @@ describe('the state of an action, on the line it was pressed from', () => {
 });
 
 describe('the plan card', () => {
-  it('open: Run plan, Copy run command and Delete plan on a row under the header; unreadable, Delete plan alone; closed, none', () => {
+  it('Run plan on the third line, open or closed; «⋯» opens Copy run command and Delete plan under it; unreadable, Delete plan alone', () => {
     const pane = setUp();
     const { id } = pane.big;
-    expect(byKey(pane.draw(), `plan-actions:${id}`)).toBeUndefined();
-    press(pane.draw(), `card:${id}`);
-    const tree = pane.draw();
+    let tree = pane.draw();
+    expect(isInside(tree, `run-plan:${id}`, `actions-line:${id}`)).toBe(true);
+    expect(byKey(tree, `run-plan:${id}`)?.props.variant).toBe('primary');
+    expect(byKey(tree, `plan-actions:${id}`)).toBeUndefined();
+    press(tree, `menu:${id}`);
+    tree = pane.draw();
     const card = byKey(tree, `plan:${id}`) as UiNode;
     const row = byKey(tree, `plan-actions:${id}`) as UiNode;
-    expect(card.children.indexOf(row)).toBe(card.children.indexOf(byKey(tree, `head:${id}`) as UiNode) + 1);
-    expect(textOf(row)).toBe('Run planCopy run commandDelete plan…');
-    expect(byKey(tree, `plan-actions:${ROOT}/broken`)).toBeUndefined();
-    press(tree, `card:${ROOT}/broken`);
+    expect(card.children.indexOf(row)).toBe(card.children.indexOf(byKey(tree, `actions-line:${id}`) as UiNode) + 1);
+    expect(textOf(row)).toBe('Copy run commandDelete plan…');
+    expect(byKey(tree, `run-plan:${ROOT}/broken`)).toBeUndefined();
+    press(tree, `menu:${ROOT}/broken`);
     expect(textOf(byKey(pane.draw(), `plan-actions:${ROOT}/broken`) as UiNode)).toBe('Delete plan…');
+  });
+
+  it('with a run open, the primary says Resume run', () => {
+    const pane = setUp({ runOpen: true });
+    expect(byKey(pane.draw(), `run-plan:${pane.big.id}`)?.props.label).toBe(x.t('plans.resumeRun'));
   });
 
   it('Run plan with no run open sends the run skill at once; Copy run command copies it', () => {
     const pane = setUp();
-    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `menu:${pane.big.id}`);
     press(pane.draw(), `copy-plan:${pane.big.id}`);
     press(pane.draw(), `run-plan:${pane.big.id}`);
     expect(texts(pane.prompts)).toEqual(['/plan-relay:run agent_plans/big']);
@@ -310,17 +318,16 @@ describe('the plan card', () => {
     expect(pane.prompts).toEqual([]);
   });
 
-  it('closing the card drops the confirmation without sending: it does not come back when the card opens again', () => {
+  it('closing the card keeps the confirmation, in place of the buttons, without sending; «⋯» is gone while it shows', () => {
     const pane = setUp({ runOpen: true });
     const key = `run-plan:${pane.big.id}`;
     press(pane.draw(), `card:${pane.big.id}`);
     press(pane.draw(), key);
+    expect(byKey(pane.draw(), `menu:${pane.big.id}`)).toBeUndefined();
     press(pane.draw(), `card:${pane.big.id}`);
-    expect(byKey(pane.draw(), `confirm:${key}`)).toBeUndefined();
-    press(pane.draw(), `card:${pane.big.id}`);
-    const tree = pane.draw();
-    expect(byKey(tree, `confirm:${key}`)).toBeUndefined();
-    expect(byKey(tree, `plan-actions:${pane.big.id}`)).toBeDefined();
+    expect(isInside(pane.draw(), `confirm:${key}`, `plan:${pane.big.id}`)).toBe(true);
+    press(pane.draw(), `confirm-back:${key}`);
+    expect(byKey(pane.draw(), `menu:${pane.big.id}`)).toBeDefined();
     expect(pane.prompts).toEqual([]);
   });
 });
@@ -328,9 +335,9 @@ describe('the plan card', () => {
 describe('the screen buttons of the plan card', () => {
   it('on the Desktop: View graph after Copy run command, and View run summary when the plan has a run log', () => {
     let pane = setUp({ surface: 'desktop', runOpen: true });
-    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `menu:${pane.big.id}`);
     expect(textOf(byKey(pane.draw(), `plan-actions:${pane.big.id}`) as UiNode)).toBe(
-      'Run planCopy run commandView graphView run summaryDelete plan…',
+      'Copy run commandView graphView run summaryDelete plan…',
     );
     // A plan with no run log (no notes/run-*.md): the status has no `run`, so the view has no `log`.
     pane = setUp({ surface: 'desktop' });
@@ -338,15 +345,15 @@ describe('the screen buttons of the plan card', () => {
       ...st,
       last: st.last && { ...st.last, plans: st.last.plans.map(({ log: _log, runOpen: _open, ...p }) => p) },
     }));
-    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `menu:${pane.big.id}`);
     const row = byKey(pane.draw(), `plan-actions:${pane.big.id}`) as UiNode;
-    expect(textOf(row)).toBe('Run planCopy run commandView graphDelete plan…');
+    expect(textOf(row)).toBe('Copy run commandView graphDelete plan…');
     expect(byKey(row, `screen-run-summary:${pane.big.id}`)).toBeUndefined();
   });
 
   it.each(['terminal', 'vscode', 'mobile'] as const)('on %s: neither button', (surface) => {
     const pane = setUp({ surface, runOpen: true });
-    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `menu:${pane.big.id}`);
     const tree = pane.draw();
     expect(byKey(tree, `screen-graph:${pane.big.id}`)).toBeUndefined();
     expect(byKey(tree, `screen-run-summary:${pane.big.id}`)).toBeUndefined();
@@ -354,13 +361,13 @@ describe('the screen buttons of the plan card', () => {
 
   it('an unreadable plan has no screen button, on the Desktop too', () => {
     const pane = setUp({ surface: 'desktop', runOpen: true });
-    press(pane.draw(), `card:${ROOT}/broken`);
+    press(pane.draw(), `menu:${ROOT}/broken`);
     expect(textOf(byKey(pane.draw(), `plan-actions:${ROOT}/broken`) as UiNode)).toBe('Delete plan…');
   });
 
   it('a press submits the screen request with the plan name, runs no command, and says where the screen shows', async () => {
     const pane = setUp({ surface: 'desktop', runOpen: true });
-    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `menu:${pane.big.id}`);
     press(pane.draw(), `screen-graph:${pane.big.id}`);
     await settle();
     press(pane.draw(), 'action-state-dismiss');
@@ -373,7 +380,7 @@ describe('the screen buttons of the plan card', () => {
 
   it('a request that is not sent leaves its line dropped with why', async () => {
     const pane = setUp({ surface: 'desktop', submitFails: new Error('no session') });
-    press(pane.draw(), `card:${pane.big.id}`);
+    press(pane.draw(), `menu:${pane.big.id}`);
     press(pane.draw(), `screen-graph:${pane.big.id}`);
     await settle();
     expect(textOf(byKey(pane.draw(), 'action-state-text') as UiNode)).toBe(`${DROPPED_GLYPH} Dropped: no session`);

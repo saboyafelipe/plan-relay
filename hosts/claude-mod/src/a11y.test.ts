@@ -528,13 +528,11 @@ describe('the screen buttons on the Desktop', () => {
     await drawAt();
     await settle();
     const out: Record<string, UiNode> = {};
-    press(await drawAt(), `card:${PLAN}`);
+    press(await drawAt(), `menu:${PLAN}`);
     out['card actions'] = await drawAt();
     press(out['card actions'], `screen-graph:${PLAN}`);
     await settle();
     out['graph asked'] = await drawAt();
-    // Close the card again: the open cards are saved in the module's store, and the next pane starts without it.
-    press(out['graph asked'], `card:${PLAN}`);
     return out;
   };
 
@@ -639,7 +637,7 @@ describe('the confirmations of Delete plan and Delete and map again', () => {
     await settle();
     const out: Record<string, UiNode> = {};
     const remove = `delete:${PLAN}`;
-    press(await draw(), `card:${PLAN}`);
+    press(await draw(), `menu:${PLAN}`);
     press(await draw(), `delete-plan:${PLAN}`);
     await settle();
     out.delete = await draw();

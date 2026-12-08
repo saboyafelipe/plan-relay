@@ -141,29 +141,94 @@ describe('before and without plans', () => {
 });
 
 describe('the cards', () => {
-  it('one card per plan, closed by default; its Button opens and closes it, and the mark says which', () => {
+  it('one card per plan, closed by default; pressing the name opens and closes it, and the mark says which', () => {
     const s = setUp();
     const tree = s.draw();
     expect(keysOf(tree, 'plan:')).toEqual([`plan:${ALPHA}`, `plan:${BETA}`, `plan:${BROKEN}`]);
-    expect(label(tree, `card:${ALPHA}`)).toBe(`${CLOSED_MARK} alpha`);
+    const name = byKey(tree, `card:${ALPHA}`) as UiNode;
+    expect(name.props.plain).toBe(true);
+    expect(textOf(name)).toBe(`${CLOSED_MARK} alpha`);
+    expect(byType(name, 'Text').some((t) => t.props.size === 'heading' && t.props.wrap === 'truncate-end')).toBe(true);
     expect(byKey(tree, phaseKey('phase-2'))).toBeUndefined();
     const opened = s.open();
-    expect(label(opened, `card:${ALPHA}`)).toBe(`${OPEN_MARK} alpha`);
+    expect(textOf(byKey(opened, `card:${ALPHA}`) as UiNode)).toBe(`${OPEN_MARK} alpha`);
     expect(byKey(opened, phaseKey('phase-2'))).toBeDefined();
     press(opened, `card:${ALPHA}`);
     expect(byKey(s.draw(), phaseKey('phase-2'))).toBeUndefined();
   });
 
-  it('the head has the badge, and the open run only when the badge does not say it', () => {
-    const tree = setUp([alpha({ runOpen: true }), { ...beta(), badge: 'run-open', runOpen: true }]).draw();
-    expect(textOf(byKey(tree, `head:${ALPHA}`) ?? '')).toBe(`${CLOSED_MARK} alpha${badgeLabel('in-progress', x)}${x.t('panel.runOpen')}`);
-    expect(textOf(byKey(tree, `head:${BETA}`) ?? '')).toBe(`${CLOSED_MARK} beta${badgeLabel('run-open', x)}`);
+  it('the card is the piece card: round border and the card background', () => {
+    const card = byKey(setUp().draw(), `plan:${ALPHA}`);
+    expect(card?.props.borderStyle).toBe('round');
+    expect(card?.props.backgroundColor).toBeDefined();
+  });
+
+  it('the badge is text in a theme color, with its glyph and its word, at the right of the name; one badge only', () => {
+    const tree = setUp([
+      alpha({ badge: 'owner', runOpen: true }),
+      { ...beta(), badge: 'run-open', runOpen: true },
+      { ...beta(), id: BROKEN, badge: 'done' },
+    ]).draw();
+    const badge = (id: string) => byKey(tree, `badge:${id}`) as UiNode;
+    expect(textOf(badge(ALPHA))).toBe(`${TASK_GLYPHS.owner} ${badgeLabel('owner', x)}`);
+    expect(badge(ALPHA).props.color).toBe('warning');
+    expect(textOf(badge(BETA))).toBe(`${TASK_GLYPHS['in-progress']} ${badgeLabel('run-open', x)}`);
+    expect(textOf(badge(BROKEN))).toBe(`${TASK_GLYPHS.done} ${badgeLabel('done', x)}`);
+    expect(badge(BROKEN).props.color).toBe('success');
+    expect(textOf(byKey(tree, `head:${ALPHA}`) as UiNode)).not.toContain(x.t('panel.runOpen'));
+  });
+
+  it('the second line is the progress bar; its text where there is no Svg', () => {
+    const s = setUp();
+    const bar = byKey(s.draw(), `progress:${ALPHA}`) as UiNode;
+    expect(byType(bar, 'Svg')).toHaveLength(1);
+    expect(textOf(bar)).toBe('1/16');
+    const { Svg: _, ...terminal } = fakeElements();
+    const text = nodeOf(plansBody(terminal, s.panes.of('p'), x, (t) => s.panes.change('p', t), fakeAgent()));
+    expect(textOf(byKey(text, `progress:${ALPHA}`) as UiNode)).toBe(progressText(alpha(), x));
+  });
+
+  it('the third line: what asks for attention with its glyphs, the primary and «⋯», even with the card closed', () => {
+    const tree = setUp().draw();
+    expect(textOf(byKey(tree, `attention:${ALPHA}`) as UiNode)).toBe(
+      `${TASK_GLYPHS.owner}1 on you·${TASK_GLYPHS['in-progress']}1 in progress·${TASK_GLYPHS.available}1 free·${TASK_GLYPHS.blocked}1 waiting`,
+    );
+    expect(label(tree, `run-plan:${ALPHA}`)).toBe(x.t('panel.runPlan'));
+    expect(byKey(tree, `run-plan:${ALPHA}`)?.props.variant).toBe('primary');
+    const more = byKey(tree, `menu:${ALPHA}`);
+    expect(more?.props.plain).toBe(true);
+    expect(more?.props.label).toBe(`⋯ ${x.t('panel.moreActions')}`);
+    expect(byKey(tree, `plan-actions:${ALPHA}`)).toBeUndefined();
+  });
+
+  it('the primary: Resume run with a run open, none on a completed plan, whose line says all is done', () => {
+    const done = [task('C1', 'done', 'phase-1')];
+    const tree = setUp([
+      alpha({ runOpen: true }),
+      { ...beta(), id: BROKEN, name: 'gamma', done: 1, total: 1, pct: 100, tasks: done, phases: [phase('phase-1', 'One', done)] },
+    ]).draw();
+    expect(label(tree, `run-plan:${ALPHA}`)).toBe(x.t('plans.resumeRun'));
+    expect(byKey(tree, `run-plan:${BROKEN}`)).toBeUndefined();
+    expect(textOf(byKey(tree, `attention:${BROKEN}`) as UiNode)).toBe(x.t('plans.allDone'));
+    expect(byKey(tree, `menu:${BROKEN}`)).toBeDefined();
+  });
+
+  it('«⋯» opens the secondary actions under the third line, inside the card, and closes them again', () => {
+    const s = setUp();
+    press(s.draw(), `menu:${ALPHA}`);
+    const tree = s.draw();
+    const row = byKey(tree, `plan-actions:${ALPHA}`) as UiNode;
+    expect(textOf(row)).toBe(`${x.t('panel.menuCopy')}${x.t('panel.menuDelete')}`);
+    const card = byKey(tree, `plan:${ALPHA}`) as UiNode;
+    const keys = card.children.map((c) => (typeof c === 'string' ? '' : String(c.props.key)));
+    expect(keys.indexOf(`actions-line:${ALPHA}`)).toBeLessThan(keys.indexOf(`plan-actions:${ALPHA}`));
+    expect(byKey(tree, `plan-actions:${BETA}`)).toBeUndefined();
+    press(tree, `menu:${ALPHA}`);
+    expect(byKey(s.draw(), `plan-actions:${ALPHA}`)).toBeUndefined();
   });
 
   it('the progress in text: percent, done of total and the count of each state present', () => {
-    const tree = setUp().draw();
-    const text = textOf(byKey(tree, `progress:${ALPHA}`) ?? '');
-    expect(text).toBe(progressText(alpha(), x));
+    const text = progressText(alpha(), x);
     expect(text).toBe(
       [
         '6% · 1/16',
@@ -181,7 +246,8 @@ describe('the cards', () => {
     const tree = setUp().draw();
     const card = byKey(tree, `plan:${BROKEN}`);
     expect(card?.props.borderColor).toBe('error');
-    expect(textOf(byKey(tree, `badge:${BROKEN}`) ?? '')).toBe(badgeLabel('error', x));
+    expect(textOf(byKey(tree, `badge:${BROKEN}`) ?? '')).toBe(`${ERROR_GLYPH} ${badgeLabel('error', x)}`);
+    expect(byKey(tree, `run-plan:${BROKEN}`)).toBeUndefined();
     expect(textOf(byKey(tree, `error-text:${BROKEN}`) ?? '')).toBe(`${ERROR_GLYPH} plan.json is not JSON`);
     expect(byKey(tree, `progress:${BROKEN}`)).toBeUndefined();
   });
@@ -326,45 +392,58 @@ describe('by state', () => {
   });
 });
 
-describe('the bar', () => {
-  it('the search, «more filters», «collapse all» and a chip per state with tasks, counted by the search', () => {
-    const s = setUp();
-    const tree = s.draw();
-    expect(byKey(tree, 'search')?.type).toBe('Input');
-    expect(byKey(tree, 'search')?.props.placeholder).toBe(x.t('filter.search'));
-    expect(label(tree, 'advanced')).toBe(`${CLOSED_MARK} ${x.t('filter.more')}`);
-    expect(label(tree, 'collapse-all')).toBe(x.t('panel.collapseAll'));
-    expect(label(tree, 'chip-available')).toBe('free (2)');
-    expect(byKey(tree, 'chip-invalid')).toBeUndefined();
-    s.type(tree, 'other');
-    const searched = s.draw();
-    expect(label(searched, 'chip-available')).toBe('free (1)');
-    expect(byKey(searched, 'chip-draft')).toBeUndefined();
+describe('the toolbar', () => {
+  it('one row that wraps: the search, a growing space, the state Select and «Filters» with the f key', () => {
+    const tree = setUp().draw();
+    const row = byKey(tree, 'search-row') as UiNode;
+    expect(row.props.flexDirection).toBe('row');
+    expect(row.props.flexWrap).toBe('wrap');
+    expect(byKey(row, 'search')?.type).toBe('Input');
+    expect(byKey(row, 'search')?.props.placeholder).toBe(x.t('filter.search'));
+    expect(byKey(row, 'filter-state')?.type).toBe('Select');
+    const filters = byKey(row, 'advanced') as UiNode;
+    expect(filters.props.label).toBe(x.t('plans.filters'));
+    expect(filters.props.hotkey).toBe('f');
+    expect(row.children.some((c) => typeof c !== 'string' && c.props.flexGrow === 1)).toBe(true);
   });
 
-  it('a chip on: marked, only the plans with a result, all open, only the phases with one, no blocks, «n of m» and «clear»', () => {
+  it('the state Select: All, Active and Completed, All by default; picking one applies its chips', () => {
     const s = setUp();
-    press(s.draw(), 'chip-owner');
-    const tree = s.draw();
-    expect(label(tree, 'chip-owner')).toBe(`${ACTIVE_MARK} on you (1)`);
-    expect(byKey(tree, 'chip-owner')?.props.variant).toBe('primary');
-    expect(keysOf(tree, 'plan:')).toEqual([`plan:${ALPHA}`]);
-    expect(keysOf(tree, `phase:${ALPHA}:`)).toEqual([phaseKey('phase-2')]);
-    expect(keysOf(tree, `task:${ALPHA}:`)).toEqual([rowKey('A5')]);
-    expect(textOf(byKey(tree, 'n-of-m') ?? '')).toBe(x.t('filter.nOfM', 1, 19));
-    press(tree, 'clear');
-    const cleared = s.draw();
-    expect(byKey(cleared, 'clear')).toBeUndefined();
-    expect(label(cleared, `card:${ALPHA}`)).toBe(`${CLOSED_MARK} alpha`);
+    const select = byKey(s.draw(), 'filter-state') as UiNode;
+    expect(select.props.options).toEqual([
+      { value: 'all', label: x.t('plans.showAll') },
+      { value: 'active', label: x.t('plans.showActive') },
+      { value: 'done', label: x.t('plans.showDone') },
+    ]);
+    expect(select.props.value).toBe('all');
+    s.pick(s.draw(), 'filter-state', 'done');
+    expect(s.panes.of('p').filters.plans.groups).toEqual(['done']);
+    s.pick(s.draw(), 'filter-state', 'active');
+    expect([...s.panes.of('p').filters.plans.groups].sort()).toEqual(
+      ['available', 'blocked', 'draft', 'in-progress', 'invalid', 'owner'].sort(),
+    );
+    expect(byKey(s.draw(), 'filter-state')?.props.value).toBe('active');
+    s.pick(s.draw(), 'filter-state', 'all');
+    expect(s.panes.of('p').filters.plans.groups).toEqual([]);
   });
 
-  it('a chip stays while chosen even when the search leaves it empty; nothing found says so', () => {
+  it('chips that match no option show as Custom, and count on «Filters» with track, tier and the grouping', () => {
     const s = setUp();
+    press(s.draw(), 'advanced');
     press(s.draw(), 'chip-owner');
-    s.type(s.draw(), 'zzz');
-    const tree = s.draw();
-    expect(label(tree, 'chip-owner')).toBe(`${ACTIVE_MARK} on you (0)`);
-    expect(textOf(byKey(tree, 'no-result') ?? '')).toBe(x.t('filter.noResult'));
+    let tree = s.draw();
+    expect(byKey(tree, 'filter-state')?.props.value).toBe('custom');
+    expect((byKey(tree, 'filter-state')?.props.options as { value: string }[]).at(-1)?.value).toBe('custom');
+    expect(label(tree, 'advanced')).toBe(x.t('plans.filtersOn', 1));
+    // Custom names what the chips already make: picking it changes nothing.
+    s.pick(tree, 'filter-state', 'custom');
+    expect(s.panes.of('p').filters.plans.groups).toEqual(['owner']);
+    s.pick(tree, 'filter-track', 'host');
+    press(s.draw(), 'view-status');
+    tree = s.draw();
+    expect(label(tree, 'advanced')).toBe(x.t('plans.filtersOn', 3));
+    s.pick(tree, 'filter-state', 'done');
+    expect(label(s.draw(), 'advanced')).toBe(x.t('plans.filtersOn', 2));
   });
 
   it('typing draws again once per key', () => {
@@ -379,11 +458,84 @@ describe('the bar', () => {
     expect(s.redraws()).toBe(2);
   });
 
-  it('the advanced part: track, tier and the grouping; a track or tier in effect is said on its Button', () => {
+  it('the result line: plans and tasks shown of all, and «collapse all» plain at its right', () => {
+    const s = setUp();
+    expect(textOf(byKey(s.draw(), 'n-of-m') as UiNode)).toBe(x.t('plans.result', 3, 19, 19));
+    expect(byKey(s.draw(), 'collapse-all')?.props.plain).toBe(true);
+    expect(label(s.draw(), 'collapse-all')).toBe(x.t('panel.collapseAll'));
+    s.pick(s.draw(), 'filter-state', 'done');
+    expect(textOf(byKey(s.draw(), 'n-of-m') as UiNode)).toBe(x.t('plans.result', 1, 1, 19));
+  });
+});
+
+describe('the filter panel', () => {
+  const opened = () => {
     const s = setUp();
     press(s.draw(), 'advanced');
+    return s;
+  };
+
+  it('closed by default; «Filters» and «Done» open and close it, in a card under the toolbar', () => {
+    const s = setUp();
+    expect(byKey(s.draw(), 'filter-panel')).toBeUndefined();
+    expect(byKey(s.draw(), 'chip-owner')).toBeUndefined();
+    press(s.draw(), 'advanced');
     const tree = s.draw();
-    expect(label(tree, 'advanced')).toBe(`${OPEN_MARK} ${x.t('filter.more')}`);
+    expect(byKey(tree, 'filter-panel')?.props.borderStyle).toBe('round');
+    press(tree, 'filters-done');
+    expect(byKey(s.draw(), 'filter-panel')).toBeUndefined();
+  });
+
+  it('a chip per state with tasks: glyph, word and count, the one off plain and dim, counted by the search', () => {
+    const s = opened();
+    const tree = s.draw();
+    const chip = byKey(tree, 'chip-available') as UiNode;
+    expect(chip.props.label).toBe(`${TASK_GLYPHS.available} free 2`);
+    expect(chip.props.plain).toBe(true);
+    expect(chip.props.dimColor).toBe(true);
+    expect(byKey(tree, 'chip-invalid')).toBeUndefined();
+    s.type(tree, 'other');
+    const searched = s.draw();
+    expect(label(searched, 'chip-available')).toBe(`${TASK_GLYPHS.available} free 1`);
+    expect(byKey(searched, 'chip-draft')).toBeUndefined();
+  });
+
+  it('a chip on: drawn as a Button and marked; only the plans with a result, all open, only the phases with one, no blocks', () => {
+    const s = opened();
+    press(s.draw(), 'chip-owner');
+    const tree = s.draw();
+    const chip = byKey(tree, 'chip-owner') as UiNode;
+    expect(chip.props.label).toBe(`${ACTIVE_MARK} ${TASK_GLYPHS.owner} on you 1`);
+    expect(chip.props.plain).toBeUndefined();
+    expect(chip.props.dimColor).toBeUndefined();
+    expect(keysOf(tree, 'plan:')).toEqual([`plan:${ALPHA}`]);
+    expect(keysOf(tree, `phase:${ALPHA}:`)).toEqual([phaseKey('phase-2')]);
+    expect(keysOf(tree, `task:${ALPHA}:`)).toEqual([rowKey('A5')]);
+    expect(textOf(byKey(tree, 'n-of-m') as UiNode)).toBe(x.t('plans.result', 1, 1, 19));
+  });
+
+  it('«clear» is plain and empties the filters; what the person had opened comes back', () => {
+    const s = opened();
+    press(s.draw(), 'chip-owner');
+    expect(byKey(s.draw(), 'clear')?.props.plain).toBe(true);
+    press(s.draw(), 'clear');
+    const cleared = s.draw();
+    expect(s.panes.of('p').filters.plans.groups).toEqual([]);
+    expect(textOf(byKey(cleared, `card:${ALPHA}`) as UiNode)).toBe(`${CLOSED_MARK} alpha`);
+  });
+
+  it('a chip stays while chosen even when the search leaves it empty; nothing found says so', () => {
+    const s = opened();
+    press(s.draw(), 'chip-owner');
+    s.type(s.draw(), 'zzz');
+    const tree = s.draw();
+    expect(label(tree, 'chip-owner')).toBe(`${ACTIVE_MARK} ${TASK_GLYPHS.owner} on you 0`);
+    expect(textOf(byKey(tree, 'no-result') ?? '')).toBe(x.t('filter.noResult'));
+  });
+
+  it('track, tier and the grouping as two Buttons side by side; a track or tier in effect narrows the plans', () => {
+    const s = opened();
+    const tree = s.draw();
     expect(byKey(tree, 'filter-track')?.props.options).toEqual([
       { value: '*', label: x.t('filter.allTracks') },
       { value: 'docs', label: 'docs' },
@@ -396,7 +548,6 @@ describe('the bar', () => {
     s.pick(tree, 'filter-track', 'host');
     const tracked = s.draw();
     expect(byKey(tracked, 'filter-track')?.props.value).toBe('host');
-    expect(label(tracked, 'advanced')).toBe(`${OPEN_MARK} ${x.t('filter.moreActive')}`);
     expect(keysOf(tracked, 'plan:')).toEqual([`plan:${BETA}`]);
     s.pick(tracked, 'filter-tier', 'senior');
     expect(keysOf(s.draw(), 'plan:')).toEqual([]);
@@ -419,12 +570,6 @@ describe('the bar', () => {
       `${CLOSED_MARK} ${TASK_GLYPHS['in-progress']} Reading · ${TASK_GLYPHS['in-progress']}1 ${TASK_GLYPHS.owner}1 ${TASK_GLYPHS.available}1 ${TASK_GLYPHS.blocked}1 · 0/4`,
     );
     expect(byKey(tree, rowKey('A3'))).toBeUndefined();
-  });
-
-  it('the search and its buttons share one row that wraps where it does not fit', () => {
-    const row = byKey(setUp().draw(), 'search-row');
-    expect(row?.props.flexDirection).toBe('row');
-    expect(row?.props.flexWrap).toBe('wrap');
   });
 });
 

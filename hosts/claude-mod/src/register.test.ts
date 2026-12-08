@@ -183,7 +183,7 @@ describe('ui.render', () => {
     await flush();
     expect(s.redraws.count).toBe(1);
     const second = await draw();
-    expect(byKey(second, `card:${PLAN}`)?.props.label).toBe('▸ recipes');
+    expect(textOf(byKey(second, `card:${PLAN}`) ?? '')).toBe('▸ recipes');
     expect(textOf(byKey(second, 'updated') ?? '')).toBe('Updated at 09:05');
     // Drawing again starts nothing more: one tick.
     expect(s.clock.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: SIGNAL_MS, cancelled: false }]);
@@ -194,7 +194,7 @@ describe('ui.render', () => {
     const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
     await draw();
     await flush();
-    press(await draw(), `card:${PLAN}`);
+    press(await draw(), `menu:${PLAN}`);
     press(await draw(), `copy-plan:${PLAN}`, 'desktop');
     press(await draw(), `run-plan:${PLAN}`);
     expect(s.runs).toEqual([{ command: 'plan-relay:run', args: 'agent_plans/recipes' }]);
@@ -212,7 +212,7 @@ describe('ui.render', () => {
       nodeOf(await s.hookOf('ui.render')(s.$, { ...render, surface, requestId: PANE_ID }, fakeNext({}).next));
     await draw('desktop');
     await flush();
-    press(await draw('desktop'), `card:${PLAN}`);
+    press(await draw('desktop'), `menu:${PLAN}`);
     expect(byKey(await draw('terminal'), `screen-graph:${PLAN}`)).toBeUndefined();
     press(await draw('desktop'), `screen-graph:${PLAN}`);
     expect(s.submits).toEqual([{ text: screenPrompt('graph', 'recipes', 'en') }]);

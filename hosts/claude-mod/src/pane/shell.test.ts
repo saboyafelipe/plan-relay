@@ -137,7 +137,7 @@ describe('shell', () => {
     s.panes.status(status());
     const tree = s.draw();
     expect(byKey(tree, 'search')?.type).toBe('Input');
-    expect(byKey(tree, 'card:/home/dev/project/agent_plans/big')?.props.label).toBe('▸ big');
+    expect(textOf(byKey(tree, 'card:/home/dev/project/agent_plans/big') ?? '')).toBe('▸ big');
     const card = byKey(tree, 'plan:/home/dev/project/agent_plans/broken');
     expect(card?.props.borderColor).toBe('error');
     expect(textOf(card ?? '')).toContain(`⚠ ${x.t('reader.notJson', 'plan.json', 'Unexpected token')}`);

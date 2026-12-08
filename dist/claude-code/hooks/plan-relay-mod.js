@@ -21,6 +21,19 @@ var pt_BR_default = {
   "panel.menuCopy": "Copiar comando de condu\xE7\xE3o",
   "panel.menuDelete": "Apagar plano\u2026",
   "panel.progress": "{0}% \xB7 {1}/{2}",
+  "plans.filters": "Filtros",
+  "plans.filtersOn": "Filtros ({0})",
+  "plans.filtersDone": "Pronto",
+  "plans.show": "Mostrar",
+  "plans.showAll": "Todos",
+  "plans.showActive": "Ativos",
+  "plans.showDone": "Conclu\xEDdos",
+  "plans.showCustom": "Personalizado",
+  "plans.stateCaption": "Estado",
+  "plans.groupCaption": "Agrupar",
+  "plans.result": "{0} planos \xB7 {1} de {2} tasks",
+  "plans.allDone": "Tudo feito",
+  "plans.resumeRun": "Retomar a condu\xE7\xE3o",
   "view.now": "Agora",
   "now.inProgress": "Em andamento",
   "now.free": "Livres",
@@ -739,6 +752,19 @@ var en_default = {
   "panel.menuCopy": "Copy run command",
   "panel.menuDelete": "Delete plan\u2026",
   "panel.progress": "{0}% \xB7 {1}/{2}",
+  "plans.filters": "Filters",
+  "plans.filtersOn": "Filters ({0})",
+  "plans.filtersDone": "Done",
+  "plans.show": "Show",
+  "plans.showAll": "All",
+  "plans.showActive": "Active",
+  "plans.showDone": "Completed",
+  "plans.showCustom": "Custom",
+  "plans.stateCaption": "State",
+  "plans.groupCaption": "Group by",
+  "plans.result": "{0} plans \xB7 {1} of {2} tasks",
+  "plans.allDone": "All done",
+  "plans.resumeRun": "Resume run",
   "view.now": "Now",
   "now.inProgress": "In progress",
   "now.free": "Free",
@@ -2686,13 +2712,13 @@ function extractShas(text3) {
   return out;
 }
 function matchNamedCommit(part) {
-  const head = /^([A-Za-z0-9._-]+)[ \t]+([0-9a-f]{7,40})/i.exec(part);
-  if (!head) return null;
-  const tail = part.slice(head[0].length);
-  if (tail === "") return { hash: head[2], repo: head[1], message: null };
+  const head2 = /^([A-Za-z0-9._-]+)[ \t]+([0-9a-f]{7,40})/i.exec(part);
+  if (!head2) return null;
+  const tail = part.slice(head2[0].length);
+  if (tail === "") return { hash: head2[2], repo: head2[1], message: null };
   const message2 = isBlank(tail[0]) ? afterSeparator(tail, DASHES) : null;
   if (message2 === null || !isBlank(message2[0]) || message2.length < 2) return null;
-  return { hash: head[2], repo: head[1], message: message2.trim() || null };
+  return { hash: head2[2], repo: head2[1], message: message2.trim() || null };
 }
 function parseCommitsField(raw) {
   const trimmed = raw.trim();
@@ -3366,21 +3392,21 @@ function afterLabelSeparator(tail, separators) {
   return close < 0 ? null : afterSeparator(tail.slice(close + 1), separators);
 }
 function parseParenChoice(cleaned) {
-  const head = /^\([a-z0-9]+\)/i.exec(cleaned);
-  if (!head) return null;
-  const tail = cleaned.slice(head[0].length);
+  const head2 = /^\([a-z0-9]+\)/i.exec(cleaned);
+  if (!head2) return null;
+  const tail = cleaned.slice(head2[0].length);
   if (hasLineBreak(tail)) return null;
-  return { label: head[0], rest: afterSeparator(tail, `${DASHES2}:`) ?? tail };
+  return { label: head2[0], rest: afterSeparator(tail, `${DASHES2}:`) ?? tail };
 }
 function parseNamedChoice(cleaned) {
-  const head = /^(?:Option|Op\u00e7\u00e3o)[ \t]+[a-z0-9]+/i.exec(cleaned);
-  const rest = head ? afterLabelSeparator(cleaned.slice(head[0].length), `:${DASHES2}.`) : null;
-  return head && rest !== null ? { label: head[0], rest } : null;
+  const head2 = /^(?:Option|Op\u00e7\u00e3o)[ \t]+[a-z0-9]+/i.exec(cleaned);
+  const rest = head2 ? afterLabelSeparator(cleaned.slice(head2[0].length), `:${DASHES2}.`) : null;
+  return head2 && rest !== null ? { label: head2[0], rest } : null;
 }
 function parseLetterChoice(cleaned) {
-  const head = /^(?:[A-Z]|\d+)/.exec(cleaned);
-  const rest = head ? afterLabelSeparator(cleaned.slice(head[0].length), ".:\u2014\u2013") : null;
-  return head && rest !== null && isBlank(rest[0]) ? { label: head[0], rest } : null;
+  const head2 = /^(?:[A-Z]|\d+)/.exec(cleaned);
+  const rest = head2 ? afterLabelSeparator(cleaned.slice(head2[0].length), ".:\u2014\u2013") : null;
+  return head2 && rest !== null && isBlank(rest[0]) ? { label: head2[0], rest } : null;
 }
 function parseLabelledChoice(cleaned) {
   const at = cleaned.search(/[:\u2014\u2013]/);
@@ -4175,6 +4201,9 @@ function collapseAll(s) {
 function toggleCard(s, plan) {
   return { ...s, expanded: toggled(s.expanded, plan) };
 }
+function toggleMenu(s, plan) {
+  return { ...s, menuOpen: s.menuOpen === plan ? void 0 : plan };
+}
 function toggleOpen(s, key, item, fallback) {
   return { ...s, openPhases: { ...s.openPhases, [key]: toggled(s.openPhases[key] ?? fallback, item) } };
 }
@@ -4550,6 +4579,17 @@ var TASK_GLYPHS = {
   cancelled: "\u2715",
   abandoned: "\u2300",
   invalid: "!"
+};
+var TASK_COLORS = {
+  "in-progress": "suggestion",
+  available: void 0,
+  owner: "warning",
+  blocked: void 0,
+  draft: void 0,
+  done: "success",
+  cancelled: void 0,
+  abandoned: void 0,
+  invalid: "error"
 };
 var IDEA_GLYPHS = {
   open: "\u25CB",
@@ -5202,10 +5242,13 @@ function taskActions(c, p, t) {
     buttons.push(button(c, reopenKey, c.x.t("panel.reopen"), () => void askReopen(c, p, t, reopenKey)));
   return buttons.length === 0 ? [] : row2(c, "task-actions", buttons);
 }
+function completed(p) {
+  return p.total > 0 && p.done >= p.total;
+}
 function planActions(c, p) {
   const deleteKey = `delete-plan:${p.id}`;
   const deleteButton = button(c, deleteKey, c.x.t("panel.menuDelete"), () => void askDelete(c, p, deleteKey));
-  if (p.error !== void 0) return row2(c, `plan-actions:${p.id}`, [deleteButton]);
+  if (p.error !== void 0) return apart(c, p, [], [deleteButton]);
   const action = { run: p.name };
   const key = `run-plan:${p.id}`;
   const run = () => {
@@ -5225,12 +5268,26 @@ function planActions(c, p) {
       c.agent.redraw
     );
   };
-  return row2(c, `plan-actions:${p.id}`, [
-    button(c, key, c.x.t("panel.runPlan"), run, true),
+  const primary = completed(p) ? [] : [button(c, key, c.x.t(p.runOpen ? "plans.resumeRun" : "panel.runPlan"), run, true)];
+  return apart(c, p, primary, [
     button(c, `copy-plan:${p.id}`, c.x.t("panel.menuCopy"), (surface) => copyTo(c, action, surface)),
     ...screenButtons(c, p),
     deleteButton
   ]);
+}
+function apart(c, p, primary, secondary) {
+  const keys = [...primary, ...secondary].map((b) => b.key);
+  const state = stateRows(c, keys);
+  const asked = state.length > 0 ? state : actionsOrConfirmation(c, keys, []);
+  if (asked.length > 0) return { primary: [], secondary: [], asked };
+  const row3 = c.el.Box({
+    key: `plan-actions:${p.id}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    children: secondary.map((b) => b.node)
+  });
+  return { primary: primary.map((b) => b.node), secondary: [row3], asked: [] };
 }
 function screenButtons(c, p) {
   if (c.agent.surface !== "desktop") return [];
@@ -5415,7 +5472,7 @@ function ideaRow(c, i, focus) {
 function bar(el, items, f, active, matching, x, act) {
   const { Box, Button, Input, Text } = el;
   const counts = countIdeasByState(items, f);
-  const chips = IDEA_STATES2.filter((e) => (counts[e] ?? 0) > 0 || f.states.includes(e)).map((e) => {
+  const chips2 = IDEA_STATES2.filter((e) => (counts[e] ?? 0) > 0 || f.states.includes(e)).map((e) => {
     const on = f.states.includes(e);
     return Button({
       key: `chip-${e}`,
@@ -5454,7 +5511,7 @@ function bar(el, items, f, active, matching, x, act) {
           })
         ]
       }),
-      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
+      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips2 }),
       ...clear
     ]
   });
@@ -5488,7 +5545,7 @@ function ideasBody(el, s, x, act, agent) {
     const ofState = items.filter((i) => i.status === e);
     if (ofState.length === 0) return [];
     const isOpen = active || opened.has(e);
-    const head = el.Button({
+    const head2 = el.Button({
       key: `ideas-section:${e}`,
       label: `${isOpen ? OPEN_MARK : CLOSED_MARK} ${IDEA_GLYPHS[e]} ${x.t(`ideas.section-${e}`)} (${ofState.length})`,
       onPress: () => act((st) => toggleIdeasSection(st, e))
@@ -5497,7 +5554,7 @@ function ideasBody(el, s, x, act, agent) {
       Box({
         key: `sec:ideas-section:${e}`,
         flexDirection: "column",
-        children: [head, ...isOpen ? ofState.map((i) => ideaRow(c, i, i.id === back)) : []]
+        children: [head2, ...isOpen ? ofState.map((i) => ideaRow(c, i, i.id === back)) : []]
       })
     ];
   });
@@ -5627,9 +5684,9 @@ var GOAL_LINES = 2;
 var toggled2 = /* @__PURE__ */ new Map();
 var listSeen = "";
 function optionText(o, x) {
-  const head = `${o.recommended ? "\u2605 " : ""}**${o.label}**${o.recommended ? ` (${x.t("inbox.recommended")})` : ""}`;
+  const head2 = `${o.recommended ? "\u2605 " : ""}**${o.label}**${o.recommended ? ` (${x.t("inbox.recommended")})` : ""}`;
   const parts = [
-    o.description && o.description !== o.label ? `${head} \u2014 ${o.description}` : head,
+    o.description && o.description !== o.label ? `${head2} \u2014 ${o.description}` : head2,
     ...o.cost ? [x.t("inbox.cost", o.cost)] : [],
     ...o.consequence ? [x.t("inbox.consequence", o.consequence)] : []
   ];
@@ -5682,7 +5739,7 @@ function waitingCard(c, plan, t, open) {
   const { el, x, agent, act } = c;
   const { Box, Button, Text } = el;
   const key = `${plan.planId}:${t.id}`;
-  const head = taskLine(el, {
+  const head2 = taskLine(el, {
     key: `inbox-line:${key}`,
     mark: open ? OPEN_MARK : CLOSED_MARK,
     glyph: TASK_GLYPHS.owner,
@@ -5696,7 +5753,7 @@ function waitingCard(c, plan, t, open) {
       agent.redraw();
     }
   });
-  if (!open) return card(el, { key: `inbox-card:${key}`, children: [head] });
+  if (!open) return card(el, { key: `inbox-card:${key}`, children: [head2] });
   const where = [plan.planName, phaseTitle2(c.s, plan, t), ...t.inProgress ? [x.t("group.in-progress")] : []].join(" \xB7 ");
   const ctx = { el, x, agent };
   const decision = t.decision ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(ctx, plan.planName, key, t, t.decision)] : [];
@@ -5718,7 +5775,7 @@ function waitingCard(c, plan, t, open) {
   return card(el, {
     key: `inbox-card:${key}`,
     children: [
-      head,
+      head2,
       Text({ key: `inbox-where:${key}`, dimColor: true, size: "caption", children: where }),
       Box({ key: `inbox-body:${key}`, flexDirection: "column", rowGap: 1, marginTop: 1, children: body2 }),
       see
@@ -5791,7 +5848,7 @@ function section(el, r, s, s0, x, act, back) {
   const p = r.plan;
   const opened = new Set(s0.openPhases[nowKey(p.id)] ?? nowSectionsByDefault());
   const open = activeNowFilters(s0.filters.now) || opened.has(s.group);
-  const head = el.Button({
+  const head2 = el.Button({
     key: `section:${p.id}:${s.group}`,
     label: `${open ? OPEN_MARK : CLOSED_MARK} ${TASK_GLYPHS[s.group]} ${x.t(s.label)} (${items.length})`,
     onPress: () => act((st) => toggleNowSection(st, p.id, s.group))
@@ -5811,14 +5868,14 @@ function section(el, r, s, s0, x, act, back) {
         })
       );
   }
-  return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head, ...rows2] });
+  return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head2, ...rows2] });
 }
 function card2(el, r, s, x, act, back) {
   const p = r.plan;
   const marks = [];
   if (p.badge !== void 0) marks.push(el.Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(p.badge, x) }));
   if (p.runOpen && p.badge !== "run-open") marks.push(el.Text({ key: `run:${p.id}`, dimColor: true, children: x.t("panel.runOpen") }));
-  const head = el.Box({
+  const head2 = el.Box({
     key: `head:${p.id}`,
     flexDirection: "row",
     columnGap: 1,
@@ -5831,7 +5888,7 @@ function card2(el, r, s, x, act, back) {
     borderStyle: "round",
     paddingX: 1,
     marginTop: 1,
-    children: [head, ...sections]
+    children: [head2, ...sections]
   });
 }
 function planSelect(el, plans, chosen, x, act) {
@@ -5858,7 +5915,7 @@ function nowBody(el, s, x, act) {
     ofPlan.flatMap((p) => p.tasks),
     bySearch
   );
-  const chips = NOW_GROUPS.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
+  const chips2 = NOW_GROUPS.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
     const on = f.groups.includes(g);
     return Button({
       key: `chip-${g}`,
@@ -5891,12 +5948,12 @@ function nowBody(el, s, x, act) {
       ]
     })
   ] : [];
-  const bar3 = Box({
+  const bar2 = Box({
     key: "filters",
     flexDirection: "column",
     children: [
       Box({ key: "search-row", flexDirection: "row", flexWrap: "wrap", columnGap: 2, children: searchRow }),
-      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
+      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips2 }),
       ...clear
     ]
   });
@@ -5905,7 +5962,7 @@ function nowBody(el, s, x, act) {
     return Box({
       key: "now",
       flexDirection: "column",
-      children: [bar3, Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultNow") })]
+      children: [bar2, Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultNow") })]
     });
   let notice = [];
   if (!active && view.empty !== null)
@@ -5913,12 +5970,340 @@ function nowBody(el, s, x, act) {
   return Box({
     key: "now",
     flexDirection: "column",
-    children: [bar3, ...notice, ...view.plans.map((r) => card2(el, r, s, x, act, back))]
+    children: [bar2, ...notice, ...view.plans.map((r) => card2(el, r, s, x, act, back))]
+  });
+}
+
+// hosts/claude-mod/src/pane/progress.ts
+var BAR_WIDTH = 160;
+var BAR_HEIGHT = 6;
+var BAR_TRACK = "#8883";
+var BAR_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
+var BAR_COLORS = { done: "#7fb685", "in-progress": "#7aa7d9", owner: "#e0ad4e" };
+var SVG_OPEN = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+function hasSvg(el) {
+  return "Svg" in el;
+}
+function whole(n) {
+  return n !== void 0 && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+function barSegments(counts, total, width) {
+  const states = BAR_STATES.map((group) => ({ group, n: whole(counts[group]) })).filter((s) => s.n > 0);
+  const sum = states.reduce((acc, s) => acc + s.n, 0);
+  const base = Math.max(whole(total), sum);
+  if (base === 0) return [];
+  const out = [];
+  let running = 0;
+  for (const s of states) {
+    const x = Math.round(running * width / base);
+    running += s.n;
+    out.push({ group: s.group, x, width: Math.round(running * width / base) - x });
+  }
+  return out;
+}
+function withCount(el, key, figure, done, total) {
+  return el.Box({
+    key,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    flexShrink: 0,
+    children: [figure, el.Text({ dimColor: true, size: "caption", tabular: true, children: `${done}/${total}` })]
+  });
+}
+function barSource(counts, total) {
+  const segments = barSegments(counts, total, BAR_WIDTH).flatMap((s) => {
+    const fill = BAR_COLORS[s.group];
+    return fill === void 0 ? [] : [`<rect x="${s.x}" width="${s.width}" height="${BAR_HEIGHT}" fill="${fill}"/>`];
+  });
+  const radius = BAR_HEIGHT / 2;
+  return SVG_OPEN(BAR_WIDTH, BAR_HEIGHT) + `<clipPath id="c"><rect width="${BAR_WIDTH}" height="${BAR_HEIGHT}" rx="${radius}"/></clipPath><g clip-path="url(#c)"><rect x="0" width="${BAR_WIDTH}" height="${BAR_HEIGHT}" fill="${BAR_TRACK}"/>${segments.join("")}</g></svg>`;
+}
+function barAlt(x, d) {
+  const others = BAR_STATES.filter((g) => g !== "done" && whole(d.counts[g]) > 0).map((g) => `${whole(d.counts[g])} ${x.t(`group.${g}`)}`);
+  return [x.t("progress.barAlt", whole(d.done), whole(d.total), whole(d.pct)), ...others].join(", ");
+}
+function planBar(el, x, d) {
+  if (!hasSvg(el)) return el.Text({ key: d.key, dimColor: true, wrap: "wrap", children: d.text });
+  const svg = el.Svg({ source: barSource(d.counts, d.total), alt: barAlt(x, d), width: BAR_WIDTH, height: BAR_HEIGHT });
+  return withCount(el, d.key, svg, whole(d.done), whole(d.total));
+}
+
+// hosts/claude-mod/src/pane/plan-card.ts
+var SEPARATOR2 = " \xB7 ";
+var MORE_GLYPH = "\u22EF";
+var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
+var ATTENTION_STATES = ["owner", "in-progress", "available", "blocked"];
+var BADGE_LOOK = {
+  done: { glyph: TASK_GLYPHS.done, color: "success" },
+  "run-open": { glyph: TASK_GLYPHS["in-progress"], color: "suggestion" },
+  owner: { glyph: TASK_GLYPHS.owner, color: "warning" },
+  "in-progress": { glyph: TASK_GLYPHS["in-progress"], color: "suggestion" },
+  idle: { glyph: TASK_GLYPHS.available },
+  error: { glyph: ERROR_GLYPH, color: "error" }
+};
+function progressText(p, x) {
+  const n = countOf2(p);
+  const legend = LEGEND_STATES.filter((g) => (n[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n[g]} ${x.t(`group.${g}`)}`);
+  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR2);
+}
+function countOf2(p) {
+  const n = {};
+  for (const t of p.tasks) n[t.group] = (n[t.group] ?? 0) + 1;
+  return n;
+}
+function badgeText(el, x, key, badge) {
+  const look = BADGE_LOOK[badge];
+  const tone = look.color === void 0 ? { dimColor: true } : { color: look.color };
+  return el.Text({ key, ...tone, size: "caption", children: `${look.glyph} ${badgeLabel(badge, x)}` });
+}
+function head(c, p) {
+  const { Box, Button, Text } = c.el;
+  const badge = p.error !== void 0 ? "error" : p.badge;
+  const name = Button({
+    key: `card:${p.id}`,
+    plain: true,
+    onPress: () => c.act((st) => toggleCard(st, p.id)),
+    children: [
+      Text({ dimColor: true, children: c.expanded ? OPEN_MARK : CLOSED_MARK }),
+      " ",
+      Text({ size: "heading", weight: "semibold", wrap: "truncate-end", children: p.name })
+    ]
+  });
+  return Box({
+    key: `head:${p.id}`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [name] }),
+      ...badge === void 0 ? [] : [Box({ flexShrink: 0, children: [badgeText(c.el, c.x, `badge:${p.id}`, badge)] })]
+    ]
+  });
+}
+function attention(c, p) {
+  const { Box, Text } = c.el;
+  const n = countOf2(p);
+  const shown = ATTENTION_STATES.filter((g) => (n[g] ?? 0) > 0);
+  const done = p.total > 0 && p.done >= p.total;
+  const parts = shown.flatMap((g, i) => {
+    const color = TASK_COLORS[g];
+    return [
+      ...i > 0 ? [Text({ dimColor: true, size: "caption", children: "\xB7" })] : [],
+      Box({
+        flexDirection: "row",
+        flexShrink: 0,
+        children: [
+          color === void 0 ? Text({ dimColor: true, size: "caption", children: TASK_GLYPHS[g] }) : Text({ color, size: "caption", children: TASK_GLYPHS[g] }),
+          Text({ dimColor: true, size: "caption", children: `${n[g]} ${c.x.t(`group.${g}`)}` })
+        ]
+      })
+    ];
+  });
+  const children = parts.length > 0 || !done ? parts : [Text({ dimColor: true, size: "caption", children: c.x.t("plans.allDone") })];
+  return Box({ key: `attention:${p.id}`, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children });
+}
+function planCard(c, p, below) {
+  const { Box, Button, Text } = c.el;
+  const second = p.error === void 0 ? planBar(c.el, c.x, {
+    key: `progress:${p.id}`,
+    counts: countOf2(p),
+    done: p.done,
+    total: p.total,
+    pct: p.pct,
+    text: progressText(p, c.x)
+  }) : Text({ key: `error-text:${p.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${p.error}` });
+  const actions = planActions({ el: c.el, x: c.x, agent: c.agent }, p);
+  const more = Button({
+    key: `menu:${p.id}`,
+    plain: true,
+    label: `${MORE_GLYPH} ${c.x.t("panel.moreActions")}`,
+    onPress: () => c.act((st) => toggleMenu(st, p.id))
+  });
+  const buttons = actions.asked.length > 0 ? [] : [Box({ flexDirection: "row", alignItems: "center", columnGap: 1, flexShrink: 0, children: [...actions.primary, more] })];
+  const third = Box({
+    key: `actions-line:${p.id}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
+    children: [Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [attention(c, p)] }), ...buttons]
+  });
+  const under = actions.asked.length > 0 ? actions.asked : c.menuOpen ? actions.secondary : [];
+  return card(c.el, {
+    key: `plan:${p.id}`,
+    ...p.error === void 0 ? {} : { borderColor: "error" },
+    children: [head(c, p), second, third, ...under, ...below]
+  });
+}
+
+// hosts/claude-mod/src/pane/plans-toolbar.ts
+var ALL = ALL_PLANS;
+var FILTERS_HOTKEY = "f";
+var FINISHED = /* @__PURE__ */ new Set(["done", "cancelled", "abandoned"]);
+var PRESETS = {
+  all: [],
+  active: STATE_ORDER.filter((g) => !FINISHED.has(g)),
+  done: ["done"]
+};
+var PRESET_LABELS = {
+  all: "plans.showAll",
+  active: "plans.showActive",
+  done: "plans.showDone",
+  custom: "plans.showCustom"
+};
+function stateChoice(groups) {
+  const on = new Set(groups);
+  for (const [name, list] of Object.entries(PRESETS))
+    if (list.length === on.size && list.every((g) => on.has(g))) return name;
+  return "custom";
+}
+function applyChoice(s, preset) {
+  const want = new Set(PRESETS[preset]);
+  let st = s;
+  for (const g of STATE_ORDER) if (want.has(g) !== st.filters.plans.groups.includes(g)) st = toggleChip(st, { group: g });
+  return st;
+}
+function filtersOn(s) {
+  const f = s.filters.plans;
+  return [stateChoice(f.groups) === "custom", f.track !== "", f.tier !== "", s.view === "status"].filter(Boolean).length;
+}
+function stateSelect(c) {
+  const chosen = stateChoice(c.s.filters.plans.groups);
+  const names = chosen === "custom" ? ["all", "active", "done", "custom"] : ["all", "active", "done"];
+  return c.el.Select({
+    key: "filter-state",
+    label: c.x.t("plans.show"),
+    options: names.map((v) => ({ value: v, label: c.x.t(PRESET_LABELS[v]) })),
+    value: chosen,
+    onSelect: (value) => {
+      if (value in PRESETS) c.act((st) => applyChoice(st, value));
+    }
+  });
+}
+function toolRow(c) {
+  const { Box, Button, Input } = c.el;
+  const n = filtersOn(c.s);
+  return Box({
+    key: "search-row",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      Input({
+        key: "search",
+        placeholder: c.x.t("filter.search"),
+        value: c.s.filters.plans.q,
+        onInput: (value) => c.act((st) => setField(st, "q", value)),
+        onSubmit: () => void 0
+      }),
+      Box({ flexGrow: 1 }),
+      stateSelect(c),
+      Button({
+        key: "advanced",
+        label: n > 0 ? c.x.t("plans.filtersOn", n) : c.x.t("plans.filters"),
+        hotkey: FILTERS_HOTKEY,
+        onPress: () => c.act(toggleAdvanced)
+      })
+    ]
+  });
+}
+function fieldSelect(c, field, values, chosen) {
+  const list = [...values];
+  if (chosen !== "" && !list.includes(chosen)) list.push(chosen);
+  return c.el.Select({
+    key: `filter-${field}`,
+    label: c.x.t(field === "track" ? "filter.track" : "filter.tier"),
+    options: [
+      { value: ALL, label: c.x.t(field === "track" ? "filter.allTracks" : "filter.allTiers") },
+      ...list.map((v) => ({ value: v, label: v }))
+    ],
+    value: chosen === "" ? ALL : chosen,
+    onSelect: (value) => c.act((st) => setField(st, field, value === ALL ? "" : value))
+  });
+}
+function panelLine(c, key, caption, children) {
+  const { Box, Text } = c.el;
+  const head2 = caption === void 0 ? [] : [Text({ dimColor: true, size: "caption", children: caption })];
+  return Box({ key, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 1, children: [...head2, ...children] });
+}
+function chips(c, all) {
+  const f = c.s.filters.plans;
+  const counts = countByState(all, f);
+  return STATE_ORDER.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
+    const on = f.groups.includes(g);
+    return c.el.Button({
+      key: `chip-${g}`,
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)} ${counts[g] ?? 0}`,
+      ...on ? {} : { plain: true, dimColor: true },
+      onPress: () => c.act((st) => toggleChip(st, { group: g }))
+    });
+  });
+}
+function viewButton(c, v) {
+  const on = c.s.view === v;
+  const name = c.x.t(v === "phase" ? "filter.byPhase" : "filter.byState");
+  return c.el.Button({
+    key: `view-${v}`,
+    label: `${on ? `${ACTIVE_MARK} ` : ""}${name}`,
+    ...on ? { variant: "primary" } : {},
+    onPress: () => c.act((st) => setView(st, v))
+  });
+}
+function filterPanel(c, all) {
+  const { Box, Button } = c.el;
+  const f = c.s.filters.plans;
+  const tracks = [...new Set(all.map((t) => t.track).filter(Boolean))].sort();
+  const tiers = [...new Set(all.map((t) => t.tier))].sort();
+  return card(c.el, {
+    key: "filter-panel",
+    children: [
+      panelLine(c, "filter-states", c.x.t("plans.stateCaption"), chips(c, all)),
+      panelLine(c, "advanced-part", void 0, [fieldSelect(c, "track", tracks, f.track), fieldSelect(c, "tier", tiers, f.tier)]),
+      panelLine(c, "filter-group", c.x.t("plans.groupCaption"), [
+        viewButton(c, "phase"),
+        viewButton(c, "status"),
+        Box({ flexGrow: 1 }),
+        Button({ key: "clear", plain: true, label: c.x.t("filter.clearLabel"), onPress: () => c.act(clearFilters) }),
+        Button({ key: "filters-done", label: c.x.t("plans.filtersDone"), onPress: () => c.act(toggleAdvanced) })
+      ])
+    ]
+  });
+}
+function resultLine(c, all) {
+  const { Box, Button, Text } = c.el;
+  const text3 = c.x.t("plans.result", c.shown, filter(all, c.s.filters.plans).length, all.length);
+  return Box({
+    key: "result-line",
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      Box({
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: 0,
+        children: [Text({ key: "n-of-m", dimColor: true, size: "caption", children: text3 })]
+      }),
+      Box({
+        flexShrink: 0,
+        children: [Button({ key: "collapse-all", plain: true, label: c.x.t("panel.collapseAll"), onPress: () => c.act(collapseAll) })]
+      })
+    ]
+  });
+}
+function plansToolbar(c) {
+  const all = c.plans.flatMap((p) => p.tasks);
+  return c.el.Box({
+    key: "filters",
+    flexDirection: "column",
+    children: [toolRow(c), ...c.s.advanced ? [filterPanel(c, all)] : [], resultLine(c, all)]
   });
 }
 
 // hosts/claude-mod/src/pane/run-review.ts
-var SEPARATOR2 = " \xB7 ";
+var SEPARATOR3 = " \xB7 ";
 function runKey(plan) {
   return `${plan}\0run`;
 }
@@ -5931,7 +6316,7 @@ function rows(c, plan, review) {
       id: "tasks",
       title: c.x.t("run.tasks", review.tasks.length),
       items: review.tasks.map(
-        (t, i) => line(`run-task:${i}`, [t.taskId, t.resultLabel, ...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR2))
+        (t, i) => line(`run-task:${i}`, [t.taskId, t.resultLabel, ...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR3))
       )
     },
     {
@@ -5945,7 +6330,7 @@ function rows(c, plan, review) {
             Text({
               key: `run-decision-head:${d.id}:${plan}`,
               bold: true,
-              children: `${d.taskId}${SEPARATOR2}${c.x.t(`run.review-${d.reviewStatus}`)}`
+              children: `${d.taskId}${SEPARATOR3}${c.x.t(`run.review-${d.reviewStatus}`)}`
             }),
             line(`run-decision-text:${d.id}`, d.text),
             ...d.reviewNote ? [line(`run-decision-note:${d.id}`, d.reviewNote, true)] : []
@@ -5956,13 +6341,13 @@ function rows(c, plan, review) {
     {
       id: "escalations",
       title: c.x.t("run.escalations", review.escalations.length),
-      items: review.escalations.map((e, i) => line(`run-escalation:${i}`, `${e.taskId}${SEPARATOR2}${e.text}`))
+      items: review.escalations.map((e, i) => line(`run-escalation:${i}`, `${e.taskId}${SEPARATOR3}${e.text}`))
     },
     {
       id: "conflicts",
       title: c.x.t("run.conflicts", view.conflicts.length),
       items: view.conflicts.map(
-        (k, i) => line(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR2}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
+        (k, i) => line(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR3}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
       )
     },
     {
@@ -5978,11 +6363,11 @@ function runReviewRows(c, p, review) {
   const { Box, Button, Text } = c.el;
   const { view } = review;
   const opened = new Set(c.s.openPhases[runKey(p.id)] ?? []);
-  const head = Text({
+  const head2 = Text({
     key: `run-head:${p.id}`,
     bold: true,
     wrap: "wrap",
-    children: [c.x.t("run.title"), view.date ?? view.file, view.statusLabel].join(SEPARATOR2)
+    children: [c.x.t("run.title"), view.date ?? view.file, view.statusLabel].join(SEPARATOR3)
   });
   const lists = rows(c, p.id, review).map((r) => {
     const open = opened.has(r.id);
@@ -5993,15 +6378,13 @@ function runReviewRows(c, p, review) {
     });
     return Box({ key: `run-section:${r.id}:${p.id}`, flexDirection: "column", children: [title, ...open ? r.items : []] });
   });
-  return [Box({ key: `run:${p.id}`, flexDirection: "column", marginTop: 1, children: [head, ...lists] })];
+  return [Box({ key: `run:${p.id}`, flexDirection: "column", marginTop: 1, children: [head2, ...lists] })];
 }
 
 // hosts/claude-mod/src/pane/plans.ts
-var SEPARATOR3 = " \xB7 ";
+var SEPARATOR4 = " \xB7 ";
 var NO_RUNS = /* @__PURE__ */ new Map();
-var ALL = ALL_PLANS;
 var COUNTER_STATES = ["in-progress", "owner", "available", "blocked", "draft"];
-var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
 var INDENT2 = 2;
 function phaseGlyph(f) {
   if (f.abandoned) return TASK_GLYPHS.abandoned;
@@ -6034,7 +6417,7 @@ function taskRow2(c, plan, t, flat) {
     ...c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true } : {},
     onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } }))
   });
-  const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR3) })] : [];
+  const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR4) })] : [];
   const depth = flat ? 0 : Math.min(t.depth, 2);
   return Box({
     key: `row:${plan}:${t.id}`,
@@ -6058,15 +6441,15 @@ function taskList(c, plan, list, tasks2, flat) {
   return rows2;
 }
 function section2(c, key, open, text3, toggle, body2) {
-  const head = c.el.Button({ key, label: `${open ? OPEN_MARK : CLOSED_MARK} ${text3}`, onPress: () => c.act(toggle) });
-  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [head, ...open ? body2() : []] });
+  const head2 = c.el.Button({ key, label: `${open ? OPEN_MARK : CLOSED_MARK} ${text3}`, onPress: () => c.act(toggle) });
+  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [head2, ...open ? body2() : []] });
 }
 function phaseSection(c, p, f, opened, inBlock) {
   const tasks2 = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
   if (c.active && tasks2.length === 0) return void 0;
   const counters = COUNTER_STATES.filter((g) => (f.counts[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]}${f.counts[g]}`).join(" ");
   const num = f.abandoned ? c.x.t("panel.abandonedPhase") : `${f.done}/${f.total}`;
-  const text3 = [`${inBlock ? "" : `${phaseGlyph(f)} `}${f.title}`, ...counters ? [counters] : [], num].join(SEPARATOR3);
+  const text3 = [`${inBlock ? "" : `${phaseGlyph(f)} `}${f.title}`, ...counters ? [counters] : [], num].join(SEPARATOR4);
   return section2(
     c,
     `phase:${p.id}:${f.dir}`,
@@ -6087,7 +6470,7 @@ function phaseBlock(c, p, block, phases, opened) {
       c,
       `phase:${p.id}:${block}`,
       opened.has(block),
-      `${glyph} ${title}${SEPARATOR3}${c.x.t("panel.nTasks", n)}`,
+      `${glyph} ${title}${SEPARATOR4}${c.x.t("panel.nTasks", n)}`,
       (st) => togglePhase(st, p.id, block),
       () => phases.map((f) => phaseSection(c, p, f, opened, true)).filter((e) => e !== void 0)
     )
@@ -6098,9 +6481,9 @@ function planPhases(c, p) {
   const draw = (fs) => fs.map((f) => phaseSection(c, p, f, opened, false)).filter((e) => e !== void 0);
   if (c.active) return draw(p.phases);
   const ongoing = p.phases.filter((f) => !phaseDone(f) && !f.abandoned);
-  const completed = p.phases.filter(phaseDone);
+  const completed2 = p.phases.filter(phaseDone);
   const abandoned = p.phases.filter((f) => f.abandoned && !phaseDone(f));
-  return [...draw(ongoing), ...phaseBlock(c, p, DONE_BLOCK, completed, opened), ...phaseBlock(c, p, ABANDONED_BLOCK, abandoned, opened)];
+  return [...draw(ongoing), ...phaseBlock(c, p, DONE_BLOCK, completed2, opened), ...phaseBlock(c, p, ABANDONED_BLOCK, abandoned, opened)];
 }
 function planGroups(c, p) {
   const opened = new Set(c.s.openPhases[groupsKey(p.id)] ?? openGroupsByDefault());
@@ -6120,140 +6503,11 @@ function planGroups(c, p) {
     ];
   });
 }
-function progressText(p, x) {
-  const n = /* @__PURE__ */ new Map();
-  for (const t of p.tasks) n.set(t.group, (n.get(t.group) ?? 0) + 1);
-  const legend = LEGEND_STATES.filter((g) => (n.get(g) ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n.get(g)} ${x.t(`group.${g}`)}`);
-  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR3);
-}
 function card3(c, p) {
-  const { Box, Button, Text } = c.el;
   const expanded = c.active || c.s.expanded.includes(p.id);
-  const badge = p.error !== void 0 ? "error" : p.badge;
-  const marks = [];
-  if (badge !== void 0) marks.push(Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(badge, c.x) }));
-  if (p.runOpen && badge !== "run-open") marks.push(Text({ key: `run:${p.id}`, dimColor: true, children: c.x.t("panel.runOpen") }));
-  const head = Box({
-    key: `head:${p.id}`,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 1,
-    children: [
-      Button({
-        key: `card:${p.id}`,
-        label: `${expanded ? OPEN_MARK : CLOSED_MARK} ${p.name}`,
-        onPress: () => c.act((st) => toggleCard(st, p.id))
-      }),
-      ...marks
-    ]
-  });
-  const summary = p.error === void 0 ? Text({ key: `progress:${p.id}`, dimColor: true, wrap: "wrap", children: progressText(p, c.x) }) : Text({ key: `error-text:${p.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${p.error}` });
   const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
-  const actions = expanded ? planActions({ el: c.el, x: c.x, agent: c.agent }, p) : [];
-  return Box({
-    key: `plan:${p.id}`,
-    flexDirection: "column",
-    borderStyle: "round",
-    ...p.error === void 0 ? {} : { borderColor: "error" },
-    paddingX: 1,
-    marginTop: 1,
-    children: [head, ...actions, summary, ...expanded ? runReviewRows(c, p, c.runs.get(p.id)) : [], ...tree]
-  });
-}
-function fieldSelect(c, field, values, chosen) {
-  const list = [...values];
-  if (chosen !== "" && !list.includes(chosen)) list.push(chosen);
-  return c.el.Select({
-    key: `filter-${field}`,
-    label: c.x.t(field === "track" ? "filter.track" : "filter.tier"),
-    options: [
-      { value: ALL, label: c.x.t(field === "track" ? "filter.allTracks" : "filter.allTiers") },
-      ...list.map((v) => ({ value: v, label: v }))
-    ],
-    value: chosen === "" ? ALL : chosen,
-    onSelect: (value) => c.act((st) => setField(st, field, value === ALL ? "" : value))
-  });
-}
-function advancedPart(c, all, f) {
-  const { Box, Button } = c.el;
-  const tracks = [...new Set(all.map((t) => t.track).filter(Boolean))].sort();
-  const tiers = [...new Set(all.map((t) => t.tier))].sort();
-  const viewButton = (v) => {
-    const on = c.s.view === v;
-    const name = c.x.t(v === "phase" ? "filter.byPhase" : "filter.byState");
-    return Button({
-      key: `view-${v}`,
-      label: `${on ? `${ACTIVE_MARK} ` : ""}${name}`,
-      ...on ? { variant: "primary" } : {},
-      onPress: () => c.act((st) => setView(st, v))
-    });
-  };
-  return Box({
-    key: "advanced-part",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2,
-    children: [fieldSelect(c, "track", tracks, f.track), fieldSelect(c, "tier", tiers, f.tier), viewButton("phase"), viewButton("status")]
-  });
-}
-function bar2(c, plans) {
-  const { Box, Button, Input, Text } = c.el;
-  const f = c.s.filters.plans;
-  const all = plans.flatMap((p) => p.tasks);
-  const counts = countByState(all, f);
-  const chips = STATE_ORDER.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
-    const on = f.groups.includes(g);
-    return Button({
-      key: `chip-${g}`,
-      label: `${on ? `${ACTIVE_MARK} ` : ""}${c.x.t(`group.${g}`)} (${counts[g] ?? 0})`,
-      ...on ? { variant: "primary" } : {},
-      onPress: () => c.act((st) => toggleChip(st, { group: g }))
-    });
-  });
-  const advancedActive = f.track !== "" || f.tier !== "" || c.s.view === "status";
-  const searchRow = [
-    Input({
-      key: "search",
-      placeholder: c.x.t("filter.search"),
-      value: f.q,
-      onInput: (value) => c.act((st) => setField(st, "q", value)),
-      onSubmit: () => void 0
-    }),
-    Box({
-      key: "bar-actions",
-      flexDirection: "row",
-      columnGap: 1,
-      children: [
-        Button({
-          key: "advanced",
-          label: `${c.s.advanced ? OPEN_MARK : CLOSED_MARK} ${c.x.t(advancedActive ? "filter.moreActive" : "filter.more")}`,
-          onPress: () => c.act(toggleAdvanced)
-        }),
-        Button({ key: "collapse-all", label: c.x.t("panel.collapseAll"), onPress: () => c.act(collapseAll) })
-      ]
-    })
-  ];
-  const clear = c.active ? [
-    Box({
-      key: "filter-state",
-      flexDirection: "row",
-      columnGap: 1,
-      children: [
-        Text({ key: "n-of-m", dimColor: true, children: c.x.t("filter.nOfM", filter(all, f).length, all.length) }),
-        Button({ key: "clear", label: c.x.t("filter.clearLabel"), onPress: () => c.act(clearFilters) })
-      ]
-    })
-  ] : [];
-  return Box({
-    key: "filters",
-    flexDirection: "column",
-    children: [
-      Box({ key: "search-row", flexDirection: "row", flexWrap: "wrap", columnGap: 2, children: searchRow }),
-      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
-      ...c.s.advanced ? [advancedPart(c, all, f)] : [],
-      ...clear
-    ]
-  });
+  const below = expanded ? [...runReviewRows(c, p, c.runs.get(p.id)), ...tree] : [];
+  return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
 }
 function plansBody(el, s, x, act, agent, runs = NO_RUNS) {
   const { Box, Text } = el;
@@ -6271,7 +6525,8 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS) {
   return Box({
     key: "plans",
     flexDirection: "column",
-    children: [bar2(c, plans), ...visible.map((p) => card3(c, p)), ...noResult]
+    rowGap: 1,
+    children: [plansToolbar({ el, s, x, act, plans, shown: visible.length }), ...visible.map((p) => card3(c, p)), ...noResult]
   });
 }
 

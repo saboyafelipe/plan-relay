@@ -1,6 +1,6 @@
 // The action buttons of the pane, where the VS Code panel has them, for the keyboard: the footer of a task's detail (Run
-// or Resume, Copy command), the row under an open plan card's header (Run plan, Copy run command, on the Desktop View
-// graph and View run summary, Delete plan), the footer
+// or Resume, Copy command), a plan card's third line (Run plan or Resume run) and the row its «⋯» opens (Copy run
+// command, on the Desktop View graph and View run summary, Delete plan), the footer
 // of an idea's detail (Refine, Create tasks) and the top of the Ideas tab (New idea). Never inside a row's or a header's
 // Button, and never only on hover. Run plan with an open run, Create tasks with open questions or with a plan already made
 // from the idea, and Delete plan confirm inline first.
@@ -123,14 +123,31 @@ export function taskActions(c: ActionCtx, p: PlanView, t: TaskView): RenderEleme
   return buttons.length === 0 ? [] : row(c, 'task-actions', buttons);
 }
 
+/** A plan card's actions, apart: the card puts the primary on its third line and the secondary ones behind «⋯». */
+export interface PlanActions {
+  /** Run plan, or Resume run with a run open; nothing on a completed plan or one that could not be read. */
+  primary: RenderElement[];
+  /** The row of the secondary actions, or nothing. */
+  secondary: RenderElement[];
+  /** The confirmation or the action's state one of the buttons asked for, drawn in place of them all; else nothing. */
+  asked: RenderElement[];
+}
+
+/** A plan with every counted task done: nothing left to run. */
+function completed(p: PlanView): boolean {
+  return p.total > 0 && p.done >= p.total;
+}
+
 /**
- * The row under an open card's header: Run plan (confirmed inline with a run open), Copy run command and, last, Delete
- * plan (always confirmed inline). A plan that could not be read only deletes, as in the VS Code card's menu.
+ * A plan card's actions: the primary, Run plan (Resume run, confirmed inline, with a run open), and the secondary ones,
+ * Copy run command, on the Desktop View graph and View run summary and, last, Delete plan (always confirmed inline). A
+ * plan that could not be read only deletes, as in the VS Code card's menu. A confirmation or a state asked from any of
+ * them takes the place of them all.
  */
-export function planActions(c: ActionCtx, p: PlanView): RenderElement[] {
+export function planActions(c: ActionCtx, p: PlanView): PlanActions {
   const deleteKey = `delete-plan:${p.id}`;
   const deleteButton = button(c, deleteKey, c.x.t('panel.menuDelete'), () => void askDelete(c, p, deleteKey));
-  if (p.error !== undefined) return row(c, `plan-actions:${p.id}`, [deleteButton]);
+  if (p.error !== undefined) return apart(c, p, [], [deleteButton]);
   const action: AgentAction = { run: p.name };
   const key = `run-plan:${p.id}`;
   const run = () => {
@@ -150,12 +167,28 @@ export function planActions(c: ActionCtx, p: PlanView): RenderElement[] {
       c.agent.redraw,
     );
   };
-  return row(c, `plan-actions:${p.id}`, [
-    button(c, key, c.x.t('panel.runPlan'), run, true),
+  const primary = completed(p) ? [] : [button(c, key, c.x.t(p.runOpen ? 'plans.resumeRun' : 'panel.runPlan'), run, true)];
+  return apart(c, p, primary, [
     button(c, `copy-plan:${p.id}`, c.x.t('panel.menuCopy'), (surface) => copyTo(c, action, surface)),
     ...screenButtons(c, p),
     deleteButton,
   ]);
+}
+
+/** The primary and the secondary row as they are, or what one of them asked for in place of both. */
+function apart(c: ActionCtx, p: PlanView, primary: Keyed[], secondary: Keyed[]): PlanActions {
+  const keys = [...primary, ...secondary].map((b) => b.key);
+  const state = stateRows(c, keys);
+  const asked = state.length > 0 ? state : actionsOrConfirmation(c, keys, []);
+  if (asked.length > 0) return { primary: [], secondary: [], asked };
+  const row = c.el.Box({
+    key: `plan-actions:${p.id}`,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 1,
+    children: secondary.map((b) => b.node),
+  });
+  return { primary: primary.map((b) => b.node), secondary: [row], asked: [] };
 }
 
 /**

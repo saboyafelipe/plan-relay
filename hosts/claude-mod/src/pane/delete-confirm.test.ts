@@ -82,7 +82,8 @@ async function setUp(o: Plan = {}) {
     }),
   };
   const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions));
-  const openCard = () => panes.change('p', (st) => ({ ...st, tab: 'plans', expanded: [PLAN] }));
+  /** Plans, with the card's «⋯» open: Delete plan is a secondary action. */
+  const openCard = () => panes.change('p', (st) => ({ ...st, tab: 'plans', expanded: [PLAN], menuOpen: PLAN }));
   const openIdea = () => panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: { idea: IDEA } }));
   const pressed = async (key: string) => {
     press(draw(), key);
@@ -98,11 +99,11 @@ async function setUp(o: Plan = {}) {
 const text = (tree: UiNode, key: string) => textOf(byKey(tree, key) ?? '');
 const TRASH_ARGV = ['sh', `${PLAN}/task.sh`, 'trash', '--yes'];
 
-describe('Delete plan, on the open card', () => {
-  it('is the last button of the card’s row, and a plan that could not be read has it alone', async () => {
+describe('Delete plan, behind the card’s «⋯»', () => {
+  it('is the last button of the secondary row, and a plan that could not be read has it alone', async () => {
     const pane = await setUp();
     pane.openCard();
-    expect(text(pane.draw(), `plan-actions:${PLAN}`)).toBe('Run planCopy run commandDelete plan…');
+    expect(text(pane.draw(), `plan-actions:${PLAN}`)).toBe('Copy run commandDelete plan…');
     const broken = await setUp({ broken: true });
     broken.openCard();
     expect(text(broken.draw(), `plan-actions:${PLAN}`)).toBe('Delete plan…');
@@ -276,7 +277,7 @@ describe('Create tasks of an idea that already produced a plan', () => {
     expect(pane.panes.of('p').tab).toBe('plans');
     expect(pane.panes.of('p').expanded).toContain(PLAN);
     expect(byKey(tree, `confirm:${DELETE_AND_MAP}`)).toBeUndefined();
-    expect(byKey(tree, `plan-actions:${PLAN}`)).toBeDefined();
+    expect(byKey(tree, `actions-line:${PLAN}`)).toBeDefined();
     expect(pane.processes).toEqual([]);
     expect(pane.commands).toEqual([]);
   });

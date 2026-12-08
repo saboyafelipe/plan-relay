@@ -81,6 +81,9 @@ describe('the preview session', () => {
     const session = await opened();
     const plan = await openCard(session);
     session.tree(DESKTOP);
+    // The secondary actions are behind the card's «⋯».
+    expect(session.dispatch({ kind: 'press', key: `menu:${plan}` })).toBe(true);
+    session.tree(DESKTOP);
 
     // The row of the card's buttons is the state of the action pressed from it, until dismissed.
     const dismiss = () => {

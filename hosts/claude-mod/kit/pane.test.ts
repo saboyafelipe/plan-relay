@@ -41,6 +41,14 @@ function missing(path: string): Error {
   return Object.assign(new Error(`ENOENT: no such file or directory, '${path}'`), { code: 'ENOENT' });
 }
 
+/** The card's secondary actions are behind its «⋯»: opens it, unless an earlier mount left it open. */
+async function openMenu(ui: {
+  find: (q: { type: string; text: RegExp }) => Promise<unknown>;
+  press: (q: { key: string }) => Promise<unknown>;
+}): Promise<void> {
+  if ((await ui.find({ type: 'Button', text: /^Delete plan…$/ })) === undefined) await ui.press({ key: `menu:${PLAN}` });
+}
+
 // A stub of the host API answers with `{ value }`; a bare value makes the engine skip the stub.
 // `processes` keeps the argv of each `$.process.run`; the script it would run is not there, so every run exits 0, with
 // the line the trash verb prints (the other verbs' stdout is not read).
@@ -75,6 +83,21 @@ test('the pane reads a small plan, shows its card and opens its tree on every su
     expect(await ui.find({ type: 'Button', text: /F0-01 Setup/ })).toBeDefined();
     // The open cards are saved: closing it again leaves the next surface as this one started.
     await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
+});
+
+test('Filters opens the filter panel under the toolbar, with its chips, and Done closes it, on every surface', async ($, on) => {
+  stubHost(on);
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: 'advanced' });
+    expect(await ui.find({ type: 'Button', text: /^Clear filters$/ })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /^Done$/ })).toBeDefined();
+    // The open panel is saved: closing it leaves the next surface as this one started.
+    await ui.press({ key: 'filters-done' });
+    expect(await ui.find({ type: 'Button', text: /^Clear filters$/ })).toBeUndefined();
     await ui.unmount();
   }
 });
@@ -122,6 +145,7 @@ test('View graph on an open card asks the agent by prompt on the Desktop, and ex
     await ui.find({ type: 'Button', text: /recipes/ });
     await ui.press({ key: `card:${PLAN}` });
     expect(await ui.find({ type: 'Button', text: /^Run plan$/ })).toBeDefined();
+    await openMenu(ui);
     const graph = await ui.find({ type: 'Button', text: /^View graph$/ });
     if (surface === 'desktop') {
       expect(graph).toBeDefined();
@@ -247,6 +271,7 @@ test('Delete plan on the open card confirms inline with the warning, then runs t
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
     await ui.find({ type: 'Button', text: /recipes/ });
     await ui.press({ key: `card:${PLAN}` });
+    await openMenu(ui);
     await ui.press({ key: `delete-plan:${PLAN}` });
     expect(await ui.find({ type: 'Text', text: /agent_plans\/_trash\// })).toBeDefined();
     await ui.press({ key: confirm });
