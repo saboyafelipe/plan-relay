@@ -15,8 +15,10 @@ export const meta = {
 
 // The workflow script of the run skill. The Workflow tool runs this file as the body of an async
 // function, with agent(), parallel(), phase(), log() and args in scope. It runs no shell and reads
-// no file: the agents it launches do. Each wave: a cheap agent runs map.sh, summary.sh and date
-// (and window.sh when the 5-hour gate is on); the script picks the wave, an agent claims it, and
+// no file: the agents it launches do. Each wave: a cheap agent runs map.sh, summary.sh, date and
+// workflow-tokens.sh --read (the tokens per task that the plugin's SubagentStop hook recorded,
+// which become the Tokens line of the journal entries) and window.sh when the 5-hour gate is on;
+// the script picks the wave, an agent claims it, and
 // one worker per task runs in parallel. The headers win: the state is read again every wave.
 // There is no clock in a workflow script: every time comes from the reader agent.
 //
@@ -138,9 +140,10 @@ const READER_SCHEMA = {
     summary: { type: 'object' },
     time: { type: 'string' },
     window: { type: 'string' },
+    tokens: { type: 'object' },
     refusedCommands: { type: 'array', items: { type: 'string' } }
   },
-  required: ['summary', 'time', 'window', 'refusedCommands']
+  required: ['summary', 'time', 'window', 'tokens', 'refusedCommands']
 }
 
 const CLAIM_SCHEMA = {
@@ -717,7 +720,8 @@ function integrationOutcome(item, got, cfg, lang, reported) {
 }
 
 function buildReaderPrompt(cfg, opts) {
-  const cmds = [`sh ${cfg.folder}/map.sh`, `sh ${cfg.plugin}/scripts/summary.sh ${cfg.folder}`, 'date +%H:%M']
+  const cmds = [`sh ${cfg.folder}/map.sh`, `sh ${cfg.plugin}/scripts/summary.sh ${cfg.folder}`, 'date +%H:%M',
+    `sh ${cfg.plugin}/scripts/workflow-tokens.sh --read ${cfg.folder}`]
   if (opts.window) cmds.push(`sh ${cfg.plugin}/scripts/window.sh --read ${cfg.window}`)
   return [
     'Run each of these commands exactly as written, one per Bash call, in this order, and nothing else:',
@@ -725,6 +729,7 @@ function buildReaderPrompt(cfg, opts) {
     ...cmds.map((c) => `- \`${c}\``),
     '',
     'Return: summary, the JSON object that summary.sh printed, unchanged; time, the output of date; ' +
+      'tokens, the JSON object that workflow-tokens.sh printed, unchanged (an empty object if it printed none); ' +
       `window, ${opts.window ? 'the line that window.sh printed' : 'an empty string'}; refusedCommands, each command the permission system refused (an empty list if none).`
   ].join('\n')
 }
@@ -758,6 +763,8 @@ function renderEntry(e, lang) {
   return [
     `### ${e.time} ${e.id} - ${e.result}`,
     `- ${s.tier}: ${e.tier} (${e.model})`,
+    // Only with a count: the run summary shows "—" for an entry without the line, never 0.
+    ...(isTokenCount(e.tokens) ? [`- Tokens: ${e.tokens}`] : []),
     `- ${s.done}: ${or(e.done)}`,
     `- ${s.decisions}: ${list((Array.isArray(e.decisions) ? e.decisions : []).map(markDecision))}`,
     `- ${s.waiting}: ${or(e.waiting)}`,
@@ -776,6 +783,25 @@ function renderNote(n, lang) {
 }
 
 function renderBlock(b, lang) { return b.kind === 'note' ? renderNote(b, lang) : renderEntry(b, lang) }
+
+function isTokenCount(n) { return Number.isSafeInteger(n) && n > 0 }
+
+// The tokens of the run, per entry. totals: the object workflow-tokens.sh --read printed (task ID
+// → tokens of every workflow agent that named it, in every run of the plan); seen: what an earlier
+// read already gave each task (a Map, updated here). The first read only sets seen, so the runs
+// before this one stay out. What a task gained since the last read goes to its last entry: the
+// worker of the wave, and the fix, review, rebase and root check agents that named it after.
+function assignTokens(entries, totals, seen) {
+  if (!totals || typeof totals !== 'object' || Array.isArray(totals)) return
+  for (const [id, value] of Object.entries(totals)) {
+    if (!Number.isSafeInteger(value) || value < 0) continue
+    const gained = value - (seen.get(id) || 0)
+    seen.set(id, value)
+    if (gained <= 0) continue
+    const last = entries.filter((e) => e.kind !== 'note' && e.id === id).pop()
+    if (last) last.tokens = (isTokenCount(last.tokens) ? last.tokens : 0) + gained
+  }
+}
 
 function addSurprise(e, text) { e.surprises = hasValue(e.surprises) ? `${oneLine(e.surprises)}; ${text}` : text }
 
@@ -1088,6 +1114,8 @@ const conflicts = []
 const blocks = []
 // phase review: the completed tasks of each phase waiting for its review (phase dir → items).
 const pendingPhase = new Map()
+// The tokens per task the last read gave (workflow-tokens.sh --read), so each read adds what is new.
+const tokenSeen = new Map()
 let fixCount = 0
 let pending = []
 let windowOn = cfg.window !== null
@@ -1158,6 +1186,7 @@ function absorb(state) {
   progress = state.summary.progress || progress
   for (const e of pending) e.time = time
   verifyEntries(pending, state.summary)
+  assignTokens(entries, state.tokens, tokenSeen)
   flush()
   return time
 }

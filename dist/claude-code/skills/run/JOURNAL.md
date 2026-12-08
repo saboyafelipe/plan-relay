@@ -17,7 +17,7 @@
 - <HH:MM> lançou <ID>, <ID> (<nível>, <modelo>)
 ### <HH:MM> <ID> - <RESULT>
 - Nível: <tier> (<modelo>)
-- Tokens: <n> (só no modo de subagentes)
+- Tokens: <n>
 - Feito: …
 - Decisões [autopilot]: [autopilot] <decisão> — <por quê>, uma após a outra | —
 - Espera do dono: … | —
@@ -62,6 +62,6 @@ Decisão é uma escolha entre alternativas que o dono pode querer rever: o quê,
 
 A linha «Nível:» tem sempre a forma `<nível> (<modelo>)`, também numa execução relançada: o nível é o da task (a chave `tier` do `summary.sh`), e o modelo é aquele em que esta execução rodou (`junior (opus)` para uma task `junior` relançada em sênior). Que ela foi relançada, e por quê, vai só na «Escalada:». O mod e a telemetria por modelo leem a linha nessa forma. A «Escalada:» é texto livre.
 
-A linha «Tokens:» é um número inteiro, sem unidade e sem `k`: o `subagent_tokens` do bloco `<usage>` da `<task-notification>` que trouxe o relatório do trabalhador. Cada entrada leva os tokens do lançamento que ela relata, mais os de um lançamento da mesma task que morreu sem relatório antes dele; um relançamento depois de uma entrada `INTERRUPTED` ganha entrada própria, com os seus tokens. O resumo do run soma as entradas e mostra «—» na entrada sem a linha. Só o modo de subagentes a escreve: no modo Workflow a notificação traz os tokens do run inteiro, não os de cada task, e o resultado de `agent()` não traz nenhum, por isso as entradas do workflow vêm sem a linha. Uma notificação sem `subagent_tokens` também deixa a linha de fora, nunca `0` nem `—`.
+A linha «Tokens:» é um número inteiro, sem unidade e sem `k`: o `subagent_tokens` do bloco `<usage>` da `<task-notification>` que trouxe o relatório do trabalhador. Cada entrada leva os tokens do lançamento que ela relata, mais os de um lançamento da mesma task que morreu sem relatório antes dele; um relançamento depois de uma entrada `INTERRUPTED` ganha entrada própria, com os seus tokens. O resumo do run soma as entradas e mostra «—» na entrada sem a linha. No modo Workflow é o script que a escreve: o hook `SubagentStop` do plugin grava os tokens de cada agente do workflow (a mesma conta do `subagent_tokens`) sob a task que o rótulo dele nomeia, e cada entrada leva o que os agentes da sua task gastaram desde a leitura anterior do estado — o trabalhador e os agentes de correção, revisão, rebase e checagem na raiz daquela task. Os agentes da onda (leitura, claim, integração, fumaça) não contam para task nenhuma. Sem o hook (um Claude Code mais antigo), as entradas do workflow vêm sem a linha. Uma notificação sem `subagent_tokens` também deixa a linha de fora, nunca `0` nem `—`.
 
 No modo Workflow as entradas e as notas vêm prontas no `journal` do resultado do workflow, e a condutora as copia tal como vieram (`WORKFLOW.md`). Uma nota `####` não é entrada de task: fecha a entrada de cima, e as linhas dela nunca contam como daquela task. O espaço vai na linha do pré-voo também no modo de subagentes (`inherit`), porque é ali que o reader o procura.

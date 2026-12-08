@@ -58,6 +58,7 @@ const PURE = [
   'buildReaderPrompt',
   'buildClaimPrompt',
   'renderEntry',
+  'assignTokens',
   'verifyEntries',
   'languageOf',
   'shareSpot',
@@ -503,6 +504,8 @@ console.log('prompts');
   const reader = P.buildReaderPrompt(cfg, { window: false });
   check('reader runs map.sh, summary.sh and date, literally', ['sh agent_plans/demo/map.sh', 'sh /home/dev/plugin/scripts/summary.sh agent_plans/demo', 'date +%H:%M'].every((c) => reader.includes(c)), true);
   check('reader without the window does not call window.sh', reader.includes('window.sh'), false);
+  check('reader reads the tokens per task, literally', reader.includes('- `sh /home/dev/plugin/scripts/workflow-tokens.sh --read agent_plans/demo`'), true);
+  check('reader returns the tokens object unchanged', reader.includes('tokens, the JSON object that workflow-tokens.sh printed, unchanged'), true);
   const readerW = P.buildReaderPrompt({ ...cfg, window: 85 }, { window: true });
   check('reader with the window calls window.sh --read <threshold>', readerW.includes('sh /home/dev/plugin/scripts/window.sh --read 85'), true);
   const claim = P.buildClaimPrompt(cfg, ['F1-01', 'F1-03']);
@@ -538,6 +541,9 @@ console.log('journal entries (JOURNAL.md)');
   ]);
   const pt = P.renderEntry({ ...entry, escalation: '—' }, 'pt-BR').split('\n');
   check('pt-BR entry labels', pt.map((l) => l.split(':')[0]), ['### 10', '- Nível', '- Feito', '- Decisões [autopilot]', '- Espera do dono', '- Commits', '- Canceladas', '- Imprevistos', '- Escalada']);
+  check('an entry with tokens → the Tokens line right after the Tier', P.renderEntry({ ...entry, tokens: 44261 }, 'en').split('\n').slice(1, 3), ['- Tier: mid (sonnet)', '- Tokens: 44261']);
+  check('pt-BR keeps the Tokens label', P.renderEntry({ ...entry, tokens: 5 }, 'pt-BR').split('\n')[2], '- Tokens: 5');
+  check('tokens 0, negative or not a whole number → no Tokens line', [0, -3, 1.5, '12', null].map((t) => P.renderEntry({ ...entry, tokens: t }, 'en').includes('Tokens')), [false, false, false, false, false]);
   check('language from the summary', [P.languageOf({ language: 'pt-BR' }), P.languageOf({ language: 'en' }), P.languageOf({})], ['pt-BR', 'en', 'en']);
   const entries = [
     { ...entry, id: 'F1-01', surprises: '—', cancelled: ['F1-07 → F1-07.1 — no longer needed'] },
@@ -547,6 +553,28 @@ console.log('journal entries (JOURNAL.md)');
   check('COMPLETED but the header still in progress → surprise, not counted', [entries[0].verified, entries[0].surprises.includes('in-progress')], [false, true]);
   check('a cancelled task still live → surprise', entries[0].surprises.includes('F1-07'), true);
   check('COMPLETED and gone from the summary → verified', entries[1].verified, true);
+}
+
+console.log('tokens per task from the ledger of the SubagentStop hook');
+{
+  const e = (id, extra = {}) => ({ id, result: 'COMPLETED', ...extra });
+  const seen = new Map();
+  const entries = [];
+  P.assignTokens(entries, { 'F1-01': 500 }, seen);
+  check('first read → only the baseline (earlier runs stay out)', [seen.get('F1-01'), entries.length], [500, 0]);
+  entries.push(e('F1-01'), e('F1-02'), { kind: 'note', id: 'F1-02', lines: [] });
+  P.assignTokens(entries, { 'F1-01': 1500, 'F1-02': 700 }, seen);
+  check('a read after the wave → what each task gained goes to its entry', entries.map((x) => x.tokens), [1000, 700, undefined]);
+  P.assignTokens(entries, { 'F1-01': 1500, 'F1-02': 900 }, seen);
+  check('a fix after the entry → added to the last entry of the task', entries.map((x) => x.tokens), [1000, 900, undefined]);
+  entries.push(e('F1-01', { result: 'COMPLETED' }));
+  P.assignTokens(entries, { 'F1-01': 2100, 'F1-02': 900 }, seen);
+  check('a relaunch → its own tokens in its own entry', entries.filter((x) => x.id === 'F1-01').map((x) => x.tokens), [1000, 600]);
+  P.assignTokens(entries, { 'F1-03': 50 }, seen);
+  check('a task with no entry in this run → nothing to add, baseline kept', [entries.some((x) => x.id === 'F1-03'), seen.get('F1-03')], [false, 50]);
+  const before = JSON.stringify(entries);
+  for (const bad of [null, undefined, [], 'x', { 'F1-01': 'lots' }, { 'F1-01': -1 }, { 'F1-01': 2.5 }]) P.assignTokens(entries, bad, seen);
+  check('a tokens answer that is not an object of whole counts → ignored', JSON.stringify(entries), before);
 }
 
 console.log('journal entries read back by the journal reader (core/reader)');
@@ -568,6 +596,9 @@ console.log('journal entries read back by the journal reader (core/reader)');
       ['F1-01', 'kept the old flag; the new one breaks the hook — smaller change'],
       ['F1-01', 'chose A — simpler'],
     ]);
+    const withTokens = ['# Autopilot — agent_plans/demo — 2026-01-02', '', '## Tasks', P.renderEntry({ ...entry, tokens: 44261 }, lang), P.renderEntry({ ...entry, id: 'F1-02' }, lang), ''].join('\n');
+    check(`${lang}: the Tokens line read back as the count, absent without it`,
+      parseRunJournal(withTokens, 'run-2026-01-02.md').entries.map((x) => [x.taskId, x.tokens]), [['F1-01', 44261], ['F1-02', undefined]]);
   }
 }
 
@@ -580,6 +611,26 @@ console.log('the loop, with fake agents');
   f.args = { plan: 'demo' };
   const result = await runScript(f);
   check('bad arguments → stop bad-args, no agent launched', [result.stop, f.calls.length], ['bad-args', 0]);
+}
+
+{
+  // The reader answers the ledger totals of the SubagentStop hook: F1-01 already had 500 from an
+  // earlier run; after the wave, the worker of F1-01 added 1000 and the one of F1-02, 700.
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }, { id: 'F1-02', type: 'code', tier: 'mid' }]);
+  const ledger = [{ 'F1-01': 500 }, { 'F1-01': 1500, 'F1-02': 700 }];
+  const { result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-02': [report('F1-02', 'COMPLETED')] }, {}, {
+    reader: (n) => ({ summary: plan.summary(), time: `10:0${n}`, window: '', tokens: ledger[Math.min(n, ledger.length) - 1], refusedCommands: [] }),
+  });
+  check('workflow run → each entry carries the tokens its task gained in this run', result.entries.map((e) => [e.id, e.tokens]), [['F1-01', 1000], ['F1-02', 700]]);
+  check('… and the journal writes them as the Tokens line', result.journal.map((j) => j.split('\n')[2]), ['- Tokens: 1000', '- Tokens: 700']);
+}
+{
+  // An older plugin, or a run where the hook recorded nothing: no Tokens line.
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')] }, {}, {
+    reader: (n) => ({ summary: plan.summary(), time: `10:0${n}`, window: '', tokens: {}, refusedCommands: [] }),
+  });
+  check('no tokens in the ledger → the entry has no Tokens line', result.journal[0].includes('Tokens'), false);
 }
 
 {

@@ -17,7 +17,7 @@
 - <HH:MM> launched <ID>, <ID> (<tier>, <model>)
 ### <HH:MM> <ID> - <RESULT>
 - Tier: <tier> (<model>)
-- Tokens: <n> (subagent mode only)
+- Tokens: <n>
 - Done: …
 - Decisions [autopilot]: [autopilot] <decision> — <why>, one after the other | —
 - Waiting on owner: … | —
@@ -62,6 +62,6 @@ A decision is a choice between alternatives that the owner may want to review: w
 
 The "Tier:" line always has the shape `<tier> (<model>)`, also in a relaunched run: the tier is the task's (the `tier` key of `summary.sh`), and the model is the one this run ran on (`junior (opus)` for a `junior` task relaunched on senior). That it was relaunched, and why, goes only in "Escalation:". The mod and the per-model telemetry read the line in that shape. "Escalation:" is free text.
 
-The "Tokens:" line is a whole number, with no unit and no `k`: the `subagent_tokens` of the `<usage>` block in the `<task-notification>` that brought the worker's report. Each entry carries the tokens of the launch it reports, plus those of a launch of the same task that died without a report before it; a relaunch after an `INTERRUPTED` entry gets an entry of its own, with its own tokens. The run summary sums the entries and shows "—" for an entry without the line. Only subagent mode writes it: in Workflow mode the notification brings the tokens of the whole run, not of each task, and the result of `agent()` brings none, so the entries of the workflow come without the line. A notification without `subagent_tokens` also leaves the line out, never `0` or `—`.
+The "Tokens:" line is a whole number, with no unit and no `k`: the `subagent_tokens` of the `<usage>` block in the `<task-notification>` that brought the worker's report. Each entry carries the tokens of the launch it reports, plus those of a launch of the same task that died without a report before it; a relaunch after an `INTERRUPTED` entry gets an entry of its own, with its own tokens. The run summary sums the entries and shows "—" for an entry without the line. In Workflow mode the script writes it: the plugin's `SubagentStop` hook records the tokens of each agent of the workflow (the same count as `subagent_tokens`) under the task its label names, and each entry carries what the agents of its task spent since the previous read of the state — the worker and the fix, review, rebase and root check agents of that task. The wave agents (read, claim, integration, smoke test) count for no task. Without the hook (an older Claude Code), the entries of the workflow come without the line. A notification without `subagent_tokens` also leaves the line out, never `0` or `—`.
 
 In Workflow mode the entries and the notes come ready in the `journal` of the workflow result, and the conductor copies them as written (`WORKFLOW.md`). A `####` note is not a task entry: it closes the entry above it, and its lines never count as that task's. The workspace goes in the preflight line even in subagent mode (`inherit`), because the reader looks for it there.

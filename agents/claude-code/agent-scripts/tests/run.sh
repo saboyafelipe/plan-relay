@@ -272,6 +272,10 @@ printf '%s\n' "worker-report-check.sh"
 if sh "$here/worker-report-check.sh" >"$tmp/worker-report-check.out" 2>&1; then ok "worker-report-check.sh suite (tests/worker-report-check.sh)"
 else ko "worker-report-check.sh suite (tests/worker-report-check.sh):"; sed -n '/FAIL/p' "$tmp/worker-report-check.out"; fi
 
+printf '%s\n' "workflow-tokens.sh"
+if sh "$here/workflow-tokens.sh" >"$tmp/workflow-tokens.out" 2>&1; then ok "workflow-tokens.sh suite (tests/workflow-tokens.sh)"
+else ko "workflow-tokens.sh suite (tests/workflow-tokens.sh):"; sed -n '/FAIL/p' "$tmp/workflow-tokens.out"; fi
+
 printf '%s\n' "integrated.sh"
 # A repository with a worker branch whose commit is cherry-picked onto the plan branch: the hash
 # the task log cites is the one of the worker branch until integrated.sh rewrites it.
