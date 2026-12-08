@@ -86,6 +86,29 @@ describe('screens profile', () => {
     }
   });
 
+  it('tells the run summary screen it cannot review decisions, since the profile drops that tool', async () => {
+    const conn = await connect({ dataDir, defaultWorkspace: workspaceDir, gitExec: noGit }, true);
+    try {
+      const run = await conn.client.callTool({ name: 'show_run_summary', arguments: { workspaceDir, plan: 'screens-plan' } });
+      expect(run._meta?.[SCREEN_DATA_META_KEY]).toMatchObject({ decisionReview: false });
+    } finally {
+      await conn.close();
+    }
+  });
+
+  it('tells the run summary screen of the full profile it can review decisions', async () => {
+    const { server } = createMcpAppServer({ dataDir, defaultWorkspace: workspaceDir, gitExec: noGit });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test-client', version: '0.1.0' }, {});
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    try {
+      const run = await client.callTool({ name: 'show_run_summary', arguments: { workspaceDir, plan: 'screens-plan' } });
+      expect(run.structuredContent).toMatchObject({ kind: 'run-summary', decisionReview: true });
+    } finally {
+      await Promise.all([client.close(), server.close()]);
+    }
+  });
+
   it('shows a human task: the steps and the checklist in _meta, a brief and a short text for the model', async () => {
     await writeFile(
       join(workspaceDir, 'agent_plans', 'screens-plan', 'phase-0-setup', 'F0-03-phone.md'),

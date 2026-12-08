@@ -103,6 +103,8 @@ export interface RunSummaryPayload {
   decisionMode: DecisionMode | null;
   /** How the run launches workers, from the preflight's `Mode:` line. */
   runMode: RunMode | null;
+  /** False when the server has no `pr_review_autopilot_decision` (the screens profile): the screen draws no Approve or Flag. */
+  decisionReview: boolean;
   progressBefore: ProgressSnapshot | null;
   progressAfter: ProgressSnapshot;
   deltaDone: number;
@@ -134,6 +136,8 @@ export interface BuildRunSummaryOptions {
   strings?: Strings | undefined;
   gitExec?: GitExec | undefined;
   gitTimeoutMs?: number | undefined;
+  /** Whether the server can review a decision; defaults to true. */
+  decisionReview?: boolean | undefined;
 }
 
 function normalizeRelPath(workspaceDir: string, planDir: string): string {
@@ -361,6 +365,7 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
     parallel: latestJournal?.preflight.parallel ?? null,
     decisionMode: latestJournal?.preflight.decisionMode ?? null,
     runMode: latestJournal?.preflight.runMode ?? null,
+    decisionReview: options.decisionReview ?? true,
     progressBefore,
     progressAfter,
     deltaDone,

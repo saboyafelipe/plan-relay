@@ -1234,6 +1234,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
         workspaceDir: target.workspaceFolder,
         ...(cleanLocale ? { locale: cleanLocale, strings: uiStringsFor(cleanLocale) } : {}),
         gitExec: options.gitExec,
+        decisionReview: !screensOnly,
       });
       if ('error' in result) {
         return {

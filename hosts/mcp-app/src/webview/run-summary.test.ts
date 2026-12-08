@@ -22,6 +22,7 @@ function makeSummaryData(overrides: Partial<RunSummaryViewData> = {}): RunSummar
     parallel: null,
     decisionMode: null,
     runMode: null,
+    decisionReview: true,
     progressBefore: { done: 2, total: 6, pct: 33 },
     progressAfter: { done: 5, total: 6, pct: 83 },
     deltaDone: 3,
@@ -652,10 +653,19 @@ describe('run-summary in the pane look', () => {
     expect(root.querySelector('[data-ag-action="approve-decision"]')).toBeNull();
     root.querySelector<HTMLElement>('[data-ag-section="decisions"]')!.click();
     expect(root.querySelector('[data-ag-action="approve-decision"][data-decision-id="F1-01#1"]')).not.toBeNull();
+    expect(root.querySelector('[data-ag-action="flag-decision"][data-decision-id="F1-01#1"]')).not.toBeNull();
     root.querySelector<HTMLElement>('[data-ag-section="conflicts"]')!.click();
     expect(root.textContent).toContain('wf-f1-03');
     root.querySelector<HTMLElement>('[data-ag-section="telemetry"]')!.click();
     expect(root.querySelector('.ag-sum-model-chip')).not.toBeNull();
+  });
+
+  it('lists the decisions without Approve and Flag when the server cannot review them', () => {
+    const { root } = mount(makeSummaryData({ decisionReview: false }), { tools: true });
+    root.querySelector<HTMLElement>('[data-ag-section="decisions"]')!.click();
+    expect(root.textContent).toContain('Keep parser browser-safe');
+    expect(root.querySelector('[data-ag-action="approve-decision"]')).toBeNull();
+    expect(root.querySelector('[data-ag-action="flag-decision"]')).toBeNull();
   });
 });
 

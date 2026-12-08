@@ -45,6 +45,7 @@ export const RUN_SUMMARY_FIELDS = {
     'parallel',
     'decisionMode',
     'runMode',
+    'decisionReview',
     'progressBefore',
     'progressAfter',
     'deltaDone',
@@ -120,6 +121,8 @@ export interface RunSummaryViewData {
   parallel: number | null;
   decisionMode: DecisionMode | null;
   runMode: RunMode | null;
+  /** False when the server cannot review a decision: the list shows no Approve or Flag. */
+  decisionReview: boolean;
   progressBefore: ProgressSnapshot | null;
   progressAfter: ProgressSnapshot;
   deltaDone: number;
@@ -251,6 +254,7 @@ export function asRunSummaryPayload(raw: unknown): RunSummaryViewData | undefine
   if (!obj.telemetry || typeof obj.telemetry !== 'object' || !Array.isArray(obj.autopilotDecisions)) return undefined;
   if (!isRunTokens(obj.tokens) || !isRunTotals(obj.totals) || !isRunPhases(obj.phases)) return undefined;
   if (
+    typeof obj.decisionReview !== 'boolean' ||
     !isTokenCount(obj.parallel) ||
     !isOneOfOrNull(obj.decisionMode, ['prepare', 'decide']) ||
     !isOneOfOrNull(obj.runMode, ['workflow', 'subagents'])
@@ -702,7 +706,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
 
     const actions = doc.createElement('div');
     actions.className = 'ag-sum-row-actions';
-    if (options.canCallTools() && options.onReviewDecision) {
+    if (data.decisionReview && options.canCallTools() && options.onReviewDecision) {
       const approveBtn = doc.createElement('button');
       approveBtn.type = 'button';
       approveBtn.className = 'ag-btn ag-btn-sm';
