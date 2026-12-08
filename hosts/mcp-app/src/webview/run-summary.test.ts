@@ -130,6 +130,13 @@ function makeSummaryData(overrides: Partial<RunSummaryViewData> = {}): RunSummar
       totalTaskMinutes: 30,
       summaryLabel: '2 run(s) · 5 execution(s) · escalation 20% · avg task 6 min',
     },
+    tokens: {
+      entries: [
+        { taskId: 'F1-01', line: 12, tokens: 1200 },
+        { taskId: 'F1-03', line: 20, tokens: null },
+      ],
+      total: 1200,
+    },
     ...overrides,
   };
 }
@@ -150,6 +157,11 @@ describe('run-summary webview component', () => {
 
     const data = makeSummaryData();
     expect(asRunSummaryPayload(data)).toEqual(data);
+    expect(asRunSummaryPayload({ ...data, tokens: undefined })).toBeUndefined();
+    expect(asRunSummaryPayload({ ...data, tokens: { entries: [], total: 1.5 } })).toBeUndefined();
+    expect(
+      asRunSummaryPayload({ ...data, tokens: { entries: [{ taskId: 'F1-01', line: 1, tokens: '12' }], total: null } }),
+    ).toBeUndefined();
 
     const root = document.getElementById('summary-root')!;
     const updateModelContext = vi.fn(async (_params: { content: ModelContextContentBlock[] }) => ({}));

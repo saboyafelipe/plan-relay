@@ -94,6 +94,8 @@ export interface JournalTaskEntry {
   cancelled: JournalCancelledTask[];
   surprises: string | null;
   escalation: JournalEscalation | null;
+  /** The tokens the task spent, from its `- Tokens:` line; absent when the entry has none or it is not a count. */
+  tokens?: number;
 }
 
 export interface JournalWave {
@@ -246,6 +248,41 @@ function stripOptionalDashNote(raw: string): string | null {
   if (/^(?:—|-|–)(?:[ \t]+\(.*\))?$/.test(t)) return null;
   if (/^(?:none|n\x65nhum|n\/a)(?:[ \t]+\(.*\))?$/i.test(t)) return null;
   return t;
+}
+
+/**
+ * The token count of a `- Tokens:` line: a whole number, plain (`44261`) or in groups of three
+ * (`44,261`, `44.261`, `44_261`), then the end of the value or a space before free text
+ * (`44261 (two runs)`). Anything else (`12k`, `—`, `-5`, a number past the safe range) is no count.
+ * A scan, not a regex: no backtracking on long runs of digits.
+ */
+function parseTokenCount(raw: string): number | undefined {
+  const t = raw.trim();
+  if (!isDigit(t[0])) return undefined;
+  let digits = '';
+  let i = 0;
+  let separator: string | null = null;
+  let groupLength = 0;
+  while (i < t.length) {
+    const ch = t[i]!;
+    if (isDigit(ch)) {
+      digits += ch;
+      groupLength += 1;
+      i += 1;
+      continue;
+    }
+    if (ch !== ',' && ch !== '.' && ch !== '_') break;
+    // A separator splits groups of three, one kind per number, and a digit follows it.
+    if ((separator !== null && ch !== separator) || (separator === null ? groupLength > 3 : groupLength !== 3)) return undefined;
+    if (!isDigit(t[i + 1])) return undefined;
+    separator = ch;
+    groupLength = 0;
+    i += 1;
+  }
+  if (separator !== null && groupLength !== 3) return undefined;
+  if (i < t.length && t[i] !== ' ' && t[i] !== '\t') return undefined;
+  const value = Number(digits);
+  return Number.isSafeInteger(value) ? value : undefined;
 }
 
 /** Parses `run-YYYY-MM-DD[-N].md` (basename or path) into date and numeric sequence (`1` when omitted). */
@@ -1289,6 +1326,11 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
       activeEntryField = null;
       const explicitMin = parseExplicitDurationMinutes(value);
       if (explicitMin !== null) currentEntry.durationMinutes = explicitMin;
+    } else if (/^Tokens$/i.test(label)) {
+      activeEntryField = null;
+      const tokens = parseTokenCount(value);
+      if (tokens === undefined) delete currentEntry.tokens;
+      else currentEntry.tokens = tokens;
     } else {
       activeEntryField = null;
     }

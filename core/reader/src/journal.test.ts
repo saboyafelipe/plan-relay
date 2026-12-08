@@ -947,6 +947,51 @@ describe('parseRunJournal: spacing, separators and malformed markers', () => {
   });
 
   it.each([
+    ['12345', 12345],
+    ['  987 ', 987],
+    ['0', 0],
+    ['12,345', 12345],
+    ['1.234.567', 1234567],
+    ['1_000', 1000],
+    ['44261 (two runs)', 44261],
+    ['12345 tokens', 12345],
+    ['—', undefined],
+    ['-', undefined],
+    ['', undefined],
+    ['about 12k', undefined],
+    ['12k', undefined],
+    ['12,34', undefined],
+    ['1,2345', undefined],
+    [',123', undefined],
+    ['123,', undefined],
+    ['-5', undefined],
+    ['1e5', undefined],
+    ['9'.repeat(20), undefined],
+  ])('reads the tokens «%s»', (raw, tokens) => {
+    const entry = entryWith(`- Tokens: ${raw}\n- Done: still read`);
+    expect(entry.tokens).toBe(tokens);
+    expect(entry.done).toBe('still read');
+  });
+
+  it('gives no tokens to an entry written before the line existed', () => {
+    const journal = parseRunJournal(
+      [
+        '## Tasks',
+        '### 09:30 F1-01 — COMPLETED',
+        '- Tier: mid (sonnet)',
+        '- Done: old entry',
+        '### 09:50 F1-02 — COMPLETED',
+        '- Tokens: 2048',
+        '### 10:10 F1-01 — COMPLETED',
+        '- Tokens: 100',
+        '- Tokens: 300',
+      ].join('\n'),
+    );
+    expect(journal.entries.map((e) => e.tokens)).toEqual([undefined, 2048, 300]);
+    expect('tokens' in journal.entries[0]!).toBe(false);
+  });
+
+  it.each([
     ['[a](conversation://x)', { label: 'a', conversationId: 'x' }],
     ['  [ worker one ](conversation://abc-1) tail', { label: 'worker one', conversationId: 'abc-1' }],
     ['[](conversation://x) [b](conversation://y)', { label: 'b', conversationId: 'y' }],

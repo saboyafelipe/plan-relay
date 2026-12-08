@@ -47,6 +47,20 @@ export interface PendingPushView {
   rawLines: string[];
 }
 
+/** The tokens of one task entry of the journal, `null` when the entry has no `- Tokens:` line. */
+export interface RunEntryTokensView {
+  taskId: string;
+  line: number;
+  tokens: number | null;
+}
+
+export interface RunTokensView {
+  /** One per task entry, in journal order: a relaunched task has one per run. */
+  entries: RunEntryTokensView[];
+  /** The sum of the entries that have the line, `null` when none has. */
+  total: number | null;
+}
+
 export interface RunJournalReviewView {
   file: string;
   date: string | null;
@@ -61,6 +75,7 @@ export interface RunJournalReviewView {
   needsReviewDecisionsCount: number;
   conflicts: ShareConflictView[];
   pendingPush: PendingPushView;
+  tokens: RunTokensView;
 }
 
 /** A model a host's run journals name, as the reader normalizes it. */
@@ -113,6 +128,15 @@ function formatAverageDuration(minutes: number | null, strings: Strings): string
   return shortDuration(Math.round(minutes), strings);
 }
 
+function runTokensView(journal: ParsedRunJournal): RunTokensView {
+  const entries = journal.entries.map((e) => ({ taskId: e.taskId, line: e.line, tokens: e.tokens ?? null }));
+  let total: number | null = null;
+  for (const e of entries) {
+    if (e.tokens !== null) total = (total ?? 0) + e.tokens;
+  }
+  return { entries, total };
+}
+
 /** Builds a panel review view model from a parsed `notes/run-*.md` journal. */
 export function runJournalReviewView(journal: ParsedRunJournal | null, strings: Strings = stringsFor()): RunJournalReviewView | null {
   if (journal === null) return null;
@@ -140,6 +164,7 @@ export function runJournalReviewView(journal: ParsedRunJournal | null, strings: 
       commits: journal.pendingPush.commits.map((c) => ({ ...c })),
       rawLines: [...journal.pendingPush.rawLines],
     },
+    tokens: runTokensView(journal),
   };
 }
 

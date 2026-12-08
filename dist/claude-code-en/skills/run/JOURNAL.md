@@ -17,6 +17,7 @@
 - <HH:MM> launched <ID>, <ID> (<tier>, <model>)
 ### <HH:MM> <ID> - <RESULT>
 - Tier: <tier> (<model>)
+- Tokens: <n> (subagent mode only)
 - Done: …
 - Decisions [autopilot]: [autopilot] <decision> — <why>, one after the other | —
 - Waiting on owner: … | —
@@ -60,5 +61,7 @@ Each decision of the `Decisions [autopilot]:` line starts with the `[autopilot]`
 A decision is a choice between alternatives that the owner may want to review: what, why and the alternative discarded. Following the task, the plan's `README.md` or the worker prompt (committing by path, writing no trailer, using the folder the task names) is not a decision and stays out of the line, which without a decision is `—`. The **Decisions [autopilot]** list of the closing brings every decision of the entries, without filtering them or joining several into one, one per line with the task ID; it is `—` only when every entry has `—`. The mod shows as "to review" what is in the entries: the closing and the final answer to the owner never say less than they do.
 
 The "Tier:" line always has the shape `<tier> (<model>)`, also in a relaunched run: the tier is the task's (the `tier` key of `summary.sh`), and the model is the one this run ran on (`junior (opus)` for a `junior` task relaunched on senior). That it was relaunched, and why, goes only in "Escalation:". The mod and the per-model telemetry read the line in that shape. "Escalation:" is free text.
+
+The "Tokens:" line is a whole number, with no unit and no `k`: the `subagent_tokens` of the `<usage>` block in the `<task-notification>` that brought the worker's report. Each entry carries the tokens of the launch it reports, plus those of a launch of the same task that died without a report before it; a relaunch after an `INTERRUPTED` entry gets an entry of its own, with its own tokens. The run summary sums the entries and shows "—" for an entry without the line. Only subagent mode writes it: in Workflow mode the notification brings the tokens of the whole run, not of each task, and the result of `agent()` brings none, so the entries of the workflow come without the line. A notification without `subagent_tokens` also leaves the line out, never `0` or `—`.
 
 In Workflow mode the entries and the notes come ready in the `journal` of the workflow result, and the conductor copies them as written (`WORKFLOW.md`). A `####` note is not a task entry: it closes the entry above it, and its lines never count as that task's. The workspace goes in the preflight line even in subagent mode (`inherit`), because the reader looks for it there.

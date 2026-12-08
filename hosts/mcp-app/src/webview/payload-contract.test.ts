@@ -168,6 +168,7 @@ describe('show_run_summary payload contract', () => {
     expect(keysOf(payload.decisionCounts)).toEqual(sorted(RUN_SUMMARY_FIELDS.decisionCounts));
     expect(payload.waitingTasks).toHaveLength(1);
     expect(keysOf(payload.waitingTasks[0])).toEqual(sorted(RUN_SUMMARY_FIELDS.waitingTask));
+    expect(keysOf(payload.tokens)).toEqual(sorted(RUN_SUMMARY_FIELDS.tokens));
 
     const withMeta = screenResult(formatRunSummaryText(payload), runSummaryBrief(payload), payload);
     const drawn = asRunSummaryPayload(payload);
@@ -178,9 +179,66 @@ describe('show_run_summary payload contract', () => {
     expect(asRunSummaryPayload(toolResultData({ structuredContent: withMeta.structuredContent }))).toBeUndefined();
   });
 
+  it('sends the tokens of each journal entry and the total of the entries that have them', async () => {
+    await mkdir(join(planDir, 'notes'), { recursive: true });
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-01.md'),
+      [
+        '# Autopilot — agent_plans/demo — 2026-12-01',
+        '',
+        '## Tasks',
+        '### 10:30 F1-01 - WAITING-ON-OWNER',
+        '- Tokens: 1,500',
+        '- Waiting on owner: approve the plan',
+        '### 10:40 F1-02 - COMPLETED',
+        '- Done: written before the line existed',
+        '### 10:50 F1-03 - COMPLETED',
+        '- Tokens: 2500',
+      ].join('\n'),
+      'utf8',
+    );
+    const payload = await buildRunSummaryPayload({
+      planDir,
+      workspaceDir,
+      gitExec: async () => {
+        throw new Error('not a git repo');
+      },
+    });
+    if ('error' in payload) throw new Error('show_run_summary payload failed');
+    expect(keysOf(payload.tokens)).toEqual(sorted(RUN_SUMMARY_FIELDS.tokens));
+    for (const entry of payload.tokens.entries) expect(keysOf(entry)).toEqual(sorted(RUN_SUMMARY_FIELDS.tokenEntry));
+    expect(payload.tokens).toEqual({
+      entries: [
+        { taskId: 'F1-01', line: 4, tokens: 1500 },
+        { taskId: 'F1-02', line: 7, tokens: null },
+        { taskId: 'F1-03', line: 9, tokens: 2500 },
+      ],
+      total: 4000,
+    });
+    expect(asRunSummaryPayload(payload)?.tokens).toEqual(payload.tokens);
+  });
+
+  it('sends no token total when the plan has no journal', async () => {
+    const payload = await buildRunSummaryPayload({
+      planDir,
+      workspaceDir,
+      gitExec: async () => {
+        throw new Error('not a git repo');
+      },
+    });
+    if ('error' in payload) throw new Error('show_run_summary payload failed');
+    expect(payload.tokens).toEqual({ entries: [], total: null });
+  });
+
   it('has the run summary screen read every field it lists', async () => {
     const source = await screenSource(['./run-summary.ts', './run-summary-app.ts']);
-    const all = [...RUN_SUMMARY_FIELDS.payload, ...RUN_SUMMARY_FIELDS.decisionCounts, ...RUN_SUMMARY_FIELDS.waitingTask];
+    const all = [
+      ...RUN_SUMMARY_FIELDS.payload,
+      ...RUN_SUMMARY_FIELDS.decisionCounts,
+      ...RUN_SUMMARY_FIELDS.waitingTask,
+      ...RUN_SUMMARY_FIELDS.tokens,
+      ...RUN_SUMMARY_FIELDS.tokenEntry,
+    ];
     expect(unreadFields(source, all)).toEqual([]);
   });
 });

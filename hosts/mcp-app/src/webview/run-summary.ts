@@ -1,5 +1,12 @@
 // Lightweight interactive inline card component for `show_run_summary` (closing summary & local telemetry).
-import type { AutopilotDecisionView, OwnerInboxView, RunTelemetryView, ShareConflictView } from '../../../../core/panel/src/index.ts';
+import type {
+  AutopilotDecisionView,
+  OwnerInboxView,
+  RunEntryTokensView,
+  RunTelemetryView,
+  RunTokensView,
+  ShareConflictView,
+} from '../../../../core/panel/src/index.ts';
 import type { DecisionReviewStatus, ProgressSnapshot, WorkspaceMode } from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
@@ -38,9 +45,12 @@ export const RUN_SUMMARY_FIELDS = {
     'unpushedCommits',
     'surprises',
     'telemetry',
+    'tokens',
   ],
   decisionCounts: ['total', 'pending', 'approved', 'needsReview'],
   waitingTask: ['taskId', 'title', 'file', 'action', 'resourceUri'],
+  tokens: ['entries', 'total'],
+  tokenEntry: ['taskId', 'line', 'tokens'],
 } as const;
 
 export interface RunSummaryWaitingItemData {
@@ -79,6 +89,7 @@ export interface RunSummaryViewData {
   unpushedCommits: UnpushedCommitsView;
   surprises: string[];
   telemetry: RunTelemetryView;
+  tokens: RunTokensView;
 }
 
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -88,7 +99,25 @@ export type RunSummaryFieldsCheck = [
   Assert<SameKeys<keyof RunSummaryViewData, (typeof RUN_SUMMARY_FIELDS.payload)[number]>>,
   Assert<SameKeys<keyof RunSummaryViewData['decisionCounts'], (typeof RUN_SUMMARY_FIELDS.decisionCounts)[number]>>,
   Assert<SameKeys<keyof RunSummaryWaitingItemData, (typeof RUN_SUMMARY_FIELDS.waitingTask)[number]>>,
+  Assert<SameKeys<keyof RunTokensView, (typeof RUN_SUMMARY_FIELDS.tokens)[number]>>,
+  Assert<SameKeys<keyof RunEntryTokensView, (typeof RUN_SUMMARY_FIELDS.tokenEntry)[number]>>,
 ];
+
+/** A token count as the payload sends it: a whole number, or `null` where the journal has none. */
+const isTokenCount = (value: unknown): boolean =>
+  value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
+
+/** The `tokens` block holds per-entry counts and their total; anything else is not a run summary. */
+function isRunTokens(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object') return false;
+  const tokens = raw as Partial<Record<keyof RunTokensView, unknown>>;
+  if (!isTokenCount(tokens.total) || !Array.isArray(tokens.entries)) return false;
+  return tokens.entries.every((entry: unknown) => {
+    if (!entry || typeof entry !== 'object') return false;
+    const e = entry as Partial<Record<keyof RunEntryTokensView, unknown>>;
+    return typeof e.taskId === 'string' && typeof e.line === 'number' && isTokenCount(e.tokens);
+  });
+}
 
 export interface RunSummaryViewOptions {
   root: HTMLElement;
@@ -130,6 +159,7 @@ export function asRunSummaryPayload(raw: unknown): RunSummaryViewData | undefine
   if (obj.kind !== 'run-summary') return undefined;
   if (typeof obj.plan !== 'string' || typeof obj.planName !== 'string' || typeof obj.hasJournal !== 'boolean') return undefined;
   if (!obj.telemetry || typeof obj.telemetry !== 'object' || !Array.isArray(obj.autopilotDecisions)) return undefined;
+  if (!isRunTokens(obj.tokens)) return undefined;
   return obj as unknown as RunSummaryViewData;
 }
 

@@ -9,6 +9,7 @@ import {
   type AutopilotDecisionView,
   type OwnerInboxView,
   type RunTelemetryView,
+  type RunTokensView,
   type ShareConflictView,
 } from '../../../../core/panel/src/index.ts';
 import {
@@ -70,6 +71,8 @@ export interface RunSummaryPayload {
   unpushedCommits: UnpushedCommitsInfo;
   surprises: string[];
   telemetry: RunTelemetryView;
+  /** The tokens of each entry of the latest journal and their total; no journal, no entries. */
+  tokens: RunTokensView;
 }
 
 export interface BuildRunSummaryOptions {
@@ -256,6 +259,7 @@ export async function buildRunSummaryPayload(options: BuildRunSummaryOptions): P
     },
     surprises: [...surprisesSet],
     telemetry: telemetryView,
+    tokens: review?.tokens ?? { entries: [], total: null },
   };
 }
 

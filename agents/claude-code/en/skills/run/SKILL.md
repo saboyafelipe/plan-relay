@@ -119,7 +119,7 @@ In Workflow mode, this cycle runs in the script: follow "The call" and "The resu
    - Check against the file: `RESULT: COMPLETED` requires `Status: done` in the task header. A divergence is recorded in the journal as a surprise, and the task does not count as done.
    - `CANCELLED:` other than `—`: each line is a task the worker cancelled by replacement. Check that its header has `Status: cancelled` and `Replaced by:` with the replacement, and carry the line to the journal ("Cancelled:"). A cancelled task without a replacement, or an `abandoned` task that was not so at launch, is a surprise: the worker only cancels by replacement and never gives up, and neither does the conductor. It goes in the journal and in the closing's "For the owner".
    - `sh <folder>/map.sh`.
-   - An entry in the journal (shape in `JOURNAL.md`). In a relaunched run, the "Tier:" line stays `<tier> (<model>)`, with the model of the relaunch.
+   - An entry in the journal (shape in `JOURNAL.md`). In a relaunched run, the "Tier:" line stays `<tier> (<model>)`, with the model of the relaunch. The "Tokens:" line copies the `subagent_tokens` of the `<usage>` block of the worker's `<task-notification>`.
    - `RESULT: INTERRUPTED` or a worker that died without a report: relaunch once with the resume sentence in `{{RESUME}}`.
      - A `senior` task: on the same model.
      - A task below `senior`: straight to `model: {{AGENT_TIER_SENIOR}}` (the escalation).

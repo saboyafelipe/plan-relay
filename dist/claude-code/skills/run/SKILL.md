@@ -119,7 +119,7 @@ No modo Workflow, este ciclo roda no script: seguir «A chamada» e «O resultad
    - Conferir contra o arquivo: `RESULT: COMPLETED` exige `Status: done` no cabeçalho da task. Uma divergência se registra no diário como imprevisto, e a task não conta como feita.
    - `CANCELLED:` diferente de `—`: cada linha é uma task que o trabalhador cancelou por substituição. Conferir que o cabeçalho dela tem `Status: cancelled` e `Replaced by:` com a substituta, e levar a linha ao diário («Canceladas:»). Uma cancelada sem substituta, ou uma task `abandoned` que não estava assim no lançamento, é imprevisto: o trabalhador só cancela por substituição e nunca desiste, e a condutora também não. Fica no diário e no «Para o dono» do fecho.
    - `sh <pasta>/map.sh`.
-   - Entrada no diário (forma no `JOURNAL.md`). Numa execução relançada, a linha «Nível:» continua `<nível> (<modelo>)`, com o modelo do relançamento.
+   - Entrada no diário (forma no `JOURNAL.md`). Numa execução relançada, a linha «Nível:» continua `<nível> (<modelo>)`, com o modelo do relançamento. A linha «Tokens:» copia o `subagent_tokens` do bloco `<usage>` da `<task-notification>` do trabalhador.
    - `RESULT: INTERRUPTED` ou trabalhador que morreu sem relatório: relançar uma vez com a frase de retomada em `{{RESUME}}`.
      - Task `senior`: no mesmo modelo.
      - Task abaixo de `senior`: direto em `model: opus` (a escalada).

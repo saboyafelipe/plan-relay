@@ -111,6 +111,36 @@ describe('core/panel runJournalReviewView & runTelemetryView', () => {
     ]);
   });
 
+  it('gives the tokens of each entry and a total of only the entries that have them', () => {
+    const journal = `# Autopilot — agent_plans/demo — 2026-12-08
+
+## Tasks
+### 10:00 F1-01 - COMPLETED
+- Tokens: 12,000
+
+### 10:05 F1-02 - BLOCKED
+- Done: no line
+
+### 10:06 F1-03 - COMPLETED
+- Tokens: 3456
+`;
+    const review = runJournalReviewView(parseRunJournal(journal, 'notes/run-2026-12-08.md'), EN);
+    expect(review?.tokens).toEqual({
+      entries: [
+        { taskId: 'F1-01', line: 4, tokens: 12000 },
+        { taskId: 'F1-02', line: 7, tokens: null },
+        { taskId: 'F1-03', line: 10, tokens: 3456 },
+      ],
+      total: 15456,
+    });
+  });
+
+  it('gives no token total when no entry has the line', () => {
+    const review = runJournalReviewView(parseRunJournal(SAMPLE_JOURNAL, 'notes/run-2026-12-03.md'), EN);
+    expect(review?.tokens.total).toBeNull();
+    expect(review?.tokens.entries.map((e) => e.tokens)).toEqual([null, null]);
+  });
+
   it('builds review, telemetry and command center views from parsed journals', () => {
     const parsed = parseRunJournal(SAMPLE_JOURNAL, 'notes/run-2026-12-03.md');
     const review = runJournalReviewView(parsed, EN);

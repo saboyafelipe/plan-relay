@@ -2405,6 +2405,33 @@ function stripOptionalDashNote(raw) {
   if (/^(?:none|n\x65nhum|n\/a)(?:[ \t]+\(.*\))?$/i.test(t)) return null;
   return t;
 }
+function parseTokenCount(raw) {
+  const t = raw.trim();
+  if (!isDigit(t[0])) return void 0;
+  let digits = "";
+  let i = 0;
+  let separator = null;
+  let groupLength = 0;
+  while (i < t.length) {
+    const ch = t[i];
+    if (isDigit(ch)) {
+      digits += ch;
+      groupLength += 1;
+      i += 1;
+      continue;
+    }
+    if (ch !== "," && ch !== "." && ch !== "_") break;
+    if (separator !== null && ch !== separator || (separator === null ? groupLength > 3 : groupLength !== 3)) return void 0;
+    if (!isDigit(t[i + 1])) return void 0;
+    separator = ch;
+    groupLength = 0;
+    i += 1;
+  }
+  if (separator !== null && groupLength !== 3) return void 0;
+  if (i < t.length && t[i] !== " " && t[i] !== "	") return void 0;
+  const value = Number(digits);
+  return Number.isSafeInteger(value) ? value : void 0;
+}
 function parseRunLogFilename(name) {
   const base = name.split(/[\\/]/).pop();
   const m = RUN_FILE_RE.exec(base);
@@ -3269,6 +3296,11 @@ function parseRunJournal(text3, file = "") {
       activeEntryField = null;
       const explicitMin = parseExplicitDurationMinutes(value);
       if (explicitMin !== null) currentEntry.durationMinutes = explicitMin;
+    } else if (/^Tokens$/i.test(label)) {
+      activeEntryField = null;
+      const tokens = parseTokenCount(value);
+      if (tokens === void 0) delete currentEntry.tokens;
+      else currentEntry.tokens = tokens;
     } else {
       activeEntryField = null;
     }
@@ -4430,6 +4462,14 @@ function ownerInboxView(planId, planName, items, strings2 = stringsFor()) {
 }
 
 // core/panel/src/run-view.ts
+function runTokensView(journal) {
+  const entries = journal.entries.map((e) => ({ taskId: e.taskId, line: e.line, tokens: e.tokens ?? null }));
+  let total = null;
+  for (const e of entries) {
+    if (e.tokens !== null) total = (total ?? 0) + e.tokens;
+  }
+  return { entries, total };
+}
 function runJournalReviewView(journal, strings2 = stringsFor()) {
   if (journal === null) return null;
   const decisions = journal.decisions.map((d) => ({ ...d }));
@@ -4454,7 +4494,8 @@ function runJournalReviewView(journal, strings2 = stringsFor()) {
       count: journal.pendingPush.commits.length,
       commits: journal.pendingPush.commits.map((c) => ({ ...c })),
       rawLines: [...journal.pendingPush.rawLines]
-    }
+    },
+    tokens: runTokensView(journal)
   };
 }
 
