@@ -6,17 +6,20 @@ import type {
   CommandRunInput,
   CommandRunResult,
   Dollar,
+  Elements,
+  ElementsBySurface,
   PaneOpenArgs,
   ProcessRunInit,
   ProcessRunResult,
   Registration,
+  Surface,
   UiCopyArgs,
   UiCopyResult,
   UiOpenResult,
 } from '../mod-api';
 import { fakeClock } from './clock';
 import { memoryFs, type MemoryFs } from './fs';
-import { fakeElements } from './ui';
+import { fakeElements, terminalElements } from './ui';
 
 export const ROOT = '/home/dev/project';
 export const PLAN = `${ROOT}/agent_plans/recipes`;
@@ -108,7 +111,11 @@ export function fakeDollar({
         if (open instanceof Error) throw open;
         return open;
       },
-      resolve: () => fakeElements(),
+      // As the engine does: the terminal's table has no Svg, every other surface's has.
+      resolve: <S extends Surface>(e: { surface: S }) => {
+        const table: Elements = e.surface === 'terminal' ? terminalElements() : fakeElements();
+        return table as ElementsBySurface[S];
+      },
       log: (text, options) => logs.push({ text, to: options?.to }),
       invalidate: () => redraws.count++,
       copy: async (args) => {

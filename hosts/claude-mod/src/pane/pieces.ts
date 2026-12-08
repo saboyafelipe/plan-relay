@@ -13,6 +13,9 @@ export const CARD_BACKGROUND = '#8881';
 /** A row's background under the pointer: the same gray, stronger than the card's. */
 export const LIT_BACKGROUND = '#8883';
 
+/** What the key of a section or task line starts with: the line's Box, apart from the Button's own key. */
+export const LINE_KEY_PREFIX = 'line:';
+
 /** Indentation of a subtask line, per level, at most two levels. */
 const INDENT = 2;
 
@@ -114,7 +117,7 @@ function rightColumn(el: Elements, text: string): RenderElement {
 /** The flat row both lines share: keyed, so it lights on hover, with the growing part first. */
 function row(el: Elements, key: string, depth: number, children: readonly RenderElement[]): RenderElement {
   return el.Box({
-    key: `line:${key}`,
+    key: `${LINE_KEY_PREFIX}${key}`,
     flexDirection: 'row',
     alignItems: 'center',
     columnGap: 1,

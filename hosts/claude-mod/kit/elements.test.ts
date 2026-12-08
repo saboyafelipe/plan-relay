@@ -6,12 +6,23 @@ import { test, expect } from 'claude-code/testing';
 const SURFACES = ['terminal', 'desktop', 'vscode'] as const;
 const PROBE = 'elements-probe';
 const BAR = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="4"><rect width="20" height="4" fill="#888"/></svg>';
+// The shapes progress.ts draws: a bar clipped to round ends with a track and a colored segment, and a ring with its arc
+// dashed from the top.
+const PLAN_BAR =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="6" viewBox="0 0 160 6">' +
+  '<clipPath id="c"><rect width="160" height="6" rx="3"/></clipPath>' +
+  '<g clip-path="url(#c)"><rect x="0" width="160" height="6" fill="#8883"/><rect x="0" width="80" height="6" fill="#7fb685"/></g></svg>';
+const PHASE_RING =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14">' +
+  '<circle cx="7" cy="7" r="5.5" fill="none" stroke="#8884" stroke-width="2"/>' +
+  '<circle cx="7" cy="7" r="5.5" fill="none" stroke="#7fb685" stroke-width="2" stroke-linecap="round"' +
+  ' stroke-dasharray="11.52 34.56" transform="rotate(-90 7 7)"/></svg>';
 
 test('every element and prop the redesign declares mounts in a Pane on each surface', async ($, on) => {
   const pressed: string[] = [];
   on('ui.render', { component: 'Pane' }, ($, e) => {
     const elements = $.ui.resolve(e) as Record<string, (props: object) => unknown>;
-    const { Box, Text, Button, Markdown, Progress } = elements;
+    const { Box, Text, Button, Input, Select, Markdown, Progress } = elements;
     const Svg = elements.Svg;
     return Box({
       key: 'probe',
@@ -132,6 +143,60 @@ test('every element and prop the redesign declares mounts in a Pane on each surf
             }),
           ],
         }),
+        // The progress pieces (src/pane/progress.ts): the plan's bar and the phase's ring, each an Svg with its alt and
+        // «done/total» beside it in a row that never shrinks; on the terminal, the text of today.
+        Box({
+          key: 'piece-bar',
+          flexDirection: 'row',
+          alignItems: 'center',
+          columnGap: 1,
+          flexShrink: 0,
+          children: [
+            Svg
+              ? Svg({ source: PLAN_BAR, alt: '2 of 4 done, 50%, 2 free', width: 160, height: 6 })
+              : Text({ dimColor: true, wrap: 'wrap', children: '50% · 2/4' }),
+            Text({ dimColor: true, size: 'caption', tabular: true, children: '2/4' }),
+          ],
+        }),
+        Box({
+          key: 'piece-ring',
+          flexDirection: 'row',
+          alignItems: 'center',
+          columnGap: 1,
+          flexShrink: 0,
+          children: [
+            Svg ? Svg({ source: PHASE_RING, alt: '1 of 3 done', width: 14, height: 14 }) : Text({ dimColor: true, children: '◐' }),
+            Text({ dimColor: true, size: 'caption', tabular: true, children: '1/3' }),
+          ],
+        }),
+        // The answer line of a decision card (pieces.ts): one row that wraps, the Select, the reason field that grows from
+        // a width of its own, and the primary Button that never shrinks.
+        Box({
+          key: 'piece-answer',
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: 1,
+          children: [
+            Select({
+              key: 'piece-select',
+              options: [{ value: 'gas', label: 'Gas (recommended)' }, { value: 'wood' }],
+              value: 'gas',
+              onSelect: () => undefined,
+            }),
+            Box({
+              flexGrow: 1,
+              flexShrink: 1,
+              minWidth: 40,
+              children: [Input({ key: 'piece-reason', placeholder: 'Reason (optional)', value: '', onSubmit: () => undefined })],
+            }),
+            Box({
+              flexShrink: 0,
+              justifyContent: 'flex-end',
+              children: [Button({ key: 'piece-answer-send', label: 'Answer…', variant: 'primary', onPress: async () => undefined })],
+            }),
+          ],
+        }),
         Box({ overflowX: 'scroll', children: Text({ mono: true, children: 'a wide table row' }) }),
         Markdown({
           key: 'probe-md',
@@ -161,6 +226,10 @@ test('every element and prop the redesign declares mounts in a Pane on each surf
     expect(await ui.find({ text: /Phase 1/ })).toBeDefined();
     if (surface === 'terminal') expect(await ui.find({ type: 'Svg' })).toBeUndefined();
     else expect(await ui.find({ type: 'Svg' })).toBeDefined();
+    expect(await ui.find({ text: /1\/3/ })).toBeDefined();
+    expect(await ui.find({ type: 'Select' })).toBeDefined();
+    expect(await ui.find({ type: 'Input' })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /Answer…/ })).toBeDefined();
     // The tree is the test's, not the mod's: the engine names the test's hooks `test`.
     await ui.press({ key: 'probe-close', plugin: 'test' });
     await ui.unmount();

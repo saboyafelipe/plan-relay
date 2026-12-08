@@ -1,6 +1,6 @@
 // A `$.ui.resolve` for the mod's tests: each element constructor returns plain data `{ type, props, children }`, and the
 // functions below walk that tree (by type, by text, by key) and press a Button as a surface would. Nothing here draws.
-import type { GraphicElements, RenderChildren, RenderElement } from '../mod-api';
+import type { Elements, GraphicElements, RenderChildren, RenderElement } from '../mod-api';
 
 export interface UiNode extends RenderElement {
   readonly type: string;
@@ -36,6 +36,12 @@ export function fakeElements(): GraphicElements & Record<(typeof ELEMENT_TYPES)[
     Progress: constructor('Progress'),
     Svg: constructor('Svg'),
   };
+}
+
+/** The elements of the fake terminal: the common table, with no `Svg`, as the terminal's `$.ui.resolve` gives it. */
+export function terminalElements(): Elements & Record<Exclude<(typeof ELEMENT_TYPES)[number], 'Svg'>, (props: object) => UiNode> {
+  const { Svg: _svg, ...common } = fakeElements();
+  return common;
 }
 
 export function isNode(x: unknown): x is UiNode {

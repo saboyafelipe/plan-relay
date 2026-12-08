@@ -1,16 +1,27 @@
-// The pane's accessibility, by the four checks of testing/a11y.ts over the tree each view draws. Each view adds its
-// cases here.
+// The pane's accessibility, by the checks of testing/a11y.ts over the tree each view draws and over the pieces screen,
+// on a graphical table of elements and on the terminal's, which has no Svg. Each view adds its cases here.
 import { stringsFor } from '@plan-relay/i18n';
-import type { Dollar } from './mod-api';
+import type { Dollar, Elements } from './mod-api';
 import { IDEA_GLYPHS, TASK_GLYPHS } from './pane/glyphs';
+import { phaseRing, planBar } from './pane/progress';
 import type { ModTab } from './pane/state';
 import { DEBOUNCE_MS, POLL_MS } from './refresh';
 import { PANE_ID, registerPane } from './register';
-import { actionProblems, clockProblems, colorless, colorOnlyProblems, themeProblems } from './testing/a11y';
+import {
+  actionProblems,
+  clockProblems,
+  colorless,
+  colorOnlyProblems,
+  hoverProblems,
+  imageProblems,
+  rowProblems,
+  themeProblems,
+} from './testing/a11y';
 import { settle } from './testing/clock';
 import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, smallPlan } from './testing/dollar';
 import { memoryFs } from './testing/fs';
-import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from './testing/ui';
+import { piecesScreen } from './testing/pieces-screen';
+import { byKey, byType, fakeElements, nodeOf, press, terminalElements, textOf, type UiNode } from './testing/ui';
 
 /** The module hooked with the fakes and its pane drawn once, the first read done. */
 async function mounted(files: Record<string, string>) {
@@ -30,7 +41,7 @@ function hang($: Dollar): void {
 }
 
 function allChecks(tree: UiNode): string[] {
-  return [...actionProblems(tree), ...themeProblems(tree)];
+  return [...actionProblems(tree), ...themeProblems(tree), ...imageProblems(tree), ...hoverProblems(tree), ...rowProblems(tree)];
 }
 
 const broken = { ...smallPlan(), [`${PLAN.replace('recipes', 'broken')}/plan.json`]: '{ not json' };
@@ -668,6 +679,60 @@ describe('the confirmations of Delete plan and Delete and map again', () => {
   });
 });
 
+describe('every tab, on a graphical table and on the terminal one', () => {
+  it.each(['desktop', 'terminal'] as const)('%s: each tab passes every check', async (surface) => {
+    const { on, hookOf } = fakeOn();
+    registerPane(on, stringsFor('en'));
+    const fake = fakeDollar({ fs: memoryFs(someIdeas()) });
+    const draw = async () =>
+      nodeOf(
+        await hookOf('ui.render')(
+          fake.$,
+          { surface, component: 'Pane', requestId: PANE_ID, viewport: { columns: 98, rows: 30 }, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    await draw();
+    await settle();
+    for (const tab of ['inbox', 'now', 'ideas', 'plans'] as ModTab[]) {
+      press(await draw(), `tab-${tab}`);
+      const tree = await draw();
+      expect(byKey(tree, `tab-${tab}`)).toBeDefined();
+      expect(allChecks(tree)).toEqual([]);
+    }
+  });
+});
+
+describe('the pieces screen', () => {
+  const tables = { graphic: fakeElements(), terminal: terminalElements() };
+
+  it.each(['graphic', 'terminal'] as const)('%s table: every check passes', (table) => {
+    const tree = nodeOf(piecesScreen(tables[table], () => undefined));
+    expect(byType(tree, 'Svg').length > 0).toBe(table === 'graphic');
+    expect(allChecks(tree)).toEqual([]);
+  });
+
+  it.each(['graphic', 'terminal'] as const)('%s table: the progress of none, part and all done reads apart without color', (table) => {
+    const tree = nodeOf(piecesScreen(tables[table], () => undefined));
+    const states = (prefix: string) => Object.fromEntries(['none', 'part', 'all'].map((k) => [k, byKey(tree, `${prefix}:${k}`) as UiNode]));
+    expect([...colorOnlyProblems(states('bar')), ...colorOnlyProblems(states('ring'))]).toEqual([]);
+  });
+
+  it('falls back to text on the terminal: no Svg, and the ring keeps its glyph and count, the bar its numbers', () => {
+    const x = stringsFor('en');
+    const ring = { key: 'ring', done: 2, total: 4, glyph: TASK_GLYPHS['in-progress'] };
+    const bar = { key: 'bar', counts: { done: 2, available: 2 }, done: 2, total: 4, pct: 50, text: x.t('panel.progress', 50, 2, 4) };
+    const both = (el: Elements) => nodeOf(el.Box({ flexDirection: 'column', children: [phaseRing(el, x, ring), planBar(el, x, bar)] }));
+    const graphic = both(tables.graphic);
+    const terminal = both(tables.terminal);
+    expect(byType(graphic, 'Svg')).toHaveLength(2);
+    expect(byType(terminal, 'Svg')).toEqual([]);
+    expect(textOf(byKey(terminal, 'ring') as UiNode)).toBe(`${TASK_GLYPHS['in-progress']}2/4`);
+    expect(textOf(byKey(terminal, 'bar') as UiNode)).toBe('50% · 2/4');
+    expect(allChecks(terminal)).toEqual([]);
+  });
+});
+
 describe('the checks themselves', () => {
   const { Box, Text, Button } = fakeElements();
   const onPress = () => undefined;
@@ -706,6 +771,76 @@ describe('the checks themselves', () => {
       'Box: backgroundColor #8882 is not a theme key',
     ]);
     expect(themeProblems(nodeOf(Text({ color: '#8881', children: 'x' })))).toEqual(['Text: color #8881 is not a theme key']);
+  });
+
+  it('let the two raw grays through only as the background of a Box, the lit one also under hover', () => {
+    expect(
+      themeProblems(nodeOf(Box({ key: 'line:a', hover: { backgroundColor: '#8883' }, backgroundColor: '#8883', children: 'x' }))),
+    ).toEqual([]);
+    expect(themeProblems(nodeOf(Text({ backgroundColor: '#8881', children: 'x' })))).toEqual([
+      'Text: backgroundColor #8881 is not a theme key',
+    ]);
+    expect(themeProblems(nodeOf(Box({ borderColor: '#8881', children: 'x' })))).toEqual(['Box: borderColor #8881 is not a theme key']);
+    expect(themeProblems(nodeOf(Box({ key: 'line:b', hover: { backgroundColor: '#ff0000' }, children: 'x' })))).toEqual([
+      'Box#line:b: hover backgroundColor #ff0000 is not a theme key',
+    ]);
+    expect(themeProblems(nodeOf(Box({ key: 'k', children: [Text({ hover: { color: '#8883' }, children: 'x' })] })))).toEqual([
+      'Text: hover color #8883 is not a theme key',
+    ]);
+  });
+
+  it('let raw colors through inside the source of an Svg, which draws as an image', () => {
+    const { Svg } = fakeElements();
+    const source = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#7fb685"/></svg>';
+    expect(themeProblems(nodeOf(Svg({ source, alt: 'all done', width: 4, height: 4 })))).toEqual([]);
+  });
+
+  it('flag an Svg without a text alternative', () => {
+    const { Svg } = fakeElements();
+    const source = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+    expect(imageProblems(nodeOf(Svg({ source, alt: '3 of 5 done', width: 4, height: 4 })))).toEqual([]);
+    expect(
+      imageProblems(
+        nodeOf(Box({ children: [Svg({ key: 'blank', source, alt: '  ', width: 4, height: 4 }), Svg({ source, width: 4, height: 4 })] })),
+      ),
+    ).toEqual(['Svg#blank: no alt', 'Svg: no alt']);
+  });
+
+  it('flag a Box revealed on hover that has a key, which the engine refuses', () => {
+    const reveal = (key?: string) =>
+      Box({ ...(key === undefined ? {} : { key }), display: 'none', hover: { display: 'flex' }, children: [Text({ children: 'Open ›' })] });
+    expect(hoverProblems(nodeOf(Box({ key: 'line:a', children: [reveal()] })))).toEqual([]);
+    expect(hoverProblems(nodeOf(Box({ key: 'line:a', children: [reveal('open')] })))).toEqual([
+      'Box#open: revealed on hover and keyed, which the engine refuses',
+    ]);
+  });
+
+  it('let a Box revealed on hover hold decoration, never a Button', () => {
+    const line = (child: UiNode) =>
+      nodeOf(
+        Box({
+          key: 'line:t',
+          children: [
+            Button({ key: 't', plain: true, label: 'F1-01 Task', onPress }),
+            Box({ display: 'none', hover: { display: 'flex' }, children: [child] }),
+          ],
+        }),
+      );
+    expect(actionProblems(line(nodeOf(Text({ color: 'claude', children: 'Open ›' }))))).toEqual([]);
+    expect(actionProblems(line(nodeOf(Button({ key: 'open', label: 'Open ›', onPress }))))).toEqual([
+      'Button#open: inside a Box shown only on hover',
+    ]);
+  });
+
+  it('flag a task or section line with other than one Button: one Tab stop per line', () => {
+    const line = (children: UiNode[]) => nodeOf(Box({ children: [Box({ key: 'line:t', children })] }));
+    const button = (key: string) => nodeOf(Button({ key, plain: true, label: key, onPress }));
+    expect(rowProblems(line([button('t'), nodeOf(Text({ children: '2/5' }))]))).toEqual([]);
+    expect(rowProblems(line([button('t'), button('u')]))).toEqual(['Box#line:t: 2 Tab stops in one line, not one Button']);
+    expect(rowProblems(line([nodeOf(Text({ children: 'F1-01' }))]))).toEqual(['Box#line:t: 0 Tab stops in one line, not one Button']);
+    expect(rowProblems(line([button('t'), nodeOf({ type: 'Input', props: { key: 'i' }, children: [] })]))).toEqual([
+      'Box#line:t: 2 Tab stops in one line, not one Button',
+    ]);
   });
 
   it('flag a timer that animates and two polls at once', () => {
