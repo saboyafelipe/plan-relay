@@ -282,6 +282,67 @@ function decisionStatusLabel(status: DecisionReviewStatus, strings: SummaryStrin
   return strings['summary.statusPending'];
 }
 
+const SEPARATOR = ' · ';
+const DASH = '—';
+const OPEN_MARK = '▾';
+const CLOSED_MARK = '▸';
+const ESCALATED_MARK = '↑';
+
+/** The task group whose glyph and color a run result borrows, as the pane's «Last run» draws it. */
+const RESULT_GROUP = {
+  COMPLETED: 'done',
+  INTERRUPTED: 'in-progress',
+  BLOCKED: 'blocked',
+  'WAITING-ON-OWNER': 'owner',
+  UNKNOWN: 'available',
+} as const satisfies Record<RunResultCode, string>;
+
+/** The pane's glyph of each group a run result uses. */
+const GROUP_GLYPH = { done: '●', 'in-progress': '◐', blocked: '⊘', owner: '◆', available: '○' } as const;
+
+const RESULT_ORDER: readonly RunResultCode[] = ['COMPLETED', 'WAITING-ON-OWNER', 'INTERRUPTED', 'BLOCKED', 'UNKNOWN'];
+
+/** A run time in whole minutes: «25 min», «1 h», «1 h 16 min». */
+export function formatRunDuration(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+function formatNumber(value: number, locale: string, digits: number): string {
+  try {
+    return new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+  } catch {
+    return value.toFixed(digits);
+  }
+}
+
+/** A token count in the screen's language: «950», «1.2 k», «140 k», «1.4 M». */
+export function formatTokenCount(tokens: number, locale: string): string {
+  if (tokens < 1000) return formatNumber(tokens, locale, 0);
+  if (tokens < 1_000_000) return `${formatNumber(tokens / 1000, locale, tokens < 10_000 ? 1 : 0)} k`;
+  return `${formatNumber(tokens / 1_000_000, locale, 1)} M`;
+}
+
+/** The day of a journal named `run-YYYY-MM-DD…`, short, in the screen's language; null when the name has no date. */
+function runDate(file: string | null, locale: string): string | null {
+  if (!file) return null;
+  const base = file.slice(file.lastIndexOf('/') + 1);
+  if (!base.startsWith('run-')) return null;
+  const parts = base.slice(4, 14).split('-');
+  const [year, month, day] = parts.map(Number);
+  if (parts.length !== 3 || !year || !month || !day) return null;
+  try {
+    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+      new Date(Date.UTC(year, month - 1, day)),
+    );
+  } catch {
+    return base.slice(4, 14);
+  }
+}
+
 function createStackedSvgBar(
   doc: Document,
   segments: ReadonlyArray<{ ratio: number; cls: string; title: string }>,
@@ -334,6 +395,10 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
   let busy = false;
   let pendingDecisionId: string | undefined;
   let promptNotice: string | undefined;
+  /** In the pane look, the sections the person opened or closed; the rest keep their default. */
+  const sectionOpen = new Map<string, boolean>();
+
+  const paneLook = (): boolean => doc.documentElement.dataset.look === 'pane';
 
   const getStrings = (): SummaryStrings => options.getStrings(currentData?.locale ?? currentData?.language);
 
@@ -733,20 +798,9 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
       for (const c of data.shareConflicts.slice(0, Math.max(0, 2 - previewLines.length))) {
         previewLines.push(`${c.taskId}: ${c.detail}`);
       }
-      const git = data.unpushedCommits;
-      const commits = git.aheadCount > 0 ? git.aheadCount : git.journalCommits.length;
-      if (commits > 0 && previewLines.length < 2) {
-        // Same three cases as the text line the model reads: git state unknown, no upstream, ahead of upstream.
-        let line: string;
-        if (!git.gitAvailable || !git.isGitRepo) {
-          line = strings['summary.unpushedGitUnknown'].replace('{0}', String(commits));
-        } else if (!git.hasUpstream) {
-          line = strings['summary.unpushedNoUpstream'].replace('{0}', String(commits));
-        } else {
-          line = strings['summary.unpushedAhead'].replace('{0}', String(commits)).replace('{1}', git.upstream ?? 'upstream');
-        }
-        previewLines.push(line);
-      }
+      // Same three cases as the text line the model reads: git state unknown, no upstream, ahead of upstream.
+      const line = unpushedLine(data, strings);
+      if (line !== undefined && previewLines.length < 2) previewLines.push(line);
 
       const ul = doc.createElement('ul');
       ul.className = 'ag-sum-list';
@@ -797,6 +851,64 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     }
     box.appendChild(list);
     return box;
+  };
+
+  const renderConflictList = (data: RunSummaryViewData): HTMLElement => {
+    const list = doc.createElement('ul');
+    list.className = 'ag-sum-list';
+    for (const c of data.shareConflicts) {
+      const li = doc.createElement('li');
+      li.className = 'ag-sum-row-text';
+      li.textContent = `${c.taskId}${c.branch ? ` (${c.branch})` : ''}: ${c.detail}`;
+      list.appendChild(li);
+    }
+    return list;
+  };
+
+  const commitLines = (data: RunSummaryViewData): string[] =>
+    data.unpushedCommits.aheadCommits.length > 0
+      ? data.unpushedCommits.aheadCommits.map((c) => `${c.hash} — ${c.message}`)
+      : data.unpushedCommits.journalCommits.map((c) => `${c.hash}${c.message ? ` — ${c.message}` : ''}`);
+
+  const hasCommitsToShow = (data: RunSummaryViewData): boolean => commitLines(data).length > 0 || data.unpushedCommits.aheadCount > 0;
+
+  /** The git state line and the first commits waiting for a push. */
+  const renderCommitsBlock = (data: RunSummaryViewData, strings: SummaryStrings): HTMLElement[] => {
+    const commits = commitLines(data);
+    const sub = doc.createElement('p');
+    sub.className = 'ag-inline-muted';
+    if (data.unpushedCommits.upstream) {
+      sub.textContent = strings['summary.unpushedAhead']
+        .replace('{0}', String(data.unpushedCommits.aheadCount))
+        .replace('{1}', data.unpushedCommits.upstream);
+    } else if (data.unpushedCommits.gitBranch) {
+      sub.textContent = strings['summary.unpushedBranch'].replace('{0}', data.unpushedCommits.gitBranch);
+    } else {
+      sub.textContent = strings['summary.unpushedJournal'].replace('{0}', String(commits.length));
+    }
+    const out: HTMLElement[] = [sub];
+    if (commits.length > 0) {
+      const ul = doc.createElement('ul');
+      ul.className = 'ag-sum-list';
+      for (const c of commits.slice(0, 5)) {
+        const li = doc.createElement('li');
+        li.className = 'ag-sum-row-text ag-mono';
+        li.textContent = c;
+        ul.appendChild(li);
+      }
+      out.push(ul);
+    }
+    return out;
+  };
+
+  /** The one line that says how many commits wait for a push: git state unknown, no upstream, or ahead of the upstream. */
+  const unpushedLine = (data: RunSummaryViewData, strings: SummaryStrings): string | undefined => {
+    const git = data.unpushedCommits;
+    const commits = git.aheadCount > 0 ? git.aheadCount : git.journalCommits.length;
+    if (commits === 0) return undefined;
+    if (!git.gitAvailable || !git.isGitRepo) return strings['summary.unpushedGitUnknown'].replace('{0}', String(commits));
+    if (!git.hasUpstream) return strings['summary.unpushedNoUpstream'].replace('{0}', String(commits));
+    return strings['summary.unpushedAhead'].replace('{0}', String(commits)).replace('{1}', git.upstream ?? 'upstream');
   };
 
   const renderOwnerTab = (data: RunSummaryViewData, strings: SummaryStrings): HTMLElement => {
@@ -926,49 +1038,15 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
       h.className = 'ag-sum-subheading';
       h.textContent = strings['summary.conflictsHeading'];
       box.appendChild(h);
-      const list = doc.createElement('ul');
-      list.className = 'ag-sum-list';
-      for (const c of data.shareConflicts) {
-        const li = doc.createElement('li');
-        li.className = 'ag-sum-row-text';
-        li.textContent = `${c.taskId}${c.branch ? ` (${c.branch})` : ''}: ${c.detail}`;
-        list.appendChild(li);
-      }
-      box.appendChild(list);
+      box.appendChild(renderConflictList(data));
     }
 
-    const commits =
-      data.unpushedCommits.aheadCommits.length > 0
-        ? data.unpushedCommits.aheadCommits.map((c) => `${c.hash} — ${c.message}`)
-        : data.unpushedCommits.journalCommits.map((c) => `${c.hash}${c.message ? ` — ${c.message}` : ''}`);
-    if (commits.length > 0 || data.unpushedCommits.aheadCount > 0) {
+    if (hasCommitsToShow(data)) {
       const h = doc.createElement('h3');
       h.className = 'ag-sum-subheading';
       h.textContent = strings['summary.unpushedHeading'];
       box.appendChild(h);
-      const sub = doc.createElement('p');
-      sub.className = 'ag-inline-muted';
-      if (data.unpushedCommits.upstream) {
-        sub.textContent = strings['summary.unpushedAhead']
-          .replace('{0}', String(data.unpushedCommits.aheadCount))
-          .replace('{1}', data.unpushedCommits.upstream);
-      } else if (data.unpushedCommits.gitBranch) {
-        sub.textContent = strings['summary.unpushedBranch'].replace('{0}', data.unpushedCommits.gitBranch);
-      } else {
-        sub.textContent = strings['summary.unpushedJournal'].replace('{0}', String(commits.length));
-      }
-      box.appendChild(sub);
-      if (commits.length > 0) {
-        const ul = doc.createElement('ul');
-        ul.className = 'ag-sum-list';
-        for (const c of commits.slice(0, 5)) {
-          const li = doc.createElement('li');
-          li.className = 'ag-sum-row-text ag-mono';
-          li.textContent = c;
-          ul.appendChild(li);
-        }
-        box.appendChild(ul);
-      }
+      box.append(...renderCommitsBlock(data, strings));
     }
 
     if (data.surprises.length > 0) {
@@ -1010,6 +1088,10 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     if (!currentData) return;
 
     const data = currentData;
+    if (paneLook()) {
+      options.root.replaceChildren(renderPane(data, strings));
+      return;
+    }
     const container = doc.createElement('div');
     container.className = 'ag-inline-card ag-summary-card';
 
@@ -1033,71 +1115,9 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     }
     titleWrap.appendChild(statusPill);
 
-    const actions = doc.createElement('div');
-    actions.className = 'ag-inline-actions';
-    if (canPrompt()) {
-      actions.appendChild(promptButton('prompt-open-plan', strings['prompt.openPlan'], openPlanText(data.planName, data.language)));
-    }
-    if (options.canUpdateModelContext()) {
-      const attachBtn = doc.createElement('button');
-      attachBtn.type = 'button';
-      attachBtn.className = 'ag-btn ag-btn-sm';
-      attachBtn.dataset.agAction = 'attach-run';
-      attachBtn.disabled = busy;
-      attachBtn.textContent = strings['summary.attachRunLog'];
-      attachBtn.title = strings['context.attachHint'];
-      attachBtn.addEventListener('click', () => {
-        void attachContext(
-          data.journalFile ?? data.planName,
-          `Run summary for ${data.planName}: ${data.progressAfter.done}/${data.progressAfter.total} (${data.progressAfter.pct}%). ${data.telemetry.summaryLabel}`,
-          buildRunLogResourceLink(data),
-        );
-      });
-      actions.appendChild(attachBtn);
-    }
-    if (options.canCallTools() && options.onRefresh) {
-      const refreshBtn = doc.createElement('button');
-      refreshBtn.type = 'button';
-      refreshBtn.className = 'ag-btn ag-btn-sm';
-      refreshBtn.dataset.agAction = 'refresh-summary';
-      refreshBtn.disabled = busy;
-      refreshBtn.textContent = strings['summary.refresh'];
-      refreshBtn.addEventListener('click', () => void handleRefresh());
-      actions.appendChild(refreshBtn);
-    }
-
-    head.append(titleWrap, actions);
+    head.append(titleWrap, renderHeadActions(data, strings));
     container.appendChild(head);
-
-    if (actionError) {
-      const errEl = doc.createElement('p');
-      errEl.className = 'ag-inline-error';
-      errEl.setAttribute('role', 'alert');
-      errEl.textContent = actionError;
-      container.appendChild(errEl);
-    } else if (attachedLabel && options.canUpdateModelContext()) {
-      const bar = doc.createElement('div');
-      bar.className = 'ag-attached-banner';
-      bar.setAttribute('role', 'status');
-      const txt = doc.createElement('span');
-      txt.textContent = strings['summary.attachedBanner'].replace('{0}', attachedLabel);
-      const clr = doc.createElement('button');
-      clr.type = 'button';
-      clr.className = 'ag-btn ag-btn-sm';
-      clr.dataset.agAction = 'clear-context';
-      clr.textContent = strings['summary.clearContext'];
-      clr.addEventListener('click', () => void clearContext());
-      bar.append(txt, clr);
-      container.appendChild(bar);
-    }
-
-    if (promptNotice && !actionError) {
-      const note = doc.createElement('p');
-      note.className = 'ag-inline-muted ag-prompt-notice';
-      note.setAttribute('role', 'status');
-      note.textContent = promptNotice;
-      container.appendChild(note);
-    }
+    appendNotices(container, strings);
 
     container.appendChild(renderProgressSection(data, strings));
     container.appendChild(renderTelemetrySection(data, strings));
@@ -1136,6 +1156,443 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     container.appendChild(tabBody);
 
     options.root.replaceChildren(container);
+  };
+
+  /** Open plan, Attach run log and Refresh, each where the host can do it. */
+  const renderHeadActions = (data: RunSummaryViewData, strings: SummaryStrings): HTMLElement => {
+    const actions = doc.createElement('div');
+    actions.className = 'ag-inline-actions';
+    if (canPrompt()) {
+      actions.appendChild(promptButton('prompt-open-plan', strings['prompt.openPlan'], openPlanText(data.planName, data.language)));
+    }
+    if (options.canUpdateModelContext()) {
+      const attachBtn = doc.createElement('button');
+      attachBtn.type = 'button';
+      attachBtn.className = 'ag-btn ag-btn-sm';
+      attachBtn.dataset.agAction = 'attach-run';
+      attachBtn.disabled = busy;
+      attachBtn.textContent = strings['summary.attachRunLog'];
+      attachBtn.title = strings['context.attachHint'];
+      attachBtn.addEventListener('click', () => {
+        void attachContext(
+          data.journalFile ?? data.planName,
+          `Run summary for ${data.planName}: ${data.progressAfter.done}/${data.progressAfter.total} (${data.progressAfter.pct}%). ${data.telemetry.summaryLabel}`,
+          buildRunLogResourceLink(data),
+        );
+      });
+      actions.appendChild(attachBtn);
+    }
+    if (options.canCallTools() && options.onRefresh) {
+      const refreshBtn = doc.createElement('button');
+      refreshBtn.type = 'button';
+      refreshBtn.className = 'ag-btn ag-btn-sm';
+      refreshBtn.dataset.agAction = 'refresh-summary';
+      refreshBtn.disabled = busy;
+      refreshBtn.textContent = strings['summary.refresh'];
+      refreshBtn.addEventListener('click', () => void handleRefresh());
+      actions.appendChild(refreshBtn);
+    }
+
+    return actions;
+  };
+
+  /** The action error, the attached banner and the prompt notice, under the head. */
+  const appendNotices = (container: HTMLElement, strings: SummaryStrings): void => {
+    if (actionError) {
+      const errEl = doc.createElement('p');
+      errEl.className = 'ag-inline-error';
+      errEl.setAttribute('role', 'alert');
+      errEl.textContent = actionError;
+      container.appendChild(errEl);
+    } else if (attachedLabel && options.canUpdateModelContext()) {
+      const bar = doc.createElement('div');
+      bar.className = 'ag-attached-banner';
+      bar.setAttribute('role', 'status');
+      const txt = doc.createElement('span');
+      txt.textContent = strings['summary.attachedBanner'].replace('{0}', attachedLabel);
+      const clr = doc.createElement('button');
+      clr.type = 'button';
+      clr.className = 'ag-btn ag-btn-sm';
+      clr.dataset.agAction = 'clear-context';
+      clr.textContent = strings['summary.clearContext'];
+      clr.addEventListener('click', () => void clearContext());
+      bar.append(txt, clr);
+      container.appendChild(bar);
+    }
+
+    if (promptNotice && !actionError) {
+      const note = doc.createElement('p');
+      note.className = 'ag-inline-muted ag-prompt-notice';
+      note.setAttribute('role', 'status');
+      note.textContent = promptNotice;
+      container.appendChild(note);
+    }
+  };
+
+  // The pane look (the MCP server's screens only): the shape of the Desktop's workflow screen. The Antigravity panel boots
+  // the same view without the look and keeps the tabs above.
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] => {
+    const node = doc.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  /** A section row that opens and closes its body, as the pane's: the mark, the title and a count at the right. */
+  const paneSection = (
+    key: string,
+    title: string,
+    right: string | undefined,
+    defaultOpen: boolean,
+    body: () => HTMLElement[],
+  ): HTMLElement => {
+    const open = sectionOpen.get(key) ?? defaultOpen;
+    const wrap = el('div', 'pl-run-section');
+    const row = el('div', 'pl-section');
+    const press = el('button', 'pl-row-main');
+    press.type = 'button';
+    press.dataset.agSection = key;
+    press.setAttribute('aria-expanded', String(open));
+    press.append(el('span', 'pl-mark', open ? OPEN_MARK : CLOSED_MARK), el('span', 'pl-row-title', title));
+    press.addEventListener('click', () => {
+      sectionOpen.set(key, !open);
+      render();
+    });
+    row.appendChild(press);
+    if (right !== undefined && right !== '') row.appendChild(el('span', 'pl-right', right));
+    wrap.appendChild(row);
+    if (open) {
+      const content = el('div', 'pl-run-section-body');
+      content.append(...body());
+      wrap.appendChild(content);
+    }
+    return wrap;
+  };
+
+  const kpiBox = (name: string, label: string, value: string, caption: string): HTMLElement => {
+    const box = el('div', 'pl-kpi');
+    box.dataset.kpi = name;
+    box.append(el('div', 'pl-kpi-label', label), el('div', 'pl-kpi-value', value), el('div', 'pl-kpi-caption', caption));
+    return box;
+  };
+
+  const renderPaneHead = (data: RunSummaryViewData, strings: SummaryStrings): HTMLElement => {
+    const head = el('header', 'ag-inline-head pl-run-head');
+    const text = el('div', 'ag-inline-title-wrap pl-head-text');
+    const date = runDate(data.journalFile, data.locale || data.language);
+    const what = data.hasJournal && date ? strings['summary.paneRunOf'].replace('{0}', date) : strings['summary.paneNoRun'];
+    text.appendChild(el('strong', 'ag-inline-title pl-title', `${data.planName}${SEPARATOR}${what}`));
+    const caption =
+      data.hasJournal && data.journalFile
+        ? strings['summary.paneMode'].replace('{0}', data.journalFile).replace('{1}', data.workspaceMode)
+        : strings['summary.noJournal'];
+    text.appendChild(el('span', 'pl-caption pl-dim', caption));
+    head.appendChild(text);
+    if (data.hasJournal) {
+      const group = data.journalOpen ? 'in-progress' : 'done';
+      const word = data.journalOpen ? strings['summary.paneOpen'] : strings['summary.paneClosed'];
+      head.appendChild(el('span', `pl-run-badge pl-state pl-state-${group}`, `${GROUP_GLYPH[group]} ${word}`));
+    }
+    return head;
+  };
+
+  const renderKpis = (data: RunSummaryViewData, strings: SummaryStrings, rows: RunSummaryTaskRowData[]): HTMLElement => {
+    const grid = el('div', 'pl-kpis');
+    const before = data.progressBefore;
+    grid.appendChild(
+      kpiBox(
+        'progress',
+        strings['summary.progressTitle'],
+        before ? `${before.done} → ${data.progressAfter.done}` : String(data.progressAfter.done),
+        strings['summary.paneOf'].replace('{0}', String(data.progressAfter.total)),
+      ),
+    );
+
+    const byResult = RESULT_ORDER.map((code) => [code, rows.filter((r) => r.result === code).length] as const)
+      .filter(([, n]) => n > 0)
+      .map(([code, n]) => strings[`summary.paneCount-${code}`].replace('{0}', String(n)));
+    grid.appendChild(kpiBox('tasks', strings['summary.paneTasksRun'], String(data.totals.tasks), byResult.join(SEPARATOR)));
+
+    const untimed = rows.filter((r) => r.seconds === null).length;
+    grid.appendChild(
+      kpiBox(
+        'time',
+        strings['summary.paneTime'],
+        data.totals.seconds === null ? DASH : formatRunDuration(data.totals.seconds),
+        untimed > 0 ? strings['summary.paneNoTime'].replace('{0}', String(untimed)) : '',
+      ),
+    );
+
+    const escalatedRows = rows.filter((r) => r.escalated);
+    grid.appendChild(
+      kpiBox(
+        'escalations',
+        strings['summary.escalationsTitle'],
+        String(data.totals.escalations),
+        escalatedRows.map((r) => `${r.id} → ${r.tier ?? DASH}`).join(', '),
+      ),
+    );
+
+    const uncounted = rows.filter((r) => r.tokens === null).length;
+    const tokensCaption =
+      data.totals.tokens === null
+        ? strings['summary.paneTokensNone']
+        : uncounted > 0
+          ? strings['summary.paneNoTokens'].replace('{0}', String(uncounted))
+          : '';
+    grid.appendChild(
+      kpiBox(
+        'tokens',
+        strings['summary.paneTokens'],
+        data.totals.tokens === null ? DASH : formatTokenCount(data.totals.tokens, data.locale || data.language),
+        tokensCaption,
+      ),
+    );
+    return grid;
+  };
+
+  /** A line of «For you»: the state glyph when the line waits on the owner, the task ID, the text, the buttons. */
+  const forYouItem = (
+    text: string,
+    opts: { taskId?: string; owner?: boolean; actions?: HTMLElement[]; cut?: boolean } = {},
+  ): HTMLLIElement => {
+    // A line that only points at a longer list (the decisions, the surprises) cuts on one line; the list is further down.
+    const li = el('li', opts.cut ? 'pl-for-you-cut' : undefined);
+    if (opts.cut) li.title = text;
+    if (opts.owner) li.append(el('span', 'pl-state pl-state-owner', GROUP_GLYPH.owner), ' ');
+    if (opts.taskId) li.append(el('span', 'pl-id', opts.taskId), ' ');
+    li.append(text);
+    if (opts.actions && opts.actions.length > 0) {
+      const acts = el('span', 'ag-sum-row-actions pl-for-you-actions');
+      acts.append(...opts.actions);
+      li.appendChild(acts);
+    }
+    return li;
+  };
+
+  const forYouItems = (data: RunSummaryViewData, strings: SummaryStrings): HTMLLIElement[] => {
+    const items: HTMLLIElement[] = [];
+    const toReview = data.autopilotDecisions.filter((d) => d.reviewStatus !== 'approved');
+    if (toReview.length > 0) {
+      const first = toReview[0]!;
+      const count = strings['summary.paneToReview'].replace('{0}', String(toReview.length));
+      items.push(forYouItem(`${count} — ${first.taskId}: ${first.text}`, { owner: true, cut: true }));
+    }
+    for (const w of data.waitingTasks) {
+      const actions: HTMLElement[] = [];
+      if (canPrompt() && w.resourceUri) {
+        actions.push(
+          promptButton(
+            'prompt-resume-waiting',
+            strings['prompt.resumeTask'],
+            runTaskPrompt(data.planName, w.taskId, data.language),
+            w.taskId,
+          ),
+        );
+      }
+      if (w.file && options.canCallTools() && options.onOpenFile) {
+        const filePath = w.file;
+        const openBtn = el('button', 'ag-btn ag-btn-sm', strings['summary.openTask']);
+        openBtn.type = 'button';
+        openBtn.dataset.agAction = 'open-waiting';
+        openBtn.dataset.taskId = w.taskId;
+        openBtn.addEventListener('click', () => void options.onOpenFile?.(data.plan, filePath));
+        actions.push(openBtn);
+      }
+      if (options.canUpdateModelContext() && w.resourceUri) {
+        const attachBtn = el('button', 'ag-btn ag-btn-sm', strings['summary.attachTask']);
+        attachBtn.type = 'button';
+        attachBtn.dataset.agAction = 'attach-waiting';
+        attachBtn.dataset.taskId = w.taskId;
+        attachBtn.title = strings['context.attachHint'];
+        attachBtn.addEventListener('click', () => {
+          void attachContext(
+            w.taskId,
+            `Waiting task ${w.taskId} (${w.title}): ${w.action}`,
+            buildSummaryTaskResourceLink(data, w.taskId, w.title, w.file),
+          );
+        });
+        actions.push(attachBtn);
+      }
+      items.push(forYouItem(strings['summary.paneWaits'].replace('{0}', w.action), { taskId: w.taskId, owner: true, actions }));
+    }
+    for (const item of data.ownerInbox.items) {
+      const actions: HTMLElement[] = [];
+      if (options.canUpdateModelContext()) {
+        const attachBtn = el('button', 'ag-btn ag-btn-sm', strings['summary.attachTask']);
+        attachBtn.type = 'button';
+        attachBtn.title = strings['context.attachHint'];
+        attachBtn.addEventListener('click', () => {
+          void attachContext(
+            item.id,
+            `Owner Inbox ${item.id} (${item.kind}): ${item.title}`,
+            buildSummaryTaskResourceLink(data, item.id, item.title, item.file),
+          );
+        });
+        actions.push(attachBtn);
+      }
+      items.push(forYouItem(strings['summary.paneInbox'].replace('{0}', item.title), { taskId: item.id, owner: true, actions }));
+    }
+    const push = unpushedLine(data, strings);
+    if (push !== undefined) items.push(forYouItem(push));
+    const surprise = data.surprises[0];
+    if (surprise !== undefined) {
+      const text = strings['summary.paneSurprise'].replace('{0}', String(data.surprises.length)).replace('{1}', surprise);
+      items.push(forYouItem(text, { cut: true }));
+    }
+    return items;
+  };
+
+  const renderTaskRow = (row: RunSummaryTaskRowData, strings: SummaryStrings, locale: string): HTMLTableRowElement => {
+    const tr = el('tr');
+    tr.dataset.taskId = row.id;
+    const task = el('td', 'pl-col-task');
+    task.title = `${row.id} ${row.title}`;
+    task.append(el('span', 'pl-id pl-dim', row.id), ' ', el('span', 'pl-run-task-title', row.title));
+    const group = RESULT_GROUP[row.result];
+    const result = el('td', 'pl-col-result');
+    result.appendChild(el('span', `pl-state pl-state-${group}`, `${GROUP_GLYPH[group]} ${strings[`summary.paneResult-${row.result}`]}`));
+    const tier = el('td', 'pl-col-tier pl-dim', `${row.tier ?? DASH}${SEPARATOR}${row.model ?? DASH}`);
+    const time = el(
+      'td',
+      `pl-col-time pl-num${row.seconds === null ? ' pl-dim' : ''}`,
+      row.seconds === null ? DASH : formatRunDuration(row.seconds),
+    );
+    const tokens = el(
+      'td',
+      `pl-col-tokens pl-num${row.tokens === null ? ' pl-dim' : ''}`,
+      row.tokens === null ? DASH : formatTokenCount(row.tokens, locale),
+    );
+    const esc = el('td', 'pl-col-esc');
+    if (row.escalated) {
+      const mark = el('span', 'pl-run-escalated', ESCALATED_MARK);
+      mark.title = strings['summary.paneEscalated'];
+      mark.setAttribute('aria-label', strings['summary.paneEscalated']);
+      esc.appendChild(mark);
+    }
+    tr.append(task, result, tier, time, tokens, esc);
+    return tr;
+  };
+
+  const renderPhaseTable = (phase: RunSummaryPhaseData, strings: SummaryStrings, locale: string): HTMLElement => {
+    const table = el('table', 'pl-run-table');
+    const head = el('tr');
+    head.append(
+      el('th', 'pl-col-task', strings['summary.paneColTask']),
+      el('th', 'pl-col-result', strings['summary.paneColResult']),
+      el('th', 'pl-col-tier', strings['summary.paneColTier']),
+      el('th', 'pl-col-time pl-num', strings['summary.paneColTime']),
+      el('th', 'pl-col-tokens pl-num', strings['summary.paneColTokens']),
+      el('th', 'pl-col-esc'),
+    );
+    const thead = el('thead');
+    thead.appendChild(head);
+    const tbody = el('tbody');
+    for (const row of phase.tasks) tbody.appendChild(renderTaskRow(row, strings, locale));
+    table.append(thead, tbody);
+    return table;
+  };
+
+  const phaseRight = (phase: RunSummaryPhaseData, strings: SummaryStrings, locale: string): string => {
+    const parts = [strings['summary.panePhaseRight'].replace('{0}', String(phase.tasks.length))];
+    if (phase.seconds !== null) parts.push(formatRunDuration(phase.seconds));
+    const counted = phase.tasks.filter((t) => t.tokens !== null);
+    if (counted.length > 0)
+      parts.push(
+        formatTokenCount(
+          counted.reduce((sum, t) => sum + (t.tokens ?? 0), 0),
+          locale,
+        ),
+      );
+    return parts.join(SEPARATOR);
+  };
+
+  const renderPane = (data: RunSummaryViewData, strings: SummaryStrings): HTMLElement => {
+    const locale = data.locale || data.language;
+    const container = el('div', 'ag-inline-card ag-summary-card pl-screen');
+    container.appendChild(renderPaneHead(data, strings));
+    appendNotices(container, strings);
+
+    const rows = data.phases.flatMap((p) => p.tasks);
+    container.appendChild(renderKpis(data, strings, rows));
+
+    const items = forYouItems(data, strings);
+    const forYou = el('div', 'pl-card pl-run-card');
+    forYou.appendChild(
+      paneSection('for-you', strings['summary.paneForYou'], String(items.length), true, () => {
+        if (items.length === 0) return [el('p', 'pl-dim', strings['summary.ownerEmpty'])];
+        const list = el('ul', 'pl-for-you');
+        list.append(...items);
+        return [list];
+      }),
+    );
+    container.appendChild(forYou);
+
+    const phases = el('div', 'pl-card pl-run-card pl-run-phases');
+    if (data.phases.length === 0) phases.appendChild(el('p', 'pl-dim pl-run-empty', strings['summary.paneNoTasks']));
+    for (const phase of data.phases) {
+      phases.appendChild(
+        paneSection(
+          `phase:${phase.dir ?? ''}`,
+          phase.title ?? strings['summary.paneNoPhase'],
+          phaseRight(phase, strings, locale),
+          true,
+          () => [renderPhaseTable(phase, strings, locale)],
+        ),
+      );
+    }
+    container.appendChild(phases);
+
+    // What the workflow screen does not have and this one kept: the decisions to approve, the conflicts, the git state and
+    // the telemetry by model, closed until pressed.
+    const extras = el('div', 'pl-card pl-run-card pl-run-extras');
+    if (data.autopilotDecisions.length > 0) {
+      const stats = strings['summary.decisionStats']
+        .replace('{0}', String(data.decisionCounts.pending))
+        .replace('{1}', String(data.decisionCounts.approved))
+        .replace('{2}', String(data.decisionCounts.needsReview));
+      extras.appendChild(
+        paneSection('decisions', strings['summary.decisionsHeading'], stats, false, () => {
+          const list = el('ul', 'ag-sum-list');
+          for (const d of data.autopilotDecisions) list.appendChild(renderDecisionRow(data, d, strings));
+          return [list];
+        }),
+      );
+    }
+    if (data.surprises.length > 0) {
+      extras.appendChild(
+        paneSection('surprises', strings['summary.paneSurprises'], String(data.surprises.length), false, () => {
+          const list = el('ul', 'ag-sum-list');
+          for (const s of data.surprises) list.appendChild(el('li', 'ag-sum-row-text', s));
+          return [list];
+        }),
+      );
+    }
+    if (data.shareConflicts.length > 0) {
+      extras.appendChild(
+        paneSection('conflicts', strings['summary.conflictsHeading'], String(data.shareConflicts.length), false, () => [
+          renderConflictList(data),
+        ]),
+      );
+    }
+    if (hasCommitsToShow(data)) {
+      const count = data.unpushedCommits.aheadCount > 0 ? data.unpushedCommits.aheadCount : commitLines(data).length;
+      extras.appendChild(
+        paneSection('git', strings['summary.unpushedHeading'], String(count), false, () => renderCommitsBlock(data, strings)),
+      );
+    }
+    extras.appendChild(
+      paneSection('telemetry', strings['summary.telemetryTitle'], data.telemetry.summaryLabel, false, () => [
+        renderTelemetrySection(data, strings),
+      ]),
+    );
+    container.appendChild(extras);
+
+    const foot = el('div', 'pl-run-foot');
+    foot.append(renderHeadActions(data, strings), el('span', 'pl-caption pl-dim', strings['summary.paneTimeNote']));
+    container.appendChild(foot);
+    return container;
   };
 
   return {

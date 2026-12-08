@@ -541,3 +541,174 @@
 :root[data-look='pane'] .pl-human-actions {
   justify-content: flex-end;
 }
+
+/* The run summary, in the shape of the Desktop's workflow screen: the head with the journal's state badge, the totals,
+   «For you», a card of phases with their task tables, and the closed sections at the end. */
+:root[data-look='pane'] .pl-run-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-run-head .pl-head-text {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root[data-look='pane'] .pl-run-badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  font-size: var(--pl-size-caption);
+}
+
+:root[data-look='pane'] .pl-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-kpi {
+  min-width: 0;
+  padding: var(--pl-space-sm) 10px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius);
+  background: var(--pl-card-bg);
+}
+
+:root[data-look='pane'] .pl-kpi-label,
+:root[data-look='pane'] .pl-kpi-caption {
+  overflow: hidden;
+  color: var(--pl-dim);
+  font-size: var(--pl-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-kpi-value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A card of section rows: no gap of its own, a line between the sections. */
+:root[data-look='pane'] .pl-run-card {
+  gap: 0;
+  padding: var(--pl-space-xs);
+}
+
+:root[data-look='pane'] .pl-run-section + .pl-run-section {
+  border-top: 1px solid var(--pl-line);
+}
+
+:root[data-look='pane'] .pl-run-section > .pl-section {
+  padding: 6px var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-run-section-body {
+  padding: 0 var(--pl-space-sm) var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-run-empty {
+  margin: 0;
+  padding: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-for-you {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-look='pane'] .pl-for-you-cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-for-you li + li {
+  margin-top: var(--pl-space-xs);
+}
+
+:root[data-look='pane'] .pl-for-you-actions {
+  display: inline-flex;
+  gap: var(--pl-space-xs);
+  margin-left: var(--pl-space-sm);
+  vertical-align: middle;
+}
+
+/* The task table: the title cuts, the numbers sit right with tabular figures, «—» stays dim. */
+:root[data-look='pane'] .pl-run-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+:root[data-look='pane'] .pl-run-table th {
+  padding: var(--pl-space-xs) var(--pl-space-sm);
+  border-bottom: 1px solid var(--pl-line);
+  color: var(--pl-dim);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-run-table td {
+  overflow: hidden;
+  padding: 5px var(--pl-space-sm);
+  border-bottom: 1px solid var(--pl-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-run-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+:root[data-look='pane'] .pl-run-table tbody tr:hover {
+  background: var(--pl-lit-bg);
+}
+
+:root[data-look='pane'] .pl-run-table .pl-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look='pane'] .pl-run-table .pl-col-result {
+  width: 10.5em;
+}
+
+:root[data-look='pane'] .pl-run-table .pl-col-tier {
+  width: 9.5em;
+}
+
+:root[data-look='pane'] .pl-run-table .pl-col-time {
+  width: 6.5em;
+}
+
+:root[data-look='pane'] .pl-run-table .pl-col-tokens {
+  width: 5.5em;
+}
+
+:root[data-look='pane'] .pl-run-table .pl-col-esc {
+  width: 1.8em;
+  padding-left: 0;
+  text-align: center;
+}
+
+:root[data-look='pane'] .pl-run-escalated {
+  color: var(--pl-accent);
+}
+
+:root[data-look='pane'] .pl-run-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-xs);
+}
+
+:root[data-look='pane'] .pl-run-foot .ag-inline-actions {
+  justify-content: flex-end;
+}

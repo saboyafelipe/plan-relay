@@ -431,6 +431,191 @@ describe('run-summary webview component', () => {
   });
 });
 
+describe('run-summary in the pane look', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<main id="summary-root"></main>';
+    document.documentElement.dataset.look = 'pane';
+  });
+
+  afterEach(() => {
+    delete document.documentElement.dataset.look;
+    document.body.innerHTML = '';
+  });
+
+  function mount(data: RunSummaryViewData, opts: { tools?: boolean } = {}) {
+    const root = document.getElementById('summary-root')!;
+    const view = createRunSummaryView({
+      root,
+      getStrings: (locale) => (locale === 'pt-BR' ? barPtBR : barEn),
+      canUpdateModelContext: () => false,
+      updateModelContext: vi.fn(async () => ({})),
+      canCallTools: () => opts.tools ?? false,
+      onReviewDecision: vi.fn(async () => undefined),
+    });
+    view.setData(data);
+    return { root, view };
+  }
+
+  const kpi = (root: HTMLElement, name: string) => {
+    const box = root.querySelector<HTMLElement>(`[data-kpi="${name}"]`);
+    return {
+      value: box?.querySelector('.pl-kpi-value')?.textContent ?? null,
+      caption: box?.querySelector('.pl-kpi-caption')?.textContent ?? null,
+    };
+  };
+
+  const cell = (root: HTMLElement, taskId: string, col: string) =>
+    root.querySelector(`tr[data-task-id="${taskId}"] .pl-col-${col}`)?.textContent?.trim() ?? null;
+
+  const escalated = () =>
+    makeSummaryData({
+      totals: { tasks: 3, seconds: 4560, escalations: 1, tokens: 1_400_000 },
+      phases: [
+        {
+          dir: 'phase-0-base',
+          title: 'Phase 0 - Base',
+          seconds: 4560,
+          tasks: [
+            {
+              id: 'F0-01',
+              title: 'Project layout',
+              result: 'COMPLETED',
+              tier: 'junior',
+              model: 'haiku',
+              seconds: 1500,
+              tokens: 140_000,
+              escalated: false,
+            },
+            {
+              id: 'F0-02',
+              title: 'Site generator',
+              result: 'COMPLETED',
+              tier: 'senior',
+              model: 'opus',
+              seconds: 3060,
+              tokens: 1_260_000,
+              escalated: true,
+            },
+          ],
+        },
+        {
+          dir: null,
+          title: null,
+          seconds: null,
+          tasks: [
+            { id: 'X-01', title: 'Gone task', result: 'UNKNOWN', tier: null, model: null, seconds: null, tokens: null, escalated: false },
+          ],
+        },
+      ],
+    });
+
+  it('draws the head as the workflow screen: title with the run date, the closed badge and the totals', () => {
+    const { root } = mount(makeSummaryData());
+    expect(root.querySelector('[data-ag-tab]')).toBeNull();
+    expect(root.querySelector('.pl-title')?.textContent).toBe('demo · run of Dec 3');
+    expect(root.querySelector('.pl-run-badge')?.textContent).toBe('● closed');
+    expect(root.querySelector('.pl-run-badge')?.className).toContain('pl-state-done');
+    expect(kpi(root, 'progress')).toEqual({ value: '2 → 5', caption: 'of 6' });
+    expect(kpi(root, 'tasks').value).toBe('2');
+    expect(kpi(root, 'tasks').caption).toBe('1 completed · 1 blocked');
+    expect(kpi(root, 'time')).toEqual({ value: '25 min', caption: '1 without measured time' });
+    expect(kpi(root, 'escalations').value).toBe('0');
+    expect(kpi(root, 'tokens')).toEqual({ value: '1.2 k', caption: '1 without a count' });
+  });
+
+  it('says «—» in the tokens total when no entry of the journal has the count', () => {
+    const base = makeSummaryData();
+    const phases = base.phases.map((p) => ({ ...p, tasks: p.tasks.map((t) => ({ ...t, tokens: null })) }));
+    const { root } = mount({ ...base, totals: { ...base.totals, tokens: null }, tokens: { entries: [], total: null }, phases });
+    expect(kpi(root, 'tokens').value).toBe('—');
+    expect(cell(root, 'F1-01', 'tokens')).toBe('—');
+  });
+
+  it('opens the run date in the screen language and an open journal with the in-progress badge', () => {
+    const { root } = mount(makeSummaryData({ locale: 'pt-BR', language: 'pt-BR', journalOpen: true }));
+    expect(root.querySelector('.pl-title')?.textContent).toMatch(/^demo · run de 3/);
+    expect(root.querySelector('.pl-run-badge')?.textContent).toBe('◐ aberto');
+    expect(root.querySelector('.pl-run-badge')?.className).toContain('pl-state-in-progress');
+    expect(root.textContent).toContain('Para você');
+  });
+
+  it('lists what waits on the owner in «For you», which closes and opens', () => {
+    const { root } = mount(makeSummaryData());
+    const forYou = root.querySelector<HTMLElement>('[data-ag-section="for-you"]')!;
+    expect(forYou.getAttribute('aria-expanded')).toBe('true');
+    const items = [...root.querySelectorAll('.pl-for-you li')].map((li) => li.textContent ?? '');
+    expect(items).toEqual([
+      expect.stringContaining('1 [autopilot] decision(s) to review'),
+      expect.stringContaining('F1-03 waits on you — resolve conflict in src/server.ts'),
+      expect.stringContaining('F1-04 in your inbox — Choose storage backend'),
+      '2 ahead of origin/main',
+      '1 surprise(s) — F1-03 hit conflict on server.ts',
+    ]);
+    expect(root.querySelector('.pl-for-you li')?.className).toBe('pl-for-you-cut');
+    expect(forYou.closest('.pl-section')?.querySelector('.pl-right')?.textContent).toBe('5');
+    forYou.click();
+    expect(root.querySelector('.pl-for-you')).toBeNull();
+    expect(root.querySelector('[data-ag-section="for-you"]')?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('draws one section per phase with tasks and time at the right, open until pressed', () => {
+    const { root } = mount(escalated());
+    const phase = root.querySelector<HTMLElement>('[data-ag-section="phase:phase-0-base"]')!;
+    expect(phase.textContent).toContain('Phase 0 - Base');
+    expect(phase.closest('.pl-section')?.querySelector('.pl-right')?.textContent).toBe('2 task(s) · 1 h 16 min · 1.4 M');
+    expect(root.querySelector('tr[data-task-id="F0-01"]')).not.toBeNull();
+    phase.click();
+    expect(root.querySelector('tr[data-task-id="F0-01"]')).toBeNull();
+    expect(root.querySelector('[data-ag-section="phase:phase-0-base"]')?.getAttribute('aria-expanded')).toBe('false');
+    root.querySelector<HTMLElement>('[data-ag-section="phase:phase-0-base"]')!.click();
+    expect(root.querySelector('tr[data-task-id="F0-01"]')).not.toBeNull();
+  });
+
+  it('marks an escalated task with the arrow and draws its result, tier and model', () => {
+    const { root } = mount(escalated());
+    expect(cell(root, 'F0-02', 'result')).toBe('● completed');
+    expect(root.querySelector('tr[data-task-id="F0-02"] .pl-col-result .pl-state')?.className).toContain('pl-state-done');
+    expect(cell(root, 'F0-02', 'tier')).toBe('senior · opus');
+    expect(cell(root, 'F0-02', 'time')).toBe('51 min');
+    expect(cell(root, 'F0-02', 'tokens')).toBe('1.3 M');
+    expect(cell(root, 'F0-02', 'esc')).toBe('↑');
+    expect(root.querySelector('tr[data-task-id="F0-02"] .pl-col-esc span')?.getAttribute('title')).toBe('escalated');
+    expect(cell(root, 'F0-01', 'esc')).toBe('');
+    expect(kpi(root, 'escalations')).toEqual({ value: '1', caption: 'F0-02 → senior' });
+  });
+
+  it('says «—» where the time, the tokens, the tier or the model is missing', () => {
+    const { root } = mount(makeSummaryData());
+    expect(cell(root, 'F1-03', 'time')).toBe('—');
+    expect(cell(root, 'F1-03', 'tokens')).toBe('—');
+    expect(cell(root, 'F1-03', 'result')).toBe('⊘ blocked');
+    const { root: other } = mount(escalated());
+    expect(cell(other, 'X-01', 'tier')).toBe('— · —');
+  });
+
+  it('gathers the tasks with no phase under «No phase» at the end', () => {
+    const { root } = mount(escalated());
+    const titles = [...root.querySelectorAll('[data-ag-section^="phase:"]')].map((s) => s.textContent);
+    expect(titles).toHaveLength(2);
+    expect(titles[1]).toContain('No phase');
+    expect(root.querySelector('[data-ag-section="phase:"]')?.textContent).toContain('No phase');
+  });
+
+  it('keeps the conflicts, the git state, the decisions and the telemetry in closed sections at the end', () => {
+    const { root } = mount(makeSummaryData(), { tools: true });
+    for (const key of ['decisions', 'surprises', 'conflicts', 'git', 'telemetry']) {
+      expect(root.querySelector(`[data-ag-section="${key}"]`)?.getAttribute('aria-expanded'), key).toBe('false');
+    }
+    expect(root.querySelector('[data-ag-action="approve-decision"]')).toBeNull();
+    root.querySelector<HTMLElement>('[data-ag-section="decisions"]')!.click();
+    expect(root.querySelector('[data-ag-action="approve-decision"][data-decision-id="F1-01#1"]')).not.toBeNull();
+    root.querySelector<HTMLElement>('[data-ag-section="conflicts"]')!.click();
+    expect(root.textContent).toContain('wf-f1-03');
+    root.querySelector<HTMLElement>('[data-ag-section="telemetry"]')!.click();
+    expect(root.querySelector('.ag-sum-model-chip')).not.toBeNull();
+  });
+});
+
 describe('run-summary prompt buttons', () => {
   beforeEach(() => {
     document.body.innerHTML = '<main id="summary-root"></main>';
