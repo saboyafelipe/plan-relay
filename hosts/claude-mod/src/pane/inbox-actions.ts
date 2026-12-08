@@ -1,6 +1,7 @@
-// The answers of the Inbox cards. A decision's card gets a Select of its options (the recommended one chosen and said in
-// words) with «Other» last, an Input for the owner's own decision when «Other» is chosen or no option was prepared, an
-// Input for an optional reason, and «Answer…»; a human task's card gets «Mark as done…». Each opens the inline
+// The answers of the cards that wait on the owner. A decision's card gets the answer line: a Select of its options (the
+// recommended one chosen and said in words) with «Other» last, an Input for an optional reason, and «Answer…» as the
+// primary, with an Input for the owner's own decision above it when «Other» is chosen or no option was prepared; a human
+// task's card gets «Mark as done…» as the primary at the right edge. Each opens the inline
 // confirmation in the card, in place of the fields and the button, with the exact command it will send, and «Send» runs the plan skill with the answer after the ID through
 // `$.command.run`: the agent records it by the plan's rules and closes the task. The mod writes no file of the plan. What
 // was typed lives in the module, by card, like the confirmation, and is cleared once sent.
@@ -12,6 +13,7 @@ import type { ActionCtx } from './actions';
 import { reporter, stateRows } from './action-state';
 import { actionsOrConfirmation, askConfirmation, focusReturn } from './confirm';
 import { notifier } from './notice';
+import { answerRow } from './pieces';
 
 /** The Select value of «Other»: never an option's id, which is a slug. */
 const OTHER = ':other';
@@ -38,10 +40,6 @@ function answerOf(key: string, d: InboxDecisionView): Answer {
     answers.set(key, a);
   }
   return a;
-}
-
-function actionButton(c: ActionCtx, key: string, label: string, onPress: () => void): RenderElement {
-  return c.el.Button({ key, label, ...(focusReturn() === key ? { autoFocus: true as const } : {}), onPress });
 }
 
 /** The confirmation of an answer, with the command as it will run; «Send» runs it, then `sent` clears what was typed. */
@@ -73,22 +71,21 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
   const other = option === undefined;
   const choice =
     d.options.length === 0
-      ? []
-      : [
-          el.Select({
-            key: `inbox-choice:${key}`,
-            label: x.t('inbox.answerChoice', t.id),
-            options: [
-              ...d.options.map((o) => ({ value: o.id, label: o.recommended ? `${o.label} (${x.t('inbox.recommended')})` : o.label })),
-              { value: OTHER, label: x.t('inbox.answerOther') },
-            ],
-            value: other ? OTHER : a.choice,
-            onSelect: (value) => {
-              a.choice = value;
-              agent.redraw();
-            },
-          }),
-        ];
+      ? undefined
+      : {
+          key: `inbox-choice:${key}`,
+          label: x.t('inbox.answerChoice', t.id),
+          options: [
+            ...d.options.map((o) => ({ value: o.id, label: o.recommended ? `${o.label} (${x.t('inbox.recommended')})` : o.label })),
+            { value: OTHER, label: x.t('inbox.answerOther') },
+          ],
+          value: other ? OTHER : a.choice,
+          onSelect: (value: string) => {
+            a.choice = value;
+            agent.redraw();
+          },
+        };
+  // The owner's own decision gets a line of its own, above the answer line.
   const custom = other
     ? [
         el.Input({
@@ -100,14 +97,15 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
         }),
       ]
     : [];
-  const reason = el.Input({
+  const reason = {
     key: `inbox-reason:${key}`,
     label: x.t('inbox.answerReason'),
+    placeholder: x.t('inbox.reasonPlaceholder'),
     value: a.reason,
-    onInput: (value) => (a.reason = value),
+    onInput: (value: string) => (a.reason = value),
     // Enter in a field does not send: sending is only the button, after the confirmation.
     onSubmit: () => undefined,
-  });
+  };
   const origin = `inbox-answer:${key}`;
   const press = () => {
     const notify = notifier(agent.redraw);
@@ -121,7 +119,13 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
   // The confirmation takes the place of the fields too: what it sends was read from them on the press.
   const shown = stateRows(c, [origin]);
   if (shown.length > 0) return shown;
-  return actionsOrConfirmation(c, [origin], [...choice, ...custom, reason, actionButton(c, origin, x.t('inbox.answerButton'), press)]);
+  const row = answerRow(el, {
+    key: `inbox-answer-row:${key}`,
+    ...(choice === undefined ? {} : { select: choice }),
+    input: reason,
+    button: { key: origin, label: x.t('inbox.answerButton'), autoFocus: focusReturn() === origin, onPress: press },
+  });
+  return actionsOrConfirmation(c, [origin], [...custom, row]);
 }
 
 /** «Mark as done…» of a human task's card. */
@@ -133,5 +137,22 @@ export function humanAnswer(c: ActionCtx, plan: string, key: string, t: InboxTas
   };
   const shown = stateRows(c, [origin]);
   if (shown.length > 0) return shown;
-  return actionsOrConfirmation(c, [origin], [actionButton(c, origin, c.x.t('inbox.doneButton'), press)]);
+  // The place at the left of the primary is kept for the way to the full steps.
+  const row = c.el.Box({
+    key: `inbox-done-row:${key}`,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    columnGap: 1,
+    children: [
+      c.el.Button({
+        key: origin,
+        label: c.x.t('inbox.doneButton'),
+        variant: 'primary',
+        ...(focusReturn() === origin ? { autoFocus: true as const } : {}),
+        onPress: press,
+      }),
+    ],
+  });
+  return actionsOrConfirmation(c, [origin], [row]);
 }

@@ -4,7 +4,7 @@ import { largePlan } from '@plan-relay/panel/testing';
 import { parseOwnerTask } from '@plan-relay/reader';
 import { inboxMessage, type InboxMessage } from '../data/inbox';
 import { fakeAgent } from '../testing/agent';
-import { byKey, byText, byType, fakeElements, nodeOf, press, textOf } from '../testing/ui';
+import { byKey, byText, byType, fakeElements, isInside, nodeOf, press, textOf } from '../testing/ui';
 import { shell, type ShellActions } from './shell';
 import { PaneStates } from './state';
 
@@ -159,8 +159,10 @@ describe('shell', () => {
     expect(byKey(s.draw(), 'inbox')).toBeUndefined();
     press(s.draw(), 'tab-now');
     const tree = s.draw();
-    expect(textOf(byKey(tree, 'inbox-summary') ?? '')).toBe(x.t('inbox.summary', 1, 1, 0));
+    expect(textOf(byKey(tree, 'inbox-title') ?? '')).toBe(x.t('inbox.waitingTitle'));
+    expect(textOf(byKey(tree, 'inbox-count') ?? '')).toBe('1');
     expect(byKey(tree, 'inbox-card:/home/dev/project/agent_plans/big:F0-01')).toBeDefined();
+    expect(isInside(tree, 'inbox', 'now-all')).toBe(true);
     expect(byKey(tree, 'search')?.type).toBe('Input');
     press(tree, 'tab-plans');
     expect(byKey(s.draw(), 'inbox')).toBeUndefined();

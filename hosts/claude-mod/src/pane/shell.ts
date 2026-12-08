@@ -14,7 +14,7 @@ import { drawn, dropConfirmation } from './confirm';
 import { openedTask, taskDetailBody } from './detail';
 import { ACTIVE_MARK, TASK_GLYPHS } from './glyphs';
 import { ideasBody } from './ideas';
-import { inboxBody } from './inbox';
+import { waitingSection } from './inbox';
 import { clearNotice, noticeRows } from './notice';
 import { nowBody } from './now';
 import { plansBody } from './plans';
@@ -56,8 +56,12 @@ function body(
   if (opened) row = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
   else if (s.tab === 'plans') row = plansBody(el, s, x, act, agent, runs);
   else if (s.tab === 'now') {
-    // Until the owner's section is drawn in the tab itself, the cards that wait on the owner stay on top of it.
-    row = el.Box({ key: 'now-all', flexDirection: 'column', children: [inboxBody(el, inbox, x, agent), nowBody(el, s, x, act)] });
+    // «Waiting on you» opens the tab, above the tab's own sections.
+    row = el.Box({
+      key: 'now-all',
+      flexDirection: 'column',
+      children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act)],
+    });
   } else row = ideasBody(el, s, x, act, agent);
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...noticeRows(el), row] });
 }

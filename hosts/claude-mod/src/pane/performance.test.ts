@@ -9,7 +9,7 @@ import { inboxMessage } from '../data/inbox';
 import { runReview } from '../data/run';
 import { fakeAgent } from '../testing/agent';
 import { fakeElements, nodeOf, walk } from '../testing/ui';
-import { inboxBody } from './inbox';
+import { waitingSection } from './inbox';
 import { plansBody } from './plans';
 import { runKey } from './run-review';
 import { PaneStates } from './state';
@@ -91,7 +91,7 @@ describe('performance with a large run journal', () => {
 });
 
 describe('performance with many plans', () => {
-  it('the Inbox draws a card per task waiting on you, 40 plans of a decision and a checklist; the numbers print', () => {
+  it('«Waiting on you» draws a card per task waiting on you, 40 plans of a decision and a checklist; the numbers print', () => {
     const decision = 'Status: ready\nType: decision\n\n# F0-01 - Pick\n\n## Options\n\n- **A** (recommended): one.\n- **B**: two.\n';
     const human = 'Status: in-progress\nType: human\n\n# F0-02 - Do\n\n## Steps\n\n1. Go.\n\n## Done when\n\n- [x] One\n- [ ] Two\n';
     const inboxes = Array.from({ length: 40 }, (_, p) => ({
@@ -100,12 +100,12 @@ describe('performance with many plans', () => {
       items: [parseOwnerTask(decision, { id: 'F0-01', file: 'a.md' }), parseOwnerTask(human, { id: 'F0-02', file: 'b.md' })],
     }));
     const message = inboxMessage(inboxes, x);
-    const drawn = timed(() => inboxBody(fakeElements(), message, x, fakeAgent()));
-    const cards = walk(nodeOf(inboxBody(fakeElements(), message, x, fakeAgent()))).filter((w) =>
-      String(w.node.props.key).startsWith('inbox-card:'),
-    );
+    const s = new PaneStates({ invalidate: () => undefined, persist: () => undefined }).of('p');
+    const draw = () => waitingSection(fakeElements(), s, message, x, fakeAgent(), () => undefined);
+    const drawn = timed(draw);
+    const cards = walk(nodeOf(draw())).filter((w) => String(w.node.props.key).startsWith('inbox-card:'));
     expect(cards).toHaveLength(80);
-    console.info(`Inbox tab, 40 plans: ${drawn.count} elements in ${drawn.ms} ms (best of 5)`);
+    console.info(`Waiting on you, 40 plans: ${drawn.count} elements in ${drawn.ms} ms (best of 5)`);
     expect(drawn.ms).toBeLessThan(250);
   });
 });

@@ -17,8 +17,11 @@ const FOLDER = '/home/dev/project/agent_plans/receitas';
 const SVG = '<svg onload="alert(1)"><circle r="4"/></svg>';
 const SCRIPT = '<script>alert(2)</script>';
 const IMG = '<img src=x onerror=alert(3)>';
-/** The tags the renderer itself writes for the pane's elements: any other came from the data. */
-const RENDERED = ['div', 'span', 'button', 'input', 'select', 'option', 'style'];
+/**
+ * The tags the renderer itself writes for the pane's elements, a Markdown's formatting among them (the options of a
+ * decision are Markdown): any other came from the data.
+ */
+const RENDERED = ['div', 'span', 'button', 'input', 'select', 'option', 'style', 'p', 'strong', 'em', 'code', 'ol', 'ul', 'li', 'a'];
 
 function status(): StatusMessage {
   const plan = planView({ folder: FOLDER, name: `receitas ${SVG}`, status: largePlan() }, WHEN, x);

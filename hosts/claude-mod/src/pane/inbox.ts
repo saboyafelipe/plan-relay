@@ -1,112 +1,205 @@
-// The Inbox tab's body: the `decision` and `human` tasks waiting on the owner, of every plan read. A summary line, then
-// a card per task with its glyph, ID and title, its plan and type, and what it asks: a decision's prompt, its options
-// with the recommended one said in words, and the recommendation; a human task's steps and its checklist with the
-// progress. A plan whose inbox could not be read shows its error and the others their cards. Each card ends with its
-// answer (`inbox-actions.ts`), which the agent records. The view models are the panel's (`ownerInboxView`,
-// `inboxSummaryText`), only the drawing is this mod's.
+// «Waiting on you», the top of the Now tab: the `decision` and `human` tasks waiting on the owner, of every plan read, a
+// card each. A heading with the total at the right edge; a plan whose inbox could not be read shows its error and the
+// others their cards. Only the first card is open at first; the others are one line each (the mark, the glyph, the ID,
+// the title cut on one line, and the type or the checklist's progress at the right), and each line opens and closes its
+// own card without closing the others. Which cards were opened or closed lives in the module, like the answers being
+// typed, and is forgotten when a read changes the list. An open card says what the task asks: the goal cut at two lines,
+// a decision's options as Markdown with the recommended one marked and the recommendation, a human task's steps and its
+// checklist; then its answer (`inbox-actions.ts`), which the agent records, and the way to the task's row in Plans. The
+// view models are the panel's (`ownerInboxView`), only the drawing is this mod's.
 import type { Strings } from '@plan-relay/i18n';
 import {
-  inboxSummaryText,
+  goToTask,
   type InboxDecisionOptionView,
   type InboxDecisionView,
   type InboxHumanView,
   type InboxTaskView,
   type OwnerInboxView,
+  type PanelState,
 } from '@plan-relay/panel/model';
 import type { InboxMessage } from '../data/inbox';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
-import { ERROR_GLYPH, TASK_GLYPHS } from './glyphs';
+import { CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import { decisionAnswer, humanAnswer } from './inbox-actions';
+import type { Act } from './now';
+import { card as cardBox, taskLine } from './pieces';
+
+/** The rows of a goal or a prompt: the rest is in the plan's tree. */
+const GOAL_LINES = 2;
+
+/** The cards opened or closed by a press, by card key; a card left out is open only if it is the first. */
+const toggled = new Map<string, boolean>();
+/** The cards of the last draw, in order: a read that changes them forgets what was toggled. */
+let listSeen = '';
+
+/** Forgets which cards were opened or closed: for a test that starts clean. */
+export function forgetOpenCards(): void {
+  toggled.clear();
+  listSeen = '';
+}
+
+interface Ctx {
+  el: Elements;
+  s: PanelState;
+  x: Strings;
+  agent: Agent;
+  act: Act;
+}
 
 function optionText(o: InboxDecisionOptionView, x: Strings): string {
-  const head = `${o.label}${o.recommended ? ` (${x.t('inbox.recommended')})` : ''}`;
+  const head = `${o.recommended ? '★ ' : ''}**${o.label}**${o.recommended ? ` (${x.t('inbox.recommended')})` : ''}`;
   const parts = [
-    ...(o.description && o.description !== o.label ? [`${head} — ${o.description}`] : [head]),
+    o.description && o.description !== o.label ? `${head} — ${o.description}` : head,
     ...(o.cost ? [x.t('inbox.cost', o.cost)] : []),
     ...(o.consequence ? [x.t('inbox.consequence', o.consequence)] : []),
   ];
   return parts.join(' · ');
 }
 
+function goal(el: Elements, key: string, text: string): RenderElement {
+  return el.Text({ key, wrap: 'wrap', maxLines: GOAL_LINES, children: text });
+}
+
 function decisionRows(el: Elements, key: string, t: InboxTaskView, d: InboxDecisionView, x: Strings): RenderElement[] {
-  const { Text } = el;
+  const { Markdown, Text } = el;
   // With no goal and no «Waiting on owner», the prompt is the heading: the card's title already says it.
-  const prompt =
-    d.prompt && d.prompt !== t.title && d.prompt !== `${t.id} - ${t.title}`
-      ? [Text({ key: `inbox-prompt:${key}`, wrap: 'wrap', children: d.prompt })]
-      : [];
+  const prompt = d.prompt && d.prompt !== t.title && d.prompt !== `${t.id} - ${t.title}` ? [goal(el, `inbox-prompt:${key}`, d.prompt)] : [];
   const options =
     d.options.length === 0
-      ? [Text({ key: `inbox-no-options:${key}`, dimColor: true, children: x.t('inbox.noOptions') })]
-      : d.options.map((o) => Text({ key: `inbox-option:${key}:${o.id}`, wrap: 'wrap', children: optionText(o, x) }));
+      ? [Text({ key: `inbox-no-options:${key}`, dimColor: true, size: 'caption', children: x.t('inbox.noOptions') })]
+      : [
+          Text({ key: `inbox-options:${key}`, dimColor: true, size: 'caption', children: x.t('inbox.options') }),
+          ...d.options.map((o) => Markdown({ key: `inbox-option:${key}:${o.id}`, text: optionText(o, x) })),
+        ];
   const recommendation = d.recommendation
-    ? [Text({ key: `inbox-recommendation:${key}`, wrap: 'wrap', children: x.t('inbox.recommendation', d.recommendation) })]
+    ? [
+        Text({
+          key: `inbox-recommendation:${key}`,
+          dimColor: true,
+          size: 'caption',
+          wrap: 'wrap',
+          children: x.t('inbox.recommendation', d.recommendation),
+        }),
+      ]
     : [];
   return [...prompt, ...options, ...recommendation];
 }
 
-function humanRows(el: Elements, key: string, h: InboxHumanView, x: Strings): RenderElement[] {
-  const { Box, Text } = el;
-  const goal = h.goal ? [Text({ key: `inbox-goal:${key}`, wrap: 'wrap', children: h.goal })] : [];
+function humanRows(el: Elements, key: string, h: InboxHumanView): RenderElement[] {
+  const { Markdown } = el;
+  const goalRow = h.goal ? [goal(el, `inbox-goal:${key}`, h.goal)] : [];
   const steps =
-    h.steps.length === 0
-      ? []
-      : [
-          Box({
-            key: `inbox-steps:${key}`,
-            flexDirection: 'column',
-            children: [
-              Text({ key: `inbox-steps-title:${key}`, bold: true, children: x.t('inbox.steps') }),
-              ...h.steps.map((step, i) => Text({ key: `inbox-step:${key}:${i}`, wrap: 'wrap', children: `${i + 1}. ${step}` })),
-            ],
-          }),
-        ];
-  const checklist =
-    h.totalCount === 0
-      ? []
-      : [
-          Text({ key: `inbox-progress:${key}`, bold: true, children: `${x.t('inbox.checklist')} · ${h.progressLabel}` }),
-          ...h.checklist.map((c) =>
-            Text({
-              key: `inbox-check:${key}:${c.index}`,
-              wrap: 'wrap',
-              ...(c.checked ? { dimColor: true } : {}),
-              children: `${c.indented ? '  ' : ''}[${c.checked ? 'x' : ' '}] ${c.text}`,
-            }),
-          ),
-        ];
-  return [...goal, ...steps, ...checklist];
+    h.steps.length === 0 ? [] : [Markdown({ key: `inbox-steps:${key}`, text: h.steps.map((step, i) => `${i + 1}. ${step}`).join('\n') })];
+  // One line per item, the box as a character, so the state never rests on the color.
+  const checklist = h.checklist.map((c) =>
+    Markdown({
+      key: `inbox-check:${key}:${c.index}`,
+      ...(c.checked ? { dimColor: true } : {}),
+      text: `${c.indented ? '  ' : ''}${c.checked ? '☑' : '☐'} ${c.text}`,
+    }),
+  );
+  return [...goalRow, ...steps, ...checklist];
 }
 
-function card(el: Elements, plan: OwnerInboxView, t: InboxTaskView, x: Strings, agent: Agent): RenderElement {
-  const { Box, Text } = el;
-  const c = { el, x, agent };
+/** What the line says at its right edge: the type, or the checklist's progress. */
+function rightOf(t: InboxTaskView, x: Strings): string {
+  if (t.kind === 'decision') return x.t('inbox.kindDecision');
+  const h = t.human;
+  return h && h.totalCount > 0 ? x.t('inbox.checklistCount', h.checkedCount, h.totalCount) : x.t('inbox.kindHuman');
+}
+
+function phaseTitle(s: PanelState, plan: OwnerInboxView, t: InboxTaskView): string {
+  const p = s.last?.plans.find((k) => k.id === plan.planId);
+  return p?.phases.find((f) => f.dir === t.phase)?.title ?? t.phase;
+}
+
+function waitingCard(c: Ctx, plan: OwnerInboxView, t: InboxTaskView, open: boolean): RenderElement {
+  const { el, x, agent, act } = c;
+  const { Box, Button, Text } = el;
   const key = `${plan.planId}:${t.id}`;
-  const glyph = TASK_GLYPHS[t.inProgress ? 'in-progress' : 'owner'];
-  const kind = x.t(t.kind === 'decision' ? 'inbox.kindDecision' : 'inbox.kindHuman');
-  const where = [plan.planName, kind, ...(t.inProgress ? [x.t('group.in-progress')] : [])].join(' · ');
-  return Box({
-    key: `inbox-card:${key}`,
-    flexDirection: 'column',
-    marginTop: 1,
+  const head = taskLine(el, {
+    key: `inbox-line:${key}`,
+    mark: open ? OPEN_MARK : CLOSED_MARK,
+    glyph: TASK_GLYPHS.owner,
+    glyphColor: 'warning',
+    id: t.id,
+    title: t.title,
+    right: rightOf(t, x),
+    ...(open && t.kind === 'decision' ? { rightColor: 'warning' as const } : {}),
+    onPress: () => {
+      toggled.set(key, !open);
+      agent.redraw();
+    },
+  });
+  if (!open) return cardBox(el, { key: `inbox-card:${key}`, children: [head] });
+  const where = [plan.planName, phaseTitle(c.s, plan, t), ...(t.inProgress ? [x.t('group.in-progress')] : [])].join(' · ');
+  const ctx = { el, x, agent };
+  const decision = t.decision
+    ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(ctx, plan.planName, key, t, t.decision)]
+    : [];
+  const human = t.human ? [...humanRows(el, key, t.human), ...humanAnswer(ctx, plan.planName, key, t)] : [];
+  const body = [...decision, ...human];
+  const see = Box({
+    key: `inbox-see-row:${key}`,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
     children: [
-      Text({ key: `inbox-title:${key}`, bold: true, wrap: 'wrap', children: `${glyph} ${t.id} ${t.title}` }),
-      Text({ key: `inbox-where:${key}`, dimColor: true, children: where }),
-      ...(t.decision ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(c, plan.planName, key, t, t.decision)] : []),
-      ...(t.human ? [...humanRows(el, key, t.human, x), ...humanAnswer(c, plan.planName, key, t)] : []),
+      Button({
+        key: `inbox-see:${key}`,
+        plain: true,
+        label: x.t('inbox.seeInPlan'),
+        onPress: () => act((st) => goToTask(st, { plan: plan.planId, id: t.id }).state),
+      }),
+    ],
+  });
+  return cardBox(el, {
+    key: `inbox-card:${key}`,
+    children: [
+      head,
+      Text({ key: `inbox-where:${key}`, dimColor: true, size: 'caption', children: where }),
+      Box({ key: `inbox-body:${key}`, flexDirection: 'column', rowGap: 1, marginTop: 1, children: body }),
+      see,
     ],
   });
 }
 
-/** The body of the Inbox tab, with the answers of its cards; before the first read, nothing. */
-export function inboxBody(el: Elements, inbox: InboxMessage | undefined, x: Strings, agent: Agent): RenderElement {
+/** «Waiting on you», with the answers of its cards; before the first read, or with nothing waiting, nothing. */
+export function waitingSection(
+  el: Elements,
+  s: PanelState,
+  inbox: InboxMessage | undefined,
+  x: Strings,
+  agent: Agent,
+  act: Act,
+): RenderElement {
   const { Box, Text } = el;
-  if (inbox === undefined) return Box({ key: 'inbox', flexDirection: 'column', children: [] });
-  const summary = Text({ key: 'inbox-summary', children: inboxSummaryText(inbox, x) });
+  if (inbox === undefined || (inbox.total === 0 && inbox.errors.length === 0))
+    return Box({ key: 'inbox', flexDirection: 'column', children: [] });
+  const items = inbox.views.flatMap((plan) => plan.items.map((t) => ({ plan, t, key: `${plan.planId}:${t.id}` })));
+  const list = items.map((i) => i.key).join('\n');
+  if (list !== listSeen) {
+    toggled.clear();
+    listSeen = list;
+  }
+  const c: Ctx = { el, s, x, agent, act };
+  const title = Box({
+    key: 'inbox-head',
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: 1,
+    children: [
+      Box({
+        flexGrow: 1,
+        flexShrink: 1,
+        children: [Text({ key: 'inbox-title', size: 'heading', bold: true, children: x.t('inbox.waitingTitle') })],
+      }),
+      Box({ flexShrink: 0, children: [Text({ key: 'inbox-count', dimColor: true, tabular: true, children: String(inbox.total) })] }),
+    ],
+  });
   const errors = inbox.errors.map((e) =>
     Text({ key: `inbox-error:${e.id}`, color: 'error', wrap: 'wrap', children: `${ERROR_GLYPH} ${e.name}: ${e.error}` }),
   );
-  const cards = inbox.views.flatMap((plan) => plan.items.map((t) => card(el, plan, t, x, agent)));
-  return Box({ key: 'inbox', flexDirection: 'column', children: [summary, ...errors, ...cards] });
+  const cards = items.map((i, n) => waitingCard(c, i.plan, i.t, toggled.get(i.key) ?? n === 0));
+  return Box({ key: 'inbox', flexDirection: 'column', rowGap: 1, children: [title, ...errors, ...cards] });
 }

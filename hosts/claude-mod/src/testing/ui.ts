@@ -65,10 +65,11 @@ export function walk(tree: UiNode): { node: UiNode; ancestors: UiNode[] }[] {
   return out;
 }
 
-/** The text a node shows: its strings and its descendants', and a Button's `label` when it has one. */
+/** The text a node shows: its strings and its descendants', a Button's `label` and a Markdown's `text` when it has one. */
 export function textOf(node: UiNode | string): string {
   if (typeof node === 'string') return node;
-  const label = node.type === 'Button' && typeof node.props.label === 'string' ? node.props.label : '';
+  const own = node.type === 'Button' ? node.props.label : node.type === 'Markdown' ? node.props.text : undefined;
+  const label = typeof own === 'string' ? own : '';
   return label + node.children.map(textOf).join('');
 }
 

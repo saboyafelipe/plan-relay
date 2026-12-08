@@ -102,6 +102,7 @@ describe('core/i18n', () => {
       'duration.shortD',
       'duration.shortDH',
       'inbox.kindHuman',
+      'inbox.checklistCount',
       'run.tasks',
       'run.branch',
     ];

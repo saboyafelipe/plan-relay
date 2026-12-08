@@ -49,6 +49,10 @@ export interface TaskLineData {
   title: string;
   /** The state, age or what the task waits on, as text at the right edge. */
   right?: string;
+  /** A theme key for the text at the right edge, for a word that marks (a card's type); without one it is dim. */
+  rightColor?: Color;
+  /** The open or closed mark before the glyph, for a line that opens what is under it. */
+  mark?: string;
   /** An action shown only under the pointer: decoration, since pressing the line does the same. */
   reveal?: string;
   /** The subtask level: 0 for a task, 1 or 2 for a subtask. */
@@ -60,9 +64,23 @@ export interface TaskLineData {
 export interface AnswerRowData {
   /** The row's key; the Select, the Input and the Button keep their own. */
   key: string;
-  select: { key: string; options: readonly { value: string; label?: string }[]; value?: string; onSelect: (value: string) => void };
-  input: { key: string; placeholder?: string; value?: string; onInput?: (value: string) => void; onSubmit: (value: string) => void };
-  button: { key: string; label: string; onPress: () => void };
+  /** Absent when there is nothing to choose from: the reason and the Button alone. */
+  select?: {
+    key: string;
+    label?: string;
+    options: readonly { value: string; label?: string }[];
+    value?: string;
+    onSelect: (value: string) => void;
+  };
+  input: {
+    key: string;
+    label?: string;
+    placeholder?: string;
+    value?: string;
+    onInput?: (value: string) => void;
+    onSubmit: (value: string) => void;
+  };
+  button: { key: string; label: string; autoFocus?: boolean; onPress: () => void };
 }
 
 /** The reason field never gets narrower than this many cells: what does not fit goes to the next line. */
@@ -82,7 +100,7 @@ export function answerRow(el: Elements, d: AnswerRowData): RenderElement {
     alignItems: 'center',
     columnGap: 1,
     children: [
-      Select({ ...d.select }),
+      ...(d.select === undefined ? [] : [Select({ ...d.select })]),
       Box({
         flexGrow: 1,
         flexShrink: 1,
@@ -92,7 +110,15 @@ export function answerRow(el: Elements, d: AnswerRowData): RenderElement {
       Box({
         flexShrink: 0,
         justifyContent: 'flex-end',
-        children: [Button({ key: d.button.key, label: d.button.label, variant: 'primary', onPress: d.button.onPress })],
+        children: [
+          Button({
+            key: d.button.key,
+            label: d.button.label,
+            variant: 'primary',
+            ...(d.button.autoFocus === true ? { autoFocus: true as const } : {}),
+            onPress: d.button.onPress,
+          }),
+        ],
       }),
     ],
   });
@@ -111,9 +137,10 @@ export function card(el: Elements, d: CardData): RenderElement {
   });
 }
 
-/** The right column: a Box that never shrinks, so the figure does not break, with tabular digits. */
-function rightColumn(el: Elements, text: string): RenderElement {
-  return el.Box({ flexShrink: 0, children: [el.Text({ dimColor: true, size: 'caption', tabular: true, children: text })] });
+/** The right column: a Box that never shrinks, so the figure does not break, with tabular digits; dim unless given a color. */
+function rightColumn(el: Elements, text: string, color?: Color): RenderElement {
+  const tone = color === undefined ? { dimColor: true } : { color };
+  return el.Box({ flexShrink: 0, children: [el.Text({ ...tone, size: 'caption', tabular: true, children: text })] });
 }
 
 /** The flat row both lines share: keyed, so it lights on hover, with the growing part first. */
@@ -155,7 +182,14 @@ export function taskLine(el: Elements, d: TaskLineData): RenderElement {
     plain: true,
     ...(d.autoFocus === true ? { autoFocus: true as const } : {}),
     onPress: d.onPress,
-    children: [glyph, ' ', Text({ mono: true, dimColor: true, children: d.id }), ' ', Text({ wrap: 'truncate-end', children: d.title })],
+    children: [
+      ...(d.mark === undefined ? [] : [Text({ dimColor: true, children: d.mark }), ' ']),
+      glyph,
+      ' ',
+      Text({ mono: true, dimColor: true, children: d.id }),
+      ' ',
+      Text({ wrap: 'truncate-end', children: d.title }),
+    ],
   });
   // No key: a keyed Box is a hover scope of its own, where the pointer never is, and the engine refuses the tree.
   const reveal =
@@ -169,6 +203,6 @@ export function taskLine(el: Elements, d: TaskLineData): RenderElement {
             children: [Text({ color: 'claude', size: 'caption', children: d.reveal })],
           }),
         ];
-  const right = d.right === undefined ? [] : [rightColumn(el, d.right)];
+  const right = d.right === undefined ? [] : [rightColumn(el, d.right, d.rightColor)];
   return row(el, d.key, Math.min(d.depth ?? 0, 2), [grow(el, button), ...reveal, ...right]);
 }

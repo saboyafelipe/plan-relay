@@ -704,6 +704,12 @@ var pt_BR_default = {
   "inbox.confirmDone": "Avisar o agente de que a {0} est\xE1 feita?",
   "inbox.confirmDetail": "O agente roda este comando, grava a resposta pelas regras do plano e fecha a task:",
   "inbox.confirmSend": "Enviar",
+  "inbox.waitingTitle": "Esperando por voc\xEA",
+  "inbox.checklistCount": "checklist {0} / {1}",
+  "inbox.options": "Op\xE7\xF5es",
+  "inbox.reasonPlaceholder": "Motivo (opcional)",
+  "inbox.seeInPlan": "Ver na \xE1rvore do plano \u203A",
+  "inbox.fullSteps": "Passos completos \u203A",
   "action.queued": "Na fila: roda quando a sess\xE3o ficar livre",
   "action.sent": "Enviada",
   "action.dropped": "Descartada: {0}",
@@ -1416,6 +1422,12 @@ var en_default = {
   "inbox.confirmDone": "Tell the agent that {0} is done?",
   "inbox.confirmDetail": "The agent runs this command, records it by the plan's rules and closes the task:",
   "inbox.confirmSend": "Send",
+  "inbox.waitingTitle": "Waiting on you",
+  "inbox.checklistCount": "checklist {0} / {1}",
+  "inbox.options": "Options",
+  "inbox.reasonPlaceholder": "Reason (optional)",
+  "inbox.seeInPlan": "See in the plan tree \u203A",
+  "inbox.fullSteps": "Full steps \u203A",
   "action.queued": "Queued: it runs once the session is free",
   "action.sent": "Sent",
   "action.dropped": "Dropped: {0}",
@@ -3596,8 +3608,8 @@ function parseDecisionDetails(text3) {
   const header = readHeader(text3);
   const waitingOnOwner = extractWaitingOnOwner(header.next_step);
   const { title, sections } = splitSections(text3);
-  const goal = extractGoal(sections);
-  const prompt = waitingOnOwner ?? goal ?? (title || null);
+  const goal2 = extractGoal(sections);
+  const prompt = waitingOnOwner ?? goal2 ?? (title || null);
   const logSec = sections.find((s) => /^##[ \t]+Log\b/i.test(s.heading));
   const fromLog = extractOptionsFromLog(logSec);
   if (fromLog.options.length > 0) {
@@ -3653,7 +3665,7 @@ function parseHumanDetails(text3) {
   const header = readHeader(text3);
   const waitingOnOwner = extractWaitingOnOwner(header.next_step);
   const { sections } = splitSections(text3);
-  const goal = extractGoal(sections);
+  const goal2 = extractGoal(sections);
   const steps = [];
   for (const sec of sections) {
     if (!STEPS_SECTION_RE.test(sec.heading)) continue;
@@ -3685,7 +3697,7 @@ function parseHumanDetails(text3) {
   const remainingCount = totalCount - checkedCount;
   const readyToClose = !checklist.some((c) => !c.checked && !c.indented);
   return {
-    goal,
+    goal: goal2,
     steps,
     checklist,
     checkedCount,
@@ -3849,6 +3861,25 @@ function groupsKey(plan) {
 }
 function openGroupsByDefault() {
   return STATE_ORDER.filter((g) => g !== "done" && g !== "cancelled" && g !== "abandoned");
+}
+function pathToTask(p, id, view, filters) {
+  const t = p.tasks.find((k) => k.id === id);
+  const active = activeFilters(filters);
+  if (!t || active && !filter([t], filters).length) return void 0;
+  const ofList = (tasks2) => (active ? filter(tasks2, filters) : tasks2).indexOf(t);
+  if (view === "status") {
+    return {
+      openKeys: groupsKey(p.id),
+      openItem: [t.group],
+      pageKey: pageKey(p.id, `@${t.group}`),
+      position: ofList(p.tasks.filter((k) => k.group === t.group))
+    };
+  }
+  const f = p.phases.find((k) => k.dir === t.phase);
+  const openItem = [t.phase];
+  if (f && !active && phaseDone(f)) openItem.push(DONE_BLOCK);
+  else if (f && !active && f.abandoned) openItem.push(ABANDONED_BLOCK);
+  return { openKeys: p.id, openItem, pageKey: pageKey(p.id, t.phase), position: f ? ofList(f.tasks) : 0 };
 }
 function nowKey(plan) {
   return `${plan}\0now`;
@@ -4190,6 +4221,28 @@ function setField(s, name, value) {
   if (name === "plan") return { ...s, filters: { ...f, now: { ...f.now, plan: value } } };
   return { ...s, filters: { ...f, plans: { ...f.plans, [name]: value } } };
 }
+function goToTask(s, task) {
+  const p = s.last?.plans.find((k) => k.id === task.plan);
+  const path = p ? pathToTask(p, task.id, s.view, s.filters.plans) : void 0;
+  if (!p || !path)
+    return p?.tasks.some((t) => t.id === task.id) ? { to: "detail", state: { ...s, detail: task } } : { to: "none", state: s };
+  const fallback = s.view === "status" ? openGroupsByDefault() : openPhasesByDefault(p);
+  const open = [.../* @__PURE__ */ new Set([...s.openPhases[path.openKeys] ?? fallback, ...path.openItem])];
+  const shown = Math.max(s.pages[path.pageKey] ?? PER_PAGE, PER_PAGE);
+  const pages = path.position >= shown ? { ...s.pages, [path.pageKey]: Math.ceil((path.position + 1) / PER_PAGE) * PER_PAGE } : s.pages;
+  const base = s.tab === "plans" ? s : selectTab(s, "plans");
+  return {
+    to: "row",
+    state: {
+      ...base,
+      menuOpen: s.menuOpen,
+      detail: void 0,
+      expanded: s.expanded.includes(p.id) ? s.expanded : [...s.expanded, p.id],
+      openPhases: { ...s.openPhases, [path.openKeys]: open },
+      pages
+    }
+  };
+}
 function goToIdeaPlan(s, plan) {
   const id = ideaPlan(s.last?.plans ?? [], plan);
   const expanded = id === void 0 || s.expanded.includes(id) ? s.expanded : [...s.expanded, id];
@@ -4512,6 +4565,42 @@ var ERROR_GLYPH = "\u26A0";
 
 // hosts/claude-mod/src/pane/pieces.ts
 var CARD_BACKGROUND = "#8881";
+var LIT_BACKGROUND = "#8883";
+var LINE_KEY_PREFIX = "line:";
+var INDENT = 2;
+var REASON_MIN_WIDTH = 40;
+function answerRow(el, d) {
+  const { Box, Select, Input, Button } = el;
+  return Box({
+    key: d.key,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      ...d.select === void 0 ? [] : [Select({ ...d.select })],
+      Box({
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: REASON_MIN_WIDTH,
+        children: [Input({ ...d.input })]
+      }),
+      Box({
+        flexShrink: 0,
+        justifyContent: "flex-end",
+        children: [
+          Button({
+            key: d.button.key,
+            label: d.button.label,
+            variant: "primary",
+            ...d.button.autoFocus === true ? { autoFocus: true } : {},
+            onPress: d.button.onPress
+          })
+        ]
+      })
+    ]
+  });
+}
 function card(el, d) {
   return el.Box({
     key: d.key,
@@ -4522,6 +4611,51 @@ function card(el, d) {
     paddingX: "sm",
     children: [...d.children]
   });
+}
+function rightColumn(el, text3, color) {
+  const tone = color === void 0 ? { dimColor: true } : { color };
+  return el.Box({ flexShrink: 0, children: [el.Text({ ...tone, size: "caption", tabular: true, children: text3 })] });
+}
+function row(el, key, depth, children) {
+  return el.Box({
+    key: `${LINE_KEY_PREFIX}${key}`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    width: "100%",
+    ...depth > 0 ? { paddingLeft: depth * INDENT } : {},
+    hover: { backgroundColor: LIT_BACKGROUND },
+    children: [...children]
+  });
+}
+var grow = (el, button2) => el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [button2] });
+function taskLine(el, d) {
+  const { Box, Button, Text } = el;
+  const glyph = d.glyphColor === void 0 ? Text({ dimColor: true, children: d.glyph }) : Text({ color: d.glyphColor, children: d.glyph });
+  const button2 = Button({
+    key: d.key,
+    plain: true,
+    ...d.autoFocus === true ? { autoFocus: true } : {},
+    onPress: d.onPress,
+    children: [
+      ...d.mark === void 0 ? [] : [Text({ dimColor: true, children: d.mark }), " "],
+      glyph,
+      " ",
+      Text({ mono: true, dimColor: true, children: d.id }),
+      " ",
+      Text({ wrap: "truncate-end", children: d.title })
+    ]
+  });
+  const reveal = d.reveal === void 0 ? [] : [
+    Box({
+      display: "none",
+      flexShrink: 0,
+      hover: { display: "flex" },
+      children: [Text({ color: "claude", size: "caption", children: d.reveal })]
+    })
+  ];
+  const right = d.right === void 0 ? [] : [rightColumn(el, d.right, d.rightColor)];
+  return row(el, d.key, Math.min(d.depth ?? 0, 2), [grow(el, button2), ...reveal, ...right]);
 }
 
 // hosts/claude-mod/src/pane/confirm.ts
@@ -4557,9 +4691,9 @@ function returnFocusTo(key) {
 function closeConfirmation(key, redraw) {
   if (pending?.key === key) end(pending, redraw);
 }
-function actionsOrConfirmation(c, keys, row2) {
+function actionsOrConfirmation(c, keys, row3) {
   const asked = pending;
-  if (asked === void 0 || !keys.includes(asked.origin)) return [...row2];
+  if (asked === void 0 || !keys.includes(asked.origin)) return [...row3];
   placed = true;
   return [confirmBlock(c, asked, () => end(asked, c.agent.redraw))];
 }
@@ -5038,7 +5172,7 @@ function button(c, key, label, onPress, primary = false) {
   });
   return { key, node };
 }
-function row(c, key, buttons) {
+function row2(c, key, buttons) {
   const shown = stateRows(
     c,
     buttons.map((b) => b.key)
@@ -5066,12 +5200,12 @@ function taskActions(c, p, t) {
   const reopenKey = `reopen:${t.id}`;
   if (t.group === "abandoned" && t.ownerGiveUp)
     buttons.push(button(c, reopenKey, c.x.t("panel.reopen"), () => void askReopen(c, p, t, reopenKey)));
-  return buttons.length === 0 ? [] : row(c, "task-actions", buttons);
+  return buttons.length === 0 ? [] : row2(c, "task-actions", buttons);
 }
 function planActions(c, p) {
   const deleteKey = `delete-plan:${p.id}`;
   const deleteButton = button(c, deleteKey, c.x.t("panel.menuDelete"), () => void askDelete(c, p, deleteKey));
-  if (p.error !== void 0) return row(c, `plan-actions:${p.id}`, [deleteButton]);
+  if (p.error !== void 0) return row2(c, `plan-actions:${p.id}`, [deleteButton]);
   const action = { run: p.name };
   const key = `run-plan:${p.id}`;
   const run = () => {
@@ -5091,7 +5225,7 @@ function planActions(c, p) {
       c.agent.redraw
     );
   };
-  return row(c, `plan-actions:${p.id}`, [
+  return row2(c, `plan-actions:${p.id}`, [
     button(c, key, c.x.t("panel.runPlan"), run, true),
     button(c, `copy-plan:${p.id}`, c.x.t("panel.menuCopy"), (surface) => copyTo(c, action, surface)),
     ...screenButtons(c, p),
@@ -5158,7 +5292,7 @@ function ideaActions(c, i, act) {
   };
   const refineButton = button(c, `refine:${i.id}`, c.x.t("ideas.refine"), () => send(c, { refine: path }, `refine:${i.id}`), !ready);
   const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), () => void map(), ready);
-  return row(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
+  return row2(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
 }
 function newIdeaButton(c) {
   const [shown] = stateRows(c, ["new-idea"]);
@@ -5387,9 +5521,6 @@ function answerOf(key, d) {
   }
   return a;
 }
-function actionButton(c, key, label, onPress) {
-  return c.el.Button({ key, label, ...focusReturn() === key ? { autoFocus: true } : {}, onPress });
-}
 function confirmAnswer(c, plan, t, origin, answer, sent) {
   const { x, agent } = c;
   askConfirmation(
@@ -5413,21 +5544,19 @@ function decisionAnswer(c, plan, key, t, d) {
   const a = answerOf(key, d);
   const option = d.options.find((o) => o.id === a.choice);
   const other = option === void 0;
-  const choice = d.options.length === 0 ? [] : [
-    el.Select({
-      key: `inbox-choice:${key}`,
-      label: x.t("inbox.answerChoice", t.id),
-      options: [
-        ...d.options.map((o) => ({ value: o.id, label: o.recommended ? `${o.label} (${x.t("inbox.recommended")})` : o.label })),
-        { value: OTHER, label: x.t("inbox.answerOther") }
-      ],
-      value: other ? OTHER : a.choice,
-      onSelect: (value) => {
-        a.choice = value;
-        agent.redraw();
-      }
-    })
-  ];
+  const choice = d.options.length === 0 ? void 0 : {
+    key: `inbox-choice:${key}`,
+    label: x.t("inbox.answerChoice", t.id),
+    options: [
+      ...d.options.map((o) => ({ value: o.id, label: o.recommended ? `${o.label} (${x.t("inbox.recommended")})` : o.label })),
+      { value: OTHER, label: x.t("inbox.answerOther") }
+    ],
+    value: other ? OTHER : a.choice,
+    onSelect: (value) => {
+      a.choice = value;
+      agent.redraw();
+    }
+  };
   const custom = other ? [
     el.Input({
       key: `inbox-custom:${key}`,
@@ -5437,14 +5566,15 @@ function decisionAnswer(c, plan, key, t, d) {
       onSubmit: () => void 0
     })
   ] : [];
-  const reason = el.Input({
+  const reason = {
     key: `inbox-reason:${key}`,
     label: x.t("inbox.answerReason"),
+    placeholder: x.t("inbox.reasonPlaceholder"),
     value: a.reason,
     onInput: (value) => a.reason = value,
     // Enter in a field does not send: sending is only the button, after the confirmation.
     onSubmit: () => void 0
-  });
+  };
   const origin = `inbox-answer:${key}`;
   const press = () => {
     const notify = notifier(agent.redraw);
@@ -5457,7 +5587,13 @@ function decisionAnswer(c, plan, key, t, d) {
   };
   const shown = stateRows(c, [origin]);
   if (shown.length > 0) return shown;
-  return actionsOrConfirmation(c, [origin], [...choice, ...custom, reason, actionButton(c, origin, x.t("inbox.answerButton"), press)]);
+  const row3 = answerRow(el, {
+    key: `inbox-answer-row:${key}`,
+    ...choice === void 0 ? {} : { select: choice },
+    input: reason,
+    button: { key: origin, label: x.t("inbox.answerButton"), autoFocus: focusReturn() === origin, onPress: press }
+  });
+  return actionsOrConfirmation(c, [origin], [...custom, row3]);
 }
 function humanAnswer(c, plan, key, t) {
   const origin = `inbox-done:${key}`;
@@ -5467,80 +5603,158 @@ function humanAnswer(c, plan, key, t) {
   };
   const shown = stateRows(c, [origin]);
   if (shown.length > 0) return shown;
-  return actionsOrConfirmation(c, [origin], [actionButton(c, origin, c.x.t("inbox.doneButton"), press)]);
+  const row3 = c.el.Box({
+    key: `inbox-done-row:${key}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    columnGap: 1,
+    children: [
+      c.el.Button({
+        key: origin,
+        label: c.x.t("inbox.doneButton"),
+        variant: "primary",
+        ...focusReturn() === origin ? { autoFocus: true } : {},
+        onPress: press
+      })
+    ]
+  });
+  return actionsOrConfirmation(c, [origin], [row3]);
 }
 
 // hosts/claude-mod/src/pane/inbox.ts
+var GOAL_LINES = 2;
+var toggled2 = /* @__PURE__ */ new Map();
+var listSeen = "";
 function optionText(o, x) {
-  const head = `${o.label}${o.recommended ? ` (${x.t("inbox.recommended")})` : ""}`;
+  const head = `${o.recommended ? "\u2605 " : ""}**${o.label}**${o.recommended ? ` (${x.t("inbox.recommended")})` : ""}`;
   const parts = [
-    ...o.description && o.description !== o.label ? [`${head} \u2014 ${o.description}`] : [head],
+    o.description && o.description !== o.label ? `${head} \u2014 ${o.description}` : head,
     ...o.cost ? [x.t("inbox.cost", o.cost)] : [],
     ...o.consequence ? [x.t("inbox.consequence", o.consequence)] : []
   ];
   return parts.join(" \xB7 ");
 }
+function goal(el, key, text3) {
+  return el.Text({ key, wrap: "wrap", maxLines: GOAL_LINES, children: text3 });
+}
 function decisionRows(el, key, t, d, x) {
-  const { Text } = el;
-  const prompt = d.prompt && d.prompt !== t.title && d.prompt !== `${t.id} - ${t.title}` ? [Text({ key: `inbox-prompt:${key}`, wrap: "wrap", children: d.prompt })] : [];
-  const options = d.options.length === 0 ? [Text({ key: `inbox-no-options:${key}`, dimColor: true, children: x.t("inbox.noOptions") })] : d.options.map((o) => Text({ key: `inbox-option:${key}:${o.id}`, wrap: "wrap", children: optionText(o, x) }));
-  const recommendation = d.recommendation ? [Text({ key: `inbox-recommendation:${key}`, wrap: "wrap", children: x.t("inbox.recommendation", d.recommendation) })] : [];
+  const { Markdown, Text } = el;
+  const prompt = d.prompt && d.prompt !== t.title && d.prompt !== `${t.id} - ${t.title}` ? [goal(el, `inbox-prompt:${key}`, d.prompt)] : [];
+  const options = d.options.length === 0 ? [Text({ key: `inbox-no-options:${key}`, dimColor: true, size: "caption", children: x.t("inbox.noOptions") })] : [
+    Text({ key: `inbox-options:${key}`, dimColor: true, size: "caption", children: x.t("inbox.options") }),
+    ...d.options.map((o) => Markdown({ key: `inbox-option:${key}:${o.id}`, text: optionText(o, x) }))
+  ];
+  const recommendation = d.recommendation ? [
+    Text({
+      key: `inbox-recommendation:${key}`,
+      dimColor: true,
+      size: "caption",
+      wrap: "wrap",
+      children: x.t("inbox.recommendation", d.recommendation)
+    })
+  ] : [];
   return [...prompt, ...options, ...recommendation];
 }
-function humanRows(el, key, h, x) {
-  const { Box, Text } = el;
-  const goal = h.goal ? [Text({ key: `inbox-goal:${key}`, wrap: "wrap", children: h.goal })] : [];
-  const steps = h.steps.length === 0 ? [] : [
-    Box({
-      key: `inbox-steps:${key}`,
-      flexDirection: "column",
-      children: [
-        Text({ key: `inbox-steps-title:${key}`, bold: true, children: x.t("inbox.steps") }),
-        ...h.steps.map((step, i) => Text({ key: `inbox-step:${key}:${i}`, wrap: "wrap", children: `${i + 1}. ${step}` }))
-      ]
+function humanRows(el, key, h) {
+  const { Markdown } = el;
+  const goalRow = h.goal ? [goal(el, `inbox-goal:${key}`, h.goal)] : [];
+  const steps = h.steps.length === 0 ? [] : [Markdown({ key: `inbox-steps:${key}`, text: h.steps.map((step, i) => `${i + 1}. ${step}`).join("\n") })];
+  const checklist = h.checklist.map(
+    (c) => Markdown({
+      key: `inbox-check:${key}:${c.index}`,
+      ...c.checked ? { dimColor: true } : {},
+      text: `${c.indented ? "  " : ""}${c.checked ? "\u2611" : "\u2610"} ${c.text}`
     })
-  ];
-  const checklist = h.totalCount === 0 ? [] : [
-    Text({ key: `inbox-progress:${key}`, bold: true, children: `${x.t("inbox.checklist")} \xB7 ${h.progressLabel}` }),
-    ...h.checklist.map(
-      (c) => Text({
-        key: `inbox-check:${key}:${c.index}`,
-        wrap: "wrap",
-        ...c.checked ? { dimColor: true } : {},
-        children: `${c.indented ? "  " : ""}[${c.checked ? "x" : " "}] ${c.text}`
-      })
-    )
-  ];
-  return [...goal, ...steps, ...checklist];
+  );
+  return [...goalRow, ...steps, ...checklist];
 }
-function card2(el, plan, t, x, agent) {
-  const { Box, Text } = el;
-  const c = { el, x, agent };
+function rightOf(t, x) {
+  if (t.kind === "decision") return x.t("inbox.kindDecision");
+  const h = t.human;
+  return h && h.totalCount > 0 ? x.t("inbox.checklistCount", h.checkedCount, h.totalCount) : x.t("inbox.kindHuman");
+}
+function phaseTitle2(s, plan, t) {
+  const p = s.last?.plans.find((k) => k.id === plan.planId);
+  return p?.phases.find((f) => f.dir === t.phase)?.title ?? t.phase;
+}
+function waitingCard(c, plan, t, open) {
+  const { el, x, agent, act } = c;
+  const { Box, Button, Text } = el;
   const key = `${plan.planId}:${t.id}`;
-  const glyph = TASK_GLYPHS[t.inProgress ? "in-progress" : "owner"];
-  const kind = x.t(t.kind === "decision" ? "inbox.kindDecision" : "inbox.kindHuman");
-  const where = [plan.planName, kind, ...t.inProgress ? [x.t("group.in-progress")] : []].join(" \xB7 ");
-  return Box({
-    key: `inbox-card:${key}`,
-    flexDirection: "column",
-    marginTop: 1,
+  const head = taskLine(el, {
+    key: `inbox-line:${key}`,
+    mark: open ? OPEN_MARK : CLOSED_MARK,
+    glyph: TASK_GLYPHS.owner,
+    glyphColor: "warning",
+    id: t.id,
+    title: t.title,
+    right: rightOf(t, x),
+    ...open && t.kind === "decision" ? { rightColor: "warning" } : {},
+    onPress: () => {
+      toggled2.set(key, !open);
+      agent.redraw();
+    }
+  });
+  if (!open) return card(el, { key: `inbox-card:${key}`, children: [head] });
+  const where = [plan.planName, phaseTitle2(c.s, plan, t), ...t.inProgress ? [x.t("group.in-progress")] : []].join(" \xB7 ");
+  const ctx = { el, x, agent };
+  const decision = t.decision ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(ctx, plan.planName, key, t, t.decision)] : [];
+  const human = t.human ? [...humanRows(el, key, t.human), ...humanAnswer(ctx, plan.planName, key, t)] : [];
+  const body2 = [...decision, ...human];
+  const see = Box({
+    key: `inbox-see-row:${key}`,
+    flexDirection: "row",
+    justifyContent: "flex-end",
     children: [
-      Text({ key: `inbox-title:${key}`, bold: true, wrap: "wrap", children: `${glyph} ${t.id} ${t.title}` }),
-      Text({ key: `inbox-where:${key}`, dimColor: true, children: where }),
-      ...t.decision ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(c, plan.planName, key, t, t.decision)] : [],
-      ...t.human ? [...humanRows(el, key, t.human, x), ...humanAnswer(c, plan.planName, key, t)] : []
+      Button({
+        key: `inbox-see:${key}`,
+        plain: true,
+        label: x.t("inbox.seeInPlan"),
+        onPress: () => act((st) => goToTask(st, { plan: plan.planId, id: t.id }).state)
+      })
+    ]
+  });
+  return card(el, {
+    key: `inbox-card:${key}`,
+    children: [
+      head,
+      Text({ key: `inbox-where:${key}`, dimColor: true, size: "caption", children: where }),
+      Box({ key: `inbox-body:${key}`, flexDirection: "column", rowGap: 1, marginTop: 1, children: body2 }),
+      see
     ]
   });
 }
-function inboxBody(el, inbox, x, agent) {
+function waitingSection(el, s, inbox, x, agent, act) {
   const { Box, Text } = el;
-  if (inbox === void 0) return Box({ key: "inbox", flexDirection: "column", children: [] });
-  const summary = Text({ key: "inbox-summary", children: inboxSummaryText(inbox, x) });
+  if (inbox === void 0 || inbox.total === 0 && inbox.errors.length === 0)
+    return Box({ key: "inbox", flexDirection: "column", children: [] });
+  const items = inbox.views.flatMap((plan) => plan.items.map((t) => ({ plan, t, key: `${plan.planId}:${t.id}` })));
+  const list = items.map((i) => i.key).join("\n");
+  if (list !== listSeen) {
+    toggled2.clear();
+    listSeen = list;
+  }
+  const c = { el, s, x, agent, act };
+  const title = Box({
+    key: "inbox-head",
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      Box({
+        flexGrow: 1,
+        flexShrink: 1,
+        children: [Text({ key: "inbox-title", size: "heading", bold: true, children: x.t("inbox.waitingTitle") })]
+      }),
+      Box({ flexShrink: 0, children: [Text({ key: "inbox-count", dimColor: true, tabular: true, children: String(inbox.total) })] })
+    ]
+  });
   const errors = inbox.errors.map(
     (e) => Text({ key: `inbox-error:${e.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${e.name}: ${e.error}` })
   );
-  const cards = inbox.views.flatMap((plan) => plan.items.map((t) => card2(el, plan, t, x, agent)));
-  return Box({ key: "inbox", flexDirection: "column", children: [summary, ...errors, ...cards] });
+  const cards = items.map((i, n) => waitingCard(c, i.plan, i.t, toggled2.get(i.key) ?? n === 0));
+  return Box({ key: "inbox", flexDirection: "column", rowGap: 1, children: [title, ...errors, ...cards] });
 }
 
 // hosts/claude-mod/src/pane/now.ts
@@ -5599,7 +5813,7 @@ function section(el, r, s, s0, x, act, back) {
   }
   return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head, ...rows2] });
 }
-function card3(el, r, s, x, act, back) {
+function card2(el, r, s, x, act, back) {
   const p = r.plan;
   const marks = [];
   if (p.badge !== void 0) marks.push(el.Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(p.badge, x) }));
@@ -5699,7 +5913,7 @@ function nowBody(el, s, x, act) {
   return Box({
     key: "now",
     flexDirection: "column",
-    children: [bar3, ...notice, ...view.plans.map((r) => card3(el, r, s, x, act, back))]
+    children: [bar3, ...notice, ...view.plans.map((r) => card2(el, r, s, x, act, back))]
   });
 }
 
@@ -5788,7 +6002,7 @@ var NO_RUNS = /* @__PURE__ */ new Map();
 var ALL = ALL_PLANS;
 var COUNTER_STATES = ["in-progress", "owner", "available", "blocked", "draft"];
 var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
-var INDENT = 2;
+var INDENT2 = 2;
 function phaseGlyph(f) {
   if (f.abandoned) return TASK_GLYPHS.abandoned;
   if (phaseDone(f)) return TASK_GLYPHS.done;
@@ -5825,7 +6039,7 @@ function taskRow2(c, plan, t, flat) {
   return Box({
     key: `row:${plan}:${t.id}`,
     flexDirection: "column",
-    ...depth > 0 ? { paddingLeft: depth * INDENT } : {},
+    ...depth > 0 ? { paddingLeft: depth * INDENT2 } : {},
     children: [button2, ...line]
   });
 }
@@ -5912,7 +6126,7 @@ function progressText(p, x) {
   const legend = LEGEND_STATES.filter((g) => (n.get(g) ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n.get(g)} ${x.t(`group.${g}`)}`);
   return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR3);
 }
-function card4(c, p) {
+function card3(c, p) {
   const { Box, Button, Text } = c.el;
   const expanded = c.active || c.s.expanded.includes(p.id);
   const badge = p.error !== void 0 ? "error" : p.badge;
@@ -6057,7 +6271,7 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS) {
   return Box({
     key: "plans",
     flexDirection: "column",
-    children: [bar2(c, plans), ...visible.map((p) => card4(c, p)), ...noResult]
+    children: [bar2(c, plans), ...visible.map((p) => card3(c, p)), ...noResult]
   });
 }
 
@@ -6069,13 +6283,17 @@ function body(el, s, label, x, actions, runs, inbox) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
   const { act, agent } = actions;
   const opened = s.tab === "ideas" ? void 0 : openedTask(s);
-  let row2;
-  if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === "plans") row2 = plansBody(el, s, x, act, agent, runs);
+  let row3;
+  if (opened) row3 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
+  else if (s.tab === "plans") row3 = plansBody(el, s, x, act, agent, runs);
   else if (s.tab === "now") {
-    row2 = el.Box({ key: "now-all", flexDirection: "column", children: [inboxBody(el, inbox, x, agent), nowBody(el, s, x, act)] });
-  } else row2 = ideasBody(el, s, x, act, agent);
-  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row2] });
+    row3 = el.Box({
+      key: "now-all",
+      flexDirection: "column",
+      children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act)]
+    });
+  } else row3 = ideasBody(el, s, x, act, agent);
+  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row3] });
 }
 function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
   const { Box, Text, Button } = el;

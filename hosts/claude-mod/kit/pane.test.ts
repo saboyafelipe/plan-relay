@@ -156,15 +156,18 @@ test('the Now tab draws its search Input, plan Select and group chips on every s
   }
 });
 
-test('the Now tab shows the decision waiting on the owner with its options on every surface', async ($, on) => {
+test('the Now tab opens with the decision waiting on the owner, its card open with its options, on every surface', async ($, on) => {
   stubHost(on);
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
     await ui.find({ type: 'Button', text: /recipes/ });
     expect(await ui.find({ type: 'Text', text: /◆ 1/ })).toBeDefined();
     await ui.press({ key: 'tab-now' });
-    expect(await ui.find({ type: 'Text', text: /F0-02 Pick the oven/ })).toBeDefined();
-    expect(await ui.find({ type: 'Text', text: /Gas \(recommended\)/ })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: /^Waiting on you$/ })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: /^Pick the oven$/ })).toBeDefined();
+    // The options are Markdown, and the answer line (Select, reason, Answer…) sits in the card.
+    expect(await ui.find({ type: 'Markdown', text: /Gas\*\* \(recommended\)/ })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /^Answer…$/ })).toBeDefined();
     // The tab is saved: going back to Plans leaves the next surface as this one started.
     await ui.press({ key: 'tab-plans' });
     await ui.unmount();

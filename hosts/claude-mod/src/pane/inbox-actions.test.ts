@@ -10,6 +10,7 @@ import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
 import { byKey, byType, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
+import { forgetOpenCards } from './inbox';
 import { forgetAnswers } from './inbox-actions';
 import { clearActionState, DROPPED_GLYPH, SENT_GLYPH } from './action-state';
 import { clearNotice } from './notice';
@@ -31,6 +32,7 @@ function setUp({ fails }: { fails?: Error } = {}) {
   clearNotice();
   clearActionState();
   forgetAnswers();
+  forgetOpenCards();
   const runs: CommandRunArgs[] = [];
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   panes.selectTab('p', 'now');
@@ -88,7 +90,13 @@ describe('the answers of the inbox cards', () => {
     ]);
     expect(byKey(tree, `inbox-custom:${CARD}`)).toBeUndefined();
     expect(byKey(tree, `inbox-reason:${CARD}`)?.props.label).toBe(x.t('inbox.answerReason'));
+    expect(byKey(tree, `inbox-reason:${CARD}`)?.props.placeholder).toBe(x.t('inbox.reasonPlaceholder'));
     expect(textOf(byKey(tree, `inbox-answer:${CARD}`) ?? '')).toBe(x.t('inbox.answerButton'));
+    expect(byKey(tree, `inbox-answer:${CARD}`)?.props.variant).toBe('primary');
+    // The answer line, inside the card: the Select, the reason and the button.
+    for (const key of [`inbox-choice:${CARD}`, `inbox-reason:${CARD}`, `inbox-answer:${CARD}`])
+      expect(isInside(tree, key, `inbox-answer-row:${CARD}`)).toBe(true);
+    expect(isInside(tree, `inbox-answer-row:${CARD}`, `inbox-card:${CARD}`)).toBe(true);
   });
 
   it('Answer opens the confirmation with the exact command; Send runs it once and says it was sent', async () => {
@@ -181,6 +189,7 @@ describe('the answers of the inbox cards', () => {
   it('a decision with no option prepared: only the Input of the owner’s own decision', async () => {
     const { draw, runs } = setUp();
     const card = `${ALPHA}:F0-03`;
+    press(draw(), `inbox-line:${card}`);
     let tree = draw();
     expect(byKey(tree, `inbox-choice:${card}`)).toBeUndefined();
     input(tree, `inbox-custom:${card}`, 'Larder');
@@ -194,6 +203,7 @@ describe('the answers of the inbox cards', () => {
   it('a human task: Mark as done confirms the exact command and sends it', async () => {
     const { draw, runs } = setUp();
     const card = `${ALPHA}:F0-02`;
+    press(draw(), `inbox-line:${card}`);
     let tree = draw();
     expect(byKey(tree, `inbox-choice:${card}`)).toBeUndefined();
     press(tree, `inbox-done:${card}`);
@@ -205,8 +215,20 @@ describe('the answers of the inbox cards', () => {
     expect(runs).toEqual([{ command: 'plan-relay:plan', args: 'alpha F0-02 done' }]);
   });
 
+  it('a human task: Go back from Mark as done sends nothing and gives the focus back to the button', async () => {
+    const { draw, runs } = setUp();
+    const card = `${ALPHA}:F0-02`;
+    press(draw(), `inbox-line:${card}`);
+    press(draw(), `inbox-done:${card}`);
+    press(draw(), `confirm-back:inbox-done:${card}`);
+    await settle();
+    expect(runs).toEqual([]);
+    expect(byKey(draw(), `inbox-done:${card}`)?.props.autoFocus).toBe(true);
+  });
+
   it('a command that could not run: the line of the button says dropped and why', async () => {
     const { draw } = setUp({ fails: new Error('no session') });
+    press(draw(), `inbox-line:${ALPHA}:F0-02`);
     press(draw(), `inbox-done:${ALPHA}:F0-02`);
     press(draw(), `confirm-ok:inbox-done:${ALPHA}:F0-02`);
     await settle();
@@ -218,12 +240,14 @@ describe('the answers of the inbox cards', () => {
     const { draw } = setUp();
     let tree = draw();
     expect([...actionProblems(tree), ...themeProblems(tree)]).toEqual([]);
-    expect(byType(tree, 'Button').filter((b) => String(b.props.key).startsWith('inbox-'))).toHaveLength(3);
+    // Three lines, the first card's Answer and its way to the plan tree.
+    expect(byType(tree, 'Button').filter((b) => String(b.props.key).startsWith('inbox-'))).toHaveLength(5);
     select(tree, `inbox-choice:${CARD}`, ':other');
     press(draw(), `inbox-answer:${CARD}`);
     tree = draw();
     expect([...actionProblems(tree), ...themeProblems(tree)]).toEqual([]);
-    press(tree, `inbox-done:${ALPHA}:F0-02`);
+    press(tree, `inbox-line:${ALPHA}:F0-02`);
+    press(draw(), `inbox-done:${ALPHA}:F0-02`);
     tree = draw();
     expect([...actionProblems(tree), ...themeProblems(tree)]).toEqual([]);
   });

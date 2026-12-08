@@ -84,6 +84,7 @@ async function press(session: PreviewSession, view: View, key: string): Promise<
 /** Each screen: the presses that reach it from a pane just opened. */
 const SCREENS: Record<string, readonly string[]> = {
   now: ['tab-now'],
+  'now-waiting-open': ['tab-now', `inbox-line:${PLAN}:F0-04`],
   'plans-closed': ['tab-plans'],
   'plans-open': ['tab-plans', `card:${PLAN}`],
   'task-detail': ['tab-plans', `card:${PLAN}`, `task:${PLAN}:F0-02`],
