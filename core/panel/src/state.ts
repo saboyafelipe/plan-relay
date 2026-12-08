@@ -101,15 +101,16 @@ function toggled<T>(list: readonly T[], v: T): T[] {
 function receiveStatus(s: PanelState, m: StatusMessage): PanelState {
   const ids = new Set(m.plans.map((p) => p.id));
   // The key of the open groups of the by-status view is `plan\0status`: the plan it cites applies.
-  // The Ideas sections (`\0ideas`) cite no plan and stay.
+  // The Ideas sections (`\0ideas`) and the sections of Now that span every plan (`\0now`) cite no plan and stay.
   const openPhases = Object.fromEntries(
-    Object.entries(s.openPhases).filter(([k]) => k === IDEAS_KEY || ids.has(k.split('\u0000')[0] ?? k)),
+    Object.entries(s.openPhases).filter(([k]) => k === IDEAS_KEY || k === nowKey('') || ids.has(k.split('\u0000')[0] ?? k)),
   );
-  // The phase pages carry the plan in the key (`plan\0phase`); the other lists have no owner and stay.
+  // The phase pages carry the plan in the key (`plan\0phase`); the other lists have no owner and stay, and so do the pages of a
+  // list that spans every plan (`\0list`, an empty plan).
   const pages = Object.fromEntries(
     Object.entries(s.pages).filter(([k]) => {
       const cut = k.indexOf('\u0000');
-      return cut < 0 || ids.has(k.slice(0, cut));
+      return cut <= 0 || ids.has(k.slice(0, cut));
     }),
   );
   const { detail } = s;

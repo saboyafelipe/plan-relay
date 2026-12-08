@@ -167,15 +167,14 @@ test('View graph on an open card asks the agent by prompt on the Desktop, and ex
   expect(asked.length).toBe(1);
 });
 
-test('the Now tab draws its search Input, plan Select and group chips on every surface', async ($, on) => {
+test('the Now tab draws its «Unblock next» section, with no group chips, on every surface', async ($, on) => {
   stubHost(on);
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
     await ui.find({ type: 'Button', text: /recipes/ });
     await ui.press({ key: 'tab-now' });
-    expect(await ui.find({ type: 'Input' })).toBeDefined();
-    expect(await ui.find({ type: 'Select' })).toBeDefined();
-    expect(await ui.find({ type: 'Button', text: /free/ })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /Unblock next/ })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /^free \(/ })).toBeUndefined();
     await ui.unmount();
   }
 });

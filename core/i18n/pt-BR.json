@@ -40,6 +40,7 @@
   "now.next": "Destravam a seguir",
   "now.parallel": "pode rodar em outra sessão",
   "now.unblocks": "destrava {0}",
+  "now.freeTag": "livre",
   "now.nothingFree": "Nada livre agora; o que destrava a seguir está abaixo.",
   "now.allDone": "Tudo concluído.",
   "panel.detail": "Detalhe",

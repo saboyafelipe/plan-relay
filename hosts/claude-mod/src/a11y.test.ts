@@ -158,30 +158,25 @@ describe('the Now tab', () => {
     return { pane, drawAt };
   };
 
-  it.each(['narrow', 'wide'] as const)('%s, with and without a filter: actions are keyed Buttons, colors are theme keys', async (width) => {
-    const { drawAt } = await nowTab(width);
-    const plain = await drawAt();
-    expect(textOf(plain)).toContain('Waiting on you');
-    expect(allChecks(plain)).toEqual([]);
-    press(plain, 'chip-owner');
-    const filtered = await drawAt();
-    expect(allChecks(filtered)).toEqual([]);
-    expect(textOf(filtered)).toContain('Clear filters');
-  });
+  it.each(['narrow', 'wide'] as const)(
+    '%s, open and with a section closed: actions are keyed Buttons, colors are theme keys',
+    async (width) => {
+      const { drawAt } = await nowTab(width);
+      const plain = await drawAt();
+      expect(textOf(plain)).toContain('Waiting on you');
+      expect(allChecks(plain)).toEqual([]);
+      const section = byType(plain, 'Button').find((b) => String(b.props.key).startsWith('section:'));
+      press(plain, String(section?.props.key));
+      expect(allChecks(await drawAt())).toEqual([]);
+    },
+  );
 
-  it('each state reads apart without color: chips off and on, a section closed, nothing found', async () => {
+  it('each state reads apart without color: a section open and closed', async () => {
     const { pane, drawAt } = await nowTab('wide');
     const states: Record<string, UiNode> = { plain: await drawAt() };
-    press(states.plain as UiNode, 'chip-owner');
-    states['chip on'] = await drawAt();
-    press(states['chip on'], 'clear');
-    const closed = await drawAt();
-    const section = byType(closed, 'Button').find((b) => String(b.props.key).startsWith('section:'));
-    press(closed, String(section?.props.key));
+    const section = byType(states.plain as UiNode, 'Button').find((b) => String(b.props.key).startsWith('section:'));
+    press(states.plain as UiNode, String(section?.props.key));
     states['section closed'] = await drawAt();
-    const search = byKey(states['section closed'], 'search');
-    (search?.props.onInput as (v: string) => void)('zzz');
-    states['nothing found'] = await drawAt();
     expect(pane.redraws.count).toBeGreaterThan(0);
     expect(colorOnlyProblems(states)).toEqual([]);
   });

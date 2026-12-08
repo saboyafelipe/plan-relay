@@ -228,14 +228,13 @@ describe('navigation', () => {
   it('a row of Now opens the detail, and Back hands the focus to it', () => {
     const s = setUp();
     const now = s.draw('now');
-    const row = byType(now, 'Button').find((b) => String(b.props.key).startsWith(`title:${ALPHA}:A6`));
-    expect(row?.props.label).toContain('A6 Title of A6');
-    press(now, `title:${ALPHA}:A6`);
+    expect(textOf(byKey(now, `now-line:${ALPHA}:A6`) ?? '')).toContain('A6 Title of A6');
+    press(now, `now-line:${ALPHA}:A6`);
     expect(s.panes.of('p').detail).toEqual({ plan: ALPHA, id: 'A6' });
     const detail = s.draw('now');
     expect(byKey(detail, 'task-head')).toBeDefined();
     press(detail, 'back:A6');
-    expect(byKey(s.draw('now'), `title:${ALPHA}:A6`)?.props.autoFocus).toBe(true);
+    expect(byKey(s.draw('now'), `now-line:${ALPHA}:A6`)?.props.autoFocus).toBe(true);
   });
 
   it('a detail left by another path does not send Back through stale steps', () => {

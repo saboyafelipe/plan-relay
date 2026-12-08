@@ -21,11 +21,11 @@ import {
 } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
 import { ACTIVE_MARK, TASK_GLYPHS } from './glyphs';
-import { ALL_PLANS, type Act } from './now';
+import type { Act } from './now';
 import { card } from './pieces';
 
 /** The Select's value for «all» in track and tier: a track or tier named `*` is not a thing. */
-const ALL = ALL_PLANS;
+const ALL = '*';
 
 /** The key that opens and closes the filter panel: a letter, never an action (the keys only navigate). */
 export const FILTERS_HOTKEY = 'f';

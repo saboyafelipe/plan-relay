@@ -41,6 +41,7 @@ var pt_BR_default = {
   "now.next": "Destravam a seguir",
   "now.parallel": "pode rodar em outra sess\xE3o",
   "now.unblocks": "destrava {0}",
+  "now.freeTag": "livre",
   "now.nothingFree": "Nada livre agora; o que destrava a seguir est\xE1 abaixo.",
   "now.allDone": "Tudo conclu\xEDdo.",
   "panel.detail": "Detalhe",
@@ -772,6 +773,7 @@ var en_default = {
   "now.next": "Unblock next",
   "now.parallel": "can run in another session",
   "now.unblocks": "unblocks {0}",
+  "now.freeTag": "free",
   "now.nothingFree": "Nothing free right now; what unblocks next is below.",
   "now.allDone": "Everything is done.",
   "panel.detail": "Details",
@@ -1895,14 +1897,14 @@ function readIdea(text3, slug) {
   const keys = /* @__PURE__ */ new Map();
   let title = slug;
   for (const rawLine of text3.split("\n")) {
-    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
-    if (line.startsWith("# ")) {
-      title = line.slice(2);
+    const line2 = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    if (line2.startsWith("# ")) {
+      title = line2.slice(2);
       break;
     }
-    const m = KEY.exec(line);
+    const m = KEY.exec(line2);
     const key = m?.[1]?.split(" ")[0];
-    if (m && key !== void 0) keys.set(key, line.slice(m[0].length));
+    if (m && key !== void 0) keys.set(key, line2.slice(m[0].length));
   }
   const raw = keys.get("Status");
   const valid = IDEA_STATES.includes(raw ?? "");
@@ -1975,14 +1977,14 @@ function readHeader(text3) {
   };
   let inHeader = true;
   for (const raw of text3.split("\n")) {
-    const line = raw.replace(/\r$/, "");
+    const line2 = raw.replace(/\r$/, "");
     if (!inHeader) {
-      if (NEXT_STEP.test(line)) c.next_step = line.replace(NEXT_STEP, "");
+      if (NEXT_STEP.test(line2)) c.next_step = line2.replace(NEXT_STEP, "");
       continue;
     }
-    const m = /^(Status|Type|Track|Tier|Repos|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(line);
+    const m = /^(Status|Type|Track|Tier|Repos|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(line2);
     if (m) {
-      const v = line.slice(m[0].length);
+      const v = line2.slice(m[0].length);
       switch (m[1]) {
         case "Status":
           c.status = v;
@@ -2020,8 +2022,8 @@ function readHeader(text3) {
       }
       continue;
     }
-    if (line.startsWith("# ")) {
-      c.title = line.slice(2).replace(TITLE_WITHOUT_ID, "");
+    if (line2.startsWith("# ")) {
+      c.title = line2.slice(2).replace(TITLE_WITHOUT_ID, "");
       inHeader = false;
     }
   }
@@ -2101,8 +2103,8 @@ function planField(planJson, field, fallback) {
 }
 function readStamp(statusSh) {
   if (statusSh === void 0) return null;
-  for (const line of statusSh.split("\n")) {
-    const m = STAMP.exec(line);
+  for (const line2 of statusSh.split("\n")) {
+    const m = STAMP.exec(line2);
     if (m) return Number(m[1]);
   }
   return null;
@@ -2133,8 +2135,8 @@ function lastHandoff(text3) {
 }
 async function phaseTitle(files, folder, phase) {
   const text3 = await files.read(files.join(folder, phase, "PHASE.md"));
-  const line = text3?.split("\n").find((l) => l.startsWith("# "));
-  return line === void 0 ? phase : line.slice(2).replace(/\r$/, "");
+  const line2 = text3?.split("\n").find((l) => l.startsWith("# "));
+  return line2 === void 0 ? phase : line2.slice(2).replace(/\r$/, "");
 }
 async function readStatus(files, folder, filter2) {
   const entries = await files.list(folder);
@@ -2554,7 +2556,7 @@ function tightenFirstDash(text3) {
   }
   return text3;
 }
-function parseDecisionSegment(raw, taskId, indexInTask, timestamp, line) {
+function parseDecisionSegment(raw, taskId, indexInTask, timestamp, line2) {
   let text3 = raw.replace(/^\[autopilot\]\s*/i, "").trim();
   if (!text3 || isEmptyDash(text3)) return null;
   let reviewStatus = "pending";
@@ -2568,8 +2570,8 @@ function parseDecisionSegment(raw, taskId, indexInTask, timestamp, line) {
   let rationale = null;
   const dashIdx = text3.indexOf(" \u2014 ");
   if (dashIdx > 0) {
-    const right = text3.slice(dashIdx + 3).trim();
-    if (right) rationale = right;
+    const right2 = text3.slice(dashIdx + 3).trim();
+    if (right2) rationale = right2;
   }
   return {
     id: `${taskId}#${indexInTask}`,
@@ -2579,7 +2581,7 @@ function parseDecisionSegment(raw, taskId, indexInTask, timestamp, line) {
     reviewStatus,
     reviewNote,
     timestamp,
-    line
+    line: line2
   };
 }
 function normalizeModelName(raw) {
@@ -2848,20 +2850,20 @@ function parsePreflightLines(lines) {
     settledInPreflight: []
   };
   let activeList = null;
-  for (const line of lines) {
-    if (/^[ \t]{2,}[-*][ \t]+/.test(line) && activeList) {
-      const item = line.replace(/^[ \t]*[-*][ \t]+/, "").trim();
+  for (const line2 of lines) {
+    if (/^[ \t]{2,}[-*][ \t]+/.test(line2) && activeList) {
+      const item = line2.replace(/^[ \t]*[-*][ \t]+/, "").trim();
       if (item && !isEmptyDash(item)) {
         if (activeList === "owner") preflight.ownerBoundary.push(item);
         else preflight.settledInPreflight.push(item);
       }
       continue;
     }
-    if (!/^[-*][ \t]+/.test(line)) {
+    if (!/^[-*][ \t]+/.test(line2)) {
       activeList = null;
       continue;
     }
-    const body2 = line.replace(/^[-*][ \t]+/, "");
+    const body2 = line2.replace(/^[-*][ \t]+/, "");
     if (/(?:^|[·•])[ \t]*(?:Paralelo|Parallelism|Parallel):/i.test(body2)) {
       activeList = null;
       const pMatch = /(?:Paralelo|Parallelism|Parallel):[ \t]*(\d+)/i.exec(body2);
@@ -2912,8 +2914,8 @@ function parseClosingLines(lines) {
     surprises: []
   };
   let sub = null;
-  for (const [i, line] of lines.entries()) {
-    const trimmed = line.trim();
+  for (const [i, line2] of lines.entries()) {
+    const trimmed = line2.trim();
     if (!trimmed) continue;
     const headingCheck = trimmed.replace(/^[-*][ \t]+/, "");
     if (/^###[ \t]+(?:Imprevistos|Surprises)\b/i.test(trimmed) || /^\*\*(?:Imprevistos|Surprises)\*\*/i.test(headingCheck)) {
@@ -3082,49 +3084,49 @@ function parseRunJournal(text3, file = "") {
     activeEntryField = null;
   };
   let dateFromTitle = null;
-  for (const [i, line] of normalizedLines.entries()) {
+  for (const [i, line2] of normalizedLines.entries()) {
     const lineNo = i + 1;
-    if (title === null && line.startsWith("# ")) {
-      title = line.slice(2).trim();
+    if (title === null && line2.startsWith("# ")) {
+      title = line2.slice(2).trim();
       const dm = /(\d{4}-\d{2}-\d{2})\b/.exec(title);
       if (dm) dateFromTitle = dm[1];
       continue;
     }
-    if (/^## Preflight\b/i.test(line)) {
+    if (/^## Preflight\b/i.test(line2)) {
       finalizeEntry();
       section3 = "preflight";
       continue;
     }
-    if (/^## Tasks\b/i.test(line)) {
+    if (/^## Tasks\b/i.test(line2)) {
       finalizeEntry();
       section3 = "tasks";
       continue;
     }
-    if (/^## Closing\b/i.test(line)) {
+    if (/^## Closing\b/i.test(line2)) {
       finalizeEntry();
       section3 = "closing";
       continue;
     }
-    if (/^## Handoff(?![A-Za-z0-9_])/i.test(line)) {
+    if (/^## Handoff(?![A-Za-z0-9_])/i.test(line2)) {
       finalizeEntry();
       section3 = "handoff";
       continue;
     }
-    if (/^## (?:Review|Revis\u00e3o)\b/i.test(line)) {
+    if (/^## (?:Review|Revis\u00e3o)\b/i.test(line2)) {
       finalizeEntry();
       section3 = "review";
       continue;
     }
     if (section3 === "preflight") {
-      preflightLines.push(line);
+      preflightLines.push(line2);
       continue;
     }
     if (section3 === "closing") {
-      closingLines.push(line);
+      closingLines.push(line2);
       continue;
     }
     if (section3 === "review") {
-      const reviewLine = line.trim();
+      const reviewLine = line2.trim();
       const rm = REVIEW_LINE_HEAD_RE.exec(reviewLine);
       const noteTail = rm ? reviewLine.slice(rm[0].length) : "";
       const note = noteTail === "" ? "" : afterSeparator(noteTail, "\u2014-:");
@@ -3137,8 +3139,8 @@ function parseRunJournal(text3, file = "") {
       continue;
     }
     if (section3 !== "tasks") continue;
-    const entryMatch = TASK_ENTRY_HEAD_RE.exec(line);
-    const entryTail = entryMatch ? line.slice(entryMatch[0].length) : "";
+    const entryMatch = TASK_ENTRY_HEAD_RE.exec(line2);
+    const entryTail = entryMatch ? line2.slice(entryMatch[0].length) : "";
     const entryResult = entryTail === "" ? "" : afterSeparator(entryTail, DASHES);
     if (entryMatch && entryResult !== null) {
       finalizeEntry();
@@ -3170,12 +3172,12 @@ function parseRunJournal(text3, file = "") {
       };
       continue;
     }
-    if (line.startsWith("#")) {
+    if (line2.startsWith("#")) {
       finalizeEntry();
       continue;
     }
     if (!currentEntry) {
-      const launchLine = line.trim();
+      const launchLine = line2.trim();
       const lm = LAUNCH_HEAD_RE.exec(launchLine);
       const launched = lm ? launchLine.slice(lm[0].length) : "";
       if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
@@ -3185,8 +3187,8 @@ function parseRunJournal(text3, file = "") {
       }
       continue;
     }
-    if (/^[ \t]{2,}[-*][ \t]+/.test(line) && activeEntryField) {
-      const subItem = line.replace(/^[ \t]*[-*][ \t]+/, "").trim();
+    if (/^[ \t]{2,}[-*][ \t]+/.test(line2) && activeEntryField) {
+      const subItem = line2.replace(/^[ \t]*[-*][ \t]+/, "").trim();
       if (activeEntryField === "decisions") {
         const dec = parseDecisionSegment(subItem, currentEntry.taskId, currentEntry.decisions.length + 1, currentEntry.timestamp, lineNo);
         if (dec) currentEntry.decisions.push(dec);
@@ -3198,11 +3200,11 @@ function parseRunJournal(text3, file = "") {
       }
       continue;
     }
-    if (!/^[-*][ \t]+/.test(line)) {
+    if (!/^[-*][ \t]+/.test(line2)) {
       activeEntryField = null;
       continue;
     }
-    const fieldLine = line.replace(/^[-*][ \t]+/, "");
+    const fieldLine = line2.replace(/^[-*][ \t]+/, "");
     const colon = fieldLine.indexOf(":");
     if (colon < 0) {
       activeEntryField = null;
@@ -3322,9 +3324,9 @@ function splitSections(text3) {
   const rawLines = text3.split("\n").map((l) => l.replace(/\r$/, ""));
   let title = "";
   let titleIdx = -1;
-  for (const [i, line] of rawLines.entries()) {
-    if (line.startsWith("# ")) {
-      title = line.slice(2).trim();
+  for (const [i, line2] of rawLines.entries()) {
+    if (line2.startsWith("# ")) {
+      title = line2.slice(2).trim();
       titleIdx = i;
       break;
     }
@@ -3332,25 +3334,25 @@ function splitSections(text3) {
   const sections = [];
   let current3 = null;
   const start = titleIdx >= 0 ? titleIdx + 1 : 0;
-  for (const [i, line] of rawLines.entries()) {
+  for (const [i, line2] of rawLines.entries()) {
     if (i < start) continue;
-    if (line.startsWith("## ")) {
-      current3 = { heading: line, lines: [] };
+    if (line2.startsWith("## ")) {
+      current3 = { heading: line2, lines: [] };
       sections.push(current3);
     } else if (current3) {
-      current3.lines.push({ text: line, lineNo: i + 1 });
+      current3.lines.push({ text: line2, lineNo: i + 1 });
     }
   }
   return { title, sections };
 }
-function dropClosedComments(line) {
+function dropClosedComments(line2) {
   let out = "";
   let from = 0;
   for (; ; ) {
-    const open = line.indexOf("<!--", from);
-    const close = open < 0 ? -1 : line.indexOf("-->", open + 4);
-    if (close < 0) return out + line.slice(from);
-    out += line.slice(from, open);
+    const open = line2.indexOf("<!--", from);
+    const close = open < 0 ? -1 : line2.indexOf("-->", open + 4);
+    if (close < 0) return out + line2.slice(from);
+    out += line2.slice(from, open);
     from = close + 3;
   }
 }
@@ -3358,20 +3360,20 @@ function stripComments(lines) {
   const out = [];
   let inComment = false;
   for (const item of lines) {
-    let line = item.text;
+    let line2 = item.text;
     if (inComment) {
-      const end2 = line.indexOf("-->");
+      const end2 = line2.indexOf("-->");
       if (end2 < 0) continue;
-      line = line.slice(end2 + 3);
+      line2 = line2.slice(end2 + 3);
       inComment = false;
     }
-    line = dropClosedComments(line);
-    const open = line.indexOf("<!--");
+    line2 = dropClosedComments(line2);
+    const open = line2.indexOf("<!--");
     if (open >= 0) {
-      line = line.slice(0, open);
+      line2 = line2.slice(0, open);
       inComment = true;
     }
-    out.push({ text: line, lineNo: item.lineNo });
+    out.push({ text: line2, lineNo: item.lineNo });
   }
   return out;
 }
@@ -3562,8 +3564,8 @@ function extractOptionsFromLog(logSection) {
     const collectedRaw = [];
     let inOptionsList = false;
     for (const item of session) {
-      const line = item.text;
-      const trimmed = line.trim();
+      const line2 = item.text;
+      const trimmed = line2.trim();
       const optHeader = /^[-*][ \t]+(?:Op\u00e7\u00f5es|Options)(?:[ \t]+[^:]{1,30})?:[ \t]*(.*)$/i.exec(trimmed);
       if (optHeader) {
         const inline = optHeader[1].trim();
@@ -3577,8 +3579,8 @@ function extractOptionsFromLog(logSection) {
         continue;
       }
       if (inOptionsList) {
-        if (/^[ \t]{2,}[-*][ \t]+/.test(line)) {
-          const val = line.replace(/^[ \t]*[-*][ \t]+/, "").trim();
+        if (/^[ \t]{2,}[-*][ \t]+/.test(line2)) {
+          const val = line2.replace(/^[ \t]*[-*][ \t]+/, "").trim();
           if (val) collectedRaw.push(val);
           continue;
         }
@@ -3695,8 +3697,8 @@ function parseHumanDetails(text3) {
   const steps = [];
   for (const sec of sections) {
     if (!STEPS_SECTION_RE.test(sec.heading)) continue;
-    for (const { text: line } of stripComments(sec.lines)) {
-      const m = LIST_ITEM_RE.exec(line);
+    for (const { text: line2 } of stripComments(sec.lines)) {
+      const m = LIST_ITEM_RE.exec(line2);
       if (m?.[1]) {
         const clean = m[1].trim();
         if (clean && !/^<[^>]+>$/.test(clean)) steps.push(clean);
@@ -3706,8 +3708,8 @@ function parseHumanDetails(text3) {
   const checklist = [];
   for (const sec of sections) {
     if (!DONE_WHEN_RE.test(sec.heading)) continue;
-    for (const { text: line, lineNo } of sec.lines) {
-      const m = CHECKBOX_RE.exec(line);
+    for (const { text: line2, lineNo } of sec.lines) {
+      const m = CHECKBOX_RE.exec(line2);
       if (!m) continue;
       checklist.push({
         index: checklist.length,
@@ -3824,9 +3826,6 @@ function countByState(tasks2, f) {
   return c;
 }
 var EMPTY_NOW_FILTERS = { q: "", groups: [], plan: "" };
-function activeNowFilters(f) {
-  return termsOf(f.q).length > 0 || f.groups.length > 0 || f.plan !== "";
-}
 var EMPTY_IDEAS_FILTERS = { q: "", states: [] };
 function activeIdeasFilters(f) {
   return termsOf(f.q).length > 0 || f.states.length > 0;
@@ -4154,12 +4153,12 @@ function toggled(list, v) {
 function receiveStatus(s, m) {
   const ids = new Set(m.plans.map((p) => p.id));
   const openPhases = Object.fromEntries(
-    Object.entries(s.openPhases).filter(([k]) => k === IDEAS_KEY || ids.has(k.split("\0")[0] ?? k))
+    Object.entries(s.openPhases).filter(([k]) => k === IDEAS_KEY || k === nowKey("") || ids.has(k.split("\0")[0] ?? k))
   );
   const pages = Object.fromEntries(
     Object.entries(s.pages).filter(([k]) => {
       const cut = k.indexOf("\0");
-      return cut < 0 || ids.has(k.slice(0, cut));
+      return cut <= 0 || ids.has(k.slice(0, cut));
     })
   );
   const { detail } = s;
@@ -4669,6 +4668,17 @@ function row(el, key, depth, children) {
   });
 }
 var grow = (el, button2) => el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [button2] });
+function sectionRow(el, d) {
+  const button2 = el.Button({
+    key: d.key,
+    plain: true,
+    label: `${d.open ? OPEN_MARK : CLOSED_MARK} ${d.title}`,
+    ...d.autoFocus === true ? { autoFocus: true } : {},
+    onPress: d.onPress
+  });
+  const lead = d.lead === void 0 ? [] : [d.lead];
+  return row(el, d.key, 0, [...lead, grow(el, button2), ...d.count === void 0 ? [] : [rightColumn(el, d.count)]]);
+}
 function taskLine(el, d) {
   const { Box, Button, Text } = el;
   const glyph = d.glyphColor === void 0 ? Text({ dimColor: true, children: d.glyph }) : Text({ color: d.glyphColor, children: d.glyph });
@@ -4694,8 +4704,8 @@ function taskLine(el, d) {
       children: [Text({ color: "claude", size: "caption", children: d.reveal })]
     })
   ];
-  const right = d.right === void 0 ? [] : [rightColumn(el, d.right, d.rightColor)];
-  return row(el, d.key, Math.min(d.depth ?? 0, 2), [grow(el, button2), ...reveal, ...right]);
+  const right2 = d.right === void 0 ? [] : [rightColumn(el, d.right, d.rightColor)];
+  return row(el, d.key, Math.min(d.depth ?? 0, 2), [grow(el, button2), ...reveal, ...right2]);
 }
 
 // hosts/claude-mod/src/pane/confirm.ts
@@ -5454,7 +5464,7 @@ function taskDetailBody(el, p, t, x, act, agent) {
 function ideaRow(c, i, focus) {
   const { Box, Button, Text } = c.el;
   const link = planLink(c, i);
-  const line = isWorked(i) ? [Text({ key: `sub:${i.id}`, dimColor: true, wrap: "wrap", children: questionsText(i.questions, c.x) })] : link ? [link] : [];
+  const line2 = isWorked(i) ? [Text({ key: `sub:${i.id}`, dimColor: true, wrap: "wrap", children: questionsText(i.questions, c.x) })] : link ? [link] : [];
   return Box({
     key: `row:idea:${i.id}`,
     flexDirection: "column",
@@ -5465,7 +5475,7 @@ function ideaRow(c, i, focus) {
         ...focus ? { autoFocus: true } : {},
         onPress: () => c.act((st) => ({ ...st, detail: { idea: i.id } }))
       }),
-      ...line
+      ...line2
     ]
   });
 }
@@ -5815,163 +5825,100 @@ function waitingSection(el, s, inbox, x, agent, act) {
 }
 
 // hosts/claude-mod/src/pane/now.ts
-var NOW_GROUPS = ["in-progress", "available", "owner", "blocked"];
-var ALL_PLANS = "*";
+var SCOPE = "";
 var SEPARATOR = " \xB7 ";
-function nowSub(p, t, x) {
-  const sub = [];
-  if (t.group === "blocked" && t.waitingOn.length) sub.push(x.t("panel.waits", t.waitingOn.join(", ")));
-  if (t.pendingUnblocks > 0) sub.push(x.t("now.unblocks", String(t.pendingUnblocks)));
-  if (t.group === "in-progress") {
-    if (t.duration !== null) sub.push(minutesText(t.duration, x));
-    if (t.nextStep) sub.push(t.nextStep);
-  }
-  const phase = p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase;
-  if (phase) sub.push(phase);
-  if (p.parallel.includes(t.id)) sub.push(x.t("now.parallel"));
-  return sub;
+function openedSections(s) {
+  return new Set(s.openPhases[nowKey(SCOPE)] ?? nowSectionsByDefault());
 }
-function taskRow({ Box, Button, Text }, p, t, x, act, back) {
-  const sub = nowSub(p, t, x);
-  const title = Button({
-    key: `title:${p.id}:${t.id}`,
-    label: `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`,
-    ...back?.plan === p.id && back.id === t.id ? { autoFocus: true } : {},
-    onPress: () => act((st) => ({ ...st, detail: { plan: p.id, id: t.id } }))
-  });
-  const line = sub.length ? [Text({ key: `sub:${p.id}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR) })] : [];
-  return Box({ key: `task:${p.id}:${t.id}`, flexDirection: "column", marginTop: 1, children: [title, ...line] });
+function right(r, parts, several) {
+  const all = several ? [r.plan.name, ...parts] : parts;
+  return all.length === 0 ? void 0 : all.join(SEPARATOR);
 }
-function section(el, r, s, s0, x, act, back) {
-  const items = r[s.key];
-  if (items.length === 0) return void 0;
-  const p = r.plan;
-  const opened = new Set(s0.openPhases[nowKey(p.id)] ?? nowSectionsByDefault());
-  const open = activeNowFilters(s0.filters.now) || opened.has(s.group);
-  const head2 = el.Button({
-    key: `section:${p.id}:${s.group}`,
-    label: `${open ? OPEN_MARK : CLOSED_MARK} ${TASK_GLYPHS[s.group]} ${x.t(s.label)} (${items.length})`,
-    onPress: () => act((st) => toggleNowSection(st, p.id, s.group))
+function line(el, r, text3, back, act, nextStep, x) {
+  const t = r.item.task;
+  const key = `${r.plan.id}:${t.id}`;
+  const row3 = taskLine(el, {
+    key: `now-line:${key}`,
+    glyph: TASK_GLYPHS[t.group],
+    ...t.group === "in-progress" ? { glyphColor: "suggestion" } : {},
+    id: t.id,
+    title: t.title,
+    ...text3 === void 0 ? {} : { right: text3 },
+    ...back?.plan === r.plan.id && back.id === t.id ? { autoFocus: true } : {},
+    onPress: () => act((st) => ({ ...st, detail: { plan: r.plan.id, id: t.id } }))
   });
-  const rows2 = [];
-  if (open) {
-    const list = `now:${s.group}`;
-    const shown = Math.max(s0.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
-    rows2.push(...items.slice(0, shown).map((i) => taskRow(el, p, i.task, x, act, back)));
-    const rest = items.length - shown;
-    if (rest > 0)
-      rows2.push(
-        el.Button({
-          key: `more:${p.id}:${s.group}`,
-          label: x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
-          onPress: () => act((st) => showMore(st, p.id, list))
-        })
-      );
-  }
-  return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head2, ...rows2] });
+  if (!nextStep) return row3;
+  const sub = el.Text({
+    key: `now-next:${key}`,
+    dimColor: true,
+    size: "caption",
+    wrap: "wrap",
+    maxLines: 2,
+    children: `${x.t("detail.nextStep")}: ${nextStep}`
+  });
+  return el.Box({ key: `now-task:${key}`, flexDirection: "column", children: [row3, sub] });
 }
-function card2(el, r, s, x, act, back) {
-  const p = r.plan;
-  const marks = [];
-  if (p.badge !== void 0) marks.push(el.Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(p.badge, x) }));
-  if (p.runOpen && p.badge !== "run-open") marks.push(el.Text({ key: `run:${p.id}`, dimColor: true, children: x.t("panel.runOpen") }));
-  const head2 = el.Box({
-    key: `head:${p.id}`,
-    flexDirection: "row",
-    columnGap: 1,
-    children: [el.Text({ key: `name:${p.id}`, bold: true, children: p.name }), ...marks]
-  });
-  const sections = NOW_SECTIONS.map((def) => section(el, r, def, s, x, act, back)).filter((c) => c !== void 0);
-  return el.Box({
-    key: `card:${p.id}`,
-    flexDirection: "column",
-    borderStyle: "round",
-    paddingX: 1,
-    marginTop: 1,
-    children: [head2, ...sections]
-  });
-}
-function planSelect(el, plans, chosen, x, act) {
-  const options = [{ value: ALL_PLANS, label: x.t("filter.allPlans") }, ...plans.map((p) => ({ value: p.id, label: p.name }))];
-  if (chosen !== "" && !plans.some((p) => p.id === chosen)) options.push({ value: chosen, label: chosen });
-  return el.Select({
-    key: "plan-filter",
-    label: x.t("filter.plan"),
-    options,
-    value: chosen === "" ? ALL_PLANS : chosen,
-    onSelect: (value) => act((st) => setField(st, "plan", value === ALL_PLANS ? "" : value))
+function section(el, s, group, title, rows2, act, x) {
+  const open = openedSections(s).has(group);
+  const list = `now:${group}`;
+  const shown = Math.max(s.pages[pageKey(SCOPE, list)] ?? PER_PAGE, PER_PAGE);
+  const rest = rows2.length - shown;
+  const body2 = open ? rows2.slice(0, shown) : [];
+  const more = open && rest > 0 ? [
+    el.Button({
+      key: `more:${group}`,
+      plain: true,
+      label: x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
+      onPress: () => act((st) => showMore(st, SCOPE, list))
+    })
+  ] : [];
+  return card(el, {
+    key: `now-card:${group}`,
+    children: [
+      sectionRow(el, {
+        key: `section:${group}`,
+        open,
+        title,
+        count: String(rows2.length),
+        onPress: () => act((st) => toggleNowSection(st, SCOPE, group))
+      }),
+      ...body2,
+      ...more
+    ]
   });
 }
 function nowBody(el, s, x, act) {
-  const { Box, Text, Button, Input } = el;
+  const { Box, Text } = el;
   const plans = s.last?.plans ?? [];
   if (plans.length === 0) return Box({ key: "now", flexDirection: "column", children: [] });
   const back = takeTaskFocusBack();
-  const f = s.filters.now;
-  const active = activeNowFilters(f);
-  const ofPlan = f.plan === "" ? plans : plans.filter((p) => p.id === f.plan);
-  const bySearch = { q: f.q, groups: [], track: "", tier: "" };
-  const counts = countByState(
-    ofPlan.flatMap((p) => p.tasks),
-    bySearch
-  );
-  const chips2 = NOW_GROUPS.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
-    const on = f.groups.includes(g);
-    return Button({
-      key: `chip-${g}`,
-      label: `${on ? `${ACTIVE_MARK} ` : ""}${x.t(`group.${g}`)} (${counts[g] ?? 0})`,
-      ...on ? { variant: "primary" } : {},
-      onPress: () => act((st) => toggleChip(st, { group: g }))
-    });
+  const view = nowView(plans);
+  const several = plans.length > 1;
+  const flat = (pick) => view.plans.flatMap((r) => pick(r).map((item) => ({ plan: r.plan, item })));
+  const running = flat((r) => r.running);
+  const free = flat((r) => r.available).sort((a, b) => b.item.task.pendingUnblocks - a.item.task.pendingUnblocks);
+  const waiting = flat((r) => r.next);
+  const runningRows = running.map((r) => {
+    const t = r.item.task;
+    return line(el, r, right(r, t.duration === null ? [] : [shortDuration(t.duration, x)], several), back, act, t.nextStep ?? void 0, x);
   });
-  const withFilter = { ...bySearch, groups: f.groups.length ? f.groups : [...NOW_GROUPS] };
-  const filtered = active ? ofPlan.map((p) => ({ ...p, tasks: filter(p.tasks, withFilter) })) : plans;
-  const ofNow = (ps) => ps.reduce((sum, p) => sum + p.tasks.filter((t) => NOW_GROUPS.includes(t.group)).length, 0);
-  const searchRow = [
-    Input({
-      key: "search",
-      placeholder: x.t("filter.searchNow"),
-      value: f.q,
-      onInput: (value) => act((st) => setField(st, "q", value)),
-      onSubmit: () => void 0
+  const nextRows = [
+    ...free.map((r) => {
+      const n = r.item.task.pendingUnblocks;
+      const parts = [x.t("now.freeTag"), ...n > 0 ? [x.t("now.unblocks", String(n))] : []];
+      return line(el, r, right(r, [parts.join(SEPARATOR)], several), back, act, void 0, x);
     }),
-    ...plans.length > 1 ? [planSelect(el, plans, f.plan, x, act)] : []
-  ];
-  const clear = active ? [
-    Box({
-      key: "filter-state",
-      flexDirection: "row",
-      columnGap: 1,
-      children: [
-        Text({ key: "n-of-m", dimColor: true, children: x.t("filter.nOfM", ofNow(filtered), ofNow(plans)) }),
-        Button({ key: "clear", label: x.t("filter.clearLabel"), onPress: () => act(clearFilters) })
-      ]
+    ...waiting.map((r) => {
+      const on = r.item.task.waitingOn;
+      return line(el, r, right(r, on.length > 0 ? [x.t("panel.waits", on.join(", "))] : [], several), back, act, void 0, x);
     })
-  ] : [];
-  const bar2 = Box({
-    key: "filters",
-    flexDirection: "column",
-    children: [
-      Box({ key: "search-row", flexDirection: "row", flexWrap: "wrap", columnGap: 2, children: searchRow }),
-      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips2 }),
-      ...clear
-    ]
-  });
-  const view = nowView(filtered);
-  if (active && view.plans.length === 0)
-    return Box({
-      key: "now",
-      flexDirection: "column",
-      children: [bar2, Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultNow") })]
-    });
-  let notice = [];
-  if (!active && view.empty !== null)
-    notice = [Text({ key: "notice", dimColor: true, children: x.t(view.empty === "done" ? "now.allDone" : "now.nothingFree") })];
-  return Box({
-    key: "now",
-    flexDirection: "column",
-    children: [bar2, ...notice, ...view.plans.map((r) => card2(el, r, s, x, act, back))]
-  });
+  ];
+  const notice = view.empty === null ? [] : [Text({ key: "notice", dimColor: true, children: x.t(view.empty === "done" ? "now.allDone" : "now.nothingFree") })];
+  const cards = [
+    ...runningRows.length > 0 ? [section(el, s, "in-progress", x.t("now.inProgress"), runningRows, act, x)] : [],
+    ...nextRows.length > 0 ? [section(el, s, "blocked", x.t("now.next"), nextRows, act, x)] : []
+  ];
+  return Box({ key: "now", flexDirection: "column", rowGap: 1, marginTop: 1, children: [...notice, ...cards] });
 }
 
 // hosts/claude-mod/src/pane/progress.ts
@@ -6138,7 +6085,7 @@ function planCard(c, p, below) {
 }
 
 // hosts/claude-mod/src/pane/plans-toolbar.ts
-var ALL = ALL_PLANS;
+var ALL = "*";
 var FILTERS_HOTKEY = "f";
 var FINISHED = /* @__PURE__ */ new Set(["done", "cancelled", "abandoned"]);
 var PRESETS = {
@@ -6310,13 +6257,13 @@ function runKey(plan) {
 function rows(c, plan, review) {
   const { Box, Text } = c.el;
   const { view } = review;
-  const line = (key, text3, dim = false) => Text({ key: `${key}:${plan}`, wrap: "wrap", ...dim ? { dimColor: true } : {}, children: text3 });
+  const line2 = (key, text3, dim = false) => Text({ key: `${key}:${plan}`, wrap: "wrap", ...dim ? { dimColor: true } : {}, children: text3 });
   const sections = [
     {
       id: "tasks",
       title: c.x.t("run.tasks", review.tasks.length),
       items: review.tasks.map(
-        (t, i) => line(`run-task:${i}`, [t.taskId, t.resultLabel, ...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR3))
+        (t, i) => line2(`run-task:${i}`, [t.taskId, t.resultLabel, ...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR3))
       )
     },
     {
@@ -6332,8 +6279,8 @@ function rows(c, plan, review) {
               bold: true,
               children: `${d.taskId}${SEPARATOR3}${c.x.t(`run.review-${d.reviewStatus}`)}`
             }),
-            line(`run-decision-text:${d.id}`, d.text),
-            ...d.reviewNote ? [line(`run-decision-note:${d.id}`, d.reviewNote, true)] : []
+            line2(`run-decision-text:${d.id}`, d.text),
+            ...d.reviewNote ? [line2(`run-decision-note:${d.id}`, d.reviewNote, true)] : []
           ]
         })
       )
@@ -6341,19 +6288,19 @@ function rows(c, plan, review) {
     {
       id: "escalations",
       title: c.x.t("run.escalations", review.escalations.length),
-      items: review.escalations.map((e, i) => line(`run-escalation:${i}`, `${e.taskId}${SEPARATOR3}${e.text}`))
+      items: review.escalations.map((e, i) => line2(`run-escalation:${i}`, `${e.taskId}${SEPARATOR3}${e.text}`))
     },
     {
       id: "conflicts",
       title: c.x.t("run.conflicts", view.conflicts.length),
       items: view.conflicts.map(
-        (k, i) => line(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR3}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
+        (k, i) => line2(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR3}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
       )
     },
     {
       id: "pushes",
       title: c.x.t("run.pendingPush", view.pendingPush.count),
-      items: view.pendingPush.commits.map((k, i) => line(`run-push:${i}`, k.message === null ? k.raw : `${k.hash} \u2014 ${k.message}`))
+      items: view.pendingPush.commits.map((k, i) => line2(`run-push:${i}`, k.message === null ? k.raw : `${k.hash} \u2014 ${k.message}`))
     }
   ];
   return sections.filter((s) => s.items.length > 0);
@@ -6407,7 +6354,7 @@ function taskSub(t, x) {
   if (t.group === "blocked" && t.waitingOn.length) sub.push(x.t("panel.waits", t.waitingOn.join(", ")));
   return sub;
 }
-function taskRow2(c, plan, t, flat) {
+function taskRow(c, plan, t, flat) {
   const { Box, Button, Text } = c.el;
   const sub = taskSub(t, c.x);
   const label = flat ? `${t.id} ${t.title}` : `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`;
@@ -6417,18 +6364,18 @@ function taskRow2(c, plan, t, flat) {
     ...c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true } : {},
     onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } }))
   });
-  const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR4) })] : [];
+  const line2 = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR4) })] : [];
   const depth = flat ? 0 : Math.min(t.depth, 2);
   return Box({
     key: `row:${plan}:${t.id}`,
     flexDirection: "column",
     ...depth > 0 ? { paddingLeft: depth * INDENT2 } : {},
-    children: [button2, ...line]
+    children: [button2, ...line2]
   });
 }
 function taskList(c, plan, list, tasks2, flat) {
   const shown = Math.max(c.s.pages[pageKey(plan, list)] ?? PER_PAGE, PER_PAGE);
-  const rows2 = tasks2.slice(0, shown).map((t) => taskRow2(c, plan, t, flat));
+  const rows2 = tasks2.slice(0, shown).map((t) => taskRow(c, plan, t, flat));
   const rest = tasks2.length - shown;
   if (rest > 0)
     rows2.push(
@@ -6503,7 +6450,7 @@ function planGroups(c, p) {
     ];
   });
 }
-function card3(c, p) {
+function card2(c, p) {
   const expanded = c.active || c.s.expanded.includes(p.id);
   const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
   const below = expanded ? [...runReviewRows(c, p, c.runs.get(p.id)), ...tree] : [];
@@ -6526,7 +6473,7 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS) {
     key: "plans",
     flexDirection: "column",
     rowGap: 1,
-    children: [plansToolbar({ el, s, x, act, plans, shown: visible.length }), ...visible.map((p) => card3(c, p)), ...noResult]
+    children: [plansToolbar({ el, s, x, act, plans, shown: visible.length }), ...visible.map((p) => card2(c, p)), ...noResult]
   });
 }
 

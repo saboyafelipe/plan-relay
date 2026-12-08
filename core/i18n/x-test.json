@@ -40,6 +40,7 @@
   "now.next": "x-test:now.next",
   "now.parallel": "x-test:now.parallel",
   "now.unblocks": "x-test:now.unblocks {0}",
+  "now.freeTag": "x-test:now.freeTag",
   "now.nothingFree": "x-test:now.nothingFree",
   "now.allDone": "x-test:now.allDone",
   "panel.detail": "x-test:panel.detail",

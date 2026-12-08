@@ -100,8 +100,9 @@ describe('shell', () => {
     press(s.draw(), 'tab-now');
     const tree = s.draw();
     expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Now');
-    expect(byKey(tree, 'search')?.type).toBe('Input');
-    expect(byKey(tree, 'plan-filter')?.type).toBe('Select');
+    expect(byKey(tree, 'now')).toBeDefined();
+    expect(byKey(tree, 'search')).toBeUndefined();
+    expect(byKey(tree, 'plan-filter')).toBeUndefined();
   });
 
   it('pressing a tab selects it; the body shows its title', () => {
@@ -163,7 +164,8 @@ describe('shell', () => {
     expect(textOf(byKey(tree, 'inbox-count') ?? '')).toBe('1');
     expect(byKey(tree, 'inbox-card:/home/dev/project/agent_plans/big:F0-01')).toBeDefined();
     expect(isInside(tree, 'inbox', 'now-all')).toBe(true);
-    expect(byKey(tree, 'search')?.type).toBe('Input');
+    expect(byKey(tree, 'now')).toBeDefined();
+    expect(byKey(tree, 'search')).toBeUndefined();
     press(tree, 'tab-plans');
     expect(byKey(s.draw(), 'inbox')).toBeUndefined();
   });

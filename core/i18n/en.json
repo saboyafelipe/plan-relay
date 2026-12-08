@@ -40,6 +40,7 @@
   "now.next": "Unblock next",
   "now.parallel": "can run in another session",
   "now.unblocks": "unblocks {0}",
+  "now.freeTag": "free",
   "now.nothingFree": "Nothing free right now; what unblocks next is below.",
   "now.allDone": "Everything is done.",
   "panel.detail": "Details",
