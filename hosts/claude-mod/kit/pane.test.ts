@@ -253,9 +253,12 @@ test('an open plan card shows the review of its last run, read only, on every su
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
     await ui.find({ type: 'Button', text: /recipes/ });
     await ui.press({ key: `card:${PLAN}` });
-    expect(await ui.find({ type: 'Text', text: /Last run/ })).toBeDefined();
-    expect(await ui.find({ text: /Tasks \(1\)/ })).toBeDefined();
+    expect(await ui.find({ text: /Last run/ })).toBeDefined();
+    await ui.press({ key: `run-toggle:${PLAN}` });
+    expect(await ui.find({ text: /1 task\(s\) run/ })).toBeDefined();
     expect(await ui.find({ text: /Autopilot decisions \(1\)/ })).toBeDefined();
+    // The section stays open in the pane's state between mounts: close it for the next surface.
+    await ui.press({ key: `run-toggle:${PLAN}` });
     await ui.press({ key: `card:${PLAN}` });
     await ui.unmount();
   }

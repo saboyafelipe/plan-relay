@@ -121,7 +121,7 @@ describe('the Last run section of a card', () => {
 
   it('only an open card has it, under the progress and before the tree, and a plan with no journal has none', () => {
     const s = setUp();
-    expect(byKey(drawWith(s), `run-head:${ALPHA}`)).toBeUndefined();
+    expect(byKey(drawWith(s), `run-toggle:${ALPHA}`)).toBeUndefined();
     press(s.draw(), `card:${ALPHA}`);
     press(s.draw(), `card:${BETA}`);
     const tree = drawWith(s);
@@ -129,14 +129,14 @@ describe('the Last run section of a card', () => {
     const keys = (card?.children ?? []).map((c) => (typeof c === 'string' ? '' : String(c.props.key)));
     expect(keys.indexOf(`progress:${ALPHA}`)).toBeLessThan(keys.indexOf(`run:${ALPHA}`));
     expect(keys.indexOf(`run:${ALPHA}`)).toBeLessThan(keys.findIndex((k) => k.startsWith('sec:phase:')));
-    expect(byKey(tree, `run-head:${BETA}`)).toBeUndefined();
+    expect(byKey(tree, `run-toggle:${BETA}`)).toBeUndefined();
   });
 
-  it('has its lists collapsed behind a toggle each', () => {
+  it('starts collapsed behind one section row', () => {
     const s = setUp();
     press(s.draw(), `card:${ALPHA}`);
     const tree = drawWith(s);
-    expect(byKey(tree, `run-toggle:tasks:${ALPHA}`)).toBeDefined();
+    expect(byKey(tree, `run-toggle:${ALPHA}`)).toBeDefined();
     expect(byKey(tree, `run-task:0:${ALPHA}`)).toBeUndefined();
   });
 });

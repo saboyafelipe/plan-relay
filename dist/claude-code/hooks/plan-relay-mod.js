@@ -692,6 +692,12 @@ var pt_BR_default = {
   "run.conflicts": "Conflitos de partilha ({0})",
   "run.pendingPush": "Commits por enviar ({0})",
   "run.branch": "branch {0}",
+  "run.section": "\xDAltimo run \xB7 {0}, {1}",
+  "run.gained": "+{0} feita(s)",
+  "run.toReview": "{0} a revisar",
+  "run.escalated": "{0} escalada(s)",
+  "run.ran": "{0} task(s) rodada(s)",
+  "run.toPush": "{0} commit(s) a enviar",
   "run.result-COMPLETED": "conclu\xEDda",
   "run.result-INTERRUPTED": "interrompida",
   "run.result-BLOCKED": "bloqueada",
@@ -1426,6 +1432,12 @@ var en_default = {
   "run.conflicts": "Share conflicts ({0})",
   "run.pendingPush": "Commits to push ({0})",
   "run.branch": "branch {0}",
+  "run.section": "Last run \xB7 {0}, {1}",
+  "run.gained": "+{0} done",
+  "run.toReview": "{0} to review",
+  "run.escalated": "{0} escalated",
+  "run.ran": "{0} task(s) run",
+  "run.toPush": "{0} commit(s) to push",
   "run.result-COMPLETED": "completed",
   "run.result-INTERRUPTED": "interrupted",
   "run.result-BLOCKED": "blocked",
@@ -2863,36 +2875,36 @@ function parsePreflightLines(lines) {
       activeList = null;
       continue;
     }
-    const body2 = line2.replace(/^[-*][ \t]+/, "");
-    if (/(?:^|[·•])[ \t]*(?:Paralelo|Parallelism|Parallel):/i.test(body2)) {
+    const body3 = line2.replace(/^[-*][ \t]+/, "");
+    if (/(?:^|[·•])[ \t]*(?:Paralelo|Parallelism|Parallel):/i.test(body3)) {
       activeList = null;
-      const pMatch = /(?:Paralelo|Parallelism|Parallel):[ \t]*(\d+)/i.exec(body2);
+      const pMatch = /(?:Paralelo|Parallelism|Parallel):[ \t]*(\d+)/i.exec(body3);
       if (pMatch?.[1]) preflight.parallel = Number(pMatch[1]);
-      const wsMatch = /Workspace:[ \t]*(inherit|share)\b/i.exec(body2);
+      const wsMatch = /Workspace:[ \t]*(inherit|share)\b/i.exec(body3);
       if (wsMatch?.[1]) preflight.workspaceMode = wsMatch[1].toLowerCase();
-      const decMatch = /(?:Decis\u00f5es|Decisions):[ \t]*(prepare|decide)\b/i.exec(body2);
+      const decMatch = /(?:Decis\u00f5es|Decisions):[ \t]*(prepare|decide)\b/i.exec(body3);
       if (decMatch?.[1]) preflight.decisionMode = decMatch[1].toLowerCase();
       continue;
     }
-    if (/^(?:Condutora|Conductor):/i.test(body2)) {
+    if (/^(?:Condutora|Conductor):/i.test(body3)) {
       activeList = null;
-      const links = extractConversationLinks(body2);
+      const links = extractConversationLinks(body3);
       if (links[0]) preflight.conductor = links[0];
       continue;
     }
-    if (/^(?:Progresso\s+no\s+in\u00edcio|Starting\s+progress|Progress\s+at\s+the\s+start):/i.test(body2)) {
+    if (/^(?:Progresso\s+no\s+in\u00edcio|Starting\s+progress|Progress\s+at\s+the\s+start):/i.test(body3)) {
       activeList = null;
-      preflight.progressStart = parseProgressSnapshot(body2);
+      preflight.progressStart = parseProgressSnapshot(body3);
       continue;
     }
-    const ownerM = /^(?:Fronteira\s+do\s+dono|Owner\s+boundary):(.*)$/i.exec(body2);
+    const ownerM = /^(?:Fronteira\s+do\s+dono|Owner\s+boundary):(.*)$/i.exec(body3);
     if (ownerM) {
       activeList = "owner";
       const val = ownerM[1].trim();
       if (val && !isEmptyDash(val)) preflight.ownerBoundary.push(val);
       continue;
     }
-    const settledM = /^(?:Resolvidas\s+no\s+pr\u00e9-voo|Settled\s+in(?:\s+the)?\s+preflight):(.*)$/i.exec(body2);
+    const settledM = /^(?:Resolvidas\s+no\s+pr\u00e9-voo|Settled\s+in(?:\s+the)?\s+preflight):(.*)$/i.exec(body3);
     if (settledM) {
       activeList = "settled";
       const val = settledM[1].trim();
@@ -5700,7 +5712,7 @@ function waitingCard(c, plan, t, open) {
   const ctx = { el, x, agent };
   const decision = t.decision ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(ctx, plan.planName, key, t, t.decision)] : [];
   const human = t.human ? [...humanRows(el, key, t.human), ...humanAnswer(ctx, plan.planName, key, t)] : [];
-  const body2 = [...decision, ...human];
+  const body3 = [...decision, ...human];
   const see = Box({
     key: `inbox-see-row:${key}`,
     flexDirection: "row",
@@ -5719,7 +5731,7 @@ function waitingCard(c, plan, t, open) {
     children: [
       head2,
       Text({ key: `inbox-where:${key}`, dimColor: true, size: "caption", children: where }),
-      Box({ key: `inbox-body:${key}`, flexDirection: "column", rowGap: 1, marginTop: 1, children: body2 }),
+      Box({ key: `inbox-body:${key}`, flexDirection: "column", rowGap: 1, marginTop: 1, children: body3 }),
       see
     ]
   });
@@ -5928,12 +5940,12 @@ function line(c, r, text3, nextStep) {
   if (sub.length === 0 && detail.length === 0) return row3;
   return el.Box({ key: `now-task:${key}`, flexDirection: "column", children: [row3, ...sub, ...detail] });
 }
-function section(el, s, group, title, rows2, act, x) {
+function section(el, s, group, title, rows, act, x) {
   const open = openedSections(s).has(group);
   const list = `now:${group}`;
   const shown = Math.max(s.pages[pageKey(SCOPE, list)] ?? PER_PAGE, PER_PAGE);
-  const rest = rows2.length - shown;
-  const body2 = open ? rows2.slice(0, shown) : [];
+  const rest = rows.length - shown;
+  const body3 = open ? rows.slice(0, shown) : [];
   const more = open && rest > 0 ? [
     el.Button({
       key: `more:${group}`,
@@ -5949,10 +5961,10 @@ function section(el, s, group, title, rows2, act, x) {
         key: `section:${group}`,
         open,
         title,
-        count: String(rows2.length),
+        count: String(rows.length),
         onPress: () => act((st) => toggleNowSection(st, SCOPE, group))
       }),
-      ...body2,
+      ...body3,
       ...more
     ]
   });
@@ -6344,81 +6356,145 @@ function plansToolbar(c) {
 
 // hosts/claude-mod/src/pane/run-review.ts
 var SEPARATOR4 = " \xB7 ";
+var SECTION = "run";
 function runKey(plan) {
   return `${plan}\0run`;
 }
-function rows(c, plan, review) {
+var RESULT_GROUP = {
+  COMPLETED: "done",
+  INTERRUPTED: "in-progress",
+  BLOCKED: "blocked",
+  "WAITING-ON-OWNER": "owner",
+  UNKNOWN: "available"
+};
+function gained(x, review) {
+  const done = review.tasks.filter((t) => t.result === "COMPLETED").length;
+  const toReview = review.view.pendingDecisionsCount + review.view.needsReviewDecisionsCount;
+  const parts = [
+    ...done > 0 ? [x.t("run.gained", done)] : [],
+    ...toReview > 0 ? [x.t("run.toReview", toReview)] : [],
+    ...review.escalations.length > 0 ? [x.t("run.escalated", review.escalations.length)] : []
+  ];
+  return parts.length === 0 ? void 0 : parts.join(SEPARATOR4);
+}
+function summary2(x, review) {
+  const push = review.view.pendingPush.count;
+  return [
+    ...review.tasks.length > 0 ? [x.t("run.ran", review.tasks.length)] : [],
+    ...review.escalations.length > 0 ? [x.t("run.escalated", review.escalations.length)] : [],
+    ...push > 0 ? [x.t("run.toPush", push)] : []
+  ].join(SEPARATOR4);
+}
+function body(c, p, review) {
   const { Box, Text } = c.el;
   const { view } = review;
-  const line2 = (key, text3, dim = false) => Text({ key: `${key}:${plan}`, wrap: "wrap", ...dim ? { dimColor: true } : {}, children: text3 });
-  const sections = [
-    {
-      id: "tasks",
-      title: c.x.t("run.tasks", review.tasks.length),
-      items: review.tasks.map(
-        (t, i) => line2(`run-task:${i}`, [t.taskId, t.resultLabel, ...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR4))
-      )
-    },
-    {
-      id: "decisions",
-      title: c.x.t("run.decisions", view.decisions.length),
-      items: view.decisions.map(
-        (d) => Box({
-          key: `run-decision:${d.id}:${plan}`,
-          flexDirection: "column",
+  const line2 = (key, text4, dim = false) => Text({ key: `${key}:${p.id}`, wrap: "wrap", ...dim ? { dimColor: true } : {}, children: text4 });
+  const heading = (id, title) => Text({ key: `run-title:${id}:${p.id}`, size: "caption", dimColor: true, children: title });
+  const text3 = summary2(c.x, review);
+  const tasks2 = review.tasks.map((t, i) => {
+    const group = RESULT_GROUP[t.result];
+    const color = TASK_COLORS[group];
+    return taskLine(c.el, {
+      key: `run-task:${i}:${p.id}`,
+      glyph: TASK_GLYPHS[group],
+      ...color === void 0 ? {} : { glyphColor: color },
+      id: t.taskId,
+      title: [...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR4),
+      right: t.resultLabel,
+      // Read only: the line is a Button for the keyboard and the pointer, and pressing it changes nothing.
+      onPress: () => void 0
+    });
+  });
+  const decisions = view.decisions.map(
+    (d) => Box({
+      key: `run-decision:${d.id}:${p.id}`,
+      flexDirection: "column",
+      children: [
+        Box({
+          key: `run-decision-head:${d.id}:${p.id}`,
+          flexDirection: "row",
+          alignItems: "center",
+          columnGap: 1,
           children: [
-            Text({
-              key: `run-decision-head:${d.id}:${plan}`,
-              bold: true,
-              children: `${d.taskId}${SEPARATOR4}${c.x.t(`run.review-${d.reviewStatus}`)}`
-            }),
-            line2(`run-decision-text:${d.id}`, d.text),
-            ...d.reviewNote ? [line2(`run-decision-note:${d.id}`, d.reviewNote, true)] : []
+            Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [line2(`run-decision-text:${d.id}`, `${d.taskId} \u2014 ${d.text}`)] }),
+            rightColumn(c.el, c.x.t(`run.review-${d.reviewStatus}`), d.reviewStatus === "needs-review" ? "warning" : void 0)
           ]
-        })
-      )
-    },
-    {
-      id: "escalations",
-      title: c.x.t("run.escalations", review.escalations.length),
-      items: review.escalations.map((e, i) => line2(`run-escalation:${i}`, `${e.taskId}${SEPARATOR4}${e.text}`))
-    },
-    {
-      id: "conflicts",
-      title: c.x.t("run.conflicts", view.conflicts.length),
-      items: view.conflicts.map(
+        }),
+        ...d.reviewNote ? [line2(`run-decision-note:${d.id}`, d.reviewNote, true)] : []
+      ]
+    })
+  );
+  const list = (id, title, items) => items.length === 0 ? [] : [heading(id, title), ...items];
+  return [
+    ...text3 === "" ? [] : [Text({ key: `run-recap:${p.id}`, size: "caption", dimColor: true, wrap: "wrap", children: text3 })],
+    ...tasks2,
+    ...list("decisions", c.x.t("run.decisions", view.decisions.length), decisions),
+    ...list(
+      "escalations",
+      c.x.t("run.escalations", review.escalations.length),
+      review.escalations.map((e, i) => line2(`run-escalation:${i}`, `${e.taskId}${SEPARATOR4}${e.text}`))
+    ),
+    ...list(
+      "conflicts",
+      c.x.t("run.conflicts", view.conflicts.length),
+      view.conflicts.map(
         (k, i) => line2(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR4}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
       )
-    },
-    {
-      id: "pushes",
-      title: c.x.t("run.pendingPush", view.pendingPush.count),
-      items: view.pendingPush.commits.map((k, i) => line2(`run-push:${i}`, k.message === null ? k.raw : `${k.hash} \u2014 ${k.message}`))
-    }
+    ),
+    ...list(
+      "pushes",
+      c.x.t("run.pendingPush", view.pendingPush.count),
+      view.pendingPush.commits.map((k, i) => line2(`run-push:${i}`, k.message === null ? k.raw : `${k.hash} \u2014 ${k.message}`))
+    ),
+    ...screenRow(c, p)
   ];
-  return sections.filter((s) => s.items.length > 0);
+}
+function screenRow(c, p) {
+  if (c.agent.surface !== "desktop") return [];
+  const keys = [`run-graph:${p.id}`, `run-summary:${p.id}`];
+  const shown = stateRows(c, keys);
+  if (shown.length > 0) return shown;
+  const button2 = (key, label, screen) => c.el.Button({
+    key,
+    label,
+    ...focusReturn() === key ? { autoFocus: true } : {},
+    onPress: () => askScreen(c.agent.submit, screen, p.name, c.x, reporter(key, c.agent.redraw))
+  });
+  return [
+    c.el.Box({
+      key: `run-screens:${p.id}`,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: 1,
+      children: [
+        button2(keys[0], c.x.t("mod.screenGraph"), "graph"),
+        button2(keys[1], c.x.t("mod.screenRunSummary"), "run-summary")
+      ]
+    })
+  ];
 }
 function runReviewRows(c, p, review) {
   if (review === void 0) return [];
-  const { Box, Button, Text } = c.el;
   const { view } = review;
-  const opened = new Set(c.s.openPhases[runKey(p.id)] ?? []);
-  const head2 = Text({
-    key: `run-head:${p.id}`,
-    bold: true,
-    wrap: "wrap",
-    children: [c.x.t("run.title"), view.date ?? view.file, view.statusLabel].join(SEPARATOR4)
+  const open = (c.s.openPhases[runKey(p.id)] ?? []).includes(SECTION);
+  const right2 = gained(c.x, review);
+  const head2 = sectionRow(c.el, {
+    key: `run-toggle:${p.id}`,
+    open,
+    title: c.x.t("run.section", view.date ?? view.file, view.statusLabel),
+    ...right2 === void 0 ? {} : { count: right2 },
+    onPress: () => c.act((st) => togglePhase(st, runKey(p.id), SECTION))
   });
-  const lists = rows(c, p.id, review).map((r) => {
-    const open = opened.has(r.id);
-    const title = Button({
-      key: `run-toggle:${r.id}:${p.id}`,
-      label: `${open ? OPEN_MARK : CLOSED_MARK} ${r.title}`,
-      onPress: () => c.act((st) => togglePhase(st, runKey(p.id), r.id))
-    });
-    return Box({ key: `run-section:${r.id}:${p.id}`, flexDirection: "column", children: [title, ...open ? r.items : []] });
-  });
-  return [Box({ key: `run:${p.id}`, flexDirection: "column", marginTop: 1, children: [head2, ...lists] })];
+  return [
+    c.el.Box({
+      key: `run:${p.id}`,
+      flexDirection: "column",
+      children: [
+        head2,
+        ...open ? [c.el.Box({ key: `run-body:${p.id}`, flexDirection: "column", paddingLeft: 2, children: body(c, p, review) })] : []
+      ]
+    })
+  ];
 }
 
 // hosts/claude-mod/src/pane/plans.ts
@@ -6458,10 +6534,10 @@ function taskRow(c, p, t, flat) {
 }
 function taskList(c, p, list, tasks2, flat) {
   const shown = Math.max(c.s.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
-  const rows2 = tasks2.slice(0, shown).flatMap((t) => taskRow(c, p, t, flat));
+  const rows = tasks2.slice(0, shown).flatMap((t) => taskRow(c, p, t, flat));
   const rest = tasks2.length - shown;
   if (rest > 0)
-    rows2.push(
+    rows.push(
       c.el.Button({
         key: `more:${p.id}:${list}`,
         plain: true,
@@ -6469,11 +6545,11 @@ function taskList(c, p, list, tasks2, flat) {
         onPress: () => c.act((st) => showMore(st, p.id, list))
       })
     );
-  return rows2;
+  return rows;
 }
-function section2(c, key, head2, toggle, body2) {
+function section2(c, key, head2, toggle, body3) {
   const row3 = sectionRow(c.el, { key, ...head2, onPress: () => c.act(toggle) });
-  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [row3, ...head2.open ? body2() : []] });
+  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [row3, ...head2.open ? body3() : []] });
 }
 var onlyDrafts = (f) => f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft");
 function phaseSection(c, p, f, opened) {
@@ -6573,7 +6649,7 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks
 var TITLE = "Plan Relay";
 var NO_RUNS2 = /* @__PURE__ */ new Map();
 var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
-function body(el, s, label, x, actions, runs, inbox) {
+function body2(el, s, label, x, actions, runs, inbox) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
   const { act, agent, details, ideaDetails } = actions;
   let row3;
@@ -6635,7 +6711,7 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
     ]
   });
   const tabRow = Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, marginTop: 1, children: tabs });
-  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body(el, s, labels[s.tab], x, actions, runs, inbox)] });
+  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body2(el, s, labels[s.tab], x, actions, runs, inbox)] });
   drawn();
   actions.details?.drawn();
   actions.ideaDetails?.drawn();

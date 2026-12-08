@@ -142,7 +142,7 @@ export function card(el: Elements, d: CardData): RenderElement {
 }
 
 /** The right column: a Box that never shrinks, so the figure does not break, with tabular digits; dim unless given a color. */
-function rightColumn(el: Elements, text: string, color?: Color): RenderElement {
+export function rightColumn(el: Elements, text: string, color?: Color): RenderElement {
   const tone = color === undefined ? { dimColor: true } : { color };
   return el.Box({ flexShrink: 0, children: [el.Text({ ...tone, size: 'caption', tabular: true, children: text })] });
 }

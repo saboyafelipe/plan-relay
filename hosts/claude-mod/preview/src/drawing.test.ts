@@ -87,6 +87,7 @@ const SCREENS: Record<string, readonly string[]> = {
   'now-waiting-open': ['tab-now', `inbox-line:${PLAN}:F0-04`],
   'plans-closed': ['tab-plans'],
   'plans-open': ['tab-plans', `card:${PLAN}`],
+  'plans-run-open': ['tab-plans', `card:${PLAN}`, `run-toggle:${PLAN}`],
   'plans-filters': ['tab-plans', 'advanced'],
   'plans-menu': ['tab-plans', `menu:${PLAN}`],
   'task-detail': ['tab-plans', `card:${PLAN}`, `task:${PLAN}:F0-02`],

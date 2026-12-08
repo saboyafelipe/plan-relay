@@ -112,7 +112,7 @@ describe('performance with a large run journal', () => {
     const plan = planView({ folder: PLAN, name: 'big', status: largePlan() }, new Date(2026, 10, 17, 9, 5), x);
     const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
     panes.status({ type: 'status', plans: [plan], updated: '09:05', ideas: ideasView([], []) });
-    const lists = ['tasks', 'decisions', 'escalations', 'conflicts', 'pushes'];
+    const lists = ['run'];
     panes.change('p', (s) => ({ ...s, tab: 'plans', expanded: [PLAN], openPhases: { [runKey(PLAN)]: lists } }));
     const draw = () => plansBody(fakeElements(), panes.of('p'), x, () => undefined, fakeAgent(), runs);
     const open = timed(draw);
