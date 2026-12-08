@@ -3,11 +3,11 @@ import { fileURLToPath } from 'node:url';
 import * as esbuild from '../../node_modules/esbuild/lib/main.js';
 
 // Bundles the plan-relay MCP server that the Claude Code plugin declares in its .mcp.json: the stdio entry
-// (src/server/main.ts, the SDK and the core/ packages inside, so the plugin needs only `node`) and the two read-only
+// (src/server/main.ts, the SDK and the core/ packages inside, so the plugin needs only `node`) and the three read-only
 // screens it serves, each a self-contained HTML file. The files are versioned in dist/ and tools/build.sh copies them
 // into each plugin package, so the plugin build needs no Node.
 //
-//   node esbuild.mjs           writes dist/plan-relay-mcp.mjs, dist/graph.html and dist/run-summary.html
+//   node esbuild.mjs           writes dist/plan-relay-mcp.mjs, dist/graph.html, dist/run-summary.html and dist/human-task.html
 //   node esbuild.mjs --check   builds in memory and exits 1 when a versioned file differs
 const check = process.argv.includes('--check');
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -85,6 +85,13 @@ const outputs = {
     boot: 'bootRunSummaryApp',
     title: 'Plan Relay Run Summary',
     loading: 'Loading run summary…',
+    styles,
+  }),
+  'human-task.html': await screen({
+    module: 'human-task-app.ts',
+    boot: 'bootHumanTaskApp',
+    title: 'Plan Relay Human Task',
+    loading: 'Loading the task’s steps…',
     styles,
   }),
 };

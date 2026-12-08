@@ -16,6 +16,8 @@ const FILES: Record<string, string> = {
   [`${PLAN}/phase-0-base/F0-01-setup.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Setup\n',
   [`${PLAN}/phase-0-base/F0-02-oven.md`]:
     'Status: ready\nType: decision\nTrack: base\n\n# F0-02 - Pick the oven\n\n## Options\n\n- **Gas** (recommended): fast.\n- **Electric**: even.\n',
+  [`${PLAN}/phase-0-base/F0-03-taste.md`]:
+    'Status: ready\nType: human\nTrack: base\n\n# F0-03 - Taste the soup\n\n## Steps\n\n1. Taste it **hot**.\n\n## Done when\n\n- [ ] Tasted\n',
   [`${PLAN}/notes/run-2026-12-03.md`]:
     '# Autopilot - agent_plans/recipes - 2026-12-03\n\n## Preflight\n- Parallelism: 1 - Decisions: decide\n\n## Tasks\n### 09:10 F0-01 - COMPLETED\n- Tier: mid (flash)\n- Done: Set it up.\n- Decisions [autopilot]: Keep it small - fewer moving parts\n- Commits: -\n- Escalation: -\n\n## Closing\n- Progress: 0 of 2 (0 %) -> 1 of 2 (50 %)\n',
   [`${OTHER}/plan.json`]: '{"contract":1,"name":"garden","source":null,"created":"2026-11-13T15:00Z"}',
@@ -190,6 +192,38 @@ test('View graph on an open card asks the agent by prompt on the Desktop, and ex
   expect(asked.length).toBe(1);
 });
 
+test('Full steps on a human task card asks the agent for its screen on the Desktop, and exists on no other surface', async ($, on) => {
+  stubHost(on);
+  const asked: string[] = [];
+  on('prompt.submit', async (_$, e: { text: string }) => {
+    asked.push(e.text);
+    return { drop: 'kit: no turn' };
+  });
+  const card = `${PLAN}:F0-03`;
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: 'tab-now' });
+    await ui.press({ key: `inbox-line:${card}` });
+    expect(await ui.find({ type: 'Button', text: /^Mark as done…$/ })).toBeDefined();
+    const steps = await ui.find({ type: 'Button', text: /^Full steps ›$/ });
+    if (surface === 'desktop') {
+      expect(steps).toBeDefined();
+      await ui.press({ key: `inbox-full-steps:${card}` });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(asked.at(-1)).toBe('Show the full steps of the task F0-03 of the plan "recipes" with the show_human_task tool.');
+      expect(await ui.find({ type: 'Text', text: /Dropped: kit: no turn/ })).toBeDefined();
+      await ui.press({ key: 'action-state-dismiss' });
+    } else {
+      expect(steps).toBeUndefined();
+    }
+    await ui.press({ key: `inbox-line:${card}` });
+    await ui.press({ key: 'tab-plans' });
+    await ui.unmount();
+  }
+  expect(asked.length).toBe(1);
+});
+
 test('the Now tab draws its «Unblock next» section, with no group chips, on every surface', async ($, on) => {
   stubHost(on);
   for (const surface of SURFACES) {
@@ -207,7 +241,7 @@ test('the Now tab opens with the decision waiting on the owner, its card open wi
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
     await ui.find({ type: 'Button', text: /recipes/ });
-    expect(await ui.find({ type: 'Text', text: /◆ 1/ })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: /◆ 2/ })).toBeDefined();
     await ui.press({ key: 'tab-now' });
     expect(await ui.find({ type: 'Text', text: /^Waiting on you$/ })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: /^Pick the oven$/ })).toBeDefined();

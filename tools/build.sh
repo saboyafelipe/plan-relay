@@ -30,8 +30,8 @@
 #                                    --workspace=hosts/claude-mod writes it)
 #   hooks/plan-relay-mod.min-version engines["claude-code"] of hosts/claude-mod/package.json, one line
 #   .mcp.json                        from the adapter: declares the plan-relay MCP server
-#   mcp/                             the MCP server bundle and its two screens, from hosts/mcp-app/dist/
-#                                    (plan-relay-mcp.mjs, graph.html, run-summary.html; versioned; node
+#   mcp/                             the MCP server bundle and its three screens, from hosts/mcp-app/dist/
+#                                    (plan-relay-mcp.mjs, graph.html, run-summary.html, human-task.html; versioned; node
 #                                    hosts/mcp-app/esbuild.mjs writes them)
 # The tests/ and testes/ folders stay out (suites and skill validation scenarios), and so does
 # the awk files of core/template/ (header.awk, plan-field.awk): tools/script-strings.sh already embeds them in the scripts.
@@ -172,7 +172,7 @@ mod_bundle() {
 # pick their language at run time. Added last, like the mod: the placeholder passes never touch it.
 mcp_bundle() {
   mkdir -p "$1/mcp" || return 1
-  for f in plan-relay-mcp.mjs graph.html run-summary.html; do
+  for f in plan-relay-mcp.mjs graph.html run-summary.html human-task.html; do
     [ -f "$root/hosts/mcp-app/dist/$f" ] || { printf '%s\n' "build.sh: hosts/mcp-app/dist/$f is missing; run node hosts/mcp-app/esbuild.mjs" >&2; return 1; }
     cp "$root/hosts/mcp-app/dist/$f" "$1/mcp/$f" && chmod 644 "$1/mcp/$f" || return 1
   done

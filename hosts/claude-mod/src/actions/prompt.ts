@@ -39,10 +39,10 @@ export function errorText(error: unknown): string {
  * Asks the agent for a read screen of the plugin's MCP server (the plan graph, the run summary) and returns at once: the
  * request goes as a plain prompt through the host's `submit` closure, the agent calls the tool, and the screen shows in
  * the conversation. The prompt waits for the session to be idle, so the line says «queued» until the host takes it;
- * rejected, or dropped by a hook, it says why.
+ * rejected, or dropped by a hook, it says why. `id` is the task of a screen about one task (the full steps of a human task).
  */
-export function askScreen(submit: SubmitPrompt, screen: Screen, plan: string, strings: Strings, report: Report): void {
-  const text = screenPrompt(screen, plan, strings.language);
+export function askScreen(submit: SubmitPrompt, screen: Screen, plan: string, strings: Strings, report: Report, id?: string): void {
+  const text = screenPrompt(screen, plan, strings.language, id);
   submit({ text }).then(
     (result) => (result.drop === undefined ? report.sent() : report.dropped(result.drop)),
     (error: unknown) => report.dropped(errorText(error)),

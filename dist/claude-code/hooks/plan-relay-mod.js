@@ -651,8 +651,10 @@ var pt_BR_default = {
   "mod.screenRunSummary": "Ver resumo da corrida",
   "screen.graphPrompt": 'Mostre o grafo de depend\xEAncias do plano "{0}" com a ferramenta {1}.',
   "screen.runSummaryPrompt": 'Mostre o resumo da \xFAltima corrida do piloto do plano "{0}" com a ferramenta {1}.',
+  "screen.humanTaskPrompt": 'Mostre os passos completos da task {2} do plano "{0}" com a ferramenta {1}.',
   "screen.runTaskPrompt": 'Execute a task {1} do plano "{0}": {2}',
   "screen.openPlanPrompt": 'Abra o plano "{0}": {1}',
+  "screen.markDonePrompt": 'D\xEA por feita a task {1} do plano "{0}": {2}',
   "inbox.empty": "Nada esperando na caixa do dono.",
   "inbox.summary": "{0} item(ns) esperando voc\xEA ({1} decis\xE3o, {2} checklist)",
   "inbox.checklistProgress": "{0}/{1} marcados",
@@ -1392,8 +1394,10 @@ var en_default = {
   "mod.screenRunSummary": "View run summary",
   "screen.graphPrompt": 'Show the dependency graph of the plan "{0}" with the {1} tool.',
   "screen.runSummaryPrompt": 'Show the summary of the last autopilot run of the plan "{0}" with the {1} tool.',
+  "screen.humanTaskPrompt": 'Show the full steps of the task {2} of the plan "{0}" with the {1} tool.',
   "screen.runTaskPrompt": 'Run the task {1} of the plan "{0}": {2}',
   "screen.openPlanPrompt": 'Open the plan "{0}": {1}',
+  "screen.markDonePrompt": 'Mark the task {1} of the plan "{0}" as done: {2}',
   "inbox.empty": "Nothing waiting in the owner inbox.",
   "inbox.summary": "{0} item(s) waiting on you ({1} decision, {2} checklist)",
   "inbox.checklistProgress": "{0}/{1} checked",
@@ -4362,10 +4366,18 @@ function skillPrompt(action, plugin = "plan-relay") {
 function languagePrompt(action, language) {
   return skillPrompt(action, pluginForLanguage(language));
 }
-var SCREEN_TOOLS = { graph: "show_plan_graph", "run-summary": "show_run_summary" };
-function screenPrompt(screen, plan, language) {
-  const key = screen === "graph" ? "screen.graphPrompt" : "screen.runSummaryPrompt";
-  return stringsFor(language).t(key, plan, SCREEN_TOOLS[screen]);
+var SCREEN_TOOLS = {
+  graph: "show_plan_graph",
+  "run-summary": "show_run_summary",
+  "human-task": "show_human_task"
+};
+var SCREEN_PROMPT_KEYS = {
+  graph: "screen.graphPrompt",
+  "run-summary": "screen.runSummaryPrompt",
+  "human-task": "screen.humanTaskPrompt"
+};
+function screenPrompt(screen, plan, language, id = "") {
+  return stringsFor(language).t(SCREEN_PROMPT_KEYS[screen], plan, SCREEN_TOOLS[screen], id);
 }
 function oneLine(text3) {
   return text3.split(/\s/).filter(Boolean).join(" ");
@@ -4892,8 +4904,8 @@ function stateRows(c, keys) {
 function errorText2(error) {
   return error instanceof Error ? error.message : String(error);
 }
-function askScreen(submit, screen, plan, strings2, report) {
-  const text3 = screenPrompt(screen, plan, strings2.language);
+function askScreen(submit, screen, plan, strings2, report, id) {
+  const text3 = screenPrompt(screen, plan, strings2.language, id);
   submit({ text: text3 }).then(
     (result) => result.drop === void 0 ? report.sent() : report.dropped(result.drop),
     (error) => report.dropped(errorText2(error))
@@ -5653,12 +5665,21 @@ function decisionAnswer(c, plan, key, t, d) {
 }
 function humanAnswer(c, plan, key, t) {
   const origin = `inbox-done:${key}`;
+  const steps = `inbox-full-steps:${key}`;
   const press = () => {
     notifier(c.agent.redraw)(void 0);
     confirmAnswer(c, plan, t, origin, { done: true }, () => void 0);
   };
-  const shown = stateRows(c, [origin]);
+  const shown = stateRows(c, [origin, steps]);
   if (shown.length > 0) return shown;
+  const fullSteps = c.agent.surface === "desktop" ? [
+    c.el.Button({
+      key: steps,
+      label: c.x.t("inbox.fullSteps"),
+      ...focusReturn() === steps ? { autoFocus: true } : {},
+      onPress: () => askScreen(c.agent.submit, "human-task", plan, c.x, reporter(steps, c.agent.redraw), t.id)
+    })
+  ] : [];
   const row3 = c.el.Box({
     key: `inbox-done-row:${key}`,
     flexDirection: "row",
@@ -5666,6 +5687,7 @@ function humanAnswer(c, plan, key, t) {
     justifyContent: "flex-end",
     columnGap: 1,
     children: [
+      ...fullSteps,
       c.el.Button({
         key: origin,
         label: c.x.t("inbox.doneButton"),

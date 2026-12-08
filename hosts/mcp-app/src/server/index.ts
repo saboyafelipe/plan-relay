@@ -35,11 +35,12 @@ import {
   previewReopen,
   type EditFailure,
 } from './plan-edits.ts';
+import { buildHumanTaskPayload, formatHumanTaskText, isHumanTaskRefusal } from './human-task.ts';
 import { buildPlanGraphPayload, formatPlanGraphSummaryText } from './plan-graph.ts';
 import { isInside, registerPlanRelayResources, type PlanRelayResourceRegistry } from './resources.ts';
 import { applyAutopilotDecisionReview, readRunReview, type GitExec } from './run-review.ts';
 import { buildRunSummaryPayload, formatRunSummaryText } from './run-summary.ts';
-import { planGraphBrief, runSummaryBrief, screenResult } from './screen-result.ts';
+import { humanTaskBrief, planGraphBrief, runSummaryBrief, screenResult } from './screen-result.ts';
 import { createPlanWatcher, type PlanWatcher } from './watcher.ts';
 
 export { isInside };
@@ -52,6 +53,7 @@ export type { PlanWatcher };
 const APP_URI = 'ui://plan-relay/panel.html';
 const GRAPH_APP_URI = 'ui://plan-relay/graph.html';
 const RUN_SUMMARY_APP_URI = 'ui://plan-relay/run-summary.html';
+const HUMAN_TASK_APP_URI = 'ui://plan-relay/human-task.html';
 const APP_MIME = 'text/html;profile=mcp-app';
 const SUPPORTED_IDEA_ACTIONS: readonly IdeaAction[] = ['refine', 'map', 'open', 'new'];
 
@@ -76,21 +78,23 @@ export interface McpAppServerOptions {
   htmlPath?: string;
   graphHtmlPath?: string;
   runSummaryHtmlPath?: string;
+  humanTaskHtmlPath?: string;
   lockWaitMs?: number;
   watchDebounceMs?: number;
   env?: NodeJS.ProcessEnv;
   gitExec?: GitExec;
   /**
-   * `full` (the default) registers every shared tool, screen and resource. `screens` registers only the two read-only
-   * screen tools (`show_plan_graph`, `show_run_summary`) and their `ui://` screens, hidden until the client announces the
-   * MCP Apps extension in `initialize`; it keeps no state on disk and watches no folder.
+   * `full` (the default) registers every shared tool, screen and resource. `screens` registers only the read-only screen
+   * tools (`show_plan_graph`, `show_run_summary`, `show_human_task`) and their `ui://` screens, hidden until the client
+   * announces the MCP Apps extension in `initialize`; it keeps no state on disk and watches no folder. The human task
+   * screen exists only in this profile: a full-profile host shows a human task's steps in its own panel.
    */
   profile?: 'full' | 'screens';
 }
 
 /** The extension a client announces in its `initialize` capabilities when it can render MCP Apps screens. */
 export const UI_EXTENSION_ID = 'io.modelcontextprotocol/ui';
-const SCREEN_TOOLS: ReadonlySet<string> = new Set(['show_plan_graph', 'show_run_summary']);
+const SCREEN_TOOLS: ReadonlySet<string> = new Set(['show_plan_graph', 'show_run_summary', 'show_human_task']);
 
 type ToolError = { error: { isError: true; content: Array<{ type: 'text'; text: string }> } };
 
@@ -257,6 +261,11 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     parseArg('--run-summary-html=') ??
     process.env.PLAN_RELAY_RUN_SUMMARY_HTML ??
     join(dirname(htmlPath), 'run-summary.html');
+  const humanTaskHtmlPath =
+    options.humanTaskHtmlPath ??
+    parseArg('--human-task-html=') ??
+    process.env.PLAN_RELAY_HUMAN_TASK_HTML ??
+    join(dirname(htmlPath), 'human-task.html');
   const workspaceStorePath = join(dataDir, 'workspace.json');
   const watcher: PlanWatcher = createPlanWatcher({
     ...(options.watchDebounceMs !== undefined ? { debounceMs: options.watchDebounceMs } : {}),
@@ -554,6 +563,15 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
     'Inline interactive autopilot closing summary and local telemetry',
     runSummaryHtmlPath,
   );
+  if (screensOnly) {
+    registerUiResource(
+      'plan-relay-human-task',
+      HUMAN_TASK_APP_URI,
+      'Plan Relay Human Task',
+      'Inline full steps and checklist of a human task waiting on the owner',
+      humanTaskHtmlPath,
+    );
+  }
 
   const resourceRegistry: PlanRelayResourceRegistry = screensOnly
     ? { syncResourceList: () => Promise.resolve(false) }
@@ -1231,6 +1249,45 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
       };
     },
   );
+
+  if (screensOnly) {
+    registerTool(
+      'show_human_task',
+      {
+        title: 'Human Task Steps',
+        description:
+          'Render inline the full goal, steps and Done when checklist of a human task (Type: human) of a plan, with the action that marks it done.',
+        inputSchema: {
+          plan: z.string().describe('Plan name or folder path under agent_plans/.'),
+          id: z.string().describe('The ID of the human task, as its file and MAP.md write it.'),
+          workspaceDir: z.string().optional().describe('Workspace directory path containing agent_plans/.'),
+          locale: z.string().optional().describe('Optional UI locale such as pt-BR or en.'),
+        },
+        _meta: toolMeta('show_human_task', { ui: { resourceUri: HUMAN_TASK_APP_URI } }),
+      },
+      async ({ plan, id, workspaceDir, locale }) => {
+        const target = await resolveTargetPlan(server, plan, workspaceDir);
+        if ('error' in target) return target.error;
+        const statusResult = await readStatus(nodeFiles, target.resolvedPlan);
+        if ('error' in statusResult) {
+          return { isError: true, content: [{ type: 'text', text: errorMessage(statusResult.error) }] };
+        }
+        const task = statusResult.tasks.find((t) => t.id === id.trim());
+        const text = task ? ((await nodeFiles.read(join(target.resolvedPlan, task.file))) ?? '') : '';
+        const cleanLocale = locale?.trim();
+        const payload = buildHumanTaskPayload({
+          status: statusResult,
+          planDir: target.resolvedPlan,
+          workspaceDir: target.workspaceFolder,
+          id,
+          text,
+          locale: uiStringsFor(cleanLocale || statusResult.language).language,
+        });
+        if (isHumanTaskRefusal(payload)) return { isError: true, content: [{ type: 'text', text: payload.error }] };
+        return screenResult(formatHumanTaskText(payload), humanTaskBrief(payload), payload);
+      },
+    );
+  }
 
   extension.registerTools?.({ server, z, watcher, dataDir, resolveWorkspaceFolders, authorizePlanDir, loadPlans, readSnapshot });
 

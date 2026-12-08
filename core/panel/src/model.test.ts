@@ -162,6 +162,7 @@ describe('panel model entry point', () => {
       'openPlanPrompt',
       'SCREEN_TOOLS',
       'screenPrompt',
+      'screenMarkDonePrompt',
       'inboxAnswerCommand',
       'inboxAnswerPrompt',
       // inbox.ts

@@ -60,6 +60,7 @@ export {
   screenPrompt,
   screenRunTaskPrompt,
   screenOpenPlanPrompt,
+  screenMarkDonePrompt,
   inboxAnswerCommand,
   inboxAnswerPrompt,
   pluginForLanguage,

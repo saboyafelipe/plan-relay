@@ -3,7 +3,8 @@
 // reason refused before it opens, the command sent, and a command that could not run. The mod writes no file.
 import { stringsFor } from '@plan-relay/i18n';
 import { parseOwnerTask } from '@plan-relay/reader';
-import type { CommandRunArgs } from '../mod-api';
+import { screenPrompt } from '@plan-relay/panel/model';
+import type { CommandRunArgs, PromptSubmitArgs } from '../mod-api';
 import { inboxMessage, type PlanInbox } from '../data/inbox';
 import { actionProblems, themeProblems } from '../testing/a11y';
 import { fakeAgent } from '../testing/agent';
@@ -27,13 +28,14 @@ const BARE = 'Status: in-progress\nType: decision\nTrack: base\n\n# F0-03 - Name
 
 const CARD = `${ALPHA}:F0-01`;
 
-function setUp({ fails }: { fails?: Error } = {}) {
+function setUp({ fails, surface = 'terminal' }: { fails?: Error; surface?: 'desktop' | 'terminal' } = {}) {
   dropConfirmation();
   clearNotice();
   clearActionState();
   forgetAnswers();
   forgetOpenCards();
   const runs: CommandRunArgs[] = [];
+  const submits: PromptSubmitArgs[] = [];
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   panes.selectTab('p', 'now');
   const inboxes: PlanInbox[] = [
@@ -52,6 +54,11 @@ function setUp({ fails }: { fails?: Error } = {}) {
     refresh: () => undefined,
     act: (transition) => panes.change('p', transition),
     agent: fakeAgent({
+      surface,
+      submit: async (input) => {
+        submits.push(input);
+        return {};
+      },
       run: async (input) => {
         runs.push(input);
         if (fails !== undefined) throw fails;
@@ -60,7 +67,7 @@ function setUp({ fails }: { fails?: Error } = {}) {
     }),
   };
   const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions, inboxMessage(inboxes, x)));
-  return { draw, runs };
+  return { draw, runs, submits };
 }
 
 function input(tree: UiNode, key: string, value: string): void {
@@ -225,6 +232,37 @@ describe('the answers of the inbox cards', () => {
     await settle();
     expect(runs).toEqual([]);
     expect(byKey(draw(), `inbox-done:${card}`)?.props.autoFocus).toBe(true);
+  });
+
+  it('a human task on the Desktop: Full steps at the left of Mark as done asks the agent for the screen of the task', async () => {
+    const { draw, submits, runs } = setUp({ surface: 'desktop' });
+    const card = `${ALPHA}:F0-02`;
+    press(draw(), `inbox-line:${card}`);
+    let tree = draw();
+    const row = byKey(tree, `inbox-done-row:${card}`);
+    const keys = byType(row!, 'Button').map((b) => String(b.props.key));
+    expect(keys).toEqual([`inbox-full-steps:${card}`, `inbox-done:${card}`]);
+    expect(byKey(tree, `inbox-full-steps:${card}`)?.props.label).toBe(x.t('inbox.fullSteps'));
+    press(tree, `inbox-full-steps:${card}`);
+    tree = draw();
+    // The state takes the place of the row, as View graph's does.
+    expect(byKey(tree, `inbox-full-steps:${card}`)).toBeUndefined();
+    expect(byKey(tree, `action-state:inbox-full-steps:${card}`)).toBeDefined();
+    await settle();
+    expect(submits).toEqual([{ text: screenPrompt('human-task', 'alpha', 'en', 'F0-02') }]);
+    expect(runs).toEqual([]);
+    expect(textOf(byKey(draw(), 'action-state-text') ?? '')).toBe(`${SENT_GLYPH} ${x.t('action.sent')}`);
+    // Dismissed, the row comes back with the focus on Full steps.
+    press(draw(), 'action-state-dismiss');
+    expect(byKey(draw(), `inbox-full-steps:${card}`)?.props.autoFocus).toBe(true);
+  });
+
+  it('a human task in the terminal: no Full steps, the screens draw only on the Desktop', () => {
+    const { draw } = setUp();
+    const card = `${ALPHA}:F0-02`;
+    press(draw(), `inbox-line:${card}`);
+    expect(byKey(draw(), `inbox-full-steps:${card}`)).toBeUndefined();
+    expect(byKey(draw(), `inbox-done:${card}`)).toBeDefined();
   });
 
   it('a command that could not run: the line of the button says dropped and why', async () => {

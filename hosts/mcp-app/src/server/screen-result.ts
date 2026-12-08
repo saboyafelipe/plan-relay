@@ -1,6 +1,7 @@
 // The result of a screen tool for a client that hands the result `_meta` to the screen: the screen's
 // data goes in `_meta`, which the client neither counts against its tool-result limit nor shows the
 // model, and `structuredContent` (what the model reads in place of the text) carries a short brief.
+import type { HumanTaskPayload } from './human-task.ts';
 import type { PlanGraphPayload } from './plan-graph.ts';
 import type { RunSummaryPayload } from './run-summary.ts';
 
@@ -57,6 +58,40 @@ export interface RunSummaryBrief {
   telemetry: { runs: number; executions: number; escalation: string };
   /** The latest run's totals and a line per phase; the rows of each task stay in the screen's data. */
   run: RunSummaryPayload['totals'] & { phases: Array<{ title: string | null; tasks: number; seconds: number | null }> };
+}
+
+/** What the model reads of `show_human_task`: the task and the counts, not the steps. */
+export interface HumanTaskBrief {
+  [key: string]: unknown;
+  kind: 'human-task-brief';
+  planName: string;
+  planRelativePath: string;
+  id: string;
+  title: string;
+  status: string;
+  steps: number;
+  checkedCount: number;
+  totalCount: number;
+  readyToClose: boolean;
+  /** True when a text was cut or a step or item left out of the screen's data. */
+  cut: boolean;
+}
+
+export function humanTaskBrief(payload: HumanTaskPayload): HumanTaskBrief {
+  const { cut } = payload;
+  return {
+    kind: 'human-task-brief',
+    planName: payload.planName,
+    planRelativePath: payload.planRelativePath,
+    id: payload.task.id,
+    title: payload.task.title,
+    status: payload.task.status,
+    steps: payload.steps.length + cut.omittedSteps,
+    checkedCount: payload.checkedCount,
+    totalCount: payload.totalCount,
+    readyToClose: payload.readyToClose,
+    cut: cut.items + cut.omittedSteps + cut.omittedChecks > 0,
+  };
 }
 
 export function planGraphBrief(payload: PlanGraphPayload): PlanGraphBrief {

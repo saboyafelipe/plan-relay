@@ -60,19 +60,32 @@ export function languagePrompt(action: AgentAction, language: string): string {
   return skillPrompt(action, pluginForLanguage(language));
 }
 
-/** A read screen of the plugin's MCP server: the plan graph or the summary of the last autopilot run. */
-export type Screen = 'graph' | 'run-summary';
+/**
+ * A read screen of the plugin's MCP server: the plan graph, the summary of the last autopilot run, or the full steps and
+ * checklist of a `human` task.
+ */
+export type Screen = 'graph' | 'run-summary' | 'human-task';
 
 /** The MCP tool that draws each screen, by its short name: the agent finds the tool under the package's prefix. */
-export const SCREEN_TOOLS: Readonly<Record<Screen, string>> = { graph: 'show_plan_graph', 'run-summary': 'show_run_summary' };
+export const SCREEN_TOOLS: Readonly<Record<Screen, string>> = {
+  graph: 'show_plan_graph',
+  'run-summary': 'show_run_summary',
+  'human-task': 'show_human_task',
+};
+
+const SCREEN_PROMPT_KEYS = {
+  graph: 'screen.graphPrompt',
+  'run-summary': 'screen.runSummaryPrompt',
+  'human-task': 'screen.humanTaskPrompt',
+} as const satisfies Record<Screen, string>;
 
 /**
- * A short request, in `language`, to show the screen of `plan` (its folder under `agent_plans/`) with the tool named.
- * Plain text, never a slash command: a host that submits it as a prompt refuses a text that starts with a slash.
+ * A short request, in `language`, to show the screen of `plan` (its folder under `agent_plans/`) with the tool named;
+ * `id` is the task of a screen about one task. Plain text, never a slash command: a host that submits it as a prompt
+ * refuses a text that starts with a slash.
  */
-export function screenPrompt(screen: Screen, plan: string, language: string): string {
-  const key = screen === 'graph' ? 'screen.graphPrompt' : 'screen.runSummaryPrompt';
-  return stringsFor(language).t(key, plan, SCREEN_TOOLS[screen]);
+export function screenPrompt(screen: Screen, plan: string, language: string, id = ''): string {
+  return stringsFor(language).t(SCREEN_PROMPT_KEYS[screen], plan, SCREEN_TOOLS[screen], id);
 }
 
 /**
@@ -124,4 +137,12 @@ export function screenRunTaskPrompt(plan: string, id: string, language: string):
 /** The text a read screen puts in the host's message box to open a plan: a phrase that ends with the plan skill command. */
 export function screenOpenPlanPrompt(plan: string, language: string): string {
   return stringsFor(language).t('screen.openPlanPrompt', plan, openPlanPrompt(plan, language));
+}
+
+/**
+ * The text a read screen puts in the host's message box to mark a `human` task done: a phrase that ends with the command
+ * the agent's pane sends for the same answer, so the agent records it by the plan's rules and closes the task.
+ */
+export function screenMarkDonePrompt(plan: string, id: string, language: string): string {
+  return stringsFor(language).t('screen.markDonePrompt', plan, id, inboxAnswerPrompt(plan, id, { done: true }, language));
 }

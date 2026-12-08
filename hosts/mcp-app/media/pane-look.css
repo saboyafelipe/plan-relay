@@ -433,3 +433,111 @@
   flex: 1 1 auto;
   min-width: 0;
 }
+
+/* Inline Markdown of a task's line: code in the mono face on the lit background. */
+:root[data-look='pane'] .pl-md code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--pl-lit-bg);
+  font-family: var(--pl-mono);
+  font-size: 0.92em;
+}
+
+:root[data-look='pane'] .pl-md a {
+  color: var(--pl-suggestion);
+}
+
+/* The human task screen: the head with the progress badge at the right, then the cards. */
+:root[data-look='pane'] .pl-human-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-human-head-text {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root[data-look='pane'] .pl-human-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pl-space-sm);
+  min-width: 0;
+}
+
+/* The checklist's progress: an outlined pill in the text color, not the accent of «critical path». */
+:root[data-look='pane'] .pl-human-badge {
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  background: none;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look='pane'] .pl-human-card {
+  padding: 10px var(--pl-space-md);
+  gap: var(--pl-space-xs);
+}
+
+:root[data-look='pane'] .pl-human-steps {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+
+:root[data-look='pane'] .pl-human-steps li + li {
+  margin-top: var(--pl-space-xs);
+}
+
+:root[data-look='pane'] .pl-human-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-human-count {
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look='pane'] .pl-human-checks {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A checklist item: a flat row the person presses; the box is a character, so the state never rests on the color. */
+:root[data-look='pane'] .pl-human-check {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pl-space-sm);
+  padding: 2px var(--pl-space-xs);
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root[data-look='pane'] .pl-human-check:hover {
+  background: var(--pl-lit-bg);
+}
+
+:root[data-look='pane'] .pl-human-checked {
+  color: var(--pl-dim);
+}
+
+:root[data-look='pane'] .pl-human-checked .pl-human-box {
+  color: var(--pl-success);
+}
+
+:root[data-look='pane'] .pl-human-indented {
+  padding-left: var(--pl-space-lg);
+}
+
+:root[data-look='pane'] .pl-human-actions {
+  justify-content: flex-end;
+}

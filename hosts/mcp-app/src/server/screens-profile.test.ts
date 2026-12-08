@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -45,13 +45,17 @@ describe('screens profile', () => {
     await rm(tempRoot, { recursive: true, force: true });
   });
 
-  it('exposes only the two screen tools and their screens to a client that announces the MCP Apps extension', async () => {
+  it('exposes only the screen tools and their screens to a client that announces the MCP Apps extension', async () => {
     const conn = await connect({ dataDir, defaultWorkspace: workspaceDir }, true);
     try {
       const { tools } = await conn.client.listTools();
-      expect(tools.map((t) => t.name).sort()).toEqual(['show_plan_graph', 'show_run_summary']);
+      expect(tools.map((t) => t.name).sort()).toEqual(['show_human_task', 'show_plan_graph', 'show_run_summary']);
       const { resources } = await conn.client.listResources();
-      expect(resources.map((r) => r.uri).sort()).toEqual(['ui://plan-relay/graph.html', 'ui://plan-relay/run-summary.html']);
+      expect(resources.map((r) => r.uri).sort()).toEqual([
+        'ui://plan-relay/graph.html',
+        'ui://plan-relay/human-task.html',
+        'ui://plan-relay/run-summary.html',
+      ]);
       const { resourceTemplates } = await conn.client.listResourceTemplates();
       expect(resourceTemplates).toEqual([]);
 
@@ -79,6 +83,68 @@ describe('screens profile', () => {
       expect(run._meta?.[SCREEN_DATA_META_KEY]).toMatchObject({ kind: 'run-summary', planName: 'screens-plan' });
     } finally {
       await conn.close();
+    }
+  });
+
+  it('shows a human task: the steps and the checklist in _meta, a brief and a short text for the model', async () => {
+    await writeFile(
+      join(workspaceDir, 'agent_plans', 'screens-plan', 'phase-0-setup', 'F0-03-phone.md'),
+      [
+        'Status: ready',
+        'Type: human',
+        '',
+        '# F0-03 - Check on a phone',
+        '',
+        '## Steps',
+        '',
+        '1. Open the site.',
+        '2. Scroll to the end.',
+        '',
+        '## Done when',
+        '',
+        '- [ ] It loads.',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+    const conn = await connect({ dataDir, defaultWorkspace: workspaceDir }, true);
+    try {
+      const res = await conn.client.callTool({ name: 'show_human_task', arguments: { workspaceDir, plan: 'screens-plan', id: 'F0-03' } });
+      expect(res.isError).toBeFalsy();
+      expect(res.structuredContent).toMatchObject({ kind: 'human-task-brief', id: 'F0-03', steps: 2, totalCount: 1 });
+      expect(res._meta?.[SCREEN_DATA_META_KEY]).toMatchObject({
+        kind: 'human-task',
+        planName: 'screens-plan',
+        steps: ['Open the site.', 'Scroll to the end.'],
+        checklist: [{ index: 0, text: 'It loads.', checked: false }],
+      });
+      expect((res.content as Array<{ text: string }>)[0]!.text).toContain('F0-03 Check on a phone');
+
+      const code = await conn.client.callTool({ name: 'show_human_task', arguments: { workspaceDir, plan: 'screens-plan', id: 'F0-02' } });
+      expect(code.isError).toBe(true);
+      expect((code.content as Array<{ text: string }>)[0]!.text).toBe('Task F0-02 is not a human task (type code).');
+      const missing = await conn.client.callTool({
+        name: 'show_human_task',
+        arguments: { workspaceDir, plan: 'screens-plan', id: 'F9-99' },
+      });
+      expect(missing.isError).toBe(true);
+    } finally {
+      await conn.close();
+    }
+  });
+
+  it('keeps the human task screen out of the full profile, whose host shows the steps in its own panel', async () => {
+    const { server } = createMcpAppServer({ dataDir, defaultWorkspace: workspaceDir });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test-client', version: '0.1.0' }, {});
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    try {
+      const { tools } = await client.listTools();
+      expect(tools.map((t) => t.name)).not.toContain('show_human_task');
+      const { resources } = await client.listResources();
+      expect(resources.map((r) => r.uri)).not.toContain('ui://plan-relay/human-task.html');
+    } finally {
+      await Promise.all([client.close(), server.close()]);
     }
   });
 

@@ -156,6 +156,14 @@ describe('askScreen', () => {
     }
   });
 
+  it('asks for the full steps of a human task with its ID', () => {
+    const fake = fakeSubmit();
+    const { report } = fakeReport();
+    askScreen(fake.submit, 'human-task', 'recipes', pt, report, 'F0-04');
+    expect(fake.calls).toEqual([{ text: screenPrompt('human-task', 'recipes', 'pt-BR', 'F0-04') }]);
+    expect(fake.calls[0]!.text).toContain('F0-04');
+  });
+
   it('taken: sent', async () => {
     const fake = fakeSubmit();
     const { told, report } = fakeReport();

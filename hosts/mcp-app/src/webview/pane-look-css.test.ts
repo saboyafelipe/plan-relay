@@ -188,8 +188,8 @@ describe('pane-look.css isolation', () => {
     expect(antigravityBuild).not.toContain('data-look');
   });
 
-  it('ships the look in both built screens', () => {
-    for (const name of ['graph.html', 'run-summary.html']) {
+  it('ships the look in every built screen', () => {
+    for (const name of ['graph.html', 'run-summary.html', 'human-task.html']) {
       const html = readFileSync(join(import.meta.dirname, '../../dist', name), 'utf8');
       expect(html, name).toContain('<html lang="en" data-look="pane">');
       expect(html, name).toContain('--pl-state-owner');

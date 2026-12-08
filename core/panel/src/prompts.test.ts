@@ -4,12 +4,14 @@ import {
   inboxAnswerPrompt,
   languagePrompt,
   openPlanPrompt,
+  screenMarkDonePrompt,
   screenOpenPlanPrompt,
   screenPrompt,
   screenRunTaskPrompt,
   skillCommand,
   skillPrompt,
   PLUGIN_NAMES,
+  SCREEN_TOOLS,
   pluginForLanguage,
   skillPrefix,
   type AgentAction,
@@ -74,6 +76,17 @@ describe('screenPrompt', () => {
   it('names the tool even in a language with no table of its own', () => {
     expect(screenPrompt('graph', 'recipes', 'fr')).toContain('show_plan_graph');
   });
+
+  it('asks for the full steps of a human task by the tool name, the task ID and the plan, in English and pt-BR', () => {
+    expect(SCREEN_TOOLS['human-task']).toBe('show_human_task');
+    expect(screenPrompt('human-task', 'recipes', 'en', 'F0-04')).toBe(
+      'Show the full steps of the task F0-04 of the plan "recipes" with the show_human_task tool.',
+    );
+    expect(screenPrompt('human-task', 'recipes', 'pt-BR', 'F0-04')).toBe(
+      'Mostre os passos completos da task F0-04 do plano "recipes" com a ferramenta show_human_task.',
+    );
+    expect(screenPrompt('human-task', 'recipes', 'en', 'F0-04').startsWith('/')).toBe(false);
+  });
 });
 
 describe('screenRunTaskPrompt and screenOpenPlanPrompt', () => {
@@ -97,6 +110,22 @@ describe('screenRunTaskPrompt and screenOpenPlanPrompt', () => {
       expect(open.startsWith('/')).toBe(false);
       expect(run.endsWith(languagePrompt({ plan: 'garden-v2-beta', id: 'F1-02.3' }, language))).toBe(true);
       expect(open.endsWith(openPlanPrompt('garden-v2-beta', language))).toBe(true);
+    }
+  });
+});
+
+describe('screenMarkDonePrompt', () => {
+  it('a phrase that names the task and ends with the command the pane sends for a human task done', () => {
+    expect(screenMarkDonePrompt('recipes', 'F0-04', 'en')).toBe(
+      'Mark the task F0-04 of the plan "recipes" as done: /plan-relay:plan recipes F0-04 done',
+    );
+    expect(screenMarkDonePrompt('recipes', 'F0-04', 'pt-BR')).toBe(
+      'Dê por feita a task F0-04 do plano "recipes": /plan-relay-pt-br:plan recipes F0-04 feita',
+    );
+    for (const language of ['en', 'pt-BR', 'fr']) {
+      const text = screenMarkDonePrompt('recipes', 'F0-04', language);
+      expect(text.startsWith('/')).toBe(false);
+      expect(text.endsWith(inboxAnswerPrompt('recipes', 'F0-04', { done: true }, language))).toBe(true);
     }
   });
 });

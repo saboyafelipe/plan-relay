@@ -1,13 +1,14 @@
 // The answers of the cards that wait on the owner. A decision's card gets the answer line: a Select of its options (the
 // recommended one chosen and said in words) with «Other» last, an Input for an optional reason, and «Answer…» as the
 // primary, with an Input for the owner's own decision above it when «Other» is chosen or no option was prepared; a human
-// task's card gets «Mark as done…» as the primary at the right edge. Each opens the inline
+// task's card gets «Mark as done…» as the primary at the right edge, with «Full steps ›» at its left on the Desktop,
+// which asks the agent for the screen of the task's whole steps. Each answer opens the inline
 // confirmation in the card, in place of the fields and the button, with the exact command it will send, and «Send» runs the plan skill with the answer after the ID through
 // `$.command.run`: the agent records it by the plan's rules and closes the task. The mod writes no file of the plan. What
 // was typed lives in the module, by card, like the confirmation, and is cleared once sent.
 import { inboxAnswerPrompt, type InboxAnswer, type InboxDecisionView, type InboxTaskView } from '@plan-relay/panel/model';
 import { isValidReason } from '@plan-relay/reader';
-import { sendAnswer } from '../actions/prompt';
+import { askScreen, sendAnswer } from '../actions/prompt';
 import type { RenderElement } from '../mod-api';
 import type { ActionCtx } from './actions';
 import { reporter, stateRows } from './action-state';
@@ -130,16 +131,31 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
   return actionsOrConfirmation(c, [origin], [...custom, row]);
 }
 
-/** «Mark as done…» of a human task's card. */
+/**
+ * «Mark as done…» of a human task's card and, on the Desktop (the surface that draws the screens), «Full steps ›» at its
+ * left, which asks the agent for the screen with the task's whole steps and checklist. The state of either takes the place
+ * of the row.
+ */
 export function humanAnswer(c: ActionCtx, plan: string, key: string, t: InboxTaskView): RenderElement[] {
   const origin = `inbox-done:${key}`;
+  const steps = `inbox-full-steps:${key}`;
   const press = () => {
     notifier(c.agent.redraw)(undefined);
     confirmAnswer(c, plan, t, origin, { done: true }, () => undefined);
   };
-  const shown = stateRows(c, [origin]);
+  const shown = stateRows(c, [origin, steps]);
   if (shown.length > 0) return shown;
-  // The place at the left of the primary is kept for the way to the full steps.
+  const fullSteps =
+    c.agent.surface === 'desktop'
+      ? [
+          c.el.Button({
+            key: steps,
+            label: c.x.t('inbox.fullSteps'),
+            ...(focusReturn() === steps ? { autoFocus: true as const } : {}),
+            onPress: () => askScreen(c.agent.submit, 'human-task', plan, c.x, reporter(steps, c.agent.redraw), t.id),
+          }),
+        ]
+      : [];
   const row = c.el.Box({
     key: `inbox-done-row:${key}`,
     flexDirection: 'row',
@@ -147,6 +163,7 @@ export function humanAnswer(c: ActionCtx, plan: string, key: string, t: InboxTas
     justifyContent: 'flex-end',
     columnGap: 1,
     children: [
+      ...fullSteps,
       c.el.Button({
         key: origin,
         label: c.x.t('inbox.doneButton'),
