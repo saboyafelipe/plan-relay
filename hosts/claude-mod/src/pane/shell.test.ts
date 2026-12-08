@@ -1,5 +1,5 @@
 import { stringsFor } from '@plan-relay/i18n';
-import { ideasView, planView, TABS, tabCounters, type StatusMessage } from '@plan-relay/panel/model';
+import { ideasView, planView, tabCounters, type StatusMessage } from '@plan-relay/panel/model';
 import { largePlan } from '@plan-relay/panel/testing';
 import { parseOwnerTask } from '@plan-relay/reader';
 import { inboxMessage, type InboxMessage } from '../data/inbox';
@@ -43,37 +43,55 @@ function setUp() {
     act: (transition) => panes.change('p', transition),
     agent: fakeAgent(),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions, panes.inboxOf('p')));
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions, panes.inboxRead()));
   return { panes, refreshed, draw };
 }
 
 describe('shell', () => {
-  it('the tabs and the actions share one row that wraps where it does not fit', () => {
-    const top = byKey(setUp().draw(), 'top');
-    expect(top?.props.flexDirection).toBe('row');
+  it('the title and the refresh glyph share the first row, the three tabs the second, both wrapping where they do not fit', () => {
+    const tree = setUp().draw();
+    const top = byKey(tree, 'top');
     expect(top?.props.flexWrap).toBe('wrap');
-    expect(byType(setUp().draw(), 'Button')).toHaveLength(5);
+    expect(textOf(byKey(tree, 'title') ?? '')).toBe('Plan Relay');
+    expect(byType(top!, 'Button').map((b) => b.props.key)).toEqual(['refresh']);
+    const tabs = byKey(tree, 'tabs');
+    expect([tabs?.props.flexDirection, tabs?.props.flexWrap]).toEqual(['row', 'wrap']);
+    expect(byType(tabs!, 'Button').map((b) => b.props.key)).toEqual(['tab-now', 'tab-plans', 'tab-ideas']);
   });
 
-  it('three tabs as Buttons, Plans active by default and marked in text', () => {
+  it('three tabs as Buttons keyed 1, 2 and 3, Plans active by default: primary, focused and marked in text', () => {
     const s = setUp();
     const tree = s.draw();
-    expect(['tab-now', 'tab-plans', 'tab-ideas'].map((k) => byKey(tree, k)?.type)).toEqual(['Button', 'Button', 'Button']);
-    expect(byKey(tree, 'tab-plans')?.props.label).toBe('▸ Plans (0)');
-    expect(byKey(tree, 'tab-now')?.props.label).toBe('Now (0)');
+    const buttons = ['now', 'plans', 'ideas'].map((t) => byKey(tree, `tab-${t}`));
+    expect(buttons.map((b) => [b?.type, b?.props.hotkey])).toEqual([
+      ['Button', '1'],
+      ['Button', '2'],
+      ['Button', '3'],
+    ]);
+    expect(buttons.map((b) => b?.props.variant)).toEqual([undefined, 'primary', undefined]);
+    expect(buttons.map((b) => b?.props.autoFocus)).toEqual([undefined, true, undefined]);
+    expect(buttons.map((b) => textOf(b ?? ''))).toEqual(['Now 0', '▸ Plans 0', 'Ideas 0']);
     expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Plans');
   });
 
-  it("the counters are the VS Code panel's for the same reading, with the tasks waiting on you in words", () => {
+  it("the counters are the VS Code panel's for the same reading, dim and tabular, with the owner's mark as glyph and number", () => {
     const s = setUp();
     const message = status();
     s.panes.status(message);
     const { counters, ofOwner } = tabCounters(message.plans, message.ideas);
     expect(ofOwner).toBeGreaterThan(0);
     const tree = s.draw();
-    expect(byKey(tree, 'tab-now')?.props.label).toBe(`Now (${counters.now}) · ${ofOwner} waiting on you`);
-    expect(byKey(tree, 'tab-plans')?.props.label).toBe('▸ Plans (2)');
-    expect(byKey(tree, 'tab-ideas')?.props.label).toBe('Ideas (2)');
+    expect(textOf(byKey(tree, 'tab-now') ?? '')).toBe(`Now ${counters.now} ◆ ${ofOwner}`);
+    expect(textOf(byKey(tree, 'tab-plans') ?? '')).toBe('▸ Plans 2');
+    expect(textOf(byKey(tree, 'tab-ideas') ?? '')).toBe('Ideas 2');
+    const count = byType(byKey(tree, 'tab-ideas')!, 'Text').find((n) => textOf(n) === '2');
+    expect([count?.props.dimColor, count?.props.tabular]).toEqual([true, true]);
+    expect(byKey(tree, 'owner-mark')).toBeDefined();
+    expect(byKey(tree, 'owner-mark')?.props.color).toBe('warning');
+  });
+
+  it('no mark while nothing waits on the owner', () => {
+    expect(byKey(setUp().draw(), 'owner-mark')).toBeUndefined();
   });
 
   it('the Now tab draws the Now body under its title', () => {
@@ -90,18 +108,19 @@ describe('shell', () => {
     const s = setUp();
     press(s.draw(), 'tab-ideas');
     const tree = s.draw();
-    expect(byKey(tree, 'tab-ideas')?.props.label).toBe('▸ Ideas (0)');
+    expect(textOf(byKey(tree, 'tab-ideas') ?? '')).toBe('▸ Ideas 0');
     expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Ideas');
     expect(byText(tree, 'big')).toEqual([]);
   });
 
-  it('«Refresh» asks for a read; while one runs it says so in words and does nothing', () => {
+  it('«Refresh» is the plain glyph with its name; it asks for a read, and while one runs it says so in words and does nothing', () => {
     const s = setUp();
+    expect(byKey(s.draw(), 'refresh')?.props).toMatchObject({ plain: true, label: '↻ Refresh' });
     press(s.draw(), 'refresh');
     expect(s.refreshed).toHaveLength(1);
     s.panes.setLoading(true, true);
     const tree = s.draw();
-    expect(byKey(tree, 'refresh')?.props.label).toBe('Refreshing…');
+    expect(byKey(tree, 'refresh')?.props.label).toBe('↻ Refreshing…');
     press(tree, 'refresh');
     expect(s.refreshed).toHaveLength(1);
   });
@@ -124,30 +143,26 @@ describe('shell', () => {
     expect(textOf(card ?? '')).toContain(`⚠ ${x.t('reader.notJson', 'plan.json', 'Unexpected token')}`);
   });
 
-  it('the Inbox tab comes first, with the count of what waits on you; the panel keeps its own tab list', () => {
+  it('pressing a tab drops the confirmation, the notice and the action state, and selects it', () => {
     const s = setUp();
-    const tree = s.draw();
-    const keys = byType(byKey(tree, 'tabs')!, 'Button').map((b) => b.props.key);
-    expect(keys).toEqual(['tab-inbox', 'tab-now', 'tab-plans', 'tab-ideas']);
-    expect(TABS).toEqual(['now', 'plans', 'ideas']);
-    expect(byKey(tree, 'tab-inbox')?.props.label).toBe('Inbox (0)');
-    s.panes.status(status(), inbox());
-    expect(byKey(s.draw(), 'tab-inbox')?.props.label).toBe('Inbox (1)');
+    s.panes.status(status());
+    press(s.draw(), 'tab-now');
+    expect(s.panes.of('p').tab).toBe('now');
+    press(s.draw(), 'tab-ideas');
+    expect(s.panes.of('p').tab).toBe('ideas');
   });
 
-  it('pressing Inbox draws the inbox under its title; a panel tab goes back to the panel', () => {
+  it('the cards that wait on the owner open the Now tab, above its own body, and there is no Inbox tab', () => {
     const s = setUp();
     s.panes.status(status(), inbox());
-    press(s.draw(), 'tab-inbox');
-    let tree = s.draw();
-    expect(byKey(tree, 'tab-inbox')?.props.label).toBe('▸ Inbox (1)');
-    expect(byKey(tree, 'tab-plans')?.props.label).toBe('Plans (2)');
-    expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Inbox');
+    expect(byKey(s.draw(), 'tab-inbox')).toBeUndefined();
+    expect(byKey(s.draw(), 'inbox')).toBeUndefined();
+    press(s.draw(), 'tab-now');
+    const tree = s.draw();
     expect(textOf(byKey(tree, 'inbox-summary') ?? '')).toBe(x.t('inbox.summary', 1, 1, 0));
     expect(byKey(tree, 'inbox-card:/home/dev/project/agent_plans/big:F0-01')).toBeDefined();
+    expect(byKey(tree, 'search')?.type).toBe('Input');
     press(tree, 'tab-plans');
-    tree = s.draw();
-    expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Plans');
-    expect(byKey(tree, 'inbox')).toBeUndefined();
+    expect(byKey(s.draw(), 'inbox')).toBeUndefined();
   });
 });

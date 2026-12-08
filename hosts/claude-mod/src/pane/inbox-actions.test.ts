@@ -33,6 +33,7 @@ function setUp({ fails }: { fails?: Error } = {}) {
   forgetAnswers();
   const runs: CommandRunArgs[] = [];
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
+  panes.selectTab('p', 'now');
   const inboxes: PlanInbox[] = [
     {
       name: 'alpha',
@@ -56,7 +57,7 @@ function setUp({ fails }: { fails?: Error } = {}) {
       },
     }),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions, { active: true, message: inboxMessage(inboxes, x) }));
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions, inboxMessage(inboxes, x)));
   return { draw, runs };
 }
 

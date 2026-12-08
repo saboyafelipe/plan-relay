@@ -315,7 +315,7 @@ describe('ui.render', () => {
     press(await draw(), 'tab-now');
     await flush();
     expect(s.logs).toContainEqual({ text: 'pane state: not saved, store full', to: 'debug' });
-    expect(byKey(await draw(), 'tab-now')?.props.label).toMatch(/^▸ Now/);
+    expect(textOf(byKey(await draw(), 'tab-now') ?? '')).toMatch(/^▸ Now/);
   });
 
   it('a session root that cannot be asked falls back to the working directory', async () => {
@@ -340,7 +340,7 @@ describe('ui.render', () => {
     const again = setUp({ store });
     await draw(again);
     await flush();
-    expect(byKey(await draw(again), 'tab-now')?.props.label).toMatch(/^▸ Now/);
+    expect(textOf(byKey(await draw(again), 'tab-now') ?? '')).toMatch(/^▸ Now/);
   });
 });
 

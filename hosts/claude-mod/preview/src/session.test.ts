@@ -61,7 +61,7 @@ describe('the preview session', () => {
     // The panel opens on Plans; Now comes first here, so the press below is what draws the card.
     expect(session.dispatch({ kind: 'press', key: 'tab-now' })).toBe(true);
     const first = session.html(DESKTOP);
-    for (const tab of ['inbox', 'now', 'plans', 'ideas']) expect(first).toContain(`data-key="tab-${tab}"`);
+    for (const tab of ['now', 'plans', 'ideas']) expect(first).toContain(`data-key="tab-${tab}"`);
     expect(first).not.toContain('data-key="plan:');
 
     expect(session.dispatch({ kind: 'press', key: 'tab-plans' })).toBe(true);

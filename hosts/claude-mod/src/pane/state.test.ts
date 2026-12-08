@@ -66,35 +66,38 @@ describe('PaneStates', () => {
     expect(s.panes.of('a').tab).toBe('now');
   });
 
-  it("the inbox tab is the mod's: chosen, it is saved beside the panel's choices, and a panel tab leaves it", () => {
-    const s = setUp();
-    s.panes.selectTab('a', 'inbox');
-    expect(s.panes.inboxOf('a').active).toBe(true);
-    expect(s.panes.of('a').tab).toBe('plans');
-    expect(s.saved.at(-1)).toMatchObject({ tab: 'plans', inbox: true });
-    s.panes.selectTab('a', 'now');
-    expect([s.panes.inboxOf('a').active, s.panes.of('a').tab]).toEqual([false, 'now']);
-    expect(s.saved.at(-1) && 'inbox' in s.saved.at(-1)!).toBe(false);
-  });
-
-  it('the inbox tab comes back from the store; anything but true leaves it closed', () => {
+  it('a store that held the old Inbox tab restores on Now, whatever tab it kept beside it', () => {
     const s = setUp();
     s.panes.of('a');
+    s.panes.restore({ version: 3, tab: 'plans', inbox: true });
+    expect([s.panes.of('a').tab, s.panes.of('b').tab]).toEqual(['now', 'now']);
     s.panes.restore({ version: 3, tab: 'ideas', inbox: true });
-    expect([s.panes.inboxOf('a').active, s.panes.inboxOf('b').active, s.panes.of('a').tab]).toEqual([true, true, 'ideas']);
-    s.panes.restore({ version: 3, tab: 'ideas', inbox: 'yes' });
-    expect(s.panes.inboxOf('a').active).toBe(false);
-    s.panes.restore({ version: 3, inbox: true });
-    s.panes.restore(null);
-    expect(s.panes.inboxOf('a').active).toBe(false);
+    expect(s.panes.of('a').tab).toBe('now');
   });
 
-  it('the inbox of a reading reaches every pane, and a pane opened later', () => {
+  it('a store without the inbox mark keeps its tab; anything but true is no mark', () => {
+    const s = setUp();
+    s.panes.of('a');
+    s.panes.restore({ version: 3, tab: 'ideas' });
+    expect(s.panes.of('a').tab).toBe('ideas');
+    s.panes.restore({ version: 3, tab: 'ideas', inbox: 'yes' });
+    expect(s.panes.of('a').tab).toBe('ideas');
+  });
+
+  it('what is saved never carries the inbox mark, even after restoring one', () => {
+    const s = setUp();
+    s.panes.restore({ version: 3, tab: 'plans', inbox: true });
+    s.panes.selectTab('a', 'ideas');
+    s.panes.selectTab('a', 'now');
+    expect(s.saved.map((x) => 'inbox' in x)).toEqual([false, false]);
+  });
+
+  it('the inbox of a reading reaches every pane alike', () => {
     const s = setUp();
     const inbox = { views: [], errors: [], total: 0, decisions: 0, humans: 0 };
-    expect(s.panes.inboxOf('a').message).toBeUndefined();
+    expect(s.panes.inboxRead()).toBeUndefined();
     s.panes.status(STATUS, inbox);
-    expect([s.panes.inboxOf('a').message, s.panes.inboxOf('z').message]).toEqual([inbox, inbox]);
+    expect(s.panes.inboxRead()).toBe(inbox);
   });
 
   it('the run reviews of a reading are kept for every render, and a reading without any leaves none', () => {

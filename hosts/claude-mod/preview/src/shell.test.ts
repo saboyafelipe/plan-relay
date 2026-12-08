@@ -32,7 +32,7 @@ function status(): StatusMessage {
   return { type: 'status', plans: [plan], updated: '09:05', ideas };
 }
 
-function draw(tab: 'now' | 'plans' | 'ideas' | 'inbox') {
+function draw(tab: 'now' | 'plans' | 'ideas') {
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   const actions: ShellActions = {
     selectTab: (t) => panes.selectTab('p', t),
@@ -46,11 +46,11 @@ function draw(tab: 'now' | 'plans' | 'ideas' | 'inbox') {
   );
   panes.status(status(), inboxMessage([{ name: 'receitas', folder: FOLDER, items: [decision] }], x));
   panes.selectTab('p', tab);
-  return nodeOf(shell(fakeElements(), panes.of('p'), x, actions, panes.inboxOf('p')));
+  return nodeOf(shell(fakeElements(), panes.of('p'), x, actions, panes.inboxRead()));
 }
 
 describe('the preview of the real pane', () => {
-  for (const tab of ['now', 'plans', 'ideas', 'inbox'] as const) {
+  for (const tab of ['now', 'plans', 'ideas'] as const) {
     for (const surface of ['desktop', 'terminal'] as const) {
       it(`${tab} on the ${surface}: no markup from the data`, () => {
         const html = renderPane(draw(tab), surface);

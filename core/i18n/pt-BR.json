@@ -683,7 +683,6 @@
   "run.review-pending": "a revisar",
   "run.review-approved": "aprovada",
   "run.review-needs-review": "precisa de revisão",
-  "inbox.tab": "Caixa do dono",
   "inbox.kindDecision": "decisão",
   "inbox.kindHuman": "checklist",
   "inbox.recommendation": "Recomendação: {0}",

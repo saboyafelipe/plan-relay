@@ -89,7 +89,6 @@ const SCREENS: Record<string, readonly string[]> = {
   'task-detail': ['tab-plans', `card:${PLAN}`, `task:${PLAN}:F0-02`],
   confirmation: ['tab-plans', `card:${PLAN}`, `phase:${PLAN}:phase-1-table`, `task:${PLAN}:F1-01`, 'giveup:F1-01'],
   ideas: ['tab-ideas'],
-  inbox: ['tab-inbox'],
 };
 
 const VOID = new Set(['input', 'img']);

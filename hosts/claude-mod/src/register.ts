@@ -245,7 +245,7 @@ export function registerPane(on: On, strings: Strings): void {
           reload: () => host.refreshNow(),
         },
       },
-      host.panes.inboxOf(id),
+      host.panes.inboxRead(),
       host.panes.runsOf(),
     );
   });

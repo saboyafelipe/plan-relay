@@ -683,7 +683,6 @@
   "run.review-pending": "to review",
   "run.review-approved": "approved",
   "run.review-needs-review": "needs review",
-  "inbox.tab": "Inbox",
   "inbox.kindDecision": "decision",
   "inbox.kindHuman": "checklist",
   "inbox.recommendation": "Recommendation: {0}",

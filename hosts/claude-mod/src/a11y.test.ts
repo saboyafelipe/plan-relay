@@ -4,7 +4,7 @@ import { stringsFor } from '@plan-relay/i18n';
 import type { Dollar, Elements } from './mod-api';
 import { IDEA_GLYPHS, TASK_GLYPHS } from './pane/glyphs';
 import { phaseRing, planBar } from './pane/progress';
-import type { ModTab } from './pane/state';
+import type { Tab } from '@plan-relay/panel/model';
 import { DEBOUNCE_MS, POLL_MS } from './refresh';
 import { PANE_ID, registerPane } from './register';
 import {
@@ -88,7 +88,7 @@ describe('the shell', () => {
 
   it('each state reads apart without color: each tab active, reading or not, a plan read or not', async () => {
     const states: Record<string, UiNode> = {};
-    for (const tab of ['inbox', 'now', 'plans', 'ideas'] as ModTab[]) {
+    for (const tab of ['now', 'plans', 'ideas'] as Tab[]) {
       const pane = await mounted(broken);
       press(await pane.draw(), `tab-${tab}`);
       states[`tab ${tab}`] = await pane.draw();
@@ -187,7 +187,7 @@ describe('the Now tab', () => {
   });
 });
 
-describe('the Inbox tab', () => {
+describe('the cards that wait on you, in the Now tab', () => {
   /** Two plans with a decision and a human task waiting on you, and a plan that could not be read. */
   const owner = () => ({
     ...twoPlans(),
@@ -209,7 +209,7 @@ describe('the Inbox tab', () => {
           fakeNext({}).next,
         ),
       );
-    press(await drawAt(), 'tab-inbox');
+    press(await drawAt(), 'tab-now');
     const tree = await drawAt();
     expect(textOf(tree)).toContain('F0-03 Serve');
     expect(textOf(tree)).toContain('F0-05 Keys');
@@ -225,7 +225,7 @@ describe('the Inbox tab', () => {
       ['error', owner()],
     ] as const) {
       const pane = await mounted(files);
-      press(await pane.draw(), 'tab-inbox');
+      press(await pane.draw(), 'tab-now');
       states[name] = await pane.draw();
     }
     expect(colorOnlyProblems(states)).toEqual([]);
@@ -694,7 +694,7 @@ describe('every tab, on a graphical table and on the terminal one', () => {
       );
     await draw();
     await settle();
-    for (const tab of ['inbox', 'now', 'ideas', 'plans'] as ModTab[]) {
+    for (const tab of ['now', 'ideas', 'plans'] as Tab[]) {
       press(await draw(), `tab-${tab}`);
       const tree = await draw();
       expect(byKey(tree, `tab-${tab}`)).toBeDefined();

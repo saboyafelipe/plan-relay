@@ -683,7 +683,6 @@
   "run.review-pending": "x-test:run.review-pending",
   "run.review-approved": "x-test:run.review-approved",
   "run.review-needs-review": "x-test:run.review-needs-review",
-  "inbox.tab": "x-test:inbox.tab",
   "inbox.kindDecision": "x-test:inbox.kindDecision",
   "inbox.kindHuman": "x-test:inbox.kindHuman",
   "inbox.recommendation": "x-test:inbox.recommendation {0}",

@@ -4,26 +4,40 @@
     <div class="pr-box pr-k1" data-key="top">
       ; flex-direction:row
       ; flex-wrap:wrap
+      ; align-items:center
+      ; justify-content:space-between
       ; column-gap:2ch
-      <div class="pr-box pr-k2" data-key="tabs">
+      <span class="pr-text pr-weight-semibold">
+        "Plan Relay"
+      <div class="pr-box pr-k2" data-key="actions">
         ; flex-direction:row
         ; flex-wrap:wrap
+        ; align-items:center
         ; column-gap:1ch
-        <button class="pr-button" data-key="tab-inbox" type="button">
-          "Inbox (2)"
-        <button class="pr-button" data-key="tab-now" type="button">
-          "Now (4) · 1 waiting on you"
-        <button autofocus class="pr-button pr-primary" data-key="tab-plans" type="button">
-          "▸ Plans (1)"
-        <button class="pr-button" data-key="tab-ideas" type="button">
-          "Ideas (3)"
-      <div class="pr-box pr-k3" data-key="actions">
-        ; flex-direction:row
-        ; column-gap:1ch
-        <button class="pr-button" data-key="refresh" type="button">
-          "Refresh"
-        <span class="pr-text pr-dim">
+        <span class="pr-text pr-size-caption pr-dim">
           "Updated at 09:05"
+        <button class="pr-button pr-plain" data-key="refresh" type="button">
+          "↻ Refresh"
+    <div class="pr-box pr-k3" data-key="tabs">
+      ; flex-direction:row
+      ; flex-wrap:wrap
+      ; column-gap:1ch
+      ; margin-top:1lh
+      <button class="pr-button" data-hotkey="1" data-key="tab-now" type="button">
+        "Now "
+        <span class="pr-text pr-tabular pr-dim">
+          "4"
+        <span class="pr-text">
+          ; color:var(--pr-c-warning)
+          "◆ 1"
+      <button autofocus class="pr-button pr-primary" data-hotkey="2" data-key="tab-plans" type="button">
+        "▸ Plans "
+        <span class="pr-text pr-tabular pr-dim">
+          "1"
+      <button class="pr-button" data-hotkey="3" data-key="tab-ideas" type="button">
+        "Ideas "
+        <span class="pr-text pr-tabular pr-dim">
+          "3"
     <div class="pr-box pr-col pr-k4" data-key="body">
       ; flex-direction:column
       ; margin-top:1lh

@@ -155,7 +155,7 @@ describe('the preview server', () => {
     const page = await call(server.port, '/?surface=vscode&columns=100&theme=light');
     expect(page.status).toBe(200);
     expect(page.headers['content-type']).toBe('text/html; charset=utf-8');
-    for (const tab of ['inbox', 'now', 'plans', 'ideas']) expect(page.body).toContain(`data-key="tab-${tab}"`);
+    for (const tab of ['now', 'plans', 'ideas']) expect(page.body).toContain(`data-key="tab-${tab}"`);
     expect(page.body).toContain('site-de-receitas');
     const nonce = /<script nonce="([^"]+)">/.exec(page.body)?.[1];
     expect(page.headers['content-security-policy']).toContain(`script-src 'nonce-${nonce}'`);

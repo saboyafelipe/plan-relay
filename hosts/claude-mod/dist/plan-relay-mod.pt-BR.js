@@ -684,7 +684,6 @@ var pt_BR_default = {
   "run.review-pending": "a revisar",
   "run.review-approved": "aprovada",
   "run.review-needs-review": "precisa de revis\xE3o",
-  "inbox.tab": "Caixa do dono",
   "inbox.kindDecision": "decis\xE3o",
   "inbox.kindHuman": "checklist",
   "inbox.recommendation": "Recomenda\xE7\xE3o: {0}",
@@ -1397,7 +1396,6 @@ var en_default = {
   "run.review-pending": "to review",
   "run.review-approved": "approved",
   "run.review-needs-review": "needs review",
-  "inbox.tab": "Inbox",
   "inbox.kindDecision": "decision",
   "inbox.kindHuman": "checklist",
   "inbox.recommendation": "Recommendation: {0}",
@@ -6063,10 +6061,77 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS) {
   });
 }
 
+// hosts/claude-mod/src/pane/shell.ts
+var TITLE = "Plan Relay";
+var NO_RUNS2 = /* @__PURE__ */ new Map();
+var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
+function body(el, s, label, x, actions, runs, inbox) {
+  const title = el.Text({ key: "tab-title", bold: true, children: label });
+  const { act, agent } = actions;
+  const opened = s.tab === "ideas" ? void 0 : openedTask(s);
+  let row2;
+  if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
+  else if (s.tab === "plans") row2 = plansBody(el, s, x, act, agent, runs);
+  else if (s.tab === "now") {
+    row2 = el.Box({ key: "now-all", flexDirection: "column", children: [inboxBody(el, inbox, x, agent), nowBody(el, s, x, act)] });
+  } else row2 = ideasBody(el, s, x, act, agent);
+  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row2] });
+}
+function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
+  const { Box, Text, Button } = el;
+  const labels = tabLabels(x);
+  const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
+  const ownerMark = (tab) => tab === "now" && ofOwner > 0 ? [" ", Text({ key: "owner-mark", color: "warning", children: `${TASK_GLYPHS.owner} ${ofOwner}` })] : [];
+  const tabs = TABS.map(
+    (tab) => Button({
+      key: `tab-${tab}`,
+      hotkey: TAB_KEYS[tab],
+      ...tab === s.tab ? { variant: "primary", autoFocus: true } : {},
+      onPress: () => {
+        dropConfirmation();
+        clearNotice();
+        clearActionState();
+        actions.selectTab(tab);
+      },
+      children: [
+        ...tab === s.tab ? [`${ACTIVE_MARK} `] : [],
+        labels[tab],
+        " ",
+        Text({ dimColor: true, tabular: true, children: String(counters[tab]) }),
+        ...ownerMark(tab)
+      ]
+    })
+  );
+  const refresh = Button({
+    key: "refresh",
+    plain: true,
+    label: s.loading ? `\u21BB ${x.t("panel.refreshing")}` : `\u21BB ${x.t("panel.refresh")}`,
+    ...s.loading ? { dimColor: true } : {},
+    onPress: () => {
+      if (!s.loading) actions.refresh();
+    }
+  });
+  const updated = s.last ? [Text({ key: "updated", dimColor: true, size: "caption", children: x.t("panel.updatedAt", s.last.updated) })] : [];
+  const top = Box({
+    key: "top",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "center",
+    columnGap: 2,
+    children: [
+      Text({ key: "title", bold: true, children: TITLE }),
+      Box({ key: "actions", flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 1, children: [...updated, refresh] })
+    ]
+  });
+  const tabRow = Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, marginTop: 1, children: tabs });
+  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body(el, s, labels[s.tab], x, actions, runs, inbox)] });
+  drawn();
+  return tree;
+}
+
 // hosts/claude-mod/src/pane/state.ts
 var STORE_KEY = "panel";
-var INBOX_TAB = "inbox";
-var MOD_TABS = [INBOX_TAB, ...TABS];
 function savedOf(s) {
   const { last: _last, ...saved } = toSaved(s);
   return saved;
@@ -6074,9 +6139,7 @@ function savedOf(s) {
 var PaneStates = class {
   deps;
   states = /* @__PURE__ */ new Map();
-  inboxTabs = /* @__PURE__ */ new Map();
   saved = readSaved(void 0);
-  inboxSaved = false;
   last;
   lastInbox;
   lastRuns = /* @__PURE__ */ new Map();
@@ -6090,14 +6153,12 @@ var PaneStates = class {
     if (!s) {
       s = this.fresh();
       this.states.set(id, s);
-      this.inboxTabs.set(id, this.inboxSaved);
     }
     return s;
   }
-  /** The inbox part of the pane `id`; a pane not seen yet starts from the saved choice and the last reading. */
-  inboxOf(id) {
-    this.of(id);
-    return { active: this.inboxTabs.get(id) === true, message: this.lastInbox };
+  /** The inbox of the last reading, which every pane shows alike; none before the first one. */
+  inboxRead() {
+    return this.lastInbox;
   }
   /** The reviews of each plan's last run, from the last reading; none before the first one. */
   runsOf() {
@@ -6110,12 +6171,10 @@ var PaneStates = class {
   /** What the store held: the UI choices of every pane come from it, the reading stays. Nothing held, nothing changes. */
   restore(raw) {
     if (raw === void 0) return;
-    this.saved = readSaved(raw);
-    this.inboxSaved = typeof raw === "object" && raw !== null && raw.inbox === true;
-    for (const id of this.states.keys()) {
-      this.states.set(id, this.fresh());
-      this.inboxTabs.set(id, this.inboxSaved);
-    }
+    const saved = readSaved(raw);
+    const inboxTab = typeof raw === "object" && raw !== null && raw.inbox === true;
+    this.saved = inboxTab ? savedOf(selectTab(fromSaved(saved), "now")) : saved;
+    for (const id of this.states.keys()) this.states.set(id, this.fresh());
     if (this.states.size > 0) this.deps.invalidate();
   }
   /** A reading arrived: every pane receives it, its inbox and its run reviews, the read is over, and the panes draw again once. */
@@ -6133,25 +6192,20 @@ var PaneStates = class {
     for (const [id, s] of this.states) this.states.set(id, receive(s, { type: "loading", active }));
     if (redraw) this.deps.invalidate();
   }
-  /** The inbox tab shows the mod's inbox over the panel's state, which stays as it was; a panel tab leaves it. */
+  /** Shows the panel's tab `tab` in the pane `id`. */
   selectTab(id, tab) {
-    this.of(id);
-    this.inboxTabs.set(id, tab === INBOX_TAB);
-    if (tab === INBOX_TAB) this.change(id, (s) => s);
-    else this.change(id, (s) => selectTab(s, tab));
+    this.change(id, (s) => selectTab(s, tab));
   }
   /** The pane closed: its state goes; the saved choices stay for the next one. */
   forget(id) {
     this.states.delete(id);
-    this.inboxTabs.delete(id);
   }
   /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */
   change(id, transition) {
     const next = transition(this.of(id));
     this.states.set(id, next);
     this.saved = savedOf(next);
-    this.inboxSaved = this.inboxTabs.get(id) === true;
-    this.deps.persist(this.inboxSaved ? { ...this.saved, inbox: true } : this.saved);
+    this.deps.persist(this.saved);
     this.deps.invalidate();
   }
   fresh() {
@@ -6160,78 +6214,6 @@ var PaneStates = class {
     return { ...withLast, loading: this.loading };
   }
 };
-
-// hosts/claude-mod/src/pane/shell.ts
-var TITLE = "Plan Relay";
-var NO_INBOX = { active: false, message: void 0 };
-var NO_RUNS2 = /* @__PURE__ */ new Map();
-function tabText(label, count, ofOwner, active, x) {
-  const owner = ofOwner > 0 ? ` \xB7 ${x.t("tabs.ofOwner", ofOwner)}` : "";
-  return `${active ? `${ACTIVE_MARK} ` : ""}${label} (${count})${owner}`;
-}
-function body(el, s, label, x, actions, runs) {
-  const title = el.Text({ key: "tab-title", bold: true, children: label });
-  const { act, agent } = actions;
-  const opened = s.tab === "ideas" ? void 0 : openedTask(s);
-  let row2;
-  if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === "plans") row2 = plansBody(el, s, x, act, agent, runs);
-  else if (s.tab === "now") row2 = nowBody(el, s, x, act);
-  else row2 = ideasBody(el, s, x, act, agent);
-  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row2] });
-}
-function shell(el, s, x, actions, inbox = NO_INBOX, runs = NO_RUNS2) {
-  const { Box, Text, Button } = el;
-  const labels = { [INBOX_TAB]: x.t("inbox.tab"), ...tabLabels(x) };
-  const { counters: panel, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
-  const counters = { [INBOX_TAB]: inbox.message?.total ?? 0, ...panel };
-  const active = inbox.active ? INBOX_TAB : s.tab;
-  const tabs = MOD_TABS.map(
-    (tab) => Button({
-      key: `tab-${tab}`,
-      label: tabText(labels[tab], counters[tab], tab === "now" ? ofOwner : 0, tab === active, x),
-      ...tab === active ? { variant: "primary", autoFocus: true } : {},
-      onPress: () => {
-        dropConfirmation();
-        clearNotice();
-        clearActionState();
-        actions.selectTab(tab);
-      }
-    })
-  );
-  const refresh = Button({
-    key: "refresh",
-    label: s.loading ? x.t("panel.refreshing") : x.t("panel.refresh"),
-    ...s.loading ? { dimColor: true } : {},
-    onPress: () => {
-      if (!s.loading) actions.refresh();
-    }
-  });
-  const updated = s.last ? [Text({ key: "updated", dimColor: true, children: x.t("panel.updatedAt", s.last.updated) })] : [];
-  const top = Box({
-    key: "top",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2,
-    children: [
-      Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: tabs }),
-      Box({ key: "actions", flexDirection: "row", columnGap: 1, children: [refresh, ...updated] })
-    ]
-  });
-  const shown = inbox.active ? Box({
-    key: "body",
-    flexDirection: "column",
-    marginTop: 1,
-    children: [
-      Text({ key: "tab-title", bold: true, children: labels[INBOX_TAB] }),
-      ...noticeRows(el),
-      inboxBody(el, inbox.message, x, actions.agent)
-    ]
-  }) : body(el, s, labels[s.tab], x, actions, runs);
-  const tree = Box({ key: "pane", flexDirection: "column", children: [top, shown] });
-  drawn();
-  return tree;
-}
 
 // hosts/claude-mod/src/refresh.ts
 var POLL_MS = 6e4;
@@ -6550,7 +6532,7 @@ function registerPane(on, strings2) {
           reload: () => host.refreshNow()
         }
       },
-      host.panes.inboxOf(id),
+      host.panes.inboxRead(),
       host.panes.runsOf()
     );
   });

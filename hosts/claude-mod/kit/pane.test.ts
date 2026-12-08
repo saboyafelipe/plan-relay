@@ -156,13 +156,13 @@ test('the Now tab draws its search Input, plan Select and group chips on every s
   }
 });
 
-test('the Inbox tab shows the decision waiting on the owner with its options on every surface', async ($, on) => {
+test('the Now tab shows the decision waiting on the owner with its options on every surface', async ($, on) => {
   stubHost(on);
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
     await ui.find({ type: 'Button', text: /recipes/ });
-    expect(await ui.find({ type: 'Button', text: /Inbox \(1\)/ })).toBeDefined();
-    await ui.press({ key: 'tab-inbox' });
+    expect(await ui.find({ type: 'Text', text: /◆ 1/ })).toBeDefined();
+    await ui.press({ key: 'tab-now' });
     expect(await ui.find({ type: 'Text', text: /F0-02 Pick the oven/ })).toBeDefined();
     expect(await ui.find({ type: 'Text', text: /Gas \(recommended\)/ })).toBeDefined();
     // The tab is saved: going back to Plans leaves the next surface as this one started.
@@ -182,7 +182,7 @@ test('Answer on an Inbox decision confirms inline, then runs the plan skill with
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
     await ui.find({ type: 'Button', text: /recipes/ });
-    await ui.press({ key: 'tab-inbox' });
+    await ui.press({ key: 'tab-now' });
     expect(await ui.find({ type: 'Select' })).toBeDefined();
     // Quotes and a line break travel as typed into the field; the command gets them on one line.
     await ui.input({ key: `inbox-reason:${card}`, text: 'it is "fast"\nand cheap', kind: 'change' });
