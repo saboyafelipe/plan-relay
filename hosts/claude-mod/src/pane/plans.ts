@@ -29,7 +29,7 @@ import {
 import type { RunMessage } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
-import { OpenTasks, taskDetail } from './detail';
+import { OpenTasks, taskDetail, goalReader } from './detail';
 import { TASK_COLORS, TASK_GLYPHS } from './glyphs';
 import type { Act } from './now';
 import { sectionRow, taskLine } from './pieces';
@@ -96,7 +96,7 @@ function taskRow(c: Ctx, p: PlanView, t: TaskView, flat: boolean): RenderElement
     ...(t.group === 'owner' ? { rightColor: 'warning' as const } : {}),
     depth,
     ...(c.details.focusLine(ref) ? { autoFocus: true } : {}),
-    onPress: () => c.details.toggle(ref),
+    onPress: () => c.details.toggle(ref, goalReader(c.agent, p, t)),
   });
   return c.details.has(ref) ? [line, taskDetail(c, p, t, depth)] : [line];
 }

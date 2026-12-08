@@ -462,6 +462,11 @@ function extractGoal(sections: readonly SectionBlock[]): string | null {
   return paragraphs[0] ?? null;
 }
 
+/** The first paragraph of a task's «Objetivo»/«Goal» section, or null when the file has none. */
+export function parseGoal(text: string): string | null {
+  return extractGoal(splitSections(text).sections);
+}
+
 /** Extracts structured decision options, recommendation, and prompt from a `decision` task markdown file. */
 export function parseDecisionDetails(text: string): DecisionTaskDetails {
   const header = readHeader(text);

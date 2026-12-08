@@ -22,7 +22,7 @@ import {
 } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
-import { OpenTasks, taskDetail, type DetailCtx } from './detail';
+import { OpenTasks, taskDetail, goalReader, type DetailCtx } from './detail';
 import { TASK_GLYPHS } from './glyphs';
 import { card, sectionRow, taskLine } from './pieces';
 
@@ -67,7 +67,7 @@ function line(c: DetailCtx, r: Row, text: string | undefined, nextStep: string |
     title: t.title,
     ...(text === undefined ? {} : { right: text }),
     ...(c.details.focusLine(ref) ? { autoFocus: true } : {}),
-    onPress: () => c.details.toggle(ref),
+    onPress: () => c.details.toggle(ref, goalReader(c.agent, r.plan, t)),
   });
   const open = c.details.has(ref);
   // The detail says the next step whole: the line's cut copy goes while it is open.

@@ -84,6 +84,7 @@ export {
 } from './journal';
 export {
   parseDecisionDetails,
+  parseGoal,
   parseHumanDetails,
   parseOwnerTask,
   readPlanInboxFromFiles,

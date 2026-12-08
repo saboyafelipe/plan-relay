@@ -1,12 +1,15 @@
 // A task's detail, opened below its own line in Plans and in Now: what the task is (state, type, track, tier and how many
-// tasks it unblocks), the whole next step, the replacement of a cancelled task or the root of an abandoned one, and the
-// actions the task allows (Run or Resume, Copy command, Give up, Reopen), whose confirmation opens inside the detail.
+// tasks it unblocks), the first lines of its goal (read from the task's file when the detail opens), the whole next
+// step, the replacement of a cancelled task or the root of an abandoned one, and the actions the task
+// allows (Run or Resume, Copy command, Give up, Reopen), whose confirmation opens inside the detail.
 // Pressing the line again closes it; each line opens and closes its own, so several stay open side by side.
 //
 // Which details are open is the pane's, in `OpenTasks`, not in the PanelState the VS Code panel shares: there the panel
 // model keeps one open task, and this pane keeps a set. A task that leaves the reading leaves the set.
 import type { Strings } from '@plan-relay/i18n';
 import type { PlanView, TaskRef, TaskView } from '@plan-relay/panel/model';
+import { parseGoal } from '@plan-relay/reader';
+import { modFiles } from '../data/files';
 import type { Elements, RenderElement } from '../mod-api';
 import { taskActions, type Agent } from './actions';
 import { LIT_BACKGROUND } from './pieces';
@@ -16,7 +19,13 @@ const SEPARATOR = ' · ';
 /** Indentation of a detail under a subtask's line, per level, as the line's own. */
 const INDENT = 2;
 
+/** The goal is cut at two lines, as in the Inbox. */
+const GOAL_LINES = 2;
+
 const keyOf = (ref: TaskRef): string => `${ref.plan}\n${ref.id}`;
+
+/** Reads the goal of one task, when its detail opens; `undefined` when the file has none. A rejection shows no goal. */
+export type GoalReader = () => Promise<string | undefined>;
 
 /** The key a detail's elements carry: the plan and the ID, since an ID repeats between plans. */
 export const detailKey = (ref: TaskRef): string => `${ref.plan}:${ref.id}`;
@@ -29,9 +38,38 @@ export class OpenTasks {
   private readonly open = new Set<string>();
   private focus: { ref: string; on: 'line' | 'detail' } | undefined;
   private readonly redraw: () => void;
+  /** How to read the goal of each open task, to read it again when a new reading arrives. */
+  private readonly readers = new Map<string, GoalReader>();
+  /** The goals read, by task; a task read with no goal is `''`. Cleared with each new reading. */
+  private readonly goals = new Map<string, string>();
+  private readonly reading = new Set<string>();
 
   constructor(redraw: () => void = () => undefined) {
     this.redraw = redraw;
+  }
+
+  /** The goal read for `ref`, when there is one. */
+  goal(ref: TaskRef): string | undefined {
+    const goal = this.goals.get(keyOf(ref));
+    return goal === '' ? undefined : goal;
+  }
+
+  /** Reads the goal of the open task `key`, once: a read in course or a goal already read is not repeated. */
+  private load(key: string, read: GoalReader): void {
+    if (this.goals.has(key) || this.reading.has(key)) return;
+    this.reading.add(key);
+    read().then(
+      (goal) => this.settle(key, goal ?? ''),
+      () => this.settle(key, ''),
+    );
+  }
+
+  private settle(key: string, goal: string): void {
+    this.reading.delete(key);
+    // Closed while it was read: nothing to keep.
+    if (!this.open.has(key)) return;
+    this.goals.set(key, goal);
+    if (goal !== '') this.redraw();
   }
 
   has(ref: TaskRef): boolean {
@@ -43,13 +81,20 @@ export class OpenTasks {
     return this.open.size;
   }
 
-  /** Opens the detail of `ref` below its line, or closes it when open; the others stay as they are. */
-  toggle(ref: TaskRef): void {
+  /**
+   * Opens the detail of `ref` below its line, or closes it when open; the others stay as they are. Opening reads the
+   * task's goal with `read` (from `goalReader`), once until the next reading.
+   */
+  toggle(ref: TaskRef, read?: GoalReader): void {
     const key = keyOf(ref);
     if (this.open.delete(key)) this.focus = { ref: key, on: 'line' };
     else {
       this.open.add(key);
       this.focus = { ref: key, on: 'detail' };
+      if (read !== undefined) {
+        this.readers.set(key, read);
+        this.load(key, read);
+      }
     }
     this.redraw();
   }
@@ -58,6 +103,10 @@ export class OpenTasks {
   keep(plans: readonly PlanView[]): void {
     const present = new Set(plans.flatMap((p) => p.tasks.map((t) => keyOf({ plan: p.id, id: t.id }))));
     for (const key of [...this.open]) if (!present.has(key)) this.open.delete(key);
+    // The file may have changed: the goals are read again, for the details still open only.
+    this.goals.clear();
+    for (const key of [...this.readers.keys()]) if (!this.open.has(key)) this.readers.delete(key);
+    for (const [key, read] of this.readers) this.load(key, read);
     if (this.focus !== undefined && !present.has(this.focus.ref)) this.focus = undefined;
   }
 
@@ -75,6 +124,14 @@ export class OpenTasks {
   drawn(): void {
     this.focus = undefined;
   }
+}
+
+/** The reader of a task's goal: its file, under the plan's folder (the plan's ID), read through the mod's `fs`. */
+export function goalReader(agent: Pick<Agent, 'fs'>, p: PlanView, t: TaskView): GoalReader {
+  return async () => {
+    const text = await modFiles(agent.fs).read(`${p.id.replace(/\/+$/, '')}/${t.file}`);
+    return text === undefined ? undefined : (parseGoal(text) ?? undefined);
+  };
 }
 
 /** What a detail needs: the elements, the strings and what the action buttons call. */
@@ -115,6 +172,8 @@ export function taskDetail(c: DetailCtx, p: PlanView, t: TaskView, depth = 0): R
     t.nextStep && t.nextStep !== '—'
       ? [Text({ key: `detail-next:${k}`, wrap: 'wrap', children: `${c.x.t('detail.nextStep')}: ${t.nextStep}` })]
       : [];
+  const goal = c.details.goal(ref);
+  const aim = goal === undefined ? [] : [Text({ key: `detail-goal:${k}`, wrap: 'wrap', maxLines: GOAL_LINES, children: goal })];
   const said = outcome(c.x, t);
   const out = said === undefined ? [] : [Text({ key: `detail-outcome:${k}`, wrap: 'wrap', children: said })];
   const block = Box({
@@ -125,6 +184,7 @@ export function taskDetail(c: DetailCtx, p: PlanView, t: TaskView, depth = 0): R
     paddingX: 'sm',
     children: [
       Text({ key: `detail-summary:${k}`, dimColor: true, size: 'caption', wrap: 'wrap', children: summary(c.x, t) }),
+      ...aim,
       ...step,
       ...out,
       ...taskActions({ el: c.el, x: c.x, agent: c.agent }, p, t, c.details.focusDetail(ref)),

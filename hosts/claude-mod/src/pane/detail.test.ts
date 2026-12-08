@@ -1,6 +1,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { ideasView, type PhaseView, type PlanView, type TaskGroup, type TaskView } from '@plan-relay/panel/model';
 import { PHASE_VIEW, TASK_VIEW } from '@plan-relay/panel/testing';
+import { memoryFs, type MemoryFs } from '../testing/fs';
 import { fakeAgent } from '../testing/agent';
 import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
 import { LINE_KEY_PREFIX, LIT_BACKGROUND } from './pieces';
@@ -55,7 +56,10 @@ const ALPHA_TASKS = [
 ];
 
 /** Two plans, open in Plans with their phase open; beta has an A1 of its own. */
-function setUp(plans: PlanView[] = [planOf(ALPHA, ALPHA_TASKS), planOf(BETA, [task('A1', 'available'), task('B1', 'available')])]) {
+function setUp(
+  plans: PlanView[] = [planOf(ALPHA, ALPHA_TASKS), planOf(BETA, [task('A1', 'available'), task('B1', 'available')])],
+  fs: MemoryFs = memoryFs({}),
+) {
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   panes.status({ type: 'status', plans, updated: '09:05', ideas: ideasView([], []) });
   const ids = plans.map((p) => p.id);
@@ -67,7 +71,7 @@ function setUp(plans: PlanView[] = [planOf(ALPHA, ALPHA_TASKS), planOf(BETA, [ta
         selectTab: () => undefined,
         refresh: () => undefined,
         act: (t) => panes.change('p', t),
-        agent: fakeAgent(),
+        agent: fakeAgent({ fs }),
         details: panes.details('p'),
       }),
     );
@@ -265,5 +269,69 @@ describe('the open set', () => {
     const s = setUp();
     press(s.draw(), row('A1'));
     expect(byKey(s.draw('ideas'), detail('A1'))).toBeUndefined();
+  });
+});
+
+describe('the goal in the detail', () => {
+  const goalKey = (id: string) => `detail-goal:${ALPHA}:${id}`;
+  const settle = () => new Promise<void>((r) => setTimeout(r, 0));
+
+  const FILE = `${ALPHA}/phase-1/A1.md`;
+  const withGoal = (text: string, failure?: Error) => {
+    const fs = memoryFs({ [FILE]: text }, failure ? { failures: { [FILE]: failure } } : {});
+    return { fs, s: setUp(undefined, fs) };
+  };
+  const GOAL = '# A1\n\n## Goal\n\nShow the goal.\n\n## Done when\n';
+
+  it('shows the goal in two lines, between the summary and the next step, once the read settles', async () => {
+    const { s, fs } = withGoal(GOAL);
+    press(s.draw(), row('A1'));
+    expect(byKey(s.draw(), goalKey('A1'))).toBeUndefined();
+    await settle();
+    const tree = s.draw();
+    expect(fs.readPaths).toEqual([FILE]);
+    expect(text(tree, goalKey('A1'))).toBe('Show the goal.');
+    expect(byKey(tree, goalKey('A1'))?.props.maxLines).toBe(2);
+    expect(childKeys(tree, detail('A1')).slice(0, 3)).toEqual([`detail-summary:${ALPHA}:A1`, goalKey('A1'), `detail-next:${ALPHA}:A1`]);
+  });
+
+  it('reads once per opening: closing and opening again does not read the file again, a new reading does', async () => {
+    const { s, fs } = withGoal(GOAL);
+    press(s.draw(), row('A1'));
+    await settle();
+    press(s.draw(), row('A1'));
+    press(s.draw(), row('A1'));
+    await settle();
+    expect(fs.readPaths).toHaveLength(1);
+    expect(text(s.draw(), goalKey('A1'))).toBe('Show the goal.');
+    s.reread([planOf(ALPHA, ALPHA_TASKS)]);
+    await settle();
+    expect(fs.readPaths).toHaveLength(2);
+  });
+
+  it('shows nothing when the file has no goal, and a failed read does not break the detail', async () => {
+    for (const { s } of [withGoal('# A1\n\n## Done when\n'), withGoal(GOAL, new Error('boom'))]) {
+      press(s.draw(), row('A1'));
+      await settle();
+      const tree = s.draw();
+      expect(byKey(tree, goalKey('A1'))).toBeUndefined();
+      expect(byKey(tree, detail('A1'))).toBeDefined();
+    }
+  });
+
+  it('a task whose file is not there shows no goal', async () => {
+    const s = setUp();
+    press(s.draw(), row('A1'));
+    await settle();
+    expect(byKey(s.draw(), goalKey('A1'))).toBeUndefined();
+  });
+
+  it('a task whose detail closed before the read settled keeps no goal', async () => {
+    const { s } = withGoal(GOAL);
+    press(s.draw(), row('A1'));
+    press(s.draw(), row('A1'));
+    await settle();
+    press(s.draw(), row('A1'));
+    expect(byKey(s.draw(), goalKey('A1'))).toBeUndefined();
   });
 });
