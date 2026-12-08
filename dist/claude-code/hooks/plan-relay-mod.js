@@ -32,6 +32,7 @@ var pt_BR_default = {
   "plans.stateCaption": "Estado",
   "plans.groupCaption": "Agrupar",
   "plans.result": "{0} planos \xB7 {1} de {2} tasks",
+  "plans.resultOne": "1 plano \xB7 {0} de {1} tasks",
   "plans.allDone": "Tudo feito",
   "plans.resumeRun": "Retomar a condu\xE7\xE3o",
   "view.now": "Agora",
@@ -772,6 +773,7 @@ var en_default = {
   "plans.stateCaption": "State",
   "plans.groupCaption": "Group by",
   "plans.result": "{0} plans \xB7 {1} of {2} tasks",
+  "plans.resultOne": "1 plan \xB7 {0} of {1} tasks",
   "plans.allDone": "All done",
   "plans.resumeRun": "Resume run",
   "view.now": "Now",
@@ -5572,6 +5574,8 @@ function decisionAnswer(c, plan, key, t, d) {
     el.Input({
       key: `inbox-custom:${key}`,
       label: x.t("inbox.answerCustom", t.id),
+      // The name in view too: in a card with no options, the field stands alone above the reason.
+      placeholder: x.t("inbox.answerCustom", t.id),
       value: a.custom,
       onInput: (value) => a.custom = value,
       onSubmit: () => void 0
@@ -5668,7 +5672,7 @@ function decisionRows(el, key, t, d, x) {
   return [...prompt, ...options, ...recommendation];
 }
 function humanRows(el, key, h) {
-  const { Markdown } = el;
+  const { Box, Markdown } = el;
   const goalRow = h.goal ? [goal(el, `inbox-goal:${key}`, h.goal)] : [];
   const steps = h.steps.length === 0 ? [] : [Markdown({ key: `inbox-steps:${key}`, text: h.steps.map((step, i) => `${i + 1}. ${step}`).join("\n") })];
   const checklist = h.checklist.map(
@@ -5678,7 +5682,8 @@ function humanRows(el, key, h) {
       text: `${c.indented ? "  " : ""}${c.checked ? "\u2611" : "\u2610"} ${c.text}`
     })
   );
-  return [...goalRow, ...steps, ...checklist];
+  const list = checklist.length === 0 ? [] : [Box({ key: `inbox-checklist:${key}`, flexDirection: "column", children: checklist })];
+  return [...goalRow, ...steps, ...list];
 }
 function rightOf(t, x) {
   if (t.kind === "decision") return x.t("inbox.kindDecision");
@@ -6145,6 +6150,7 @@ function attention(c, p) {
       Box({
         flexDirection: "row",
         flexShrink: 0,
+        columnGap: 1,
         children: [
           color === void 0 ? Text({ dimColor: true, size: "caption", children: TASK_GLYPHS[g] }) : Text({ color, size: "caption", children: TASK_GLYPHS[g] }),
           Text({ dimColor: true, size: "caption", children: `${n[g]} ${c.x.t(`group.${g}`)}` })
@@ -6325,7 +6331,8 @@ function filterPanel(c, all) {
 }
 function resultLine(c, all) {
   const { Box, Button, Text } = c.el;
-  const text3 = c.x.t("plans.result", c.shown, filter(all, c.s.filters.plans).length, all.length);
+  const tasks2 = filter(all, c.s.filters.plans).length;
+  const text3 = c.shown === 1 ? c.x.t("plans.resultOne", tasks2, all.length) : c.x.t("plans.result", c.shown, tasks2, all.length);
   return Box({
     key: "result-line",
     flexDirection: "row",
@@ -6649,8 +6656,7 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks
 var TITLE = "Plan Relay";
 var NO_RUNS2 = /* @__PURE__ */ new Map();
 var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
-function body2(el, s, label, x, actions, runs, inbox) {
-  const title = el.Text({ key: "tab-title", bold: true, children: label });
+function body2(el, s, x, actions, runs, inbox) {
   const { act, agent, details, ideaDetails } = actions;
   let row3;
   if (s.tab === "plans") row3 = plansBody(el, s, x, act, agent, runs, details);
@@ -6661,13 +6667,14 @@ function body2(el, s, label, x, actions, runs, inbox) {
       children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)]
     });
   } else row3 = ideasBody(el, s, x, act, agent, ideaDetails);
-  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row3] });
+  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [...noticeRows(el), row3] });
 }
 function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
   const { Box, Text, Button } = el;
   const labels = tabLabels(x);
   const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
-  const ownerMark = (tab) => tab === "now" && ofOwner > 0 ? [" ", Text({ key: "owner-mark", color: "warning", children: `${TASK_GLYPHS.owner} ${ofOwner}` })] : [];
+  const waiting = inbox?.total ?? ofOwner;
+  const ownerMark = (tab) => tab === "now" && waiting > 0 ? [" ", Text({ key: "owner-mark", color: "warning", children: `${TASK_GLYPHS.owner} ${waiting}` })] : [];
   const tabs = TABS.map(
     (tab) => Button({
       key: `tab-${tab}`,
@@ -6711,7 +6718,7 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
     ]
   });
   const tabRow = Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, marginTop: 1, children: tabs });
-  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body2(el, s, labels[s.tab], x, actions, runs, inbox)] });
+  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body2(el, s, x, actions, runs, inbox)] });
   drawn();
   actions.details?.drawn();
   actions.ideaDetails?.drawn();

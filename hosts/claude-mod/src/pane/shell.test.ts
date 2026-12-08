@@ -71,7 +71,7 @@ describe('shell', () => {
     expect(buttons.map((b) => b?.props.variant)).toEqual([undefined, 'primary', undefined]);
     expect(buttons.map((b) => b?.props.autoFocus)).toEqual([undefined, true, undefined]);
     expect(buttons.map((b) => textOf(b ?? ''))).toEqual(['Now 0', '▸ Plans 0', 'Ideas 0']);
-    expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Plans');
+    expect(byKey(tree, 'tab-title')).toBeUndefined();
   });
 
   it("the counters are the VS Code panel's for the same reading, dim and tabular, with the owner's mark as glyph and number", () => {
@@ -94,23 +94,37 @@ describe('shell', () => {
     expect(byKey(setUp().draw(), 'owner-mark')).toBeUndefined();
   });
 
-  it('the Now tab draws the Now body under its title', () => {
+  it("once the Inbox is read, the owner's mark counts the cards of «Waiting on you», in-progress ones included", () => {
+    const s = setUp();
+    const human = parseOwnerTask('Status: in-progress\nType: human\n\n# F0-02 - Check\n\n- [ ] Look\n', {
+      id: 'F0-02',
+      file: 'phase-0/F0-02-check.md',
+    });
+    const waiting = inboxMessage([{ name: 'big', folder: '/home/dev/project/agent_plans/big', items: [human] }], x);
+    s.panes.status(status(), waiting);
+    expect(waiting.total).toBe(1);
+    expect(textOf(byKey(s.draw(), 'owner-mark') ?? '')).toBe('◆ 1');
+    s.panes.status(status(), inboxMessage([], x));
+    expect(byKey(s.draw(), 'owner-mark')).toBeUndefined();
+  });
+
+  it('the Now tab draws the Now body, with no title of its own', () => {
     const s = setUp();
     s.panes.status(status());
     press(s.draw(), 'tab-now');
     const tree = s.draw();
-    expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Now');
+    expect(byKey(tree, 'tab-title')).toBeUndefined();
     expect(byKey(tree, 'now')).toBeDefined();
     expect(byKey(tree, 'search')).toBeUndefined();
     expect(byKey(tree, 'plan-filter')).toBeUndefined();
   });
 
-  it('pressing a tab selects it; the body shows its title', () => {
+  it('pressing a tab selects it; the body has no title of its own', () => {
     const s = setUp();
     press(s.draw(), 'tab-ideas');
     const tree = s.draw();
     expect(textOf(byKey(tree, 'tab-ideas') ?? '')).toBe('▸ Ideas 0');
-    expect(textOf(byKey(tree, 'tab-title') ?? '')).toBe('Ideas');
+    expect(byKey(tree, 'tab-title')).toBeUndefined();
     expect(byText(tree, 'big')).toEqual([]);
   });
 

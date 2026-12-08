@@ -201,6 +201,9 @@ describe('the cards', () => {
     expect(textOf(byKey(tree, `attention:${ALPHA}`) as UiNode)).toBe(
       `${TASK_GLYPHS.owner}1 on you·${TASK_GLYPHS['in-progress']}1 in progress·${TASK_GLYPHS.available}1 free·${TASK_GLYPHS.blocked}1 waiting`,
     );
+    // The glyph keeps a cell from its count, as «◆ 1 on you» in the mockup.
+    const parts = byKey(tree, `attention:${ALPHA}`)?.children.filter((n): n is UiNode => typeof n !== 'string' && n.type === 'Box');
+    expect(parts?.map((p) => p.props.columnGap)).toEqual([1, 1, 1, 1]);
     expect(label(tree, `run-plan:${ALPHA}`)).toBe(x.t('panel.runPlan'));
     expect(byKey(tree, `run-plan:${ALPHA}`)?.props.variant).toBe('primary');
     const more = byKey(tree, `menu:${ALPHA}`);
@@ -501,7 +504,8 @@ describe('the toolbar', () => {
     expect(byKey(s.draw(), 'collapse-all')?.props.plain).toBe(true);
     expect(label(s.draw(), 'collapse-all')).toBe(x.t('panel.collapseAll'));
     s.pick(s.draw(), 'filter-state', 'done');
-    expect(textOf(byKey(s.draw(), 'n-of-m') as UiNode)).toBe(x.t('plans.result', 1, 1, 19));
+    expect(textOf(byKey(s.draw(), 'n-of-m') as UiNode)).toBe(x.t('plans.resultOne', 1, 19));
+    expect(x.t('plans.resultOne', 1, 19)).toBe('1 plan · 1 of 19 tasks');
   });
 });
 
@@ -548,7 +552,7 @@ describe('the filter panel', () => {
     expect(keysOf(tree, 'plan:')).toEqual([`plan:${ALPHA}`]);
     expect(keysOf(tree, `phase:${ALPHA}:`)).toEqual([phaseKey('phase-2')]);
     expect(keysOf(tree, `task:${ALPHA}:`)).toEqual([rowKey('A5')]);
-    expect(textOf(byKey(tree, 'n-of-m') as UiNode)).toBe(x.t('plans.result', 1, 1, 19));
+    expect(textOf(byKey(tree, 'n-of-m') as UiNode)).toBe(x.t('plans.resultOne', 1, 19));
   });
 
   it('«clear» is plain and empties the filters; what the person had opened comes back', () => {

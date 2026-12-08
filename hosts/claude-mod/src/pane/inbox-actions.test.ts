@@ -154,6 +154,7 @@ describe('the answers of the inbox cards', () => {
     select(draw(), `inbox-choice:${CARD}`, ':other');
     let tree = draw();
     expect(byKey(tree, `inbox-custom:${CARD}`)?.props.label).toBe(x.t('inbox.answerCustom', 'F0-01'));
+    expect(byKey(tree, `inbox-custom:${CARD}`)?.props.placeholder).toBe(x.t('inbox.answerCustom', 'F0-01'));
     press(tree, `inbox-answer:${CARD}`);
     tree = draw();
     expect(byKey(tree, 'confirm-text')).toBeUndefined();

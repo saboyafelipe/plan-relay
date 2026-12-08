@@ -91,6 +91,8 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
         el.Input({
           key: `inbox-custom:${key}`,
           label: x.t('inbox.answerCustom', t.id),
+          // The name in view too: in a card with no options, the field stands alone above the reason.
+          placeholder: x.t('inbox.answerCustom', t.id),
           value: a.custom,
           onInput: (value) => (a.custom = value),
           onSubmit: () => undefined,

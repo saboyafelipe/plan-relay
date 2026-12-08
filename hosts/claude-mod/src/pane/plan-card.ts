@@ -109,6 +109,7 @@ function attention(c: CardCtx, p: PlanView): RenderElement {
       Box({
         flexDirection: 'row',
         flexShrink: 0,
+        columnGap: 1,
         children: [
           color === undefined
             ? Text({ dimColor: true, size: 'caption', children: TASK_GLYPHS[g] })

@@ -155,7 +155,7 @@ describe('Give up', () => {
     expect(byKey(tree, `task-actions:${PLAN}:F0-01`)).toBeUndefined();
     expect(byKey(tree, `detail-summary:${PLAN}:F0-01`)).toBeDefined();
     expect(byKey(tree, `task:${PLAN}:F0-01`)).toBeDefined();
-    expect(byKey(tree, 'tab-title')).toBeDefined();
+    expect(byKey(tree, 'tabs')).toBeDefined();
     expect(byKey(tree, 'tab-plans')).toBeDefined();
     expect(byKey(tree, `confirm:${GIVE_UP}`)?.props.borderColor).toBe('error');
   });

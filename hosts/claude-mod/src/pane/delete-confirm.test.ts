@@ -130,7 +130,7 @@ describe('Delete plan, behind the card’s «⋯»', () => {
     expect(isInside(tree, `confirm:${DELETE}`, `plan:${PLAN}`)).toBe(true);
     expect(byKey(tree, `plan-actions:${PLAN}`)).toBeUndefined();
     expect(byKey(tree, `card:${PLAN}`)).toBeDefined();
-    expect(byKey(tree, 'tab-title')).toBeDefined();
+    expect(byKey(tree, 'tabs')).toBeDefined();
     expect(byKey(tree, `confirm:${DELETE}`)?.props.borderColor).toBe('error');
   });
 

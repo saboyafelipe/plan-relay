@@ -314,7 +314,7 @@ describe('the plan card', () => {
     expect(isInside(tree, `confirm:${key}`, `plan:${pane.big.id}`)).toBe(true);
     expect(byKey(tree, `plan-actions:${pane.big.id}`)).toBeUndefined();
     expect(byKey(tree, `card:${pane.big.id}`)).toBeDefined();
-    expect(byKey(tree, 'tab-title')).toBeDefined();
+    expect(byKey(tree, 'tabs')).toBeDefined();
     expect(byKey(tree, `confirm:${key}`)?.props.borderColor).toBeUndefined();
     expect(textOf(byKey(tree, 'confirm-text') as UiNode)).toBe('There is an open run (runs/run-1.md); running the plan resumes it.');
     expect(textOf(byKey(tree, 'confirm-detail') as UiNode)).toContain('compete for the same tasks');

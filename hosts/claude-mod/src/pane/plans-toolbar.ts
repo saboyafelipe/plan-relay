@@ -204,7 +204,8 @@ function filterPanel(c: ToolbarCtx, all: readonly TaskView[]): RenderElement {
 /** The result line: plans and tasks in view of all, and «collapse all» at the right. */
 function resultLine(c: ToolbarCtx, all: readonly TaskView[]): RenderElement {
   const { Box, Button, Text } = c.el;
-  const text = c.x.t('plans.result', c.shown, filter(all, c.s.filters.plans).length, all.length);
+  const tasks = filter(all, c.s.filters.plans).length;
+  const text = c.shown === 1 ? c.x.t('plans.resultOne', tasks, all.length) : c.x.t('plans.result', c.shown, tasks, all.length);
   return Box({
     key: 'result-line',
     flexDirection: 'row',

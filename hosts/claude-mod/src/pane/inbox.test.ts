@@ -4,7 +4,7 @@ import { parseOwnerTask } from '@plan-relay/reader';
 import { inboxMessage, type PlanInbox } from '../data/inbox';
 import { actionProblems, colorless, rowProblems, themeProblems } from '../testing/a11y';
 import { fakeAgent } from '../testing/agent';
-import { byKey, byType, fakeElements, nodeOf, press, textOf } from '../testing/ui';
+import { byKey, byType, fakeElements, isInside, nodeOf, press, textOf } from '../testing/ui';
 import { CLOSED_MARK, OPEN_MARK } from './glyphs';
 import { forgetOpenCards, waitingSection } from './inbox';
 import { forgetAnswers } from './inbox-actions';
@@ -148,6 +148,10 @@ describe('waitingSection', () => {
     expect(made?.type).toBe('Markdown');
     expect(made?.props.text).toBe('☑ Key made');
     expect(byKey(tree, `inbox-check:${ALPHA}:F0-02:1`)?.props.text).toBe('☐ Key stored');
+    // The items sit together, one per line, without the blank line the card puts between its blocks.
+    const list = byKey(tree, `inbox-checklist:${ALPHA}:F0-02`);
+    expect([list?.type, list?.props.rowGap]).toEqual(['Box', undefined]);
+    expect(isInside(tree, `inbox-check:${ALPHA}:F0-02:1`, `inbox-checklist:${ALPHA}:F0-02`)).toBe(true);
     expect(byKey(tree, `inbox-goal:${ALPHA}:F0-05`)?.props.maxLines).toBe(2);
     expect(textOf(byKey(tree, `inbox-goal:${ALPHA}:F0-05`) ?? '')).toBe('Sign the contract.');
     expect(byKey(tree, `inbox-steps:${ALPHA}:F0-05`)).toBeUndefined();

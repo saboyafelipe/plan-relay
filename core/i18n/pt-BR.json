@@ -31,6 +31,7 @@
   "plans.stateCaption": "Estado",
   "plans.groupCaption": "Agrupar",
   "plans.result": "{0} planos · {1} de {2} tasks",
+  "plans.resultOne": "1 plano · {0} de {1} tasks",
   "plans.allDone": "Tudo feito",
   "plans.resumeRun": "Retomar a condução",
   "view.now": "Agora",

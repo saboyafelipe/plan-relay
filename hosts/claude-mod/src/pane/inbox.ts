@@ -87,7 +87,7 @@ function decisionRows(el: Elements, key: string, t: InboxTaskView, d: InboxDecis
 }
 
 function humanRows(el: Elements, key: string, h: InboxHumanView): RenderElement[] {
-  const { Markdown } = el;
+  const { Box, Markdown } = el;
   const goalRow = h.goal ? [goal(el, `inbox-goal:${key}`, h.goal)] : [];
   const steps =
     h.steps.length === 0 ? [] : [Markdown({ key: `inbox-steps:${key}`, text: h.steps.map((step, i) => `${i + 1}. ${step}`).join('\n') })];
@@ -99,7 +99,9 @@ function humanRows(el: Elements, key: string, h: InboxHumanView): RenderElement[
       text: `${c.indented ? '  ' : ''}${c.checked ? '☑' : '☐'} ${c.text}`,
     }),
   );
-  return [...goalRow, ...steps, ...checklist];
+  // One block for the whole list, so the card's gap between blocks does not spread its items apart.
+  const list = checklist.length === 0 ? [] : [Box({ key: `inbox-checklist:${key}`, flexDirection: 'column', children: checklist })];
+  return [...goalRow, ...steps, ...list];
 }
 
 /** What the line says at its right edge: the type, or the checklist's progress. */

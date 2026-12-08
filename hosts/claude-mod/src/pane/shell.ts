@@ -46,13 +46,11 @@ const TAB_KEYS: Readonly<Record<Tab, string>> = { now: '1', plans: '2', ideas: '
 function body(
   el: Elements,
   s: PanelState,
-  label: string,
   x: Strings,
   actions: ShellActions,
   runs: RunMessage,
   inbox: InboxMessage | undefined,
 ): RenderElement {
-  const title = el.Text({ key: 'tab-title', bold: true, children: label });
   const { act, agent, details, ideaDetails } = actions;
   // A task's detail opens below its own line, inside the list of Plans or Now.
   let row: RenderElement;
@@ -65,7 +63,7 @@ function body(
       children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)],
     });
   } else row = ideasBody(el, s, x, act, agent, ideaDetails);
-  return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...noticeRows(el), row] });
+  return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [...noticeRows(el), row] });
 }
 
 export function shell(
@@ -79,8 +77,10 @@ export function shell(
   const { Box, Text, Button } = el;
   const labels = tabLabels(x);
   const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
+  // Once the Inbox is read, the mark counts the cards of «Waiting on you», in-progress ones included, so the two agree.
+  const waiting = inbox?.total ?? ofOwner;
   const ownerMark = (tab: Tab) =>
-    tab === 'now' && ofOwner > 0 ? [' ', Text({ key: 'owner-mark', color: 'warning', children: `${TASK_GLYPHS.owner} ${ofOwner}` })] : [];
+    tab === 'now' && waiting > 0 ? [' ', Text({ key: 'owner-mark', color: 'warning', children: `${TASK_GLYPHS.owner} ${waiting}` })] : [];
   const tabs = TABS.map((tab) =>
     Button({
       key: `tab-${tab}`,
@@ -126,7 +126,7 @@ export function shell(
     ],
   });
   const tabRow = Box({ key: 'tabs', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, marginTop: 1, children: tabs });
-  const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, tabRow, body(el, s, labels[s.tab], x, actions, runs, inbox)] });
+  const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, tabRow, body(el, s, x, actions, runs, inbox)] });
   drawn();
   actions.details?.drawn();
   actions.ideaDetails?.drawn();

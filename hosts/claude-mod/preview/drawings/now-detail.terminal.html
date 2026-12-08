@@ -2,12 +2,12 @@
   <style>
     .pr-k9:hover.pr-h0{background-color:#8883 !important}
     .pr-k14:hover.pr-h1{background-color:#8883 !important}
-    .pr-k20:hover.pr-h2{background-color:#8883 !important}
-    .pr-k22:hover.pr-h3{background-color:#8883 !important}
-    .pr-k25:hover.pr-h4{background-color:#8883 !important}
-    .pr-k27:hover.pr-h5{background-color:#8883 !important}
-    .pr-k28:hover.pr-h6{background-color:#8883 !important}
-    .pr-k29:hover.pr-h7{background-color:#8883 !important}
+    .pr-k21:hover.pr-h2{background-color:#8883 !important}
+    .pr-k23:hover.pr-h3{background-color:#8883 !important}
+    .pr-k26:hover.pr-h4{background-color:#8883 !important}
+    .pr-k28:hover.pr-h5{background-color:#8883 !important}
+    .pr-k29:hover.pr-h6{background-color:#8883 !important}
+    .pr-k30:hover.pr-h7{background-color:#8883 !important}
   </style>
   <div class="pr-box pr-col pr-k0" data-key="pane">
     ; flex-direction:column
@@ -39,7 +39,7 @@
           "4"
         <span class="pr-text">
           ; color:var(--pr-c-warning)
-          "◆ 1"
+          "◆ 2"
         " ]"
       <button class="pr-button" data-hotkey="2" data-key="tab-plans" type="button">
         "[ Plans "
@@ -54,8 +54,6 @@
     <div class="pr-box pr-col pr-k4" data-key="body">
       ; flex-direction:column
       ; margin-top:1lh
-      <span class="pr-text pr-weight-bold">
-        "Now"
       <div class="pr-box pr-col pr-k5" data-key="now-all">
         ; flex-direction:column
         <div class="pr-box pr-col pr-k6" data-key="inbox">
@@ -197,34 +195,36 @@
                 <ol>
                   <li>
                     "Make them."
-              <div class="pr-markdown pr-dim" data-key="inbox-check:/home/dev/project/agent_plans/recipes:F0-04:0">
-                <p>
-                  "☑ Made"
-              <div class="pr-markdown" data-key="inbox-check:/home/dev/project/agent_plans/recipes:F0-04:1">
-                <p>
-                  "☐ Stored"
-              <div class="pr-box pr-k16" data-key="inbox-done-row:/home/dev/project/agent_plans/recipes:F0-04">
+              <div class="pr-box pr-col pr-k16" data-key="inbox-checklist:/home/dev/project/agent_plans/recipes:F0-04">
+                ; flex-direction:column
+                <div class="pr-markdown pr-dim" data-key="inbox-check:/home/dev/project/agent_plans/recipes:F0-04:0">
+                  <p>
+                    "☑ Made"
+                <div class="pr-markdown" data-key="inbox-check:/home/dev/project/agent_plans/recipes:F0-04:1">
+                  <p>
+                    "☐ Stored"
+              <div class="pr-box pr-k17" data-key="inbox-done-row:/home/dev/project/agent_plans/recipes:F0-04">
                 ; flex-direction:row
                 ; flex-wrap:wrap
                 ; justify-content:flex-end
                 ; column-gap:1ch
                 <button class="pr-button pr-primary" data-key="inbox-done:/home/dev/project/agent_plans/recipes:F0-04" type="button">
                   "[ Mark as done… ]"
-            <div class="pr-box pr-k17" data-key="inbox-see-row:/home/dev/project/agent_plans/recipes:F0-04">
+            <div class="pr-box pr-k18" data-key="inbox-see-row:/home/dev/project/agent_plans/recipes:F0-04">
               ; flex-direction:row
               ; justify-content:flex-end
               <button class="pr-button pr-plain" data-key="inbox-see:/home/dev/project/agent_plans/recipes:F0-04" type="button">
                 "See in the plan tree ›"
-        <div class="pr-box pr-col pr-k18" data-key="now">
+        <div class="pr-box pr-col pr-k19" data-key="now">
           ; flex-direction:column
           ; row-gap:1lh
           ; margin-top:1lh
-          <div class="pr-box pr-col pr-border pr-round pr-k19" data-key="now-card:in-progress">
+          <div class="pr-box pr-col pr-border pr-round pr-k20" data-key="now-card:in-progress">
             ; flex-direction:column
             ; padding-left:1ch
             ; padding-right:1ch
             ; background-color:#8881
-            <div class="pr-box pr-k20 pr-h2" data-key="line:section:in-progress">
+            <div class="pr-box pr-k21 pr-h2" data-key="line:section:in-progress">
               ; flex-direction:row
               ; align-items:center
               ; column-gap:1ch
@@ -241,9 +241,9 @@
                 ; flex-shrink:0
                 <span class="pr-text pr-dim">
                   "2"
-            <div class="pr-box pr-col pr-k21" data-key="now-task:/home/dev/project/agent_plans/recipes:F0-02">
+            <div class="pr-box pr-col pr-k22" data-key="now-task:/home/dev/project/agent_plans/recipes:F0-02">
               ; flex-direction:column
-              <div class="pr-box pr-k22 pr-h3" data-key="line:now-line:/home/dev/project/agent_plans/recipes:F0-02">
+              <div class="pr-box pr-k23 pr-h3" data-key="line:now-line:/home/dev/project/agent_plans/recipes:F0-02">
                 ; flex-direction:row
                 ; align-items:center
                 ; column-gap:1ch
@@ -266,7 +266,7 @@
                   ; flex-shrink:0
                   <span class="pr-text pr-dim">
                     "1 h 30 min"
-              <div class="pr-box pr-col pr-k23" data-key="detail:/home/dev/project/agent_plans/recipes:F0-02">
+              <div class="pr-box pr-col pr-k24" data-key="detail:/home/dev/project/agent_plans/recipes:F0-02">
                 ; flex-direction:column
                 ; row-gap:1lh
                 ; padding-left:1ch
@@ -279,7 +279,7 @@
                   "The oven at the right heat."
                 <span class="pr-text">
                   "Next step: put the tray in."
-                <div class="pr-box pr-k24" data-key="task-actions:/home/dev/project/agent_plans/recipes:F0-02">
+                <div class="pr-box pr-k25" data-key="task-actions:/home/dev/project/agent_plans/recipes:F0-02">
                   ; flex-direction:row
                   ; flex-wrap:wrap
                   ; column-gap:1ch
@@ -287,7 +287,7 @@
                     "[ Resume ]"
                   <button class="pr-button" data-key="copy:/home/dev/project/agent_plans/recipes:F0-02" type="button">
                     "[ Copy command ]"
-            <div class="pr-box pr-k25 pr-h4" data-key="line:now-line:/home/dev/project/agent_plans/recipes:F0-04">
+            <div class="pr-box pr-k26 pr-h4" data-key="line:now-line:/home/dev/project/agent_plans/recipes:F0-04">
               ; flex-direction:row
               ; align-items:center
               ; column-gap:1ch
@@ -310,12 +310,12 @@
                 ; flex-shrink:0
                 <span class="pr-text pr-dim">
                   "1 h 5 min"
-          <div class="pr-box pr-col pr-border pr-round pr-k26" data-key="now-card:blocked">
+          <div class="pr-box pr-col pr-border pr-round pr-k27" data-key="now-card:blocked">
             ; flex-direction:column
             ; padding-left:1ch
             ; padding-right:1ch
             ; background-color:#8881
-            <div class="pr-box pr-k27 pr-h5" data-key="line:section:blocked">
+            <div class="pr-box pr-k28 pr-h5" data-key="line:section:blocked">
               ; flex-direction:row
               ; align-items:center
               ; column-gap:1ch
@@ -332,7 +332,7 @@
                 ; flex-shrink:0
                 <span class="pr-text pr-dim">
                   "2"
-            <div class="pr-box pr-k28 pr-h6" data-key="line:now-line:/home/dev/project/agent_plans/recipes:F1-01">
+            <div class="pr-box pr-k29 pr-h6" data-key="line:now-line:/home/dev/project/agent_plans/recipes:F1-01">
               ; flex-direction:row
               ; align-items:center
               ; column-gap:1ch
@@ -354,7 +354,7 @@
                 ; flex-shrink:0
                 <span class="pr-text pr-dim">
                   "free · unblocks 1"
-            <div class="pr-box pr-k29 pr-h7" data-key="line:now-line:/home/dev/project/agent_plans/recipes:F1-02">
+            <div class="pr-box pr-k30 pr-h7" data-key="line:now-line:/home/dev/project/agent_plans/recipes:F1-02">
               ; flex-direction:row
               ; align-items:center
               ; column-gap:1ch

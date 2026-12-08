@@ -31,6 +31,7 @@
   "plans.stateCaption": "State",
   "plans.groupCaption": "Group by",
   "plans.result": "{0} plans · {1} of {2} tasks",
+  "plans.resultOne": "1 plan · {0} of {1} tasks",
   "plans.allDone": "All done",
   "plans.resumeRun": "Resume run",
   "view.now": "Now",
