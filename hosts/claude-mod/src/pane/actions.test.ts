@@ -67,6 +67,7 @@ function setUp({
     refresh: () => undefined,
     act: (transition) => panes.change('p', transition),
     details: panes.details('p'),
+    ideaDetails: panes.ideaDetails('p'),
     agent: {
       ...fakeAgent(),
       run: async (input) => {
@@ -108,8 +109,11 @@ function setUp({
   };
   /** The key of the footer of the detail open. */
   const footer = () => `task-actions:${big.id}:${opened}`;
-  const openIdea = (slug: string) =>
-    panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: { idea: `agent_plans/_ideas/${slug}.md` } }));
+  const openIdea = (slug: string) => {
+    panes.change('p', (st) => ({ ...st, tab: 'ideas' }));
+    const id = `agent_plans/_ideas/${slug}.md`;
+    if (!panes.ideaDetails('p').has(id)) panes.ideaDetails('p').toggle(id);
+  };
   const notCopied = (reason: string) => {
     copied = { isCopied: false, reason };
   };
@@ -422,7 +426,8 @@ describe('the Ideas tab', () => {
     press(pane.draw(), 'tab-ideas');
     const tree = pane.draw();
     const ideas = byKey(tree, 'ideas') as UiNode;
-    expect(ideas.children[0]).toBe(byKey(tree, 'new-idea'));
+    expect(ideas.children[0]).toBe(byKey(tree, 'search-row'));
+    expect((byKey(tree, 'search-row') as UiNode).children.at(-1)).toBe(byKey(tree, 'new-idea'));
     press(tree, 'new-idea');
     expect(texts(pane.prompts)).toEqual(['/plan-relay:idea']);
   });
@@ -439,7 +444,9 @@ describe('the Ideas tab', () => {
     const tree = pane.draw();
     const footer = byKey(tree, 'idea-actions') as UiNode;
     expect(textOf(footer)).toBe('RefineCreate tasks');
-    expect((byKey(tree, 'idea-detail') as UiNode).children.at(-1)).toBe(footer);
+    expect((byKey(tree, 'idea-detail:agent_plans/_ideas/a.md') as UiNode).children.at(-1)).toBe(footer);
+    // A detail just opened has the focus on its first action.
+    expect(isFocused(tree, 'refine:agent_plans/_ideas/a.md')).toBe(true);
     expect(byKey(tree, 'refine:agent_plans/_ideas/a.md')?.props.variant).toBe('primary');
     press(tree, 'refine:agent_plans/_ideas/a.md');
     expect(texts(pane.prompts)).toEqual(['/plan-relay:refine agent_plans/_ideas/a.md']);
@@ -453,14 +460,13 @@ describe('the Ideas tab', () => {
     await settle();
     let tree = pane.draw();
     // In the idea's detail, in place of its footer.
-    expect(isInside(tree, `confirm:${key}`, 'idea-detail')).toBe(true);
+    expect(isInside(tree, `confirm:${key}`, 'idea-detail:agent_plans/_ideas/a.md')).toBe(true);
     expect(byKey(tree, 'idea-actions')).toBeUndefined();
     expect(textOf(byKey(tree, 'confirm-text') as UiNode)).toBe('The idea "A" has 1 open questions.');
     expect(textOf(byKey(tree, 'confirm-detail') as UiNode)).toContain('refining the idea first');
     press(tree, `confirm-back:${key}`);
     tree = pane.draw();
     expect(isFocused(tree, key)).toBe(true);
-    expect(isFocused(tree, 'back')).toBe(false);
     expect(pane.prompts).toEqual([]);
     press(tree, key);
     await settle();

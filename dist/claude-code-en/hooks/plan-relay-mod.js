@@ -190,6 +190,8 @@ var pt_BR_default = {
   "ideas.refine": "Afinar",
   "ideas.createTasks": "Criar tasks",
   "ideas.open": "Abrir",
+  "mod.ideaRefining": "refinando \xB7 {0}",
+  "mod.ideaReady": "pronta para mapear",
   "ideas.empty": "Nenhuma ideia em {0} nesta pasta.",
   "ideas.new": "Nova ideia",
   "ideas.openFolder": "Abrir pasta",
@@ -922,6 +924,8 @@ var en_default = {
   "ideas.refine": "Refine",
   "ideas.createTasks": "Create tasks",
   "ideas.open": "Open",
+  "mod.ideaRefining": "refining \xB7 {0}",
+  "mod.ideaReady": "ready to map",
   "ideas.empty": "No idea in {0} in this folder.",
   "ideas.new": "New idea",
   "ideas.openFolder": "Open folder",
@@ -3628,6 +3632,9 @@ function extractGoal(sections) {
   if (buf.length > 0) paragraphs.push(buf.join(" "));
   return paragraphs[0] ?? null;
 }
+function parseGoal(text3) {
+  return extractGoal(splitSections(text3).sections);
+}
 function parseDecisionDetails(text3) {
   const header = readHeader(text3);
   const waitingOnOwner = extractWaitingOnOwner(header.next_step);
@@ -3823,9 +3830,6 @@ function countByState(tasks2, f) {
 }
 var EMPTY_NOW_FILTERS = { q: "", groups: [], plan: "" };
 var EMPTY_IDEAS_FILTERS = { q: "", states: [] };
-function activeIdeasFilters(f) {
-  return termsOf(f.q).length > 0 || f.states.length > 0;
-}
 function ideaHaystack(i) {
   const file = i.id.split(/[\\/]/).pop() ?? i.id;
   return `${file}
@@ -3839,12 +3843,6 @@ function ideaMatchesSearch(i, terms) {
 function filterIdeas(ideas, f) {
   const terms = termsOf(f.q);
   return ideas.filter((i) => (f.states.length === 0 || f.states.includes(i.status)) && ideaMatchesSearch(i, terms));
-}
-function countIdeasByState(ideas, f) {
-  const terms = termsOf(f.q);
-  const c = {};
-  for (const i of ideas) if (ideaMatchesSearch(i, terms)) c[i.status] = (c[i.status] ?? 0) + 1;
-  return c;
 }
 
 // core/panel/src/layout.ts
@@ -4687,8 +4685,7 @@ function taskLine(el, d) {
     children: [
       ...d.mark === void 0 ? [] : [Text({ dimColor: true, children: d.mark }), " "],
       ...d.glyph === "" ? [] : [glyph, " "],
-      Text({ mono: true, dimColor: true, children: d.id }),
-      " ",
+      ...d.id === void 0 ? [] : [Text({ mono: true, dimColor: true, children: d.id }), " "],
       Text({ wrap: "truncate-end", children: d.title })
     ]
   });
@@ -5155,46 +5152,81 @@ function questionsText(n, x) {
 function isWorked(i) {
   return i.status === "open" || i.status === "refining" || i.status === "ready";
 }
-function planLink(c, i) {
+function planText(x, i) {
   if (i.status !== "mapped" || i.plan === void 0) return void 0;
   const path = normalPath(i.plan);
-  const text3 = c.x.t("ideas.plan", path.slice(path.lastIndexOf("/") + 1));
-  const plan = i.plan;
-  if (ideaPlan(c.plans, plan) === void 0) return c.el.Text({ key: `plan-name:${i.id}`, dimColor: true, children: text3 });
-  return c.el.Button({
-    key: `idea-plan:${i.id}`,
-    label: text3,
-    onPress: () => c.act((st) => goToIdeaPlan({ ...st, detail: void 0 }, plan).state)
-  });
+  return x.t("ideas.plan", path.slice(path.lastIndexOf("/") + 1));
 }
-var focusBack;
-function takeFocusBack() {
-  const id = focusBack;
-  focusBack = void 0;
-  return id;
+function goToPlan(plan) {
+  return (st) => goToIdeaPlan({ ...st, detail: void 0 }, plan).state;
 }
-function ideaDetailBody(el, plans, i, x, act, footer) {
-  const { Box, Button, Text } = el;
-  const ctx = { el, x, act, plans };
+function planWasRead(plans, i) {
+  return i.status === "mapped" && i.plan !== void 0 && ideaPlan(plans, i.plan) !== void 0;
+}
+var OpenIdeas = class {
+  open = /* @__PURE__ */ new Set();
+  focus;
+  redraw;
+  constructor(redraw = () => void 0) {
+    this.redraw = redraw;
+  }
+  has(id) {
+    return this.open.has(id);
+  }
+  /** How many details are open. */
+  get size() {
+    return this.open.size;
+  }
+  /** Opens the detail of the idea `id` below its line, or closes it when open; the others stay as they are. */
+  toggle(id) {
+    if (this.open.delete(id)) this.focus = { id, on: "line" };
+    else {
+      this.open.add(id);
+      this.focus = { id, on: "detail" };
+    }
+    this.redraw();
+  }
+  /** A new reading: the details of ideas no longer in it close, with no focus handed back. */
+  keep(ideas) {
+    const present = new Set(ideas.map((i) => i.id));
+    for (const id of [...this.open]) if (!present.has(id)) this.open.delete(id);
+    if (this.focus !== void 0 && !present.has(this.focus.id)) this.focus = void 0;
+  }
+  /** Whether the line of the idea `id` takes the focus on this draw: its detail was just closed. */
+  focusLine(id) {
+    return this.focus?.on === "line" && this.focus.id === id;
+  }
+  /** Whether the detail of the idea `id` takes the focus on this draw: it was just opened. */
+  focusDetail(id) {
+    return this.focus?.on === "detail" && this.focus.id === id;
+  }
+  /** A draw is over: the focus was handed, once. */
+  drawn() {
+    this.focus = void 0;
+  }
+};
+function ideaDetail(el, i, x, footer) {
+  const { Box, Text } = el;
   const state = x.t(`ideas.state-${i.status}`);
-  const said = isWorked(i) ? Text({ key: "idea-said", wrap: "wrap", children: questionsText(i.questions, x) }) : planLink(ctx, i);
+  const plan = planText(x, i);
+  const said = isWorked(i) ? Text({ key: `idea-said:${i.id}`, wrap: "wrap", children: questionsText(i.questions, x) }) : plan === void 0 ? void 0 : Text({ key: `plan-name:${i.id}`, dimColor: true, children: plan });
   return Box({
-    key: "idea-detail",
+    key: `idea-detail:${i.id}`,
     flexDirection: "column",
+    rowGap: 1,
+    backgroundColor: LIT_BACKGROUND,
+    paddingX: "sm",
     children: [
-      Button({
-        key: "back",
-        label: x.t("giveup.back"),
-        ...focusReturn() === void 0 ? { autoFocus: true } : {},
-        onPress: () => {
-          focusBack = i.id;
-          act((st) => ({ ...st, detail: void 0 }));
-        }
+      Text({
+        key: `idea-head:${i.id}`,
+        dimColor: true,
+        size: "caption",
+        wrap: "wrap",
+        children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} \xB7 ${state}`
       }),
-      Text({ key: "idea-head", bold: true, children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} \xB7 ${state}` }),
-      Text({ key: "idea-title", wrap: "wrap", children: i.title }),
+      Text({ key: `idea-title:${i.id}`, wrap: "wrap", children: i.title }),
       ...said ? [said] : [],
-      Text({ key: "idea-file", dimColor: true, wrap: "wrap", children: `${x.t("detail.file")}: ${i.id}` }),
+      Text({ key: `idea-file:${i.id}`, dimColor: true, size: "caption", wrap: "wrap", children: `${x.t("detail.file")}: ${i.id}` }),
       ...footer
     ]
   });
@@ -5334,7 +5366,7 @@ function deleteAndMap(c, i, path, existing, origin, act) {
     after: () => send(c, { map: path }, origin)
   });
 }
-function ideaActions(c, i, act) {
+function ideaActions(c, i, act, focusFirst = false) {
   if (!isWorked(i)) return [];
   const path = `agent_plans/_ideas/${ideaSlug(i.id)}.md`;
   const ready = i.status === "ready";
@@ -5359,8 +5391,15 @@ function ideaActions(c, i, act) {
       c.agent.redraw
     );
   };
-  const refineButton = button(c, `refine:${i.id}`, c.x.t("ideas.refine"), () => send(c, { refine: path }, `refine:${i.id}`), !ready);
-  const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), () => void map(), ready);
+  const refineButton = button(
+    c,
+    `refine:${i.id}`,
+    c.x.t("ideas.refine"),
+    () => send(c, { refine: path }, `refine:${i.id}`),
+    !ready,
+    focusFirst && !ready
+  );
+  const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), () => void map(), ready, focusFirst && ready);
   return row2(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
 }
 function newIdeaButton(c) {
@@ -5369,119 +5408,104 @@ function newIdeaButton(c) {
 }
 
 // hosts/claude-mod/src/pane/ideas.ts
-function ideaRow(c, i, focus) {
-  const { Box, Button, Text } = c.el;
-  const link = planLink(c, i);
-  const line2 = isWorked(i) ? [Text({ key: `sub:${i.id}`, dimColor: true, wrap: "wrap", children: questionsText(i.questions, c.x) })] : link ? [link] : [];
+var GLYPH_COLORS = {
+  refining: "suggestion",
+  ready: "success",
+  mapped: "success",
+  invalid: "error"
+};
+var GROUPS3 = [
+  { key: "open", states: ["open", "refining", "ready"] },
+  { key: "mapped", states: ["mapped"] },
+  { key: "invalid", states: ["invalid"] }
+];
+var searching = (f) => f.q.trim() !== "";
+function rightText(c, i) {
+  switch (i.status) {
+    case "open":
+      return questionsText(i.questions, c.x);
+    case "refining":
+      return c.x.t("mod.ideaRefining", questionsText(i.questions, c.x));
+    case "ready":
+      return c.x.t("mod.ideaReady");
+    case "mapped":
+      return planText(c.x, i) ?? c.x.t("ideas.state-mapped");
+    case "invalid":
+      return c.x.t("ideas.state-invalid");
+  }
+}
+function ideaRow(c, i) {
+  const color = GLYPH_COLORS[i.status];
+  const goes = i.status === "mapped" && i.plan !== void 0 && planWasRead(c.plans, i);
+  const plan = i.plan;
+  const line2 = taskLine(c.el, {
+    key: `idea:${i.id}`,
+    glyph: IDEA_GLYPHS[i.status],
+    ...color === void 0 ? {} : { glyphColor: color },
+    title: i.title,
+    right: rightText(c, i),
+    ...isWorked(i) ? { reveal: `${c.x.t("ideas.open")} \u203A` } : {},
+    ...c.open.focusLine(i.id) ? { autoFocus: true } : {},
+    onPress: () => {
+      if (goes && plan !== void 0) c.act(goToPlan(plan));
+      else c.open.toggle(i.id);
+    }
+  });
+  if (!c.open.has(i.id) || goes) return [line2];
+  return [line2, ideaDetail(c.el, i, c.x, ideaActions(c.actions, i, c.act, c.open.focusDetail(i.id)))];
+}
+function toolbar(c, f) {
+  const { Box, Input } = c.el;
   return Box({
-    key: `row:idea:${i.id}`,
-    flexDirection: "column",
+    key: "search-row",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
     children: [
-      Button({
-        key: `idea:${i.id}`,
-        label: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} ${i.title}`,
-        ...focus ? { autoFocus: true } : {},
-        onPress: () => c.act((st) => ({ ...st, detail: { idea: i.id } }))
+      Input({
+        key: "search",
+        placeholder: c.x.t("filter.searchIdeas"),
+        value: f.q,
+        onInput: (value) => c.act((st) => setField(st, "q", value)),
+        onSubmit: () => void 0
       }),
-      ...line2
+      Box({ flexGrow: 1 }),
+      newIdeaButton(c.actions)
     ]
   });
 }
-function bar(el, items, f, active, matching, x, act) {
-  const { Box, Button, Input, Text } = el;
-  const counts = countIdeasByState(items, f);
-  const chips2 = IDEA_STATES2.filter((e) => (counts[e] ?? 0) > 0 || f.states.includes(e)).map((e) => {
-    const on = f.states.includes(e);
-    return Button({
-      key: `chip-${e}`,
-      label: `${on ? `${ACTIVE_MARK} ` : ""}${x.t(`ideas.state-${e}`)} (${counts[e] ?? 0})`,
-      ...on ? { variant: "primary" } : {},
-      onPress: () => act((st) => toggleChip(st, { status: e }))
-    });
-  });
-  const clear = active ? [
-    Box({
-      key: "filter-state",
-      flexDirection: "row",
-      columnGap: 1,
-      children: [
-        Text({ key: "n-of-m", dimColor: true, children: x.t("filter.nOfM", matching, items.length) }),
-        Button({ key: "clear", label: x.t("filter.clearLabel"), onPress: () => act(clearFilters) })
-      ]
-    })
-  ] : [];
-  return Box({
-    key: "filters",
-    flexDirection: "column",
-    children: [
-      Box({
-        key: "search-row",
-        flexDirection: "row",
-        flexWrap: "wrap",
-        columnGap: 2,
-        children: [
-          Input({
-            key: "search",
-            placeholder: x.t("filter.searchIdeas"),
-            value: f.q,
-            onInput: (value) => act((st) => setField(st, "q", value)),
-            onSubmit: () => void 0
-          })
-        ]
-      }),
-      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips2 }),
-      ...clear
-    ]
-  });
-}
-function ideasBody(el, s, x, act, agent) {
+function ideasBody(el, s, x, act, agent, open = new OpenIdeas()) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "ideas", flexDirection: "column", children: [] });
   const view = s.last.ideas;
-  const c = { el, x, act, plans: s.last.plans };
   const actions = { el, x, agent };
+  const c = { el, x, act, plans: s.last.plans, actions, open };
   if (view === void 0 || view.items.length === 0)
     return Box({
       key: "ideas",
       flexDirection: "column",
       children: [newIdeaButton(actions), Text({ key: "empty", dimColor: true, children: x.t("ideas.empty", "agent_plans/_ideas/") })]
     });
-  const open = s.detail !== void 0 && "idea" in s.detail ? s.detail.idea : void 0;
-  const shown = view.items.find((i) => i.id === open);
-  if (shown)
-    return Box({
-      key: "ideas",
-      flexDirection: "column",
-      children: [ideaDetailBody(el, s.last.plans, shown, x, act, ideaActions(actions, shown, act))]
-    });
   const f = s.filters.ideas;
-  const active = activeIdeasFilters(f);
-  const items = active ? filterIdeas(view.items, f) : view.items;
+  const active = searching(f);
+  const items = filterIdeas(view.items, { ...f, states: [] });
   const opened = new Set(s.openPhases[IDEAS_KEY] ?? ideasSectionsByDefault());
-  const back = takeFocusBack();
-  const sections = IDEA_STATES2.flatMap((e) => {
-    const ofState = items.filter((i) => i.status === e);
-    if (ofState.length === 0) return [];
-    const isOpen = active || opened.has(e);
-    const head2 = el.Button({
-      key: `ideas-section:${e}`,
-      label: `${isOpen ? OPEN_MARK : CLOSED_MARK} ${IDEA_GLYPHS[e]} ${x.t(`ideas.section-${e}`)} (${ofState.length})`,
-      onPress: () => act((st) => toggleIdeasSection(st, e))
+  const cards = GROUPS3.flatMap((g) => {
+    const ofGroup = items.filter((i) => g.states.includes(i.status));
+    if (ofGroup.length === 0) return [];
+    const isOpen = active || opened.has(g.key);
+    const head2 = sectionRow(el, {
+      key: `ideas-section:${g.key}`,
+      open: isOpen,
+      title: x.t(`ideas.section-${g.key}`),
+      count: String(ofGroup.length),
+      onPress: () => act((st) => toggleIdeasSection(st, g.key))
     });
-    return [
-      Box({
-        key: `sec:ideas-section:${e}`,
-        flexDirection: "column",
-        children: [head2, ...isOpen ? ofState.map((i) => ideaRow(c, i, i.id === back)) : []]
-      })
-    ];
+    return [card(el, { key: `ideas-card:${g.key}`, children: [head2, ...isOpen ? ofGroup.flatMap((i) => ideaRow(c, i)) : []] })];
   });
   const none = items.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultIdeas") })] : [];
-  return Box({
-    key: "ideas",
-    flexDirection: "column",
-    children: [newIdeaButton(actions), bar(el, view.items, f, active, items.length, x, act), ...sections, ...none]
-  });
+  return Box({ key: "ideas", flexDirection: "column", rowGap: 1, children: [toolbar(c, f), ...cards, ...none] });
 }
 
 // hosts/claude-mod/src/pane/inbox-actions.ts
@@ -5735,6 +5759,7 @@ function waitingSection(el, s, inbox, x, agent, act) {
 // hosts/claude-mod/src/pane/detail.ts
 var SEPARATOR = " \xB7 ";
 var INDENT2 = 2;
+var GOAL_LINES2 = 2;
 var keyOf = (ref) => `${ref.plan}
 ${ref.id}`;
 var detailKey = (ref) => `${ref.plan}:${ref.id}`;
@@ -5742,8 +5767,33 @@ var OpenTasks = class {
   open = /* @__PURE__ */ new Set();
   focus;
   redraw;
+  /** How to read the goal of each open task, to read it again when a new reading arrives. */
+  readers = /* @__PURE__ */ new Map();
+  /** The goals read, by task; a task read with no goal is `''`. Cleared with each new reading. */
+  goals = /* @__PURE__ */ new Map();
+  reading = /* @__PURE__ */ new Set();
   constructor(redraw = () => void 0) {
     this.redraw = redraw;
+  }
+  /** The goal read for `ref`, when there is one. */
+  goal(ref) {
+    const goal2 = this.goals.get(keyOf(ref));
+    return goal2 === "" ? void 0 : goal2;
+  }
+  /** Reads the goal of the open task `key`, once: a read in course or a goal already read is not repeated. */
+  load(key, read) {
+    if (this.goals.has(key) || this.reading.has(key)) return;
+    this.reading.add(key);
+    read().then(
+      (goal2) => this.settle(key, goal2 ?? ""),
+      () => this.settle(key, "")
+    );
+  }
+  settle(key, goal2) {
+    this.reading.delete(key);
+    if (!this.open.has(key)) return;
+    this.goals.set(key, goal2);
+    if (goal2 !== "") this.redraw();
   }
   has(ref) {
     return this.open.has(keyOf(ref));
@@ -5752,13 +5802,20 @@ var OpenTasks = class {
   get size() {
     return this.open.size;
   }
-  /** Opens the detail of `ref` below its line, or closes it when open; the others stay as they are. */
-  toggle(ref) {
+  /**
+   * Opens the detail of `ref` below its line, or closes it when open; the others stay as they are. Opening reads the
+   * task's goal with `read` (from `goalReader`), once until the next reading.
+   */
+  toggle(ref, read) {
     const key = keyOf(ref);
     if (this.open.delete(key)) this.focus = { ref: key, on: "line" };
     else {
       this.open.add(key);
       this.focus = { ref: key, on: "detail" };
+      if (read !== void 0) {
+        this.readers.set(key, read);
+        this.load(key, read);
+      }
     }
     this.redraw();
   }
@@ -5766,6 +5823,9 @@ var OpenTasks = class {
   keep(plans) {
     const present = new Set(plans.flatMap((p) => p.tasks.map((t) => keyOf({ plan: p.id, id: t.id }))));
     for (const key of [...this.open]) if (!present.has(key)) this.open.delete(key);
+    this.goals.clear();
+    for (const key of [...this.readers.keys()]) if (!this.open.has(key)) this.readers.delete(key);
+    for (const [key, read] of this.readers) this.load(key, read);
     if (this.focus !== void 0 && !present.has(this.focus.ref)) this.focus = void 0;
   }
   /** Whether the line of `ref` takes the focus on this draw: its detail was just closed. */
@@ -5781,6 +5841,12 @@ var OpenTasks = class {
     this.focus = void 0;
   }
 };
+function goalReader(agent, p, t) {
+  return async () => {
+    const text3 = await modFiles(agent.fs).read(`${p.id.replace(/\/+$/, "")}/${t.file}`);
+    return text3 === void 0 ? void 0 : parseGoal(text3) ?? void 0;
+  };
+}
 function summary(x, t) {
   const parts = [x.t(`detail.status-${t.group}`)];
   if (t.type !== "") parts.push(t.type);
@@ -5800,6 +5866,8 @@ function taskDetail(c, p, t, depth = 0) {
   const ref = { plan: p.id, id: t.id };
   const k = detailKey(ref);
   const step = t.nextStep && t.nextStep !== "\u2014" ? [Text({ key: `detail-next:${k}`, wrap: "wrap", children: `${c.x.t("detail.nextStep")}: ${t.nextStep}` })] : [];
+  const goal2 = c.details.goal(ref);
+  const aim = goal2 === void 0 ? [] : [Text({ key: `detail-goal:${k}`, wrap: "wrap", maxLines: GOAL_LINES2, children: goal2 })];
   const said = outcome(c.x, t);
   const out = said === void 0 ? [] : [Text({ key: `detail-outcome:${k}`, wrap: "wrap", children: said })];
   const block = Box({
@@ -5810,6 +5878,7 @@ function taskDetail(c, p, t, depth = 0) {
     paddingX: "sm",
     children: [
       Text({ key: `detail-summary:${k}`, dimColor: true, size: "caption", wrap: "wrap", children: summary(c.x, t) }),
+      ...aim,
       ...step,
       ...out,
       ...taskActions({ el: c.el, x: c.x, agent: c.agent }, p, t, c.details.focusDetail(ref))
@@ -5842,7 +5911,7 @@ function line(c, r, text3, nextStep) {
     title: t.title,
     ...text3 === void 0 ? {} : { right: text3 },
     ...c.details.focusLine(ref) ? { autoFocus: true } : {},
-    onPress: () => c.details.toggle(ref)
+    onPress: () => c.details.toggle(ref, goalReader(c.agent, r.plan, t))
   });
   const open = c.details.has(ref);
   const sub = nextStep && !open ? [
@@ -6361,7 +6430,7 @@ function phaseGlyph(f) {
   if (f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft")) return TASK_GLYPHS.draft;
   return TASK_GLYPHS.available;
 }
-function rightText(t, x) {
+function rightText2(t, x) {
   if (t.group === "in-progress" && t.duration !== null) return minutesText(t.duration, x);
   if (t.group === "blocked" && t.waitingOn.length) return x.t("panel.waits", t.waitingOn.join(", "));
   if (t.group === "cancelled" && t.replacement) return `\u2192 ${t.replacement}`;
@@ -6379,11 +6448,11 @@ function taskRow(c, p, t, flat) {
     ...color === void 0 || flat ? {} : { glyphColor: color },
     id: t.id,
     title: t.title,
-    right: rightText(t, c.x),
+    right: rightText2(t, c.x),
     ...t.group === "owner" ? { rightColor: "warning" } : {},
     depth,
     ...c.details.focusLine(ref) ? { autoFocus: true } : {},
-    onPress: () => c.details.toggle(ref)
+    onPress: () => c.details.toggle(ref, goalReader(c.agent, p, t))
   });
   return c.details.has(ref) ? [line2, taskDetail(c, p, t, depth)] : [line2];
 }
@@ -6506,7 +6575,7 @@ var NO_RUNS2 = /* @__PURE__ */ new Map();
 var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
 function body(el, s, label, x, actions, runs, inbox) {
   const title = el.Text({ key: "tab-title", bold: true, children: label });
-  const { act, agent, details } = actions;
+  const { act, agent, details, ideaDetails } = actions;
   let row3;
   if (s.tab === "plans") row3 = plansBody(el, s, x, act, agent, runs, details);
   else if (s.tab === "now") {
@@ -6515,7 +6584,7 @@ function body(el, s, label, x, actions, runs, inbox) {
       flexDirection: "column",
       children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)]
     });
-  } else row3 = ideasBody(el, s, x, act, agent);
+  } else row3 = ideasBody(el, s, x, act, agent, ideaDetails);
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row3] });
 }
 function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
@@ -6569,6 +6638,7 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
   const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body(el, s, labels[s.tab], x, actions, runs, inbox)] });
   drawn();
   actions.details?.drawn();
+  actions.ideaDetails?.drawn();
   return tree;
 }
 
@@ -6587,6 +6657,7 @@ var PaneStates = class {
   lastRuns = /* @__PURE__ */ new Map();
   loading = false;
   open = /* @__PURE__ */ new Map();
+  openIdeas = /* @__PURE__ */ new Map();
   constructor(deps) {
     this.deps = deps;
   }
@@ -6596,6 +6667,15 @@ var PaneStates = class {
     if (!d) {
       d = new OpenTasks(() => this.deps.invalidate());
       this.open.set(id, d);
+    }
+    return d;
+  }
+  /** The idea details open in the pane `id`: the pane's own, never saved, and never in the PanelState the VS Code panel shares. */
+  ideaDetails(id) {
+    let d = this.openIdeas.get(id);
+    if (!d) {
+      d = new OpenIdeas(() => this.deps.invalidate());
+      this.openIdeas.set(id, d);
     }
     return d;
   }
@@ -6637,6 +6717,7 @@ var PaneStates = class {
     this.loading = false;
     for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message2), { type: "loading", active: false }));
     for (const d of this.open.values()) d.keep(message2.plans);
+    for (const d of this.openIdeas.values()) d.keep(message2.ideas?.items ?? []);
     this.deps.invalidate();
   }
   /** A read started or ended without a reading; draws again only when asked (the button), so a read draws once. */
@@ -6653,6 +6734,7 @@ var PaneStates = class {
   forget(id) {
     this.states.delete(id);
     this.open.delete(id);
+    this.openIdeas.delete(id);
   }
   /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */
   change(id, transition) {
@@ -6973,6 +7055,7 @@ function registerPane(on, strings2) {
         refresh: () => host.refreshNow(),
         act: (transition) => host.panes.change(id, transition),
         details: host.panes.details(id),
+        ideaDetails: host.panes.ideaDetails(id),
         // The press handlers take this render's closures of `$.command.run`, `$.prompt.submit`, `$.ui.copy` and
         // `$.process.run`, never `$`, and the render's surface.
         agent: {

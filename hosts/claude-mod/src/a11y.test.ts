@@ -344,19 +344,19 @@ describe('the Ideas tab', () => {
     return { pane, drawAt };
   };
 
-  /** The list, a chip on, a section closed, nothing found and the detail of an idea. */
+  /** The list, a section closed, the mapped one open, nothing found and the detail of an idea. */
   const states = async (width: 'narrow' | 'wide') => {
     const { drawAt } = await ideasTab(width);
     const out: Record<string, UiNode> = { list: await drawAt() };
-    press(out.list as UiNode, 'chip-ready');
-    out['chip on'] = await drawAt();
-    press(out['chip on'], 'clear');
-    const plain = await drawAt();
-    press(plain, 'ideas-section:open');
+    press(out.list as UiNode, 'ideas-section:mapped');
+    out['mapped open'] = await drawAt();
+    press(out['mapped open'], 'ideas-section:open');
     out['section closed'] = await drawAt();
-    (byKey(out['section closed'], 'search')?.props.onInput as (v: string) => void)('zzz');
+    press(out['section closed'], 'ideas-section:open');
+    const plain = await drawAt();
+    (byKey(plain, 'search')?.props.onInput as (v: string) => void)('zzz');
     out['nothing found'] = await drawAt();
-    press(out['nothing found'], 'clear');
+    (byKey(out['nothing found'], 'search')?.props.onInput as (v: string) => void)('');
     const again = await drawAt();
     press(again, byType(again, 'Button').find((b) => String(b.props.key).startsWith('idea:'))?.props.key as string);
     out.detail = await drawAt();
@@ -368,8 +368,8 @@ describe('the Ideas tab', () => {
     async (width) => {
       const all = await states(width);
       expect(textOf(all.list as UiNode)).toContain('Open one');
-      expect(textOf(all['chip on'] as UiNode)).toContain('Clear filters');
-      expect(textOf(all.detail as UiNode)).toContain('Go back');
+      expect(textOf(all['nothing found'] as UiNode)).toContain('No idea matches');
+      expect(textOf(all.detail as UiNode)).toContain('Refine');
       for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
     },
   );
@@ -380,7 +380,7 @@ describe('the Ideas tab', () => {
 });
 
 describe('the idea detail', () => {
-  /** The detail of one idea of each state, each opened from its row and left by Back. */
+  /** The detail of one idea of each state, each opened from its line and closed by pressing it again; the mapped idea whose plan exists goes to Plans instead. */
   const details = async (width: 'narrow' | 'wide') => {
     const pane = await mounted(someIdeas());
     const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
@@ -396,24 +396,21 @@ describe('the idea detail', () => {
     press(await drawAt(), 'ideas-section:mapped');
     const rows = byType(await drawAt(), 'Button')
       .map((b) => String(b.props.key))
-      .filter((k) => k.startsWith('idea:'));
+      .filter((k) => k.startsWith('idea:') && !k.includes('d-mapped'));
     const out: Record<string, UiNode> = {};
     for (const row of rows) {
       press(await drawAt(), row);
       const detail = await drawAt();
-      out[textOf(byKey(detail, 'idea-head') ?? '')] = detail;
-      press(detail, 'back');
+      out[textOf(byKey(detail, `idea-head:${row.slice('idea:'.length)}`) ?? '')] = detail;
+      press(detail, row);
     }
     return out;
   };
 
   it.each(['narrow', 'wide'] as const)('%s, an idea of each state: actions are keyed Buttons, colors are theme keys', async (width) => {
     const all = await details(width);
-    expect(Object.keys(all)).toHaveLength(5);
-    for (const tree of Object.values(all)) {
-      expect(textOf(tree)).toContain('Go back');
-      expect(allChecks(tree)).toEqual([]);
-    }
+    expect(Object.keys(all)).toHaveLength(4);
+    for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
   });
 
   it('the detail of each state reads apart without color', async () => {

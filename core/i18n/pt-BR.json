@@ -189,6 +189,8 @@
   "ideas.refine": "Afinar",
   "ideas.createTasks": "Criar tasks",
   "ideas.open": "Abrir",
+  "mod.ideaRefining": "refinando · {0}",
+  "mod.ideaReady": "pronta para mapear",
   "ideas.empty": "Nenhuma ideia em {0} nesta pasta.",
   "ideas.new": "Nova ideia",
   "ideas.openFolder": "Abrir pasta",

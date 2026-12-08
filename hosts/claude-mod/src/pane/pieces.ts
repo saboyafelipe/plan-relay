@@ -48,7 +48,8 @@ export interface TaskLineData {
   glyph: string;
   /** A theme key; without one the glyph is dim. */
   glyphColor?: Color;
-  id: string;
+  /** The task's ID in mono; absent for a line with none (an idea), which then draws no ID and no space after it. */
+  id?: string;
   title: string;
   /** The state, age or what the task waits on, as text at the right edge. */
   right?: string;
@@ -189,8 +190,7 @@ export function taskLine(el: Elements, d: TaskLineData): RenderElement {
     children: [
       ...(d.mark === undefined ? [] : [Text({ dimColor: true, children: d.mark }), ' ']),
       ...(d.glyph === '' ? [] : [glyph, ' ']),
-      Text({ mono: true, dimColor: true, children: d.id }),
-      ' ',
+      ...(d.id === undefined ? [] : [Text({ mono: true, dimColor: true, children: d.id }), ' ']),
       Text({ wrap: 'truncate-end', children: d.title }),
     ],
   });

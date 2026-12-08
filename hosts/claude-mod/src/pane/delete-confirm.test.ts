@@ -67,6 +67,7 @@ async function setUp(o: Plan = {}) {
     selectTab: (tab) => panes.selectTab('p', tab),
     refresh: () => undefined,
     act: (transition) => panes.change('p', transition),
+    ideaDetails: panes.ideaDetails('p'),
     agent: fakeAgent({
       fs,
       run: async (input) => {
@@ -84,7 +85,10 @@ async function setUp(o: Plan = {}) {
   const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions));
   /** Plans, with the card's «⋯» open: Delete plan is a secondary action. */
   const openCard = () => panes.change('p', (st) => ({ ...st, tab: 'plans', expanded: [PLAN], menuOpen: PLAN }));
-  const openIdea = () => panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: { idea: IDEA } }));
+  const openIdea = () => {
+    panes.change('p', (st) => ({ ...st, tab: 'ideas' }));
+    if (!panes.ideaDetails('p').has(IDEA)) panes.ideaDetails('p').toggle(IDEA);
+  };
   const pressed = async (key: string) => {
     press(draw(), key);
     await settle();
@@ -248,7 +252,7 @@ describe('Create tasks of an idea that already produced a plan', () => {
     expect(text(tree, 'confirm-buttons')).toBe('Go backOpen the existing oneDelete and map again');
     expect(byKey(tree, 'confirm-questions')).toBeUndefined();
     // In the idea's detail, in place of its footer, with the error border.
-    expect(isInside(tree, `confirm:${DELETE_AND_MAP}`, 'idea-detail')).toBe(true);
+    expect(isInside(tree, `confirm:${DELETE_AND_MAP}`, `idea-detail:${IDEA}`)).toBe(true);
     expect(byKey(tree, 'idea-actions')).toBeUndefined();
     expect(byKey(tree, `confirm:${DELETE_AND_MAP}`)?.props.borderColor).toBe('error');
     tree = await pane.pressed(`confirm-back:${DELETE_AND_MAP}`);

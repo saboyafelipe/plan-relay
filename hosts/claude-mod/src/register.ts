@@ -232,6 +232,7 @@ export function registerPane(on: On, strings: Strings): void {
         refresh: () => host.refreshNow(),
         act: (transition) => host.panes.change(id, transition),
         details: host.panes.details(id),
+        ideaDetails: host.panes.ideaDetails(id),
         // The press handlers take this render's closures of `$.command.run`, `$.prompt.submit`, `$.ui.copy` and
         // `$.process.run`, never `$`, and the render's surface.
         agent: {

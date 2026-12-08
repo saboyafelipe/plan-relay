@@ -1,4 +1,14 @@
 <div class="pr-root pr-terminal pr-dark">
+  <style>
+    .pr-k8:hover.pr-h0{background-color:#8883 !important}
+    .pr-k9:hover.pr-h1{background-color:#8883 !important}
+    .pr-k9:hover .pr-h2{display:flex !important}
+    .pr-k10:hover.pr-h3{background-color:#8883 !important}
+    .pr-k10:hover .pr-h4{display:flex !important}
+    .pr-k11:hover.pr-h5{background-color:#8883 !important}
+    .pr-k11:hover .pr-h6{display:flex !important}
+    .pr-k13:hover.pr-h7{background-color:#8883 !important}
+  </style>
   <div class="pr-box pr-col pr-k0" data-key="pane">
     ; flex-direction:column
     <div class="pr-box pr-k1" data-key="top">
@@ -48,58 +58,142 @@
         "Ideas"
       <div class="pr-box pr-col pr-k5" data-key="ideas">
         ; flex-direction:column
-        <button class="pr-button" data-key="new-idea" type="button">
-          "[ New idea ]"
-        <div class="pr-box pr-col pr-k6" data-key="filters">
+        ; row-gap:1lh
+        <div class="pr-box pr-k6" data-key="search-row">
+          ; flex-direction:row
+          ; flex-wrap:wrap
+          ; align-items:center
+          ; column-gap:1ch
+          <input class="pr-input" data-key="search" placeholder="Search ideas by name or title" type="text" value="">
+          <div class="pr-box">
+            ; flex-direction:row
+            ; flex-grow:1
+          <button class="pr-button" data-key="new-idea" type="button">
+            "[ New idea ]"
+        <div class="pr-box pr-col pr-border pr-round pr-k7" data-key="ideas-card:open">
           ; flex-direction:column
-          <div class="pr-box pr-k7" data-key="search-row">
+          ; padding-left:1ch
+          ; padding-right:1ch
+          ; background-color:#8881
+          <div class="pr-box pr-k8 pr-h0" data-key="line:ideas-section:open">
             ; flex-direction:row
-            ; flex-wrap:wrap
-            ; column-gap:2ch
-            <input class="pr-input" data-key="search" placeholder="Search ideas by name or title" type="text" value="">
-          <div class="pr-box pr-k8" data-key="chips">
-            ; flex-direction:row
-            ; flex-wrap:wrap
+            ; align-items:center
             ; column-gap:1ch
-            <button class="pr-button" data-key="chip-open" type="button">
-              "[ open (1) ]"
-            <button class="pr-button" data-key="chip-refining" type="button">
-              "[ refining (1) ]"
-            <button class="pr-button" data-key="chip-ready" type="button">
-              "[ ready (1) ]"
-            <button class="pr-button" data-key="chip-mapped" type="button">
-              "[ mapped (1) ]"
-        <div class="pr-box pr-col pr-k9" data-key="sec:ideas-section:open">
+            ; width:100%
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-grow:1
+              ; flex-shrink:1
+              ; min-width:0ch
+              <button class="pr-button pr-plain" data-key="ideas-section:open" type="button">
+                "▾ Open"
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-shrink:0
+              <span class="pr-text pr-dim">
+                "3"
+          <div class="pr-box pr-k9 pr-h1" data-key="line:idea:/home/dev/project/agent_plans/_ideas/a-open.md">
+            ; flex-direction:row
+            ; align-items:center
+            ; column-gap:1ch
+            ; width:100%
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-grow:1
+              ; flex-shrink:1
+              ; min-width:0ch
+              <button class="pr-button pr-plain" data-key="idea:/home/dev/project/agent_plans/_ideas/a-open.md" type="button">
+                <span class="pr-text pr-dim">
+                  "○"
+                <span class="pr-text pr-cut">
+                  "Open one"
+            <div class="pr-box pr-h2">
+              ; flex-direction:row
+              ; flex-shrink:0
+              ; display:none
+              <span class="pr-text">
+                ; color:var(--pr-c-claude)
+                "Open ›"
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-shrink:0
+              <span class="pr-text pr-dim">
+                "2 open questions"
+          <div class="pr-box pr-k10 pr-h3" data-key="line:idea:/home/dev/project/agent_plans/_ideas/b-refining.md">
+            ; flex-direction:row
+            ; align-items:center
+            ; column-gap:1ch
+            ; width:100%
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-grow:1
+              ; flex-shrink:1
+              ; min-width:0ch
+              <button class="pr-button pr-plain" data-key="idea:/home/dev/project/agent_plans/_ideas/b-refining.md" type="button">
+                <span class="pr-text">
+                  ; color:var(--pr-c-suggestion)
+                  "◐"
+                <span class="pr-text pr-cut">
+                  "Refining one"
+            <div class="pr-box pr-h4">
+              ; flex-direction:row
+              ; flex-shrink:0
+              ; display:none
+              <span class="pr-text">
+                ; color:var(--pr-c-claude)
+                "Open ›"
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-shrink:0
+              <span class="pr-text pr-dim">
+                "refining · 1 open question"
+          <div class="pr-box pr-k11 pr-h5" data-key="line:idea:/home/dev/project/agent_plans/_ideas/c-ready.md">
+            ; flex-direction:row
+            ; align-items:center
+            ; column-gap:1ch
+            ; width:100%
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-grow:1
+              ; flex-shrink:1
+              ; min-width:0ch
+              <button class="pr-button pr-plain" data-key="idea:/home/dev/project/agent_plans/_ideas/c-ready.md" type="button">
+                <span class="pr-text">
+                  ; color:var(--pr-c-success)
+                  "◉"
+                <span class="pr-text pr-cut">
+                  "Ready one"
+            <div class="pr-box pr-h6">
+              ; flex-direction:row
+              ; flex-shrink:0
+              ; display:none
+              <span class="pr-text">
+                ; color:var(--pr-c-claude)
+                "Open ›"
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-shrink:0
+              <span class="pr-text pr-dim">
+                "ready to map"
+        <div class="pr-box pr-col pr-border pr-round pr-k12" data-key="ideas-card:mapped">
           ; flex-direction:column
-          <button class="pr-button" data-key="ideas-section:open" type="button">
-            "[ ▾ ○ Open (1) ]"
-          <div class="pr-box pr-col pr-k10" data-key="row:idea:/home/dev/project/agent_plans/_ideas/a-open.md">
-            ; flex-direction:column
-            <button class="pr-button" data-key="idea:/home/dev/project/agent_plans/_ideas/a-open.md" type="button">
-              "[ ○ a-open Open one ]"
-            <span class="pr-text pr-dim">
-              "2 open questions"
-        <div class="pr-box pr-col pr-k11" data-key="sec:ideas-section:refining">
-          ; flex-direction:column
-          <button class="pr-button" data-key="ideas-section:refining" type="button">
-            "[ ▾ ◐ Refining (1) ]"
-          <div class="pr-box pr-col pr-k12" data-key="row:idea:/home/dev/project/agent_plans/_ideas/b-refining.md">
-            ; flex-direction:column
-            <button class="pr-button" data-key="idea:/home/dev/project/agent_plans/_ideas/b-refining.md" type="button">
-              "[ ◐ b-refining Refining one ]"
-            <span class="pr-text pr-dim">
-              "1 open question"
-        <div class="pr-box pr-col pr-k13" data-key="sec:ideas-section:ready">
-          ; flex-direction:column
-          <button class="pr-button" data-key="ideas-section:ready" type="button">
-            "[ ▾ ◉ Ready to map (1) ]"
-          <div class="pr-box pr-col pr-k14" data-key="row:idea:/home/dev/project/agent_plans/_ideas/c-ready.md">
-            ; flex-direction:column
-            <button class="pr-button" data-key="idea:/home/dev/project/agent_plans/_ideas/c-ready.md" type="button">
-              "[ ◉ c-ready Ready one ]"
-            <span class="pr-text pr-dim">
-              "0 open questions"
-        <div class="pr-box pr-col pr-k15" data-key="sec:ideas-section:mapped">
-          ; flex-direction:column
-          <button class="pr-button" data-key="ideas-section:mapped" type="button">
-            "[ ▸ ● Mapped (1) ]"
+          ; padding-left:1ch
+          ; padding-right:1ch
+          ; background-color:#8881
+          <div class="pr-box pr-k13 pr-h7" data-key="line:ideas-section:mapped">
+            ; flex-direction:row
+            ; align-items:center
+            ; column-gap:1ch
+            ; width:100%
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-grow:1
+              ; flex-shrink:1
+              ; min-width:0ch
+              <button class="pr-button pr-plain" data-key="ideas-section:mapped" type="button">
+                "▸ Mapped"
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-shrink:0
+              <span class="pr-text pr-dim">
+                "1"

@@ -189,6 +189,8 @@
   "ideas.refine": "x-test:ideas.refine",
   "ideas.createTasks": "x-test:ideas.createTasks",
   "ideas.open": "x-test:ideas.open",
+  "mod.ideaRefining": "x-test:mod.ideaRefining {0}",
+  "mod.ideaReady": "x-test:mod.ideaReady",
   "ideas.empty": "x-test:ideas.empty {0}",
   "ideas.new": "x-test:ideas.new",
   "ideas.openFolder": "x-test:ideas.openFolder",

@@ -91,6 +91,15 @@ describe('taskLine without a glyph', () => {
   });
 });
 
+describe('taskLine without an ID', () => {
+  it('draws no ID in mono and no space after it: the glyph and the title only', () => {
+    const tree = nodeOf(taskLine(el, { key: 'idea:a', glyph: '○', title: 'An idea', onPress: () => undefined }));
+    const button = byKey(tree, 'idea:a') as UiNode;
+    expect(textOf(button)).toBe('○ An idea');
+    expect(walk(button).filter(({ node }) => node.props.mono === true)).toHaveLength(0);
+  });
+});
+
 describe('taskLine', () => {
   const line = (extra: Partial<Parameters<typeof taskLine>[1]> = {}) =>
     nodeOf(

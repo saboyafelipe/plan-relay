@@ -246,10 +246,10 @@ function deleteAndMap(c: ActionCtx, i: IdeaView, path: string, existing: TargetP
 
 /**
  * The footer of an idea's detail: Refine and Create tasks while it is worked on, the main one first (Create tasks for a
- * ready idea). Create tasks first looks for a plan the idea already produced (then it offers to open or delete it); with
+ * ready idea); a detail just opened has the focus on that first one. Create tasks first looks for a plan the idea already produced (then it offers to open or delete it); with
  * none, open questions, or an unknown count, confirm inline first.
  */
-export function ideaActions(c: ActionCtx, i: IdeaView, act: Act): RenderElement[] {
+export function ideaActions(c: ActionCtx, i: IdeaView, act: Act, focusFirst = false): RenderElement[] {
   if (!isWorked(i)) return [];
   const path = `agent_plans/_ideas/${ideaSlug(i.id)}.md`;
   const ready = i.status === 'ready';
@@ -274,8 +274,15 @@ export function ideaActions(c: ActionCtx, i: IdeaView, act: Act): RenderElement[
       c.agent.redraw,
     );
   };
-  const refineButton = button(c, `refine:${i.id}`, c.x.t('ideas.refine'), () => send(c, { refine: path }, `refine:${i.id}`), !ready);
-  const mapButton = button(c, mapKey, c.x.t('ideas.createTasks'), () => void map(), ready);
+  const refineButton = button(
+    c,
+    `refine:${i.id}`,
+    c.x.t('ideas.refine'),
+    () => send(c, { refine: path }, `refine:${i.id}`),
+    !ready,
+    focusFirst && !ready,
+  );
+  const mapButton = button(c, mapKey, c.x.t('ideas.createTasks'), () => void map(), ready, focusFirst && ready);
   return row(c, 'idea-actions', ready ? [mapButton, refineButton] : [refineButton, mapButton]);
 }
 

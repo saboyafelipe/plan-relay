@@ -19,6 +19,7 @@ import {
 import type { InboxMessage } from '../data/inbox';
 import type { RunMessage } from '../data/run';
 import { OpenTasks } from './detail';
+import { OpenIdeas } from './idea-detail';
 
 /** The key of the saved state in `$.store`. */
 export const STORE_KEY = 'panel';
@@ -45,6 +46,7 @@ export class PaneStates {
   private lastRuns: RunMessage = new Map();
   private loading = false;
   private readonly open = new Map<string, OpenTasks>();
+  private readonly openIdeas = new Map<string, OpenIdeas>();
 
   constructor(deps: PaneStatesDeps) {
     this.deps = deps;
@@ -56,6 +58,16 @@ export class PaneStates {
     if (!d) {
       d = new OpenTasks(() => this.deps.invalidate());
       this.open.set(id, d);
+    }
+    return d;
+  }
+
+  /** The idea details open in the pane `id`: the pane's own, never saved, and never in the PanelState the VS Code panel shares. */
+  ideaDetails(id: string): OpenIdeas {
+    let d = this.openIdeas.get(id);
+    if (!d) {
+      d = new OpenIdeas(() => this.deps.invalidate());
+      this.openIdeas.set(id, d);
     }
     return d;
   }
@@ -104,6 +116,8 @@ export class PaneStates {
     for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message), { type: 'loading', active: false }));
     // A task that left the reading leaves the open details.
     for (const d of this.open.values()) d.keep(message.plans);
+    // An idea that left the reading leaves the open details.
+    for (const d of this.openIdeas.values()) d.keep(message.ideas?.items ?? []);
     this.deps.invalidate();
   }
 
@@ -123,6 +137,7 @@ export class PaneStates {
   forget(id: string): void {
     this.states.delete(id);
     this.open.delete(id);
+    this.openIdeas.delete(id);
   }
 
   /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */

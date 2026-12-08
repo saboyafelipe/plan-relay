@@ -12,6 +12,7 @@ import type { Agent } from './actions';
 import { clearActionState } from './action-state';
 import { drawn, dropConfirmation } from './confirm';
 import type { OpenTasks } from './detail';
+import type { OpenIdeas } from './idea-detail';
 import { ACTIVE_MARK, TASK_GLYPHS } from './glyphs';
 import { ideasBody } from './ideas';
 import { waitingSection } from './inbox';
@@ -35,6 +36,8 @@ export interface ShellActions {
   agent: Agent;
   /** The task details open in this pane; without them, none opens. */
   details?: OpenTasks;
+  /** The idea details open in this pane; without them, none opens. */
+  ideaDetails?: OpenIdeas;
 }
 
 /** The key that shows each tab: navigation only, the same on every surface. */
@@ -50,7 +53,7 @@ function body(
   inbox: InboxMessage | undefined,
 ): RenderElement {
   const title = el.Text({ key: 'tab-title', bold: true, children: label });
-  const { act, agent, details } = actions;
+  const { act, agent, details, ideaDetails } = actions;
   // A task's detail opens below its own line, inside the list of Plans or Now.
   let row: RenderElement;
   if (s.tab === 'plans') row = plansBody(el, s, x, act, agent, runs, details);
@@ -61,7 +64,7 @@ function body(
       flexDirection: 'column',
       children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)],
     });
-  } else row = ideasBody(el, s, x, act, agent);
+  } else row = ideasBody(el, s, x, act, agent, ideaDetails);
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...noticeRows(el), row] });
 }
 
@@ -126,5 +129,6 @@ export function shell(
   const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, tabRow, body(el, s, labels[s.tab], x, actions, runs, inbox)] });
   drawn();
   actions.details?.drawn();
+  actions.ideaDetails?.drawn();
   return tree;
 }

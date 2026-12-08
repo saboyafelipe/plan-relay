@@ -7,6 +7,8 @@ const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const;
 const ROOT = '/home/dev/project';
 const PLAN = `${ROOT}/agent_plans/recipes`;
 const OTHER = `${ROOT}/agent_plans/garden`;
+const IDEAS = `${ROOT}/agent_plans/_ideas`;
+const IDEA = `${IDEAS}/soup.md`;
 
 // A small plan, as `$.fs` would find it: plan.json and one task.
 const FILES: Record<string, string> = {
@@ -18,12 +20,14 @@ const FILES: Record<string, string> = {
     '# Autopilot - agent_plans/recipes - 2026-12-03\n\n## Preflight\n- Parallelism: 1 - Decisions: decide\n\n## Tasks\n### 09:10 F0-01 - COMPLETED\n- Tier: mid (flash)\n- Done: Set it up.\n- Decisions [autopilot]: Keep it small - fewer moving parts\n- Commits: -\n- Escalation: -\n\n## Closing\n- Progress: 0 of 2 (0 %) -> 1 of 2 (50 %)\n',
   [`${OTHER}/plan.json`]: '{"contract":1,"name":"garden","source":null,"created":"2026-11-13T15:00Z"}',
   [`${OTHER}/phase-0-base/F0-01-dig.md`]: 'Status: ready\nType: code\nTrack: base\n\n# F0-01 - Dig\n',
+  [IDEA]: 'Status: refining\nOpen questions: 1\n\n# Soup of the day\n',
 };
 
 const DIRS: Record<string, string[]> = {
   [`${ROOT}/agent_plans`]: ['recipes', 'garden'],
   [PLAN]: ['phase-0-base', 'notes'],
   [OTHER]: ['phase-0-base'],
+  [IDEAS]: [],
   [`${PLAN}/notes`]: [],
   [`${PLAN}/phase-0-base`]: [],
   [`${OTHER}/phase-0-base`]: [],
@@ -83,6 +87,24 @@ test('the pane reads a small plan, shows its card and opens its tree on every su
     expect(await ui.find({ type: 'Button', text: /F0-01 Setup/ })).toBeDefined();
     // The open cards are saved: closing it again leaves the next surface as this one started.
     await ui.press({ key: `card:${PLAN}` });
+    await ui.unmount();
+  }
+});
+
+test('the Ideas tab draws its cards and opens an idea below its line, with Refine in it, on every surface', async ($, on) => {
+  stubHost(on);
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: 'plan-relay' });
+    await ui.find({ type: 'Button', text: /recipes/ });
+    await ui.press({ key: 'tab-ideas' });
+    expect(await ui.find({ type: 'Button', text: /^New idea$/ })).toBeDefined();
+    expect(await ui.find({ type: 'Button', text: /Soup of the day/ })).toBeDefined();
+    await ui.press({ key: `idea:${IDEA}` });
+    expect(await ui.find({ type: 'Button', text: /^Refine$/ })).toBeDefined();
+    // The line closes its own detail.
+    await ui.press({ key: `idea:${IDEA}` });
+    expect(await ui.find({ type: 'Button', text: /^Refine$/ })).toBeUndefined();
+    await ui.press({ key: 'tab-plans' });
     await ui.unmount();
   }
 });
