@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import barEn from './i18n/en.json';
 import barPtBR from './i18n/pt-BR.json';
@@ -410,5 +412,128 @@ describe('plan-graph prompt buttons', () => {
     expect(root.querySelector('[role="alert"]')?.textContent).toBe('no composer');
     expect(root.querySelector('.ag-prompt-notice')).toBeNull();
     view.dispose();
+  });
+});
+
+describe('plan-graph in the pane look', () => {
+  const GLYPHS: Record<string, string> = { done: '●', 'in-progress': '◐', available: '○', owner: '◆', blocked: '⊘', draft: '◌' };
+
+  /** The demo graph plus an owner node and a draft one, so every glyph of the legend is drawn. */
+  function paneData(): PlanGraphViewData {
+    const payload = makeGraphPayload();
+    payload.nodes.push(
+      { ...payload.nodes[1]!, id: 'F2-03', title: 'Owner call', file: 'phase-2-ui/F2-03-owner.md', group: 'owner', blockedBy: [] },
+      { ...payload.nodes[1]!, id: 'F2-04', title: 'Rough idea', file: 'phase-2-ui/F2-04-draft.md', group: 'draft', blockedBy: [] },
+    );
+    return asPlanGraphPayload(payload)!;
+  }
+
+  const mount = (strings: typeof barEn | typeof barPtBR = barEn) => {
+    const root = document.getElementById('graph-root')!;
+    const view = createPlanGraphView({
+      root,
+      getStrings: () => strings,
+      canUpdateModelContext: () => false,
+      updateModelContext: vi.fn(async () => ({})),
+    });
+    view.setData(paneData());
+    return { root, view };
+  };
+
+  beforeEach(() => {
+    document.body.innerHTML = '<main id="graph-root"></main>';
+    document.documentElement.dataset.look = 'pane';
+  });
+
+  afterEach(() => {
+    delete document.documentElement.dataset.look;
+    document.body.innerHTML = '';
+  });
+
+  it('draws each state glyph beside the node id, with the state in the node label too', () => {
+    const { root } = mount();
+    const byId = new Map(paneData().nodes.map((n) => [n.id, n.group]));
+    for (const [id, group] of byId) {
+      const node = root.querySelector<SVGGElement>(`g[data-task-id="${id}"]`)!;
+      expect(node.querySelector('.pl-node-glyph')?.textContent, id).toBe(GLYPHS[group]);
+      expect(node.classList.contains(`pl-node-${group}`), id).toBe(true);
+      expect(node.querySelector('.ag-dag-node-stripe'), id).toBeNull();
+      expect(node.getAttribute('aria-label'), id).toMatch(/\S+, \S/);
+    }
+    // The ID text carries no color-only critical mark: the star is gone, the stroke and the label say it.
+    expect(root.querySelector('g[data-task-id="F2-01"] .ag-dag-node-id')?.textContent).toBe('F2-01');
+    expect(root.querySelector('g[data-task-id="F2-01"]')?.getAttribute('aria-label')).toContain(barEn['graph.criticalBadge']);
+    expect(root.querySelector('g[data-task-id="F2-04"] .ag-dag-node-box')?.getAttribute('stroke-dasharray')).toBe('4 3');
+  });
+
+  it('draws a one-line legend of seven items, each a glyph and a word', () => {
+    const { root } = mount();
+    const items = [...root.querySelectorAll('.pl-legend > span')];
+    expect(items).toHaveLength(7);
+    expect(items.map((i) => i.querySelector('b')?.textContent)).toEqual(['●', '◐', '○', '◆', '⊘', '◌', '━']);
+    for (const item of items) expect((item.textContent ?? '').length).toBeGreaterThan(2);
+    expect(items.map((i) => i.textContent)).toEqual([
+      '●done',
+      '◐in progress',
+      '○free',
+      '◆with you',
+      '⊘waiting',
+      '◌draft',
+      `━${barEn['graph.legendCritical']}`,
+    ]);
+    expect(root.querySelector('.ag-graph-legend')).toBeNull();
+  });
+
+  it('colors the owner glyph with the pane warning color, and the other states as the pane does', () => {
+    const css = readFileSync(join(import.meta.dirname, '../../media/pane-look.css'), 'utf8');
+    const body = (selector: string): string => {
+      const at = css.indexOf(`${selector} {`);
+      expect(at, selector).toBeGreaterThan(-1);
+      return css.slice(at, css.indexOf('}', at));
+    };
+    expect(body(":root[data-look='pane'] .pl-node-owner .pl-node-glyph")).toContain('fill: var(--pl-state-owner)');
+    expect(body(":root[data-look='pane'] .pl-node-in-progress .pl-node-glyph")).toContain('fill: var(--pl-state-in-progress)');
+    expect(body(":root[data-look='pane'] .pl-node-done .pl-node-glyph")).toContain('fill: var(--pl-state-done)');
+    for (const group of ['available', 'blocked', 'draft']) {
+      expect(body(`:root[data-look='pane'] .pl-node-${group} .pl-node-glyph`), group).toContain(`fill: var(--pl-state-${group})`);
+    }
+    expect(css).toMatch(/--pl-state-owner: var\(--pl-warning\)/);
+    expect(body(":root[data-look='pane'] .ag-dag-edge.is-critical")).toContain('stroke: var(--pl-accent)');
+  });
+
+  it('wraps the graph in a card and titles the screen with the plan, the task count and the critical path', () => {
+    const { root } = mount();
+    expect(root.querySelector('.ag-graph-canvas')?.classList.contains('pl-graph-canvas')).toBe(true);
+    expect(root.querySelector('.ag-inline-title')?.textContent).toBe('demo · graph');
+    expect(root.querySelector('.pl-count')?.textContent).toBe('6 tasks · critical path of 3');
+  });
+
+  it('draws the node card with the glyph, the id, the title, the critical badge and the facts the payload has', () => {
+    const { root } = mount();
+    root.querySelector<SVGGElement>('g[data-task-id="F2-01"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const card = root.querySelector<HTMLElement>('.ag-graph-inspector')!;
+    expect(card.classList.contains('pl-card')).toBe(true);
+    expect(card.querySelector('.pl-glyph')?.textContent).toBe('◐');
+    expect(card.querySelector('.pl-id')?.textContent).toBe('F2-01');
+    expect(card.querySelector('.pl-heading')?.textContent).toBe('Inline card view');
+    expect(card.querySelector('.pl-badge')?.textContent).toBe(barEn['graph.criticalBadge']);
+    expect(card.querySelector('.pl-caption')?.textContent).toBe('in progress · Phase 2 — UI · code · senior');
+  });
+
+  it('keeps the owner and waiting words in pt-BR', () => {
+    const { root } = mount(barPtBR);
+    const words = [...root.querySelectorAll('.pl-legend > span')].map((i) => i.textContent);
+    expect(words).toContain('◆com você');
+    expect(words).toContain('⊘esperando');
+  });
+
+  it('leaves the Antigravity drawing as it was when the look is not switched on', () => {
+    delete document.documentElement.dataset.look;
+    const { root } = mount();
+    expect(root.querySelector('.pl-node-glyph')).toBeNull();
+    expect(root.querySelector('.pl-legend')).toBeNull();
+    expect(root.querySelector('.ag-graph-legend')).not.toBeNull();
+    expect(root.querySelector('g[data-task-id="F2-01"] .ag-dag-node-stripe')).not.toBeNull();
+    expect(root.querySelector('.ag-inline-title')?.textContent).toBe('demo · Dependency Graph');
   });
 });

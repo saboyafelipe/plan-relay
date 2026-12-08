@@ -76,6 +76,7 @@ const THEMED: Record<string, { light: string; dark: string }> = {
   '--pl-error': { light: 'var(--color-text-danger, #ab2b3f)', dark: 'var(--color-text-danger, #ff6b80)' },
   '--pl-dim': { light: 'var(--color-text-secondary, #6b6962)', dark: 'var(--color-text-secondary, #a09e96)' },
   '--pl-line': { light: 'rgba(0, 0, 0, 0.09)', dark: 'rgba(255, 255, 255, 0.08)' },
+  '--pl-accent': { light: '#c15f3c', dark: '#d97757' },
 };
 
 // The values that are the same in both themes: translucent grays, the progress colors and the measures.

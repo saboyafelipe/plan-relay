@@ -293,6 +293,26 @@ function statusLabel(group: Group, strings: GraphStrings): string {
   }
 }
 
+/** The pane's glyph of each task group (hosts/claude-mod/src/pane/glyphs.ts): drawn beside the state, never instead of it. */
+const PANE_GLYPHS: Readonly<Record<Group, string>> = {
+  'in-progress': '◐',
+  available: '○',
+  owner: '◆',
+  blocked: '⊘',
+  draft: '◌',
+  done: '●',
+  cancelled: '✕',
+  abandoned: '⌀',
+  invalid: '!',
+};
+
+/** The word the pane look says for a state: «with you» and «waiting» where the Antigravity screen says owner and blocked. */
+function paneStatusLabel(group: Group, strings: GraphStrings): string {
+  if (group === 'owner') return strings['graph.stateOwner'];
+  if (group === 'blocked') return strings['graph.stateBlocked'];
+  return statusLabel(group, strings);
+}
+
 function computeEdgePath(
   fromNode: DagLayoutNode,
   toNode: DagLayoutNode,
@@ -483,6 +503,9 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
 
   const getStrings = (): GraphStrings => options.getStrings(currentData?.locale ?? currentData?.language);
 
+  // Only the MCP server's HTML template sets this; the Antigravity panel boots the same screen and keeps its drawing.
+  const paneLook = (): boolean => doc.documentElement.dataset.look === 'pane';
+
   const canPrompt = (): boolean => Boolean(options.sendMessage && options.canSendMessage?.());
 
   const promptButton = (action: string, label: string, text: string, taskId?: string): HTMLButtonElement =>
@@ -568,8 +591,9 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
   };
 
   const renderSvgCanvas = (strings: GraphStrings): HTMLElement => {
+    const pane = paneLook();
     const wrap = doc.createElement('div');
-    wrap.className = 'ag-graph-canvas';
+    wrap.className = pane ? 'ag-graph-canvas pl-graph-canvas' : 'ag-graph-canvas';
     const { nodes, edges, phases } = visibleModel();
 
     if (nodes.length === 0) {
@@ -636,6 +660,7 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       const { node } = ln;
       const g = createSvgElement(doc, 'g');
       const classes = ['ag-dag-node', `ag-dag-status-${node.group}`];
+      if (pane) classes.push(`pl-node-${node.group}`);
       if (node.onCriticalPath) classes.push('is-critical');
       if (selectedTaskId === node.id) classes.push('is-selected');
       g.setAttribute('class', classes.join(' '));
@@ -643,51 +668,65 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       g.setAttribute('transform', `translate(${ln.x}, ${ln.y})`);
       g.setAttribute('role', 'button');
       g.setAttribute('tabindex', '0');
+      const word = pane ? paneStatusLabel(node.group, strings) : statusLabel(node.group, strings);
       g.setAttribute(
         'aria-label',
-        `${node.id} — ${node.title}, ${statusLabel(node.group, strings)}${node.onCriticalPath ? `, ${strings['graph.criticalBadge']}` : ''}`,
+        `${node.id} — ${node.title}, ${word}${node.onCriticalPath ? `, ${strings['graph.criticalBadge']}` : ''}`,
       );
 
       const titleEl = createSvgElement(doc, 'title');
-      titleEl.textContent = `${node.id} — ${node.title} [${statusLabel(node.group, strings)}]`;
+      titleEl.textContent = `${node.id} — ${node.title} [${word}]${pane && node.onCriticalPath ? ` ${strings['graph.criticalBadge']}` : ''}`;
       g.appendChild(titleEl);
 
       const box = createSvgElement(doc, 'rect');
       box.setAttribute('width', String(ln.width));
       box.setAttribute('height', String(ln.height));
-      box.setAttribute('rx', '6');
+      box.setAttribute('rx', pane ? '8' : '6');
       box.setAttribute('class', 'ag-dag-node-box');
+      // A draft's outline is dashed, so the shape says it besides the glyph.
+      if (pane && node.group === 'draft') box.setAttribute('stroke-dasharray', '4 3');
       g.appendChild(box);
 
-      const stripe = createSvgElement(doc, 'rect');
-      stripe.setAttribute('x', '0');
-      stripe.setAttribute('y', '0');
-      stripe.setAttribute('width', '5');
-      stripe.setAttribute('height', String(ln.height));
-      stripe.setAttribute('rx', '3');
-      stripe.setAttribute('class', 'ag-dag-node-stripe');
-      g.appendChild(stripe);
+      if (pane) {
+        const glyph = createSvgElement(doc, 'text');
+        glyph.setAttribute('x', '10');
+        glyph.setAttribute('y', '29');
+        glyph.setAttribute('class', 'pl-node-glyph');
+        glyph.textContent = PANE_GLYPHS[node.group];
+        g.appendChild(glyph);
+      } else {
+        const stripe = createSvgElement(doc, 'rect');
+        stripe.setAttribute('x', '0');
+        stripe.setAttribute('y', '0');
+        stripe.setAttribute('width', '5');
+        stripe.setAttribute('height', String(ln.height));
+        stripe.setAttribute('rx', '3');
+        stripe.setAttribute('class', 'ag-dag-node-stripe');
+        g.appendChild(stripe);
+      }
 
       const idText = createSvgElement(doc, 'text');
-      idText.setAttribute('x', '12');
+      idText.setAttribute('x', pane ? '27' : '12');
       idText.setAttribute('y', '19');
       idText.setAttribute('class', 'ag-dag-node-id');
-      idText.textContent = node.onCriticalPath ? `${node.id} ★` : node.id;
+      idText.textContent = node.onCriticalPath && !pane ? `${node.id} ★` : node.id;
       g.appendChild(idText);
 
-      const metaText = createSvgElement(doc, 'text');
-      metaText.setAttribute('x', String(ln.width - 8));
-      metaText.setAttribute('y', '19');
-      metaText.setAttribute('text-anchor', 'end');
-      metaText.setAttribute('class', 'ag-dag-node-tier');
-      metaText.textContent = node.tier;
-      g.appendChild(metaText);
+      if (!pane) {
+        const metaText = createSvgElement(doc, 'text');
+        metaText.setAttribute('x', String(ln.width - 8));
+        metaText.setAttribute('y', '19');
+        metaText.setAttribute('text-anchor', 'end');
+        metaText.setAttribute('class', 'ag-dag-node-tier');
+        metaText.textContent = node.tier;
+        g.appendChild(metaText);
+      }
 
       const nameText = createSvgElement(doc, 'text');
-      nameText.setAttribute('x', '12');
+      nameText.setAttribute('x', pane ? '27' : '12');
       nameText.setAttribute('y', '37');
       nameText.setAttribute('class', 'ag-dag-node-title');
-      nameText.textContent = truncateLabel(node.title, 20);
+      nameText.textContent = truncateLabel(node.title, pane ? 18 : 20);
       g.appendChild(nameText);
 
       const activate = () => {
@@ -714,8 +753,9 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
   };
 
   const renderInspector = (data: PlanGraphViewData, strings: GraphStrings): HTMLElement => {
+    const pane = paneLook();
     const inspector = doc.createElement('section');
-    inspector.className = 'ag-graph-inspector';
+    inspector.className = pane ? 'ag-graph-inspector pl-card' : 'ag-graph-inspector';
     inspector.setAttribute('aria-live', 'polite');
 
     const node = selectedTaskId ? data.nodes.find((n) => n.id === selectedTaskId) : undefined;
@@ -733,26 +773,46 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
     const titleWrap = doc.createElement('div');
     titleWrap.className = 'ag-inspector-title-wrap';
 
-    const idBadge = doc.createElement('code');
-    idBadge.className = 'ag-inline-id';
-    idBadge.textContent = node.id;
-    titleWrap.appendChild(idBadge);
+    if (pane) {
+      // The pane's card: glyph, id in mono and title on one line, the critical badge at the right.
+      const glyph = doc.createElement('span');
+      glyph.className = `pl-glyph pl-state-${node.group}`;
+      glyph.textContent = PANE_GLYPHS[node.group];
+      const paneId = doc.createElement('span');
+      paneId.className = 'pl-id pl-dim';
+      paneId.textContent = node.id;
+      const paneTitle = doc.createElement('strong');
+      paneTitle.className = 'pl-heading';
+      paneTitle.textContent = node.title;
+      titleWrap.append(glyph, paneId, paneTitle);
+      if (node.onCriticalPath) {
+        const badge = doc.createElement('span');
+        badge.className = 'pl-badge';
+        badge.textContent = strings['graph.criticalBadge'];
+        titleWrap.appendChild(badge);
+      }
+    } else {
+      const idBadge = doc.createElement('code');
+      idBadge.className = 'ag-inline-id';
+      idBadge.textContent = node.id;
+      titleWrap.appendChild(idBadge);
 
-    const titleSpan = doc.createElement('strong');
-    titleSpan.className = 'ag-inspector-title';
-    titleSpan.textContent = node.title;
-    titleWrap.appendChild(titleSpan);
+      const titleSpan = doc.createElement('strong');
+      titleSpan.className = 'ag-inspector-title';
+      titleSpan.textContent = node.title;
+      titleWrap.appendChild(titleSpan);
 
-    const stPill = doc.createElement('span');
-    stPill.className = `ag-inline-pill ag-pill-${node.group}`;
-    stPill.textContent = statusLabel(node.group, strings);
-    titleWrap.appendChild(stPill);
+      const stPill = doc.createElement('span');
+      stPill.className = `ag-inline-pill ag-pill-${node.group}`;
+      stPill.textContent = statusLabel(node.group, strings);
+      titleWrap.appendChild(stPill);
 
-    if (node.onCriticalPath) {
-      const cpPill = doc.createElement('span');
-      cpPill.className = 'ag-inline-pill ag-pill-critical';
-      cpPill.textContent = strings['graph.criticalBadge'];
-      titleWrap.appendChild(cpPill);
+      if (node.onCriticalPath) {
+        const cpPill = doc.createElement('span');
+        cpPill.className = 'ag-inline-pill ag-pill-critical';
+        cpPill.textContent = strings['graph.criticalBadge'];
+        titleWrap.appendChild(cpPill);
+      }
     }
 
     const actions = doc.createElement('div');
@@ -833,8 +893,11 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
     inspector.appendChild(topRow);
 
     const metaRow = doc.createElement('div');
-    metaRow.className = 'ag-inspector-meta';
-    metaRow.textContent = `${node.phaseTitle} · ${node.type} · ${node.track} · ${node.tier}`;
+    metaRow.className = pane ? 'ag-inspector-meta pl-caption pl-dim' : 'ag-inspector-meta';
+    // The payload carries no start time, so the pane look says the state where the mockup puts the elapsed time.
+    metaRow.textContent = pane
+      ? `${paneStatusLabel(node.group, strings)} · ${node.phaseTitle} · ${node.type} · ${node.tier}`
+      : `${node.phaseTitle} · ${node.type} · ${node.track} · ${node.tier}`;
     inspector.appendChild(metaRow);
 
     const edgesRow = doc.createElement('div');
@@ -919,28 +982,40 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
 
     const data = currentData;
     const container = doc.createElement('div');
-    container.className = 'ag-inline-card ag-graph-card';
+    container.className = paneLook() ? 'ag-inline-card ag-graph-card pl-screen' : 'ag-inline-card ag-graph-card';
 
     // Header
     const head = doc.createElement('header');
     head.className = 'ag-inline-head';
 
+    const pane = paneLook();
     const titleWrap = doc.createElement('div');
-    titleWrap.className = 'ag-inline-title-wrap';
+    titleWrap.className = pane ? 'ag-inline-title-wrap pl-head-text' : 'ag-inline-title-wrap';
     const title = doc.createElement('strong');
-    title.className = 'ag-inline-title';
-    title.textContent = `${data.planName} · ${strings['graph.title']}`;
-    const progPill = doc.createElement('span');
-    progPill.className = 'ag-inline-pill';
-    progPill.textContent = `${data.progress.done}/${data.progress.total} (${data.progress.pct}%)`;
-    titleWrap.append(title, progPill);
+    title.className = pane ? 'ag-inline-title pl-title' : 'ag-inline-title';
+    title.textContent = `${data.planName} · ${strings[pane ? 'graph.paneTitle' : 'graph.title']}`;
+    if (pane) {
+      // «n tasks · critical path of n» under the title, in place of the two pills.
+      const count = doc.createElement('span');
+      count.className = 'pl-count pl-caption pl-dim';
+      const parts = [strings['graph.paneCount'].replace('{0}', String(data.nodes.length))];
+      if (data.criticalPath.length > 0) parts.push(strings['graph.paneCritical'].replace('{0}', String(data.criticalPath.length)));
+      count.textContent = parts.join(' · ');
+      if (data.criticalPath.length > 0) count.title = data.criticalPath.join(' → ');
+      titleWrap.append(title, count);
+    } else {
+      const progPill = doc.createElement('span');
+      progPill.className = 'ag-inline-pill';
+      progPill.textContent = `${data.progress.done}/${data.progress.total} (${data.progress.pct}%)`;
+      titleWrap.append(title, progPill);
 
-    if (data.criticalPath.length > 0) {
-      const cpPill = doc.createElement('span');
-      cpPill.className = 'ag-inline-pill ag-pill-critical';
-      cpPill.textContent = strings['graph.criticalPathLabel'].replace('{0}', String(data.criticalPath.length));
-      cpPill.title = data.criticalPath.join(' → ');
-      titleWrap.appendChild(cpPill);
+      if (data.criticalPath.length > 0) {
+        const cpPill = doc.createElement('span');
+        cpPill.className = 'ag-inline-pill ag-pill-critical';
+        cpPill.textContent = strings['graph.criticalPathLabel'].replace('{0}', String(data.criticalPath.length));
+        cpPill.title = data.criticalPath.join(' → ');
+        titleWrap.appendChild(cpPill);
+      }
     }
 
     const headActions = doc.createElement('div');
@@ -1040,24 +1115,49 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       }),
     );
 
-    const legend = doc.createElement('span');
-    legend.className = 'ag-graph-legend';
-    for (const [cls, label] of [
-      ['done', strings['graph.statusDone']],
-      ['in-progress', strings['graph.statusInProgress']],
-      ['available', strings['graph.statusAvailable']],
-      ['blocked', strings['graph.statusBlocked']],
-      ['owner', strings['graph.statusOwner']],
-      ['critical', strings['graph.legendCritical']],
-    ] as const) {
-      const item = doc.createElement('span');
-      item.className = `ag-legend-item ag-legend-${cls}`;
-      const dot = doc.createElement('i');
-      item.append(dot, doc.createTextNode(label));
-      legend.appendChild(item);
+    if (pane) {
+      container.appendChild(controls);
+      // One line, each item a glyph and a word; the critical path is a stroke, drawn as ━ in the accent color.
+      const legend = doc.createElement('div');
+      legend.className = 'pl-legend pl-caption pl-dim';
+      const items: [string, string, string][] = [
+        ['done', PANE_GLYPHS.done, strings['graph.statusDone']],
+        ['in-progress', PANE_GLYPHS['in-progress'], strings['graph.statusInProgress']],
+        ['available', PANE_GLYPHS.available, strings['graph.statusAvailable']],
+        ['owner', PANE_GLYPHS.owner, strings['graph.stateOwner']],
+        ['blocked', PANE_GLYPHS.blocked, strings['graph.stateBlocked']],
+        ['draft', PANE_GLYPHS.draft, strings['graph.statusDraft']],
+        ['critical', '━', strings['graph.legendCritical']],
+      ];
+      for (const [cls, glyph, label] of items) {
+        const item = doc.createElement('span');
+        const mark = doc.createElement('b');
+        mark.className = `pl-legend-mark pl-state-${cls}`;
+        mark.textContent = glyph;
+        item.append(mark, doc.createTextNode(label));
+        legend.appendChild(item);
+      }
+      container.appendChild(legend);
+    } else {
+      const legend = doc.createElement('span');
+      legend.className = 'ag-graph-legend';
+      for (const [cls, label] of [
+        ['done', strings['graph.statusDone']],
+        ['in-progress', strings['graph.statusInProgress']],
+        ['available', strings['graph.statusAvailable']],
+        ['blocked', strings['graph.statusBlocked']],
+        ['owner', strings['graph.statusOwner']],
+        ['critical', strings['graph.legendCritical']],
+      ] as const) {
+        const item = doc.createElement('span');
+        item.className = `ag-legend-item ag-legend-${cls}`;
+        const dot = doc.createElement('i');
+        item.append(dot, doc.createTextNode(label));
+        legend.appendChild(item);
+      }
+      controls.appendChild(legend);
+      container.appendChild(controls);
     }
-    controls.appendChild(legend);
-    container.appendChild(controls);
 
     if (data.cycleTasks.length > 0) {
       const warn = doc.createElement('p');

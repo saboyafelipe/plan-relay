@@ -17,6 +17,8 @@
   --pl-error: var(--color-text-danger, #ab2b3f);
   --pl-dim: var(--color-text-secondary, #6b6962);
   --pl-line: rgba(0, 0, 0, 0.09);
+  /* The pane's accent, which draws the critical path. */
+  --pl-accent: #c15f3c;
 
   /* One color per task group, as the pane draws its glyph: the open and closed states that wait on nothing are dim. */
   --pl-state-in-progress: var(--pl-suggestion);
@@ -64,6 +66,7 @@
   --pl-error: var(--color-text-danger, #ff6b80);
   --pl-dim: var(--color-text-secondary, #a09e96);
   --pl-line: rgba(255, 255, 255, 0.08);
+  --pl-accent: #d97757;
 }
 
 /* Text sizes and the dim text. */
@@ -261,4 +264,172 @@
 
 :root[data-look='pane'] .pl-progress-owner {
   fill: var(--pl-progress-owner);
+}
+
+/* The plan graph. The screen has no box of its own: its pieces are the cards. */
+:root[data-look='pane'] .pl-screen {
+  padding: 0;
+  border: none;
+  background: none;
+  gap: var(--pl-space-sm);
+  font-size: var(--pl-size-body);
+}
+
+:root[data-look='pane'] .pl-head-text {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+:root[data-look='pane'] .pl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-xs) 14px;
+}
+
+:root[data-look='pane'] .pl-legend b {
+  margin-right: var(--pl-space-xs);
+  font-weight: 400;
+}
+
+:root[data-look='pane'] .pl-legend .pl-state-critical {
+  color: var(--pl-accent);
+}
+
+:root[data-look='pane'] .pl-legend-mark.pl-state-available {
+  color: inherit;
+}
+
+/* The graph sits in a card: the weakest background, the round line border. */
+:root[data-look='pane'] .pl-graph-canvas {
+  padding: var(--pl-space-sm);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius);
+  background: var(--pl-card-bg);
+}
+
+:root[data-look='pane'] .ag-dag-phase-band {
+  fill: none;
+  stroke: var(--pl-line);
+}
+
+:root[data-look='pane'] .ag-dag-phase-title {
+  fill: var(--pl-dim);
+  font-size: var(--pl-size-caption);
+}
+
+:root[data-look='pane'] .ag-dag-edge {
+  stroke: var(--pl-dim);
+  stroke-opacity: 0.5;
+  stroke-width: 1.2;
+}
+
+:root[data-look='pane'] .ag-dag-edge.is-critical {
+  stroke: var(--pl-accent);
+  stroke-opacity: 1;
+  stroke-width: 2.4;
+}
+
+:root[data-look='pane'] .ag-dag-edge.is-related {
+  stroke: var(--pl-suggestion);
+  stroke-width: 2.4;
+}
+
+:root[data-look='pane'] .ag-dag-arrow {
+  fill: var(--pl-dim);
+}
+
+:root[data-look='pane'] .ag-dag-arrow-critical {
+  fill: var(--pl-accent);
+}
+
+:root[data-look='pane'] .ag-dag-arrow-active {
+  fill: var(--pl-suggestion);
+}
+
+:root[data-look='pane'] .ag-dag-node-box {
+  fill: var(--pl-card-bg);
+  stroke: var(--pl-line);
+  stroke-width: 1;
+}
+
+:root[data-look='pane'] .ag-dag-node.is-critical .ag-dag-node-box {
+  stroke: var(--pl-accent);
+  stroke-width: 1.6;
+}
+
+:root[data-look='pane'] .ag-dag-node.is-selected .ag-dag-node-box {
+  stroke: var(--pl-suggestion);
+  stroke-width: 2;
+}
+
+:root[data-look='pane'] .ag-dag-node-id {
+  fill: var(--pl-dim);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+:root[data-look='pane'] .ag-dag-node-title {
+  fill: currentColor;
+  font-size: 11px;
+}
+
+:root[data-look='pane'] .pl-node-glyph {
+  font-size: 14px;
+}
+
+:root[data-look='pane'] .pl-node-in-progress .pl-node-glyph {
+  fill: var(--pl-state-in-progress);
+}
+
+:root[data-look='pane'] .pl-node-available .pl-node-glyph {
+  fill: var(--pl-state-available);
+}
+
+:root[data-look='pane'] .pl-node-owner .pl-node-glyph {
+  fill: var(--pl-state-owner);
+}
+
+:root[data-look='pane'] .pl-node-blocked .pl-node-glyph {
+  fill: var(--pl-state-blocked);
+}
+
+:root[data-look='pane'] .pl-node-draft .pl-node-glyph {
+  fill: var(--pl-state-draft);
+}
+
+:root[data-look='pane'] .pl-node-done .pl-node-glyph {
+  fill: var(--pl-state-done);
+}
+
+:root[data-look='pane'] .pl-node-cancelled .pl-node-glyph {
+  fill: var(--pl-state-cancelled);
+}
+
+:root[data-look='pane'] .pl-node-abandoned .pl-node-glyph {
+  fill: var(--pl-state-abandoned);
+}
+
+:root[data-look='pane'] .pl-node-invalid .pl-node-glyph {
+  fill: var(--pl-state-invalid);
+}
+
+/* A badge in the accent color, as «critical path» on the node card. */
+:root[data-look='pane'] .pl-badge {
+  margin-left: auto;
+  padding: 0 var(--pl-space-sm);
+  border-radius: 7px;
+  background: var(--pl-lit-bg);
+  color: var(--pl-accent);
+  font-size: var(--pl-size-caption);
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-card .ag-inspector-head {
+  flex-wrap: nowrap;
+}
+
+:root[data-look='pane'] .pl-card .ag-inspector-title-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
 }
