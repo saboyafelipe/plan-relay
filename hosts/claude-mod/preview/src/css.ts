@@ -34,6 +34,9 @@ const BASE = [
   '.pr-double{border-style:double;border-width:3px}',
   // A label starts at the left, as the terminal's text does when its column stretches the Button.
   '.pr-button{font:inherit;cursor:pointer;white-space:nowrap;border:0;background:none;color:inherit;padding:0;text-align:left}',
+  // A Button no wider than its place: a label longer than the row is cut at the end, as a Text that cuts is.
+  '.pr-button{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}',
+  '.pr-button .pr-text{white-space:pre}',
   '.pr-markdown p{margin:0 0 4px}',
   '.pr-markdown ol,.pr-markdown ul{margin:4px 0;padding-left:18px}',
   '.pr-markdown a{color:var(--pr-c-suggestion)}',

@@ -5,7 +5,7 @@
 import type { Surface } from '../../src/mod-api';
 import { paneCss } from './css';
 import { escapeHtml } from './escape';
-import { OUTCOMES, type Call, type PreviewSession, type View } from './session';
+import { OUTCOMES, type Call, type PreviewSession, type Screen, type View } from './session';
 import type { Theme } from './theme';
 
 /** The surfaces the bar offers. */
@@ -20,6 +20,11 @@ export const WIDTHS: readonly number[] = [48, 60, 73, 98, 100, 112, 144];
 const SURFACE_NAMES: Readonly<Record<Surface, string>> = { desktop: 'Desktop', vscode: 'VS Code', terminal: 'Terminal', mobile: 'Mobile' };
 
 export const THEMES: readonly Theme[] = ['dark', 'light'];
+
+/** The screens the bar offers: the pane, and each piece of the pane in its states. */
+const SCREENS: readonly ('pane' | Screen)[] = ['pane', 'pieces'];
+
+const SCREEN_NAMES: Readonly<Record<'pane' | Screen, string>> = { pane: 'Pane', pieces: 'Pieces' };
 
 export const DEFAULT_VIEW: View = { surface: 'desktop', columns: 98, theme: 'dark' };
 
@@ -39,6 +44,8 @@ export function parseView(read: (name: string) => unknown): View {
     surface: pick(read('surface'), SURFACES, DEFAULT_VIEW.surface),
     columns: Number.isInteger(columns) && columns >= MIN_COLUMNS && columns <= MAX_COLUMNS ? columns : DEFAULT_VIEW.columns,
     theme: pick(read('theme'), THEMES, DEFAULT_VIEW.theme),
+    // Any other screen, or none, is the pane.
+    ...(read('screen') === 'pieces' ? { screen: 'pieces' as const } : {}),
   };
 }
 
@@ -169,6 +176,7 @@ export function previewPage(session: PreviewSession, view: View, folder: string,
     options('Surface', SURFACES, view.surface, (s) => SURFACE_NAMES[s]) +
     options('Columns', WIDTHS.includes(view.columns) ? WIDTHS : [...WIDTHS, view.columns], view.columns, String) +
     options('Theme', THEMES, view.theme, (t) => t) +
+    options('Screen', SCREENS, view.screen ?? 'pane', (s) => SCREEN_NAMES[s]) +
     '</form></header>';
   const attrs = `class="pv-${view.theme}" data-view="${escapeHtml(JSON.stringify(view))}" data-version="${drawn.version}"`;
   return (

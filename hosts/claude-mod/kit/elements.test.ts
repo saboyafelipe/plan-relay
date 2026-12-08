@@ -66,6 +66,72 @@ test('every element and prop the redesign declares mounts in a Pane on each surf
             }),
           ],
         }),
+        // The pane's pieces (src/pane/pieces.ts), with their props and nesting: a card around a section row and a task
+        // line, each a keyed row lit on hover, a plain Button in a growing Box, the right column that never shrinks, and
+        // the action revealed on hover in a Box with no key.
+        Box({
+          key: 'piece-card',
+          flexDirection: 'column',
+          borderStyle: 'round',
+          backgroundColor: '#8881',
+          paddingX: 'sm',
+          children: [
+            Box({
+              key: 'line:piece-section',
+              flexDirection: 'row',
+              alignItems: 'center',
+              columnGap: 1,
+              width: '100%',
+              hover: { backgroundColor: '#8883' },
+              children: [
+                Box({
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  minWidth: 0,
+                  children: [Button({ key: 'piece-section', plain: true, label: '▾ Phase 1', onPress: async () => undefined })],
+                }),
+                Box({ flexShrink: 0, children: [Text({ dimColor: true, size: 'caption', tabular: true, children: '2/5' })] }),
+              ],
+            }),
+            Box({
+              key: 'line:piece-task',
+              flexDirection: 'row',
+              alignItems: 'center',
+              columnGap: 1,
+              width: '100%',
+              paddingLeft: 2,
+              hover: { backgroundColor: '#8883' },
+              children: [
+                Box({
+                  flexGrow: 1,
+                  flexShrink: 1,
+                  minWidth: 0,
+                  children: [
+                    Button({
+                      key: 'piece-task',
+                      plain: true,
+                      onPress: async () => undefined,
+                      children: [
+                        Text({ color: 'suggestion', children: '◐' }),
+                        ' ',
+                        Text({ mono: true, dimColor: true, children: 'F1-02.1' }),
+                        ' ',
+                        Text({ wrap: 'truncate-end', children: 'Piece task line' }),
+                      ],
+                    }),
+                  ],
+                }),
+                Box({
+                  display: 'none',
+                  flexShrink: 0,
+                  hover: { display: 'flex' },
+                  children: [Text({ color: 'claude', size: 'caption', children: 'Open ›' })],
+                }),
+                Box({ flexShrink: 0, children: [Text({ dimColor: true, size: 'caption', tabular: true, children: 'in progress' })] }),
+              ],
+            }),
+          ],
+        }),
         Box({ overflowX: 'scroll', children: Text({ mono: true, children: 'a wide table row' }) }),
         Markdown({
           key: 'probe-md',
@@ -88,6 +154,8 @@ test('every element and prop the redesign declares mounts in a Pane on each surf
     const ui = await $.ui.mount({ plugin: 'plan-relay', surface, component: 'Pane', props: {} as never, requestId: PROBE });
     expect(await ui.find({ type: 'Text', text: /F1-01 Probe/ })).toBeDefined();
     expect(await ui.find({ type: 'Markdown' })).toBeDefined();
+    expect(await ui.find({ type: 'Text', text: /Piece task line/ })).toBeDefined();
+    expect(await ui.find({ text: /2\/5/ })).toBeDefined();
     // A surface may lower a Progress into its own Box and Text, so it is found by its label alone.
     expect(await ui.find({ text: /Queued/ })).toBeDefined();
     expect(await ui.find({ text: /Phase 1/ })).toBeDefined();

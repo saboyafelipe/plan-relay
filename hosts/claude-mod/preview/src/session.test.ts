@@ -211,4 +211,17 @@ describe('the preview session', () => {
     const session = new PreviewSession({ fs: folderFs(ROOT), root: ROOT, clock: fakeClock(0).clock, language: 'pt-BR' });
     expect(session.dispatch({ kind: 'press', key: 'tab-plans' })).toBe(false);
   });
+
+  it('draws the pieces screen with the elements of the surface, and a press on it only logs its key', () => {
+    const session = new PreviewSession({ fs: folderFs(ROOT), root: ROOT, clock: fakeClock(0).clock });
+    const view: View = { surface: 'terminal', columns: 60, theme: 'light', screen: 'pieces' };
+    const html = session.html(view);
+    expect(html).toContain('<div class="pr-root pr-terminal pr-light">');
+    expect(html).toContain('data-key="card:empty"');
+    expect(html).toContain('Open ›');
+    expect(session.dispatch({ kind: 'press', key: 'section:closed' })).toBe(true);
+    expect(session.logs).toEqual(['pressed section:closed']);
+    expect(session.calls).toEqual([]);
+    expect(session.version).toBe(0);
+  });
 });

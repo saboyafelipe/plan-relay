@@ -19,14 +19,19 @@ import type {
   Surface,
 } from '../../src/mod-api';
 import { PANE_ID, registerPane } from '../../src/register';
+import { piecesScreen } from '../../src/testing/pieces-screen';
 import { renderPane, type TreeNode } from './render';
 import type { Theme } from './theme';
 
-/** What the preview is drawn for: the surface, the pane's width in cells and the theme. */
+/** A screen the preview draws besides the pane: `pieces`, each piece of the pane in its states. */
+export type Screen = 'pieces';
+
+/** What the preview is drawn for: the surface, the pane's width in cells, the theme and, left out, the pane itself. */
 export interface View {
   surface: Surface;
   columns: number;
   theme: Theme;
+  screen?: Screen;
 }
 
 /** What the session needs from its host: the plans' files (read-only), the folder they are read from, and a clock. */
@@ -171,8 +176,15 @@ export class PreviewSession {
     return this.debugLines;
   }
 
-  /** Draws the pane for a view and keeps the tree, whose handlers the next event reaches. */
+  /** Draws the pane, or the screen the view names, and keeps the tree, whose handlers the next event reaches. */
   tree(view: View): TreeNode {
+    if (view.screen === 'pieces') {
+      // A fixed tree: a press only says which Button it reached, in the debug log.
+      const drawn = piecesScreen(elementsOf(view.surface), (key) => this.log(`pressed ${key}`)) as TreeNode;
+      this.lastTree = drawn;
+      this.lastSurface = view.surface;
+      return drawn;
+    }
     const e: PaneRenderInput = {
       surface: view.surface,
       component: 'Pane',

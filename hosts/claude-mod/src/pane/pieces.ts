@@ -1,0 +1,127 @@
+// The three pieces the pane is made of: the card, the section row and the task line. Each takes the elements and data
+// already worked out (texts, glyph, count, handler), never the panel state, so any tab can draw with them.
+//
+// A row is flat: a keyed Box that lights on hover, a growing part holding a plain Button, and a right column that never
+// shrinks for counts, age and state. The column's text never rides inside the Button's label, so the same structure
+// keeps the rows aligned if a surface draws the Button as a pill again.
+import type { Color, Elements, RenderElement } from '../mod-api';
+import { CLOSED_MARK, OPEN_MARK } from './glyphs';
+
+/** The card's background: a raw translucent gray, so it follows both the light and the dark theme. */
+export const CARD_BACKGROUND = '#8881';
+
+/** A row's background under the pointer: the same gray, stronger than the card's. */
+export const LIT_BACKGROUND = '#8883';
+
+/** Indentation of a subtask line, per level, at most two levels. */
+const INDENT = 2;
+
+export interface CardData {
+  key: string;
+  /** The theme's color for the border, for a card that warns (`error`). */
+  borderColor?: Color;
+  children: readonly RenderElement[];
+}
+
+export interface SectionRowData {
+  /** The Button's key, the address of its press. */
+  key: string;
+  open: boolean;
+  title: string;
+  /** What goes at the right edge, as text (`2/5`). */
+  count?: string;
+  autoFocus?: boolean;
+  onPress: () => void;
+}
+
+export interface TaskLineData {
+  /** The Button's key, the address of its press. */
+  key: string;
+  glyph: string;
+  /** A theme key; without one the glyph is dim. */
+  glyphColor?: Color;
+  id: string;
+  title: string;
+  /** The state, age or what the task waits on, as text at the right edge. */
+  right?: string;
+  /** An action shown only under the pointer: decoration, since pressing the line does the same. */
+  reveal?: string;
+  /** The subtask level: 0 for a task, 1 or 2 for a subtask. */
+  depth?: number;
+  autoFocus?: boolean;
+  onPress: () => void;
+}
+
+/** A Box with a round border, the card's background and a horizontal padding, around what it is given. */
+export function card(el: Elements, d: CardData): RenderElement {
+  return el.Box({
+    key: d.key,
+    flexDirection: 'column',
+    borderStyle: 'round',
+    ...(d.borderColor === undefined ? {} : { borderColor: d.borderColor }),
+    backgroundColor: CARD_BACKGROUND,
+    paddingX: 'sm',
+    children: [...d.children],
+  });
+}
+
+/** The right column: a Box that never shrinks, so the figure does not break, with tabular digits. */
+function rightColumn(el: Elements, text: string): RenderElement {
+  return el.Box({ flexShrink: 0, children: [el.Text({ dimColor: true, size: 'caption', tabular: true, children: text })] });
+}
+
+/** The flat row both lines share: keyed, so it lights on hover, with the growing part first. */
+function row(el: Elements, key: string, depth: number, children: readonly RenderElement[]): RenderElement {
+  return el.Box({
+    key: `line:${key}`,
+    flexDirection: 'row',
+    alignItems: 'center',
+    columnGap: 1,
+    width: '100%',
+    ...(depth > 0 ? { paddingLeft: depth * INDENT } : {}),
+    hover: { backgroundColor: LIT_BACKGROUND },
+    children: [...children],
+  });
+}
+
+const grow = (el: Elements, button: RenderElement): RenderElement =>
+  el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [button] });
+
+/** The head of a collapsible section: the mark and the title in a plain Button, the count at the right. */
+export function sectionRow(el: Elements, d: SectionRowData): RenderElement {
+  const button = el.Button({
+    key: d.key,
+    plain: true,
+    label: `${d.open ? OPEN_MARK : CLOSED_MARK} ${d.title}`,
+    ...(d.autoFocus === true ? { autoFocus: true as const } : {}),
+    onPress: d.onPress,
+  });
+  return row(el, d.key, 0, [grow(el, button), ...(d.count === undefined ? [] : [rightColumn(el, d.count)])]);
+}
+
+/** A task's line: glyph, ID in mono and a title cut on one line in a plain Button; the state at the right. */
+export function taskLine(el: Elements, d: TaskLineData): RenderElement {
+  const { Box, Button, Text } = el;
+  const glyph = d.glyphColor === undefined ? Text({ dimColor: true, children: d.glyph }) : Text({ color: d.glyphColor, children: d.glyph });
+  const button = Button({
+    key: d.key,
+    plain: true,
+    ...(d.autoFocus === true ? { autoFocus: true as const } : {}),
+    onPress: d.onPress,
+    children: [glyph, ' ', Text({ mono: true, dimColor: true, children: d.id }), ' ', Text({ wrap: 'truncate-end', children: d.title })],
+  });
+  // No key: a keyed Box is a hover scope of its own, where the pointer never is, and the engine refuses the tree.
+  const reveal =
+    d.reveal === undefined
+      ? []
+      : [
+          Box({
+            display: 'none',
+            flexShrink: 0,
+            hover: { display: 'flex' },
+            children: [Text({ color: 'claude', size: 'caption', children: d.reveal })],
+          }),
+        ];
+  const right = d.right === undefined ? [] : [rightColumn(el, d.right)];
+  return row(el, d.key, Math.min(d.depth ?? 0, 2), [grow(el, button), ...reveal, ...right]);
+}

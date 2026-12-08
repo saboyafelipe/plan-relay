@@ -1,0 +1,85 @@
+// The pieces screen: a fixed tree with each piece of the pane (pieces.ts) in its states, built with the elements it is
+// given. The preview shows it at `/?screen=pieces` and photographs it; the tests check it as they check the pane.
+import { stringsFor } from '@plan-relay/i18n';
+import { STATE_ORDER } from '@plan-relay/panel/model';
+import type { Elements, RenderElement } from '../mod-api';
+import { TASK_COLORS, TASK_GLYPHS } from '../pane/glyphs';
+import { card, sectionRow, taskLine } from '../pane/pieces';
+
+const LONG_TITLE = 'A task whose title is far too long to fit on one line of the pane, so it is cut with an ellipsis at the end';
+
+/** The tree of the screen; `press` hears the key of every Button pressed. */
+export function piecesScreen(el: Elements, press: (key: string) => void): RenderElement {
+  const { Box, Text } = el;
+  const x = stringsFor('en');
+  const on = (key: string) => () => press(key);
+  const heading = (key: string, text: string) => Text({ key, weight: 'semibold', size: 'footnote', dimColor: true, children: text });
+  const lines = STATE_ORDER.map((g, i) => {
+    const color = TASK_COLORS[g];
+    return taskLine(el, {
+      key: `task:${g}`,
+      glyph: TASK_GLYPHS[g],
+      ...(color === undefined ? {} : { glyphColor: color }),
+      id: `F1-0${i + 1}`,
+      title: `A task ${x.t(`group.${g}`).toLowerCase()}`,
+      right: x.t(`group.${g}`),
+      onPress: on(`task:${g}`),
+    });
+  });
+  return Box({
+    key: 'pieces',
+    flexDirection: 'column',
+    gap: 'sm',
+    width: '100%',
+    children: [
+      heading('h-empty', 'Card, empty'),
+      card(el, { key: 'card:empty', children: [] }),
+      heading('h-rows', 'Card with sections and task lines'),
+      card(el, {
+        key: 'card:rows',
+        children: [
+          Text({ key: 'card-title', weight: 'semibold', children: 'recipes' }),
+          sectionRow(el, { key: 'section:open', open: true, title: 'Phase 1 · Base', count: '3/12', onPress: on('section:open') }),
+          ...lines,
+          taskLine(el, {
+            key: 'task:long',
+            glyph: TASK_GLYPHS.available,
+            id: 'F1-10',
+            title: LONG_TITLE,
+            right: '12 min',
+            onPress: on('task:long'),
+          }),
+          taskLine(el, {
+            key: 'task:subtask',
+            glyph: TASK_GLYPHS['in-progress'],
+            glyphColor: 'suggestion',
+            id: 'F1-10.1',
+            title: 'A subtask, one level in',
+            right: '3 min',
+            depth: 1,
+            onPress: on('task:subtask'),
+          }),
+          taskLine(el, {
+            key: 'task:reveal',
+            glyph: TASK_GLYPHS.owner,
+            glyphColor: 'warning',
+            id: 'F1-11',
+            title: 'Point at this line: it lights and shows «Open ›»',
+            right: 'yours',
+            reveal: 'Open ›',
+            onPress: on('task:reveal'),
+          }),
+          sectionRow(el, { key: 'section:closed', open: false, title: 'Phase 2 · Table', count: '0/4', onPress: on('section:closed') }),
+        ],
+      }),
+      heading('h-warn', 'Card with a warning border'),
+      card(el, {
+        key: 'card:warn',
+        borderColor: 'error',
+        children: [
+          sectionRow(el, { key: 'section:warn', open: false, title: 'Phase 3 · Clean up', count: '1/1', onPress: on('section:warn') }),
+        ],
+      }),
+    ],
+  });
+}

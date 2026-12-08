@@ -19,6 +19,11 @@ describe('parseView', () => {
     expect(from({ surface: 'watch', columns: '9999', theme: 'sepia' })).toEqual(DEFAULT_VIEW);
     for (const columns of ['', '1e2', '12.5', ' 80', 10, 401, 72.5, null]) expect(from({ columns }).columns).toBe(98);
   });
+
+  it('takes the pieces screen, and draws the pane for any other screen', () => {
+    expect(from({ screen: 'pieces', surface: 'terminal' })).toEqual({ ...DEFAULT_VIEW, surface: 'terminal', screen: 'pieces' });
+    for (const screen of ['pane', 'Pieces', '', 1]) expect(from({ screen })).toEqual(DEFAULT_VIEW);
+  });
 });
 
 describe('callsHtml', () => {
@@ -65,5 +70,14 @@ describe('previewPage', () => {
     for (const width of [60, 144]) expect(shown).toContain(`<option value="${width}">${width}</option>`);
     expect(shown).not.toContain('<option value="90"');
     expect(frame(session, DEFAULT_VIEW)).toMatchObject({ version: session.version, calls: callsHtml([]) });
+    expect(shown).toContain('<option value="pane" selected>Pane</option>');
+  });
+
+  it('offers the pieces screen in the bar, keeps it in the view it sends, and draws it', () => {
+    const session = new PreviewSession({ fs: folderFs(ROOT), root: ROOT, clock: fakeClock(0).clock });
+    const html = previewPage(session, { ...DEFAULT_VIEW, screen: 'pieces' }, '/home/dev/project', 'n');
+    expect(html).toContain('<option value="pieces" selected>Pieces</option>');
+    expect(html).toContain('&quot;screen&quot;:&quot;pieces&quot;');
+    expect(html).toContain('data-key="card:rows"');
   });
 });

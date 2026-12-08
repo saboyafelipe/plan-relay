@@ -23,6 +23,13 @@ describe('paneCss', () => {
       expect(paneCss(surface)).toContain('.pr-root>.pr-button,.pr-col>.pr-button{align-self:flex-start}');
     expect(paneCss('terminal')).not.toContain('align-self:flex-start');
   });
+
+  it('a Button is no wider than its place, and a label too long is cut with an ellipsis', () => {
+    for (const surface of ['desktop', 'terminal', 'vscode'] as const)
+      expect(paneCss(surface)).toContain(
+        '.pr-button{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}\n.pr-button .pr-text{white-space:pre}',
+      );
+  });
 });
 
 describe('previewDocument', () => {

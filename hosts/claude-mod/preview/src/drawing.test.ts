@@ -11,7 +11,7 @@ import { memoryFs } from '../../src/testing/fs';
 import { WORKFLOW_JOURNAL } from '../../src/testing/workflow-journal';
 import type { Surface } from '../../src/mod-api';
 import type { TreeNode } from './render';
-import { PreviewSession, type View } from './session';
+import { PreviewSession, type Screen, type View } from './session';
 
 process.env.TZ = 'UTC';
 
@@ -156,7 +156,20 @@ function normalize(html: string): string {
 
 const reference = (screen: string, surface: Surface) => `../drawings/${screen}.${surface}.html`;
 
+/** The screens of the preview's own, drawn from a fixed tree with no presses: each piece of the pane in its states. */
+const FIXED: readonly Screen[] = ['pieces'];
+
 describe('the drawing of each screen', () => {
+  for (const screen of FIXED)
+    for (const [surface, view] of Object.entries(VIEWS))
+      it(`${screen} on the ${surface}`, async () => {
+        const session = new PreviewSession({ fs: memoryFs({}), root: ROOT, clock: fakeClock(NOW).clock, language: 'en' });
+        await expect(
+          normalize(session.html({ ...view, screen })),
+          `The drawing of ${screen} on the ${surface} changed. ${UPDATE}`,
+        ).toMatchFileSnapshot(reference(screen, view.surface));
+      });
+
   for (const [screen, presses] of Object.entries(SCREENS))
     for (const [surface, view] of Object.entries(VIEWS))
       it(`${screen} on the ${surface}`, async () => {
@@ -199,7 +212,7 @@ describe('the drawing of each screen', () => {
 describe('the references', () => {
   it('belong each to a screen and a surface photographed', () => {
     const folder = new URL('../drawings/', import.meta.url);
-    const expected = new Set(Object.keys(SCREENS).flatMap((s) => Object.values(VIEWS).map((v) => `${s}.${v.surface}.html`)));
+    const expected = new Set([...Object.keys(SCREENS), ...FIXED].flatMap((s) => Object.values(VIEWS).map((v) => `${s}.${v.surface}.html`)));
     const kept = existsSync(folder) ? readdirSync(folder) : [];
     expect(
       kept.filter((name) => !expected.has(name)),

@@ -1,6 +1,7 @@
 // One text glyph per task group and per idea state, each distinct within its set: drawn beside the state's name, so a
 // state never rests on its color alone.
 import type { IdeaState, TaskGroup } from '@plan-relay/panel/model';
+import type { ThemeKey } from '../mod-api';
 
 export const TASK_GLYPHS: Readonly<Record<TaskGroup, string>> = {
   'in-progress': '◐',
@@ -12,6 +13,19 @@ export const TASK_GLYPHS: Readonly<Record<TaskGroup, string>> = {
   cancelled: '✕',
   abandoned: '⌀',
   invalid: '!',
+};
+
+/** The theme color of each group's glyph, beside the glyph and never instead of it; none draws the glyph dim. */
+export const TASK_COLORS: Readonly<Record<TaskGroup, ThemeKey | undefined>> = {
+  'in-progress': 'suggestion',
+  available: undefined,
+  owner: 'warning',
+  blocked: undefined,
+  draft: undefined,
+  done: 'success',
+  cancelled: undefined,
+  abandoned: undefined,
+  invalid: 'error',
 };
 
 export const IDEA_GLYPHS: Readonly<Record<IdeaState, string>> = {
