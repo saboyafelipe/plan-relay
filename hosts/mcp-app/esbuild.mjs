@@ -28,9 +28,14 @@ async function server() {
   return result.outputFiles[0].text;
 }
 
+/** The shared card styles, then the pane's look, which applies only under the `data-look="pane"` the template sets. */
 async function css() {
-  const result = await esbuild.build({ ...common, entryPoints: [`${here}media/inline-cards.css`] });
-  return result.outputFiles[0].text.replace(/<\/style>/gi, '<\\/style>');
+  const texts = [];
+  for (const file of ['media/inline-cards.css', 'media/pane-look.css']) {
+    const result = await esbuild.build({ ...common, entryPoints: [`${here}${file}`] });
+    texts.push(result.outputFiles[0].text);
+  }
+  return texts.join('').replace(/<\/style>/gi, '<\\/style>');
 }
 
 /** A screen without a host file opener: the entry is a two-line stdin module, so src/ needs no file per host. */
@@ -48,8 +53,9 @@ async function screen({ module, boot, title, loading, styles }) {
     target: 'es2022',
   });
   const js = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
+  // `data-look="pane"` switches on pane-look.css; the Antigravity build embeds the same screens without it.
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-look="pane">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
