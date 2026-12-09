@@ -6,7 +6,7 @@ O pane «Plan Relay» mostra os planos do projeto dentro do Claude Code, no term
 
 ## Como se atualiza
 
-Depois de cada turno e de cada chamada de ferramenta, alguns segundos depois que um arquivo de `agent_plans/` muda (mesmo por um worker ou por um editor fora da sessão) e pelo botão «Atualizar». O hook `FileChanged` do plugin deixa um carimbo em `agent_plans/.plan-relay/`, uma pasta que fica fora do git, e o pane o confere a cada dois segundos. Enquanto nenhum carimbo chega na sessão, o pane confere os arquivos do plano a cada minuto e só relê quando um deles mudou. A aba e os filtros que você escolheu valem para qualquer projeto que abrir depois.
+Depois de cada turno e de cada chamada de ferramenta, alguns segundos depois que um arquivo de `agent_plans/` muda (mesmo por um worker ou por um editor fora da sessão) e pelo botão «Atualizar». O hook `FileChanged` do plugin deixa um carimbo em `agent_plans/.plan-relay/`, uma pasta que fica fora do git, e o pane o confere a cada dois segundos. Enquanto nenhum carimbo chega na sessão, o pane confere os arquivos do plano a cada minuto e só relê quando um deles mudou. A aba que você escolheu vale para qualquer projeto que abrir depois; os filtros e o agrupamento valem só até o fim da sessão, para um filtro de um projeto não esconder tasks no seguinte.
 
 ## O que difere do painel do VS Code
 
