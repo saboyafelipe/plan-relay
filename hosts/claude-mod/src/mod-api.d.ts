@@ -145,7 +145,10 @@ export interface UiPressArgument {
 export interface ButtonProps {
   /** The element's address; give every Button its own, a surface finds it again by it after a redraw. */
   key?: string;
-  /** The text drawn on the button, and its accessible name on the Desktop. */
+  /**
+   * The text drawn on the button, and its accessible name on the Desktop. With children (strings and Text, or a Box that
+   * makes the Button a card), the children are drawn in its place and the label only names the control.
+   */
   label?: string;
   /** Dim at rest, full strength under the pointer or the focus. */
   dimColor?: boolean;

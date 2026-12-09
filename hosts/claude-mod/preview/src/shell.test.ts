@@ -57,7 +57,7 @@ describe('the preview of the real pane', () => {
     for (const surface of ['desktop', 'terminal'] as const) {
       it(`${tab} on the ${surface}: no markup from the data`, () => {
         // The pane's own figures (the progress bar) draw as an image built from numbers only: not data.
-        const html = renderPane(draw(tab), surface).replace(/<img class="pr-svg"[^>]*>/g, '');
+        const html = renderPane(draw(tab), surface).replace(/<img class="pr-svg[ "][^>]*>/g, '');
         const tags = new Set([...html.matchAll(/<\/?([a-zA-Z]+)/g)].map((m) => m[1]));
         expect([...tags].filter((t) => !RENDERED.includes(t ?? ''))).toEqual([]);
       });

@@ -17,7 +17,7 @@ import { planActions, type Agent } from './actions';
 import { CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_COLORS, TASK_GLYPHS } from './glyphs';
 import type { Act } from './now';
 import { card } from './pieces';
-import { planBar } from './progress';
+import { hasSvg, planBar } from './progress';
 
 const SEPARATOR = ' · ';
 
@@ -63,11 +63,17 @@ function countOf(p: PlanView): CountByGroup {
   return n;
 }
 
-/** The badge as text: its glyph and its word in the theme color, with no border, so it takes one line everywhere. */
+/**
+ * The badge: its glyph and its word in the theme color. A graphical surface draws it as a pill, a round border in the same
+ * color (dim with no color); the terminal as text alone, since a bordered Box takes three lines there.
+ */
 function badgeText(el: Elements, x: Strings, key: string, badge: CardBadge): RenderElement {
   const look = BADGE_LOOK[badge];
   const tone = look.color === undefined ? { dimColor: true } : { color: look.color };
-  return el.Text({ key, ...tone, size: 'caption', children: `${look.glyph} ${badgeLabel(badge, x)}` });
+  const text = el.Text({ key, ...tone, size: 'caption', children: `${look.glyph} ${badgeLabel(badge, x)}` });
+  if (!hasSvg(el)) return el.Box({ flexShrink: 0, children: [text] });
+  const border = look.color === undefined ? { borderDimColor: true } : { borderColor: look.color };
+  return el.Box({ flexShrink: 0, borderStyle: 'round', ...border, paddingX: 'xs', children: [text] });
 }
 
 /** The first line: the name, which opens and closes the card, cut on one line; the badge at the right edge. */
@@ -91,7 +97,7 @@ function head(c: CardCtx, p: PlanView): RenderElement {
     columnGap: 1,
     children: [
       Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [name] }),
-      ...(badge === undefined ? [] : [Box({ flexShrink: 0, children: [badgeText(c.el, c.x, `badge:${p.id}`, badge)] })]),
+      ...(badge === undefined ? [] : [badgeText(c.el, c.x, `badge:${p.id}`, badge)]),
     ],
   });
 }
@@ -138,11 +144,14 @@ export function planCard(c: CardCtx, p: PlanView, below: readonly RenderElement[
         })
       : Text({ key: `error-text:${p.id}`, color: 'error', wrap: 'wrap', children: `${ERROR_GLYPH} ${p.error}` });
   const actions = planActions({ el: c.el, x: c.x, agent: c.agent }, p);
+  // A graphical surface draws the glyph alone, the words its accessible name; the terminal draws the label, so both.
   const more = Button({
     key: `menu:${p.id}`,
     plain: true,
-    label: `${MORE_GLYPH} ${c.x.t('panel.moreActions')}`,
     onPress: () => c.act((st) => toggleMenu(st, p.id)),
+    ...(hasSvg(c.el)
+      ? { label: c.x.t('panel.moreActions'), children: MORE_GLYPH }
+      : { label: `${MORE_GLYPH} ${c.x.t('panel.moreActions')}` }),
   });
   const buttons =
     actions.asked.length > 0

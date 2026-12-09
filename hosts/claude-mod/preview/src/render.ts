@@ -293,7 +293,9 @@ function button(node: TreeNode, run: Run, where: Where): string {
     }
   }
   const hotkey = text(p.hotkey);
-  let content = label !== undefined ? escapeHtml(label) : children(node, run, where);
+  // Children are drawn in the label's place, which then only names the control (a glyph alone, a card's cells).
+  const drawsChildren = node.children.length > 0;
+  let content = drawsChildren || label === undefined ? children(node, run, where) : escapeHtml(label);
   if (dismiss) content = '×';
   else if (!run.graphical)
     content = p.plain === true ? `${hotkey !== undefined ? `${escapeHtml(hotkey)}: ` : ''}${content}` : `[ ${content} ]`;
@@ -303,7 +305,7 @@ function button(node: TreeNode, run: Run, where: Where): string {
     ['data-key', text(p.key)],
     ['data-scope', scope],
     ['data-hotkey', hotkey],
-    ['aria-label', dismiss ? (label ?? plainText(node)) : undefined],
+    ['aria-label', dismiss || (drawsChildren && label !== undefined) ? (label ?? plainText(node)) : undefined],
     ['autofocus', p.autoFocus === true ? true : undefined],
   ])}>`;
   return `${open}${content}</button>`;
@@ -385,14 +387,17 @@ function svg(node: TreeNode, run: Run): string {
   // The terminal has no Svg: a tree that falls back draws the alternative text there.
   if (!run.graphical) return `<span class="pr-text">${escapeHtml(alt)}</span>`;
   const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text(p.source) ?? '')}`;
+  const width = finite(p.width);
   const size: [string, string | undefined][] = [
-    ['width', finite(p.width)?.toString()],
+    ['width', width?.toString()],
     ['height', finite(p.height)?.toString()],
   ];
+  // With no width, the surface gives the image the width of its slot.
+  const cls = width === undefined ? 'pr-svg pr-svg-fill' : 'pr-svg';
   // The Desktop draws an interactive one in a sandboxed frame; VS Code always draws an image.
   if (p.isInteractive === true && run.surface !== 'vscode')
-    return `<iframe${attrs([['class', 'pr-svg'], ['sandbox', ''], ['title', alt], ['src', src], ...size])}></iframe>`;
-  return `<img${attrs([['class', 'pr-svg'], ['src', src], ['alt', alt], ...size])}>`;
+    return `<iframe${attrs([['class', cls], ['sandbox', ''], ['title', alt], ['src', src], ...size])}></iframe>`;
+  return `<img${attrs([['class', cls], ['src', src], ['alt', alt], ...size])}>`;
 }
 
 function draw(node: TreeNode | string, run: Run, where: Where): string {

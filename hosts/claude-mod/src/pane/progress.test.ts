@@ -1,7 +1,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import type { Elements } from '../mod-api';
 import { byType, fakeElements, nodeOf, textOf, type UiNode } from '../testing/ui';
-import { BAR_WIDTH, barSegments, hasSvg, phaseRing, planBar, RING_SIZE, ringFigure } from './progress';
+import { BAR_UNITS, barSegments, hasSvg, phaseRing, planBar, RING_SIZE, ringFigure } from './progress';
 
 const graphic = fakeElements();
 const { Svg: _svg, ...terminal } = graphic;
@@ -18,7 +18,7 @@ const svgOf = (tree: UiNode): UiNode => {
 };
 const sourceOf = (tree: UiNode): string => String(svgOf(tree).props.source);
 
-/** The widths of the `<rect>` drawn inside the clip, in order, the track first. */
+/** The widths of the `<rect>` drawn inside the clip, in order, the track first, in percent of the bar. */
 function rects(source: string): { x: number; width: number; fill: string }[] {
   const out: { x: number; width: number; fill: string }[] = [];
   // The clip path's own rect is the shape, not a segment: start after it.
@@ -30,7 +30,8 @@ function rects(source: string): { x: number; width: number; fill: string }[] {
       const i = tag.indexOf(` ${name}="`);
       return i < 0 ? '' : tag.slice(i + name.length + 3, tag.indexOf('"', i + name.length + 3));
     };
-    out.push({ x: Number(attr('x') || 0), width: Number(attr('width')), fill: attr('fill') });
+    const percent = (v: string) => Number(v.replace(/%$/, ''));
+    out.push({ x: percent(attr('x') || '0'), width: percent(attr('width')), fill: attr('fill') });
     at = source.indexOf('<rect ', end);
   }
   return out;
@@ -45,9 +46,9 @@ describe('hasSvg', () => {
 
 describe('barSegments', () => {
   it('stacks the states present in the legend order, and the segments add up to the width', () => {
-    const segs = barSegments({ blocked: 1, done: 8, owner: 3, 'in-progress': 2, available: 4 }, 18, BAR_WIDTH);
+    const segs = barSegments({ blocked: 1, done: 8, owner: 3, 'in-progress': 2, available: 4 }, 18, BAR_UNITS);
     expect(segs.map((s) => s.group)).toEqual(['done', 'in-progress', 'owner', 'blocked', 'available']);
-    expect(segs.reduce((sum, s) => sum + s.width, 0)).toBe(BAR_WIDTH);
+    expect(segs.reduce((sum, s) => sum + s.width, 0)).toBe(BAR_UNITS);
     for (let i = 1; i < segs.length; i++) expect(segs[i]?.x).toBe((segs[i - 1]?.x ?? 0) + (segs[i - 1]?.width ?? 0));
   });
 
@@ -85,19 +86,32 @@ describe('planBar', () => {
     text: `${HOSTILE} today's text`,
   });
 
-  it('with Svg, draws the thin bar and «done/total» beside it', () => {
+  it('with Svg, draws the thin bar across the card, «done/total» beside it', () => {
     const tree = nodeOf(planBar(graphic, en, data({ done: 2, 'in-progress': 1 }, 2, 5, 40)));
     const svg = svgOf(tree);
-    expect(svg.props).toMatchObject({ width: BAR_WIDTH, height: 6 });
+    // No width: the surface gives the image the width of its slot, which grows into what the count leaves.
+    expect(svg.props.width).toBeUndefined();
+    expect(svg.props.height).toBe(6);
+    const slot = byType(tree, 'Box').find((b) => b.children.includes(svg));
+    expect(slot?.props).toMatchObject({ flexGrow: 1, minWidth: 0 });
+    expect(tree.props.flexShrink).toBeUndefined();
     const [count] = byType(tree, 'Text');
     expect(textOf(count ?? '')).toBe('2/5');
     expect(count?.props).toMatchObject({ tabular: true });
   });
 
+  it('draws in percent of its own width, with no viewBox, so the round ends keep their shape at any width', () => {
+    const source = sourceOf(nodeOf(planBar(graphic, en, data({ done: 2, 'in-progress': 1 }, 2, 5, 40))));
+    expect(source).toContain('width="100%"');
+    expect(source).not.toContain('viewBox');
+    expect(source).not.toContain('preserveAspectRatio');
+    expect(source).toContain('rx="3"');
+  });
+
   it('with nothing done, draws only the track', () => {
     const r = rects(sourceOf(nodeOf(planBar(graphic, en, data({ available: 3 }, 0, 3, 0)))));
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ x: 0, width: BAR_WIDTH, fill: '#8883' });
+    expect(r[0]).toMatchObject({ x: 0, width: 100, fill: '#8883' });
   });
 
   it('with part done, colors done, running and waiting on you, and the uncolored states stay track', () => {
@@ -105,11 +119,12 @@ describe('planBar', () => {
     expect(r.map((x) => x.fill)).toEqual(['#8883', '#7fb685', '#7aa7d9', '#e0ad4e']);
     expect(r[1]).toMatchObject({ x: 0 });
     expect(r[2]?.x).toBe(r[1]?.width);
+    expect(r[1]?.width).toBe(44.4);
   });
 
   it('with everything done, fills the whole width with done', () => {
     const r = rects(sourceOf(nodeOf(planBar(graphic, en, data({ done: 12 }, 12, 12, 100)))));
-    expect(r[1]).toMatchObject({ x: 0, width: BAR_WIDTH, fill: '#7fb685' });
+    expect(r[1]).toMatchObject({ x: 0, width: 100, fill: '#7fb685' });
   });
 
   it('says the progress in words in the alt, in both languages', () => {
@@ -124,7 +139,7 @@ describe('planBar', () => {
     const source = sourceOf(nodeOf(planBar(graphic, en, data({ done: 3, owner: 1, draft: 2 }, 3, 6, 50))));
     expect(source).not.toContain('recipes');
     expect(source).not.toContain('script');
-    expect(source.replace(/[\d.]+/g, '0')).toMatch(/^[a-z0-9<>/="#:.() -]*$/i);
+    expect(source.replace(/[\d.]+/g, '0')).toMatch(/^[a-z0-9<>/="#:.()% -]*$/i);
   });
 
   it('without Svg, falls back to the text of today', () => {

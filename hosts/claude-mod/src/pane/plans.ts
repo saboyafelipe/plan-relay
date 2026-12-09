@@ -32,7 +32,7 @@ import type { Agent } from './actions';
 import { OpenTasks, taskDetail, goalReader } from './detail';
 import { TASK_COLORS, TASK_GLYPHS } from './glyphs';
 import type { Act } from './now';
-import { sectionRow, taskLine } from './pieces';
+import { ID_COLUMN, sectionRow, taskLine } from './pieces';
 import { planCard } from './plan-card';
 import { plansToolbar } from './plans-toolbar';
 import { ringFigure } from './progress';
@@ -82,7 +82,7 @@ function rightText(t: TaskView, x: Strings): string {
  * A task's line: glyph, ID and title in a plain Button, what it says at the right edge, and below it, while open, its
  * detail. The press opens or closes the detail; `flat` is the by-state list, whose group already says the state.
  */
-function taskRow(c: Ctx, p: PlanView, t: TaskView, flat: boolean): RenderElement[] {
+function taskRow(c: Ctx, p: PlanView, t: TaskView, flat: boolean, idWidth: number): RenderElement[] {
   const ref: TaskRef = { plan: p.id, id: t.id };
   const depth = flat ? 0 : Math.min(t.depth, 2);
   const color = TASK_COLORS[t.group];
@@ -91,6 +91,7 @@ function taskRow(c: Ctx, p: PlanView, t: TaskView, flat: boolean): RenderElement
     glyph: flat ? '' : TASK_GLYPHS[t.group],
     ...(color === undefined || flat ? {} : { glyphColor: color }),
     id: t.id,
+    idWidth,
     title: t.title,
     right: rightText(t, c.x),
     ...(t.group === 'owner' ? { rightColor: 'warning' as const } : {}),
@@ -104,7 +105,10 @@ function taskRow(c: Ctx, p: PlanView, t: TaskView, flat: boolean): RenderElement
 /** The tasks of a list, `PER_PAGE` per page, each with its detail while open, and «show more» while some remain. */
 function taskList(c: Ctx, p: PlanView, list: string, tasks: readonly TaskView[], flat: boolean): RenderElement[] {
   const shown = Math.max(c.s.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
-  const rows = tasks.slice(0, shown).flatMap((t) => taskRow(c, p, t, flat));
+  const page = tasks.slice(0, shown);
+  // The ID column of the list is as wide as its longest ID, so the titles line up under a subtask's longer one.
+  const idWidth = page.reduce((most, t) => Math.max(most, t.id.length), ID_COLUMN);
+  const rows = page.flatMap((t) => taskRow(c, p, t, flat, idWidth));
   const rest = tasks.length - shown;
   if (rest > 0)
     rows.push(

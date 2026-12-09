@@ -24,6 +24,10 @@ describe('paneCss', () => {
     expect(paneCss('terminal')).not.toContain('align-self:flex-start');
   });
 
+  it('on a graphical surface, an Svg with no width fills its slot', () => {
+    for (const surface of ['desktop', 'vscode'] as const) expect(paneCss(surface)).toContain('.pr-svg-fill{width:100%;min-width:0}');
+  });
+
   it('a Button is no wider than its place, and a label too long is cut with an ellipsis', () => {
     for (const surface of ['desktop', 'terminal', 'vscode'] as const)
       expect(paneCss(surface)).toContain(

@@ -67,6 +67,7 @@ const GRAPHICAL = [
   `.pr-input{width:${INPUT_WIDTH_PX}px;flex:none;font:inherit;font-size:12.5px;color:inherit;background:var(--pr-field);border:1px solid var(--pr-line);border-radius:7px;padding:4px 9px}`,
   '.pr-select{font:inherit;font-size:12.5px}',
   '.pr-svg{border:0;display:block;flex:none}',
+  '.pr-svg-fill{width:100%;min-width:0}',
 ];
 
 const TERMINAL = [

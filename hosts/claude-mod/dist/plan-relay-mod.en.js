@@ -4672,11 +4672,91 @@ var OPEN_MARK = "\u25BE";
 var CLOSED_MARK = "\u25B8";
 var ERROR_GLYPH = "\u26A0";
 
+// hosts/claude-mod/src/pane/progress.ts
+var BAR_UNITS = 1e3;
+var BAR_HEIGHT = 6;
+var RING_SIZE = 14;
+var RING_RADIUS = 5.5;
+var RING_STROKE = 2;
+var BAR_TRACK = "#8883";
+var RING_TRACK = "#8884";
+var BAR_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
+var BAR_COLORS = { done: "#7fb685", "in-progress": "#7aa7d9", owner: "#e0ad4e" };
+var DONE_COLOR = "#7fb685";
+var SVG_OPEN = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+function hasSvg(el) {
+  return "Svg" in el;
+}
+function whole(n) {
+  return n !== void 0 && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+function barSegments(counts, total, width) {
+  const states = BAR_STATES.map((group) => ({ group, n: whole(counts[group]) })).filter((s) => s.n > 0);
+  const sum = states.reduce((acc, s) => acc + s.n, 0);
+  const base = Math.max(whole(total), sum);
+  if (base === 0) return [];
+  const out = [];
+  let running = 0;
+  for (const s of states) {
+    const x = Math.round(running * width / base);
+    running += s.n;
+    out.push({ group: s.group, x, width: Math.round(running * width / base) - x });
+  }
+  return out;
+}
+var percent = (units) => `${units / 10}%`;
+function barSource(counts, total) {
+  const segments = barSegments(counts, total, BAR_UNITS).flatMap((s) => {
+    const fill = BAR_COLORS[s.group];
+    return fill === void 0 ? [] : [`<rect x="${percent(s.x)}" width="${percent(s.width)}" height="${BAR_HEIGHT}" fill="${fill}"/>`];
+  });
+  const radius = BAR_HEIGHT / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${BAR_HEIGHT}"><clipPath id="c"><rect width="100%" height="${BAR_HEIGHT}" rx="${radius}"/></clipPath><g clip-path="url(#c)"><rect x="0" width="100%" height="${BAR_HEIGHT}" fill="${BAR_TRACK}"/>${segments.join("")}</g></svg>`;
+}
+function barAlt(x, d) {
+  const others = BAR_STATES.filter((g) => g !== "done" && whole(d.counts[g]) > 0).map((g) => `${whole(d.counts[g])} ${x.t(`group.${g}`)}`);
+  return [x.t("progress.barAlt", whole(d.done), whole(d.total), whole(d.pct)), ...others].join(", ");
+}
+function planBar(el, x, d) {
+  if (!hasSvg(el)) return el.Text({ key: d.key, dimColor: true, wrap: "wrap", children: d.text });
+  const svg = el.Svg({ source: barSource(d.counts, d.total), alt: barAlt(x, d), height: BAR_HEIGHT });
+  return el.Box({
+    key: d.key,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [svg] }),
+      el.Text({ dimColor: true, size: "caption", tabular: true, children: `${whole(d.done)}/${whole(d.total)}` })
+    ]
+  });
+}
+function ringSource(done, total) {
+  const c = RING_SIZE / 2;
+  const circle = (stroke, extra) => `<circle cx="${c}" cy="${c}" r="${RING_RADIUS}" fill="none" stroke="${stroke}" stroke-width="${RING_STROKE}"${extra}/>`;
+  const track = circle(RING_TRACK, "");
+  let arc = "";
+  if (total > 0 && done >= total) arc = circle(DONE_COLOR, "");
+  else if (total > 0 && done > 0) {
+    const circumference = 2 * Math.PI * RING_RADIUS;
+    const dash = `${(circumference * done / total).toFixed(2)} ${circumference.toFixed(2)}`;
+    arc = circle(DONE_COLOR, ` stroke-linecap="round" stroke-dasharray="${dash}" transform="rotate(-90 ${c} ${c})"`);
+  }
+  return `${SVG_OPEN(RING_SIZE, RING_SIZE)}${track}${arc}</svg>`;
+}
+function ringFigure(el, x, d) {
+  const done = whole(d.done);
+  const total = whole(d.total);
+  return hasSvg(el) ? el.Svg({ source: ringSource(done, total), alt: x.t("progress.ringAlt", done, total), width: RING_SIZE, height: RING_SIZE }) : el.Text({ dimColor: true, children: d.glyph });
+}
+
 // hosts/claude-mod/src/pane/pieces.ts
 var CARD_BACKGROUND = "#8881";
 var LIT_BACKGROUND = "#8883";
 var LINE_KEY_PREFIX = "line:";
 var INDENT = 2;
+var ID_COLUMN = 5;
+var GLYPH_CELL = 2;
 var REASON_MIN_WIDTH = 40;
 function answerRow(el, d) {
   const { Box, Select, Input, Button } = el;
@@ -4717,7 +4797,7 @@ function card(el, d) {
     borderStyle: "round",
     ...d.borderColor === void 0 ? {} : { borderColor: d.borderColor },
     backgroundColor: CARD_BACKGROUND,
-    paddingX: "sm",
+    ...hasSvg(el) ? { padding: "sm", rowGap: "xs" } : { paddingX: "sm" },
     children: [...d.children]
   });
 }
@@ -4739,25 +4819,65 @@ function row(el, key, depth, children) {
 }
 var grow = (el, button2) => el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [button2] });
 function sectionRow(el, d) {
-  const button2 = el.Button({
+  const mark = d.open ? OPEN_MARK : CLOSED_MARK;
+  const shared = {
     key: d.key,
     plain: true,
-    label: `${d.open ? OPEN_MARK : CLOSED_MARK} ${d.title}`,
-    ...d.dim === true ? { dimColor: true } : {},
+    label: `${mark} ${d.title}`,
     ...d.autoFocus === true ? { autoFocus: true } : {},
     onPress: d.onPress
-  });
+  };
+  const count = d.count === void 0 ? [] : [rightColumn(el, d.count)];
+  if (d.lead !== void 0 && hasSvg(el)) {
+    const { Box, Text } = el;
+    const button3 = el.Button({
+      ...shared,
+      children: [
+        Box({
+          flexDirection: "row",
+          alignItems: "center",
+          columnGap: 1,
+          minWidth: 0,
+          children: [
+            Text({ dimColor: true, children: mark }),
+            d.lead,
+            Text({ ...d.dim === true ? { dimColor: true } : {}, wrap: "truncate-end", children: d.title })
+          ]
+        })
+      ]
+    });
+    return row(el, d.key, 0, [grow(el, button3), ...count]);
+  }
+  const button2 = el.Button({ ...shared, ...d.dim === true ? { dimColor: true } : {} });
   const lead = d.lead === void 0 ? [] : [d.lead];
-  return row(el, d.key, 0, [...lead, grow(el, button2), ...d.count === void 0 ? [] : [rightColumn(el, d.count)]]);
+  return row(el, d.key, 0, [...lead, grow(el, button2), ...count]);
+}
+function lineCells(el, d, glyph) {
+  const { Box, Text } = el;
+  const cell = (child) => Box({ width: GLYPH_CELL, flexShrink: 0, flexDirection: "row", justifyContent: "center", children: [child] });
+  return Box({
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    minWidth: 0,
+    children: [
+      ...d.mark === void 0 ? [] : [cell(Text({ dimColor: true, children: d.mark }))],
+      ...d.glyph === "" ? [] : [cell(glyph)],
+      ...d.id === void 0 ? [] : [Box({ minWidth: d.idWidth ?? ID_COLUMN, flexShrink: 0, children: [Text({ mono: true, dimColor: true, children: d.id })] })],
+      Text({ wrap: "truncate-end", children: d.title })
+    ]
+  });
 }
 function taskLine(el, d) {
   const { Box, Button, Text } = el;
   const glyph = d.glyphColor === void 0 ? Text({ dimColor: true, children: d.glyph }) : Text({ color: d.glyphColor, children: d.glyph });
-  const button2 = Button({
-    key: d.key,
-    plain: true,
-    ...d.autoFocus === true ? { autoFocus: true } : {},
-    onPress: d.onPress,
+  const shared = { key: d.key, plain: true, ...d.autoFocus === true ? { autoFocus: true } : {}, onPress: d.onPress };
+  const button2 = hasSvg(el) ? Button({
+    ...shared,
+    label: [d.mark, d.glyph, d.id, d.title].filter((part) => part !== void 0 && part !== "").join(" "),
+    children: [lineCells(el, d, glyph)]
+  }) : Button({
+    ...shared,
     children: [
       ...d.mark === void 0 ? [] : [Text({ dimColor: true, children: d.mark }), " "],
       ...d.glyph === "" ? [] : [glyph, " "],
@@ -6080,84 +6200,6 @@ function nowBody(el, s, x, act, agent, details = new OpenTasks()) {
   return Box({ key: "now", flexDirection: "column", rowGap: 1, marginTop: 1, children: [...notice, ...cards] });
 }
 
-// hosts/claude-mod/src/pane/progress.ts
-var BAR_WIDTH = 160;
-var BAR_HEIGHT = 6;
-var RING_SIZE = 14;
-var RING_RADIUS = 5.5;
-var RING_STROKE = 2;
-var BAR_TRACK = "#8883";
-var RING_TRACK = "#8884";
-var BAR_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
-var BAR_COLORS = { done: "#7fb685", "in-progress": "#7aa7d9", owner: "#e0ad4e" };
-var DONE_COLOR = "#7fb685";
-var SVG_OPEN = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
-function hasSvg(el) {
-  return "Svg" in el;
-}
-function whole(n) {
-  return n !== void 0 && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
-}
-function barSegments(counts, total, width) {
-  const states = BAR_STATES.map((group) => ({ group, n: whole(counts[group]) })).filter((s) => s.n > 0);
-  const sum = states.reduce((acc, s) => acc + s.n, 0);
-  const base = Math.max(whole(total), sum);
-  if (base === 0) return [];
-  const out = [];
-  let running = 0;
-  for (const s of states) {
-    const x = Math.round(running * width / base);
-    running += s.n;
-    out.push({ group: s.group, x, width: Math.round(running * width / base) - x });
-  }
-  return out;
-}
-function withCount(el, key, figure, done, total) {
-  return el.Box({
-    key,
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 1,
-    flexShrink: 0,
-    children: [figure, el.Text({ dimColor: true, size: "caption", tabular: true, children: `${done}/${total}` })]
-  });
-}
-function barSource(counts, total) {
-  const segments = barSegments(counts, total, BAR_WIDTH).flatMap((s) => {
-    const fill = BAR_COLORS[s.group];
-    return fill === void 0 ? [] : [`<rect x="${s.x}" width="${s.width}" height="${BAR_HEIGHT}" fill="${fill}"/>`];
-  });
-  const radius = BAR_HEIGHT / 2;
-  return SVG_OPEN(BAR_WIDTH, BAR_HEIGHT) + `<clipPath id="c"><rect width="${BAR_WIDTH}" height="${BAR_HEIGHT}" rx="${radius}"/></clipPath><g clip-path="url(#c)"><rect x="0" width="${BAR_WIDTH}" height="${BAR_HEIGHT}" fill="${BAR_TRACK}"/>${segments.join("")}</g></svg>`;
-}
-function barAlt(x, d) {
-  const others = BAR_STATES.filter((g) => g !== "done" && whole(d.counts[g]) > 0).map((g) => `${whole(d.counts[g])} ${x.t(`group.${g}`)}`);
-  return [x.t("progress.barAlt", whole(d.done), whole(d.total), whole(d.pct)), ...others].join(", ");
-}
-function planBar(el, x, d) {
-  if (!hasSvg(el)) return el.Text({ key: d.key, dimColor: true, wrap: "wrap", children: d.text });
-  const svg = el.Svg({ source: barSource(d.counts, d.total), alt: barAlt(x, d), width: BAR_WIDTH, height: BAR_HEIGHT });
-  return withCount(el, d.key, svg, whole(d.done), whole(d.total));
-}
-function ringSource(done, total) {
-  const c = RING_SIZE / 2;
-  const circle = (stroke, extra) => `<circle cx="${c}" cy="${c}" r="${RING_RADIUS}" fill="none" stroke="${stroke}" stroke-width="${RING_STROKE}"${extra}/>`;
-  const track = circle(RING_TRACK, "");
-  let arc = "";
-  if (total > 0 && done >= total) arc = circle(DONE_COLOR, "");
-  else if (total > 0 && done > 0) {
-    const circumference = 2 * Math.PI * RING_RADIUS;
-    const dash = `${(circumference * done / total).toFixed(2)} ${circumference.toFixed(2)}`;
-    arc = circle(DONE_COLOR, ` stroke-linecap="round" stroke-dasharray="${dash}" transform="rotate(-90 ${c} ${c})"`);
-  }
-  return `${SVG_OPEN(RING_SIZE, RING_SIZE)}${track}${arc}</svg>`;
-}
-function ringFigure(el, x, d) {
-  const done = whole(d.done);
-  const total = whole(d.total);
-  return hasSvg(el) ? el.Svg({ source: ringSource(done, total), alt: x.t("progress.ringAlt", done, total), width: RING_SIZE, height: RING_SIZE }) : el.Text({ dimColor: true, children: d.glyph });
-}
-
 // hosts/claude-mod/src/pane/plan-card.ts
 var SEPARATOR3 = " \xB7 ";
 var MORE_GLYPH = "\u22EF";
@@ -6184,7 +6226,10 @@ function countOf2(p) {
 function badgeText(el, x, key, badge) {
   const look = BADGE_LOOK[badge];
   const tone = look.color === void 0 ? { dimColor: true } : { color: look.color };
-  return el.Text({ key, ...tone, size: "caption", children: `${look.glyph} ${badgeLabel(badge, x)}` });
+  const text3 = el.Text({ key, ...tone, size: "caption", children: `${look.glyph} ${badgeLabel(badge, x)}` });
+  if (!hasSvg(el)) return el.Box({ flexShrink: 0, children: [text3] });
+  const border = look.color === void 0 ? { borderDimColor: true } : { borderColor: look.color };
+  return el.Box({ flexShrink: 0, borderStyle: "round", ...border, paddingX: "xs", children: [text3] });
 }
 function head(c, p) {
   const { Box, Button, Text } = c.el;
@@ -6206,7 +6251,7 @@ function head(c, p) {
     columnGap: 1,
     children: [
       Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [name] }),
-      ...badge === void 0 ? [] : [Box({ flexShrink: 0, children: [badgeText(c.el, c.x, `badge:${p.id}`, badge)] })]
+      ...badge === void 0 ? [] : [badgeText(c.el, c.x, `badge:${p.id}`, badge)]
     ]
   });
 }
@@ -6247,8 +6292,8 @@ function planCard(c, p, below) {
   const more = Button({
     key: `menu:${p.id}`,
     plain: true,
-    label: `${MORE_GLYPH} ${c.x.t("panel.moreActions")}`,
-    onPress: () => c.act((st) => toggleMenu(st, p.id))
+    onPress: () => c.act((st) => toggleMenu(st, p.id)),
+    ...hasSvg(c.el) ? { label: c.x.t("panel.moreActions"), children: MORE_GLYPH } : { label: `${MORE_GLYPH} ${c.x.t("panel.moreActions")}` }
   });
   const buttons = actions.asked.length > 0 ? [] : [Box({ flexDirection: "row", alignItems: "center", columnGap: 1, flexShrink: 0, children: [...actions.primary, more] })];
   const third = Box({
@@ -6594,7 +6639,7 @@ function rightText2(t, x) {
   if (t.group === "abandoned" && t.ownerGiveUp) return x.t("panel.ownerGiveUp");
   return x.t(`detail.status-${t.group}`);
 }
-function taskRow(c, p, t, flat) {
+function taskRow(c, p, t, flat, idWidth) {
   const ref = { plan: p.id, id: t.id };
   const depth = flat ? 0 : Math.min(t.depth, 2);
   const color = TASK_COLORS[t.group];
@@ -6603,6 +6648,7 @@ function taskRow(c, p, t, flat) {
     glyph: flat ? "" : TASK_GLYPHS[t.group],
     ...color === void 0 || flat ? {} : { glyphColor: color },
     id: t.id,
+    idWidth,
     title: t.title,
     right: rightText2(t, c.x),
     ...t.group === "owner" ? { rightColor: "warning" } : {},
@@ -6614,7 +6660,9 @@ function taskRow(c, p, t, flat) {
 }
 function taskList(c, p, list, tasks2, flat) {
   const shown = Math.max(c.s.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
-  const rows = tasks2.slice(0, shown).flatMap((t) => taskRow(c, p, t, flat));
+  const page = tasks2.slice(0, shown);
+  const idWidth = page.reduce((most, t) => Math.max(most, t.id.length), ID_COLUMN);
+  const rows = page.flatMap((t) => taskRow(c, p, t, flat, idWidth));
   const rest = tasks2.length - shown;
   if (rest > 0)
     rows.push(
@@ -6741,6 +6789,7 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks
 
 // hosts/claude-mod/src/pane/shell.ts
 var TITLE = "Plan Relay";
+var REFRESH_GLYPH = "\u21BB";
 var NO_RUNS2 = /* @__PURE__ */ new Map();
 var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
 function body2(el, s, x, actions, runs, inbox) {
@@ -6762,11 +6811,16 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
   const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
   const waiting = inbox?.total ?? ofOwner;
   const ownerMark = (tab) => tab === "now" && waiting > 0 ? [" ", Text({ key: "owner-mark", color: "warning", children: `${TASK_GLYPHS.owner} ${waiting}` })] : [];
+  const graphical = hasSvg(el);
+  const look = (active) => {
+    if (!graphical) return active ? { variant: "primary", autoFocus: true } : {};
+    return active ? { autoFocus: true } : { plain: true, dimColor: true };
+  };
   const tabs = TABS.map(
     (tab) => Button({
       key: `tab-${tab}`,
       hotkey: TAB_KEYS[tab],
-      ...tab === s.tab ? { variant: "primary", autoFocus: true } : {},
+      ...look(tab === s.tab),
       onPress: () => {
         dropConfirmation();
         clearNotice();
@@ -6774,7 +6828,7 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
         actions.selectTab(tab);
       },
       children: [
-        ...tab === s.tab ? [`${ACTIVE_MARK} `] : [],
+        ...tab === s.tab && !graphical ? [`${ACTIVE_MARK} `] : [],
         labels[tab],
         " ",
         Text({ dimColor: true, tabular: true, children: String(counters[tab]) }),
@@ -6782,10 +6836,11 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
       ]
     })
   );
+  const refreshWords = s.loading ? x.t("panel.refreshing") : x.t("panel.refresh");
   const refresh = Button({
     key: "refresh",
     plain: true,
-    label: s.loading ? `\u21BB ${x.t("panel.refreshing")}` : `\u21BB ${x.t("panel.refresh")}`,
+    ...graphical ? { label: refreshWords, children: REFRESH_GLYPH } : { label: `${REFRESH_GLYPH} ${refreshWords}` },
     ...s.loading ? { dimColor: true } : {},
     onPress: () => {
       if (!s.loading) actions.refresh();
@@ -6804,7 +6859,14 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
       Box({ key: "actions", flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 1, children: [...updated, refresh] })
     ]
   });
-  const tabRow = Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, marginTop: 1, children: tabs });
+  const tabRow = graphical ? Box({
+    key: "tabs",
+    flexDirection: "row",
+    backgroundColor: CARD_BACKGROUND,
+    padding: "xs",
+    marginTop: 1,
+    children: tabs.map((tab) => Box({ width: 0, flexGrow: 1, flexDirection: "row", justifyContent: "center", children: [tab] }))
+  }) : Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, marginTop: 1, children: tabs });
   const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body2(el, s, x, actions, runs, inbox)] });
   drawn();
   actions.details?.drawn();

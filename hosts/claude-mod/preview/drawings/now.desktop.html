@@ -26,28 +26,43 @@
         ; column-gap:1ch
         <span class="pr-text pr-size-caption pr-dim">
           "Updated at 09:05"
-        <button class="pr-button pr-plain" data-key="refresh" type="button">
-          "↻ Refresh"
+        <button aria-label="Refresh" class="pr-button pr-plain" data-key="refresh" type="button">
+          "↻"
     <div class="pr-box pr-k3" data-key="tabs">
       ; flex-direction:row
-      ; flex-wrap:wrap
-      ; column-gap:1ch
       ; margin-top:1lh
-      <button autofocus class="pr-button pr-primary" data-hotkey="1" data-key="tab-now" type="button">
-        "▸ Now "
-        <span class="pr-text pr-tabular pr-dim">
-          "4"
-        <span class="pr-text">
-          ; color:var(--pr-c-warning)
-          "◆ 2"
-      <button class="pr-button" data-hotkey="2" data-key="tab-plans" type="button">
-        "Plans "
-        <span class="pr-text pr-tabular pr-dim">
-          "1"
-      <button class="pr-button" data-hotkey="3" data-key="tab-ideas" type="button">
-        "Ideas "
-        <span class="pr-text pr-tabular pr-dim">
-          "3"
+      ; padding:4px
+      ; background-color:#8881
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button autofocus class="pr-button" data-hotkey="1" data-key="tab-now" type="button">
+          "Now "
+          <span class="pr-text pr-tabular pr-dim">
+            "4"
+          <span class="pr-text">
+            ; color:var(--pr-c-warning)
+            "◆ 2"
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button class="pr-button pr-plain pr-dim" data-hotkey="2" data-key="tab-plans" type="button">
+          "Plans "
+          <span class="pr-text pr-tabular pr-dim">
+            "1"
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button class="pr-button pr-plain pr-dim" data-hotkey="3" data-key="tab-ideas" type="button">
+          "Ideas "
+          <span class="pr-text pr-tabular pr-dim">
+            "3"
     <div class="pr-box pr-col pr-k4" data-key="body">
       ; flex-direction:column
       ; margin-top:1lh
@@ -73,8 +88,8 @@
                 "2"
           <div class="pr-box pr-col pr-border pr-round pr-k8" data-key="inbox-card:/home/dev/project/agent_plans/recipes:F0-03">
             ; flex-direction:column
-            ; padding-left:8px
-            ; padding-right:8px
+            ; row-gap:4px
+            ; padding:8px
             ; background-color:#8881
             <div class="pr-box pr-k9 pr-h0" data-key="line:inbox-line:/home/dev/project/agent_plans/recipes:F0-03">
               ; flex-direction:row
@@ -86,16 +101,35 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="inbox-line:/home/dev/project/agent_plans/recipes:F0-03" type="button">
-                  <span class="pr-text pr-dim">
-                    "▾"
-                  <span class="pr-text">
-                    ; color:var(--pr-c-warning)
-                    "◆"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F0-03"
-                  <span class="pr-text pr-cut">
-                    "Serve"
+                <button aria-label="▾ ◆ F0-03 Serve" class="pr-button pr-plain" data-key="inbox-line:/home/dev/project/agent_plans/recipes:F0-03" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text pr-dim">
+                        "▾"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text">
+                        ; color:var(--pr-c-warning)
+                        "◆"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F0-03"
+                    <span class="pr-text pr-cut">
+                      "Serve"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -154,8 +188,8 @@
                 "See in the plan tree ›"
           <div class="pr-box pr-col pr-border pr-round pr-k13" data-key="inbox-card:/home/dev/project/agent_plans/recipes:F0-04">
             ; flex-direction:column
-            ; padding-left:8px
-            ; padding-right:8px
+            ; row-gap:4px
+            ; padding:8px
             ; background-color:#8881
             <div class="pr-box pr-k14 pr-h1" data-key="line:inbox-line:/home/dev/project/agent_plans/recipes:F0-04">
               ; flex-direction:row
@@ -167,16 +201,35 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="inbox-line:/home/dev/project/agent_plans/recipes:F0-04" type="button">
-                  <span class="pr-text pr-dim">
-                    "▸"
-                  <span class="pr-text">
-                    ; color:var(--pr-c-warning)
-                    "◆"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F0-04"
-                  <span class="pr-text pr-cut">
-                    "Keys"
+                <button aria-label="▸ ◆ F0-04 Keys" class="pr-button pr-plain" data-key="inbox-line:/home/dev/project/agent_plans/recipes:F0-04" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text pr-dim">
+                        "▸"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text">
+                        ; color:var(--pr-c-warning)
+                        "◆"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F0-04"
+                    <span class="pr-text pr-cut">
+                      "Keys"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -188,8 +241,8 @@
           ; margin-top:1lh
           <div class="pr-box pr-col pr-border pr-round pr-k16" data-key="now-card:in-progress">
             ; flex-direction:column
-            ; padding-left:8px
-            ; padding-right:8px
+            ; row-gap:4px
+            ; padding:8px
             ; background-color:#8881
             <div class="pr-box pr-k17 pr-h2" data-key="line:section:in-progress">
               ; flex-direction:row
@@ -220,14 +273,28 @@
                   ; flex-grow:1
                   ; flex-shrink:1
                   ; min-width:0ch
-                  <button class="pr-button pr-plain" data-key="now-line:/home/dev/project/agent_plans/recipes:F0-02" type="button">
-                    <span class="pr-text">
-                      ; color:var(--pr-c-suggestion)
-                      "◐"
-                    <span class="pr-text pr-mono pr-dim">
-                      "F0-02"
-                    <span class="pr-text pr-cut">
-                      "Bake"
+                  <button aria-label="◐ F0-02 Bake" class="pr-button pr-plain" data-key="now-line:/home/dev/project/agent_plans/recipes:F0-02" type="button">
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; align-items:center
+                      ; column-gap:1ch
+                      ; min-width:0ch
+                      <div class="pr-box">
+                        ; flex-direction:row
+                        ; flex-shrink:0
+                        ; justify-content:center
+                        ; width:2ch
+                        <span class="pr-text">
+                          ; color:var(--pr-c-suggestion)
+                          "◐"
+                      <div class="pr-box">
+                        ; flex-direction:row
+                        ; flex-shrink:0
+                        ; min-width:5ch
+                        <span class="pr-text pr-mono pr-dim">
+                          "F0-02"
+                      <span class="pr-text pr-cut">
+                        "Bake"
                 <div class="pr-box">
                   ; flex-direction:row
                   ; flex-shrink:0
@@ -246,14 +313,28 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="now-line:/home/dev/project/agent_plans/recipes:F0-04" type="button">
-                  <span class="pr-text">
-                    ; color:var(--pr-c-suggestion)
-                    "◐"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F0-04"
-                  <span class="pr-text pr-cut">
-                    "Keys"
+                <button aria-label="◐ F0-04 Keys" class="pr-button pr-plain" data-key="now-line:/home/dev/project/agent_plans/recipes:F0-04" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text">
+                        ; color:var(--pr-c-suggestion)
+                        "◐"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F0-04"
+                    <span class="pr-text pr-cut">
+                      "Keys"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -261,8 +342,8 @@
                   "1 h 5 min"
           <div class="pr-box pr-col pr-border pr-round pr-k21" data-key="now-card:blocked">
             ; flex-direction:column
-            ; padding-left:8px
-            ; padding-right:8px
+            ; row-gap:4px
+            ; padding:8px
             ; background-color:#8881
             <div class="pr-box pr-k22 pr-h5" data-key="line:section:blocked">
               ; flex-direction:row
@@ -291,13 +372,27 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="now-line:/home/dev/project/agent_plans/recipes:F1-01" type="button">
-                  <span class="pr-text pr-dim">
-                    "○"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F1-01"
-                  <span class="pr-text pr-cut">
-                    "Plates"
+                <button aria-label="○ F1-01 Plates" class="pr-button pr-plain" data-key="now-line:/home/dev/project/agent_plans/recipes:F1-01" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text pr-dim">
+                        "○"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F1-01"
+                    <span class="pr-text pr-cut">
+                      "Plates"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -313,13 +408,27 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="now-line:/home/dev/project/agent_plans/recipes:F1-02" type="button">
-                  <span class="pr-text pr-dim">
-                    "⊘"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F1-02"
-                  <span class="pr-text pr-cut">
-                    "Eat"
+                <button aria-label="⊘ F1-02 Eat" class="pr-button pr-plain" data-key="now-line:/home/dev/project/agent_plans/recipes:F1-02" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text pr-dim">
+                        "⊘"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F1-02"
+                    <span class="pr-text pr-cut">
+                      "Eat"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0

@@ -18,9 +18,14 @@ import { ideasBody } from './ideas';
 import { waitingSection } from './inbox';
 import { clearNotice, noticeRows } from './notice';
 import { nowBody } from './now';
+import { CARD_BACKGROUND } from './pieces';
 import { plansBody } from './plans';
+import { hasSvg } from './progress';
 
 export const TITLE = 'Plan Relay';
+
+/** The glyph of «Refresh». */
+const REFRESH_GLYPH = '↻';
 
 export { ACTIVE_MARK };
 
@@ -81,11 +86,18 @@ export function shell(
   const waiting = inbox?.total ?? ofOwner;
   const ownerMark = (tab: Tab) =>
     tab === 'now' && waiting > 0 ? [' ', Text({ key: 'owner-mark', color: 'warning', children: `${TASK_GLYPHS.owner} ${waiting}` })] : [];
+  const graphical = hasSvg(el);
+  // The terminal marks the active tab in text and draws it primary. A graphical surface draws the mockup's segmented
+  // control: the active tab a pill on the track, the others dim text, which tells them apart with no mark and no color.
+  const look = (active: boolean) => {
+    if (!graphical) return active ? { variant: 'primary' as const, autoFocus: true as const } : {};
+    return active ? { autoFocus: true as const } : { plain: true as const, dimColor: true };
+  };
   const tabs = TABS.map((tab) =>
     Button({
       key: `tab-${tab}`,
       hotkey: TAB_KEYS[tab],
-      ...(tab === s.tab ? { variant: 'primary' as const, autoFocus: true as const } : {}),
+      ...look(tab === s.tab),
       onPress: () => {
         dropConfirmation();
         clearNotice();
@@ -93,7 +105,7 @@ export function shell(
         actions.selectTab(tab);
       },
       children: [
-        ...(tab === s.tab ? [`${ACTIVE_MARK} `] : []),
+        ...(tab === s.tab && !graphical ? [`${ACTIVE_MARK} `] : []),
         labels[tab],
         ' ',
         Text({ dimColor: true, tabular: true, children: String(counters[tab]) }),
@@ -101,10 +113,12 @@ export function shell(
       ],
     }),
   );
+  const refreshWords = s.loading ? x.t('panel.refreshing') : x.t('panel.refresh');
+  // A graphical surface draws the glyph alone, the words its accessible name; the terminal draws the label, so both.
   const refresh = Button({
     key: 'refresh',
     plain: true,
-    label: s.loading ? `↻ ${x.t('panel.refreshing')}` : `↻ ${x.t('panel.refresh')}`,
+    ...(graphical ? { label: refreshWords, children: REFRESH_GLYPH } : { label: `${REFRESH_GLYPH} ${refreshWords}` }),
     ...(s.loading ? { dimColor: true } : {}),
     onPress: () => {
       if (!s.loading) actions.refresh();
@@ -125,7 +139,17 @@ export function shell(
       Box({ key: 'actions', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, children: [...updated, refresh] }),
     ],
   });
-  const tabRow = Box({ key: 'tabs', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, marginTop: 1, children: tabs });
+  // The track spans the pane and each tab takes a third of it, from no width, so the three stay equal whatever their text.
+  const tabRow = graphical
+    ? Box({
+        key: 'tabs',
+        flexDirection: 'row',
+        backgroundColor: CARD_BACKGROUND,
+        padding: 'xs',
+        marginTop: 1,
+        children: tabs.map((tab) => Box({ width: 0, flexGrow: 1, flexDirection: 'row', justifyContent: 'center', children: [tab] })),
+      })
+    : Box({ key: 'tabs', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, marginTop: 1, children: tabs });
   const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, tabRow, body(el, s, x, actions, runs, inbox)] });
   drawn();
   actions.details?.drawn();

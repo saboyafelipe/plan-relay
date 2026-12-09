@@ -316,11 +316,15 @@ describe('renderPane', () => {
     });
 
     it('interactive on the Desktop: a sandboxed frame; VS Code always an image', () => {
-      const svg = Svg({ source, alt: 'ring', isInteractive: true }) as TreeNode;
+      const svg = Svg({ source, alt: 'ring', isInteractive: true, width: 14 }) as TreeNode;
       expect(body(svg)).toBe(
-        `<iframe class="pr-svg" sandbox="" title="ring" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}"></iframe>`,
+        `<iframe class="pr-svg" sandbox="" title="ring" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}" width="14"></iframe>`,
       );
       expect(body(svg, 'vscode')).toMatch(/^<img class="pr-svg" /);
+    });
+
+    it('with no width, the image takes the width of its slot', () => {
+      expect(body(Svg({ source, alt: 'bar', height: 6 }) as TreeNode)).toMatch(/^<img class="pr-svg pr-svg-fill" .* height="6">$/);
     });
 
     it('the terminal has no Svg: its alt text', () => {
@@ -331,6 +335,15 @@ describe('renderPane', () => {
   it('an unknown element draws as a fragment of its children', () => {
     const tree: TreeNode = { type: 'Client', props: { key: 'c' }, children: ['a', Text({ children: 'b' }) as TreeNode] };
     expect(body(tree)).toBe('a<span class="pr-text">b</span>');
+  });
+
+  it('a Button with children and a label draws the children, and the label names it', () => {
+    expect(body(Button({ key: 'm', plain: true, label: 'More actions', onPress: noop, children: '⋯' }) as TreeNode)).toBe(
+      '<button type="button" class="pr-button pr-plain" data-key="m" aria-label="More actions">⋯</button>',
+    );
+    expect(body(Button({ key: 'n', label: 'Run', onPress: noop }) as TreeNode)).toBe(
+      '<button type="button" class="pr-button" data-key="n">Run</button>',
+    );
   });
 
   it('a dismiss Button with no label is named by its text', () => {
@@ -378,7 +391,7 @@ describe('renderPane', () => {
     expect(body(Markdown({ text: undefined }))).toBe('<div class="pr-markdown"></div>');
     expect(body(Progress({ label: 'L', value: 1, max: 0 }) as TreeNode)).toContain('pr-running');
     expect(body(Progress({ value: 1, max: Number.NaN }))).toContain('aria-label=""');
-    expect(body(Svg({}))).toBe('<img class="pr-svg" src="data:image/svg+xml;charset=utf-8," alt="">');
+    expect(body(Svg({}))).toBe('<img class="pr-svg pr-svg-fill" src="data:image/svg+xml;charset=utf-8," alt="">');
     expect(body(Button({ onPress: noop }) as TreeNode, 'terminal')).toBe('<button type="button" class="pr-button">[  ]</button>');
   });
 });

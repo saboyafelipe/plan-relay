@@ -25,15 +25,15 @@
       "Card, empty"
     <div class="pr-box pr-col pr-border pr-round pr-k1" data-key="card:empty">
       ; flex-direction:column
-      ; padding-left:8px
-      ; padding-right:8px
+      ; row-gap:4px
+      ; padding:8px
       ; background-color:#8881
     <span class="pr-text pr-size-footnote pr-weight-semibold pr-dim">
       "Card with sections and task lines"
     <div class="pr-box pr-col pr-border pr-round pr-k2" data-key="card:rows">
       ; flex-direction:column
-      ; padding-left:8px
-      ; padding-right:8px
+      ; row-gap:4px
+      ; padding:8px
       ; background-color:#8881
       <span class="pr-text pr-weight-semibold">
         "recipes"
@@ -42,14 +42,22 @@
         ; align-items:center
         ; column-gap:1ch
         ; width:100%
-        <img alt="Phase progress: 3 of 12 done" class="pr-svg" height="14" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2214%22%20height%3D%2214%22%20viewBox%3D%220%200%2014%2014%22%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%238884%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%237fb685%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%228.64%2034.56%22%20transform%3D%22rotate(-90%207%207)%22%2F%3E%3C%2Fsvg%3E" width="14">
         <div class="pr-box">
           ; flex-direction:row
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="section:open" type="button">
-            "▾ Phase 1 · Base"
+          <button aria-label="▾ Phase 1 · Base" class="pr-button pr-plain" data-key="section:open" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <span class="pr-text pr-dim">
+                "▾"
+              <img alt="Phase progress: 3 of 12 done" class="pr-svg" height="14" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2214%22%20height%3D%2214%22%20viewBox%3D%220%200%2014%2014%22%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%238884%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%237fb685%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%228.64%2034.56%22%20transform%3D%22rotate(-90%207%207)%22%2F%3E%3C%2Fsvg%3E" width="14">
+              <span class="pr-text pr-cut">
+                "Phase 1 · Base"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -65,14 +73,28 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:in-progress" type="button">
-            <span class="pr-text">
-              ; color:var(--pr-c-suggestion)
-              "◐"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-01"
-            <span class="pr-text pr-cut">
-              "A task in progress"
+          <button aria-label="◐ F1-01 A task in progress" class="pr-button pr-plain" data-key="task:in-progress" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text">
+                  ; color:var(--pr-c-suggestion)
+                  "◐"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-01"
+              <span class="pr-text pr-cut">
+                "A task in progress"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -88,14 +110,28 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:owner" type="button">
-            <span class="pr-text">
-              ; color:var(--pr-c-warning)
-              "◆"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-02"
-            <span class="pr-text pr-cut">
-              "A task on you"
+          <button aria-label="◆ F1-02 A task on you" class="pr-button pr-plain" data-key="task:owner" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text">
+                  ; color:var(--pr-c-warning)
+                  "◆"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-02"
+              <span class="pr-text pr-cut">
+                "A task on you"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -111,13 +147,27 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:available" type="button">
-            <span class="pr-text pr-dim">
-              "○"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-03"
-            <span class="pr-text pr-cut">
-              "A task free"
+          <button aria-label="○ F1-03 A task free" class="pr-button pr-plain" data-key="task:available" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text pr-dim">
+                  "○"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-03"
+              <span class="pr-text pr-cut">
+                "A task free"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -133,13 +183,27 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:blocked" type="button">
-            <span class="pr-text pr-dim">
-              "⊘"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-04"
-            <span class="pr-text pr-cut">
-              "A task waiting"
+          <button aria-label="⊘ F1-04 A task waiting" class="pr-button pr-plain" data-key="task:blocked" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text pr-dim">
+                  "⊘"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-04"
+              <span class="pr-text pr-cut">
+                "A task waiting"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -155,13 +219,27 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:draft" type="button">
-            <span class="pr-text pr-dim">
-              "◌"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-05"
-            <span class="pr-text pr-cut">
-              "A task draft"
+          <button aria-label="◌ F1-05 A task draft" class="pr-button pr-plain" data-key="task:draft" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text pr-dim">
+                  "◌"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-05"
+              <span class="pr-text pr-cut">
+                "A task draft"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -177,14 +255,28 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:done" type="button">
-            <span class="pr-text">
-              ; color:var(--pr-c-success)
-              "●"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-06"
-            <span class="pr-text pr-cut">
-              "A task done"
+          <button aria-label="● F1-06 A task done" class="pr-button pr-plain" data-key="task:done" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text">
+                  ; color:var(--pr-c-success)
+                  "●"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-06"
+              <span class="pr-text pr-cut">
+                "A task done"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -200,13 +292,27 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:cancelled" type="button">
-            <span class="pr-text pr-dim">
-              "✕"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-07"
-            <span class="pr-text pr-cut">
-              "A task cancelled"
+          <button aria-label="✕ F1-07 A task cancelled" class="pr-button pr-plain" data-key="task:cancelled" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text pr-dim">
+                  "✕"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-07"
+              <span class="pr-text pr-cut">
+                "A task cancelled"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -222,13 +328,27 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:abandoned" type="button">
-            <span class="pr-text pr-dim">
-              "⌀"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-08"
-            <span class="pr-text pr-cut">
-              "A task abandoned"
+          <button aria-label="⌀ F1-08 A task abandoned" class="pr-button pr-plain" data-key="task:abandoned" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text pr-dim">
+                  "⌀"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-08"
+              <span class="pr-text pr-cut">
+                "A task abandoned"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -244,14 +364,28 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:invalid" type="button">
-            <span class="pr-text">
-              ; color:var(--pr-c-error)
-              "!"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-09"
-            <span class="pr-text pr-cut">
-              "A task invalid"
+          <button aria-label="! F1-09 A task invalid" class="pr-button pr-plain" data-key="task:invalid" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text">
+                  ; color:var(--pr-c-error)
+                  "!"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-09"
+              <span class="pr-text pr-cut">
+                "A task invalid"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -267,13 +401,27 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:long" type="button">
-            <span class="pr-text pr-dim">
-              "○"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-10"
-            <span class="pr-text pr-cut">
-              "A task whose title is far too long to fit on one line of the pane, so it is cut with an ellipsis at the end"
+          <button aria-label="○ F1-10 A task whose title is far too long to fit on one line of the pane, so it is cut with an ellipsis at the end" class="pr-button pr-plain" data-key="task:long" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text pr-dim">
+                  "○"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-10"
+              <span class="pr-text pr-cut">
+                "A task whose title is far too long to fit on one line of the pane, so it is cut with an ellipsis at the end"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -290,14 +438,28 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:subtask" type="button">
-            <span class="pr-text">
-              ; color:var(--pr-c-suggestion)
-              "◐"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-10.1"
-            <span class="pr-text pr-cut">
-              "A subtask, one level in"
+          <button aria-label="◐ F1-10.1 A subtask, one level in" class="pr-button pr-plain" data-key="task:subtask" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text">
+                  ; color:var(--pr-c-suggestion)
+                  "◐"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-10.1"
+              <span class="pr-text pr-cut">
+                "A subtask, one level in"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -313,14 +475,28 @@
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="task:reveal" type="button">
-            <span class="pr-text">
-              ; color:var(--pr-c-warning)
-              "◆"
-            <span class="pr-text pr-mono pr-dim">
-              "F1-11"
-            <span class="pr-text pr-cut">
-              "Point at this line: it lights and shows «Open ›»"
+          <button aria-label="◆ F1-11 Point at this line: it lights and shows «Open ›»" class="pr-button pr-plain" data-key="task:reveal" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; justify-content:center
+                ; width:2ch
+                <span class="pr-text">
+                  ; color:var(--pr-c-warning)
+                  "◆"
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-shrink:0
+                ; min-width:5ch
+                <span class="pr-text pr-mono pr-dim">
+                  "F1-11"
+              <span class="pr-text pr-cut">
+                "Point at this line: it lights and shows «Open ›»"
         <div class="pr-box pr-h13">
           ; flex-direction:row
           ; flex-shrink:0
@@ -338,14 +514,22 @@
         ; align-items:center
         ; column-gap:1ch
         ; width:100%
-        <img alt="Phase progress: 0 of 4 done" class="pr-svg" height="14" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2214%22%20height%3D%2214%22%20viewBox%3D%220%200%2014%2014%22%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%238884%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E" width="14">
         <div class="pr-box">
           ; flex-direction:row
           ; flex-grow:1
           ; flex-shrink:1
           ; min-width:0ch
-          <button class="pr-button pr-plain" data-key="section:closed" type="button">
-            "▸ Phase 2 · Table"
+          <button aria-label="▸ Phase 2 · Table" class="pr-button pr-plain" data-key="section:closed" type="button">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; min-width:0ch
+              <span class="pr-text pr-dim">
+                "▸"
+              <img alt="Phase progress: 0 of 4 done" class="pr-svg" height="14" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2214%22%20height%3D%2214%22%20viewBox%3D%220%200%2014%2014%22%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%238884%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E" width="14">
+              <span class="pr-text pr-cut">
+                "Phase 2 · Table"
         <div class="pr-box">
           ; flex-direction:row
           ; flex-shrink:0
@@ -355,8 +539,8 @@
       "Card with a warning border"
     <div class="pr-box pr-col pr-border pr-round pr-k17" data-key="card:warn">
       ; flex-direction:column
-      ; padding-left:8px
-      ; padding-right:8px
+      ; row-gap:4px
+      ; padding:8px
       ; border-color:var(--pr-c-error)
       ; background-color:#8881
       <div class="pr-box pr-k18 pr-h15" data-key="line:section:warn">
@@ -380,26 +564,38 @@
       "Plan progress: none, part and all done"
     <div class="pr-box pr-k19" data-key="bar:none">
       ; flex-direction:row
-      ; flex-shrink:0
       ; align-items:center
       ; column-gap:1ch
-      <img alt="Plan progress: 0 of 5 done, 0%, 2 draft, 3 free" class="pr-svg" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%226%22%20viewBox%3D%220%200%20160%206%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22160%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22160%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="160">
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; flex-shrink:1
+        ; min-width:0ch
+        <img alt="Plan progress: 0 of 5 done, 0%, 2 draft, 3 free" class="pr-svg pr-svg-fill" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%25%22%20height%3D%226%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22100%25%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
       <span class="pr-text pr-size-caption pr-tabular pr-dim">
         "0/5"
     <div class="pr-box pr-k20" data-key="bar:part">
       ; flex-direction:row
-      ; flex-shrink:0
       ; align-items:center
       ; column-gap:1ch
-      <img alt="Plan progress: 8 of 18 done, 44%, 2 in progress, 3 on you, 3 waiting, 2 free" class="pr-svg" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%226%22%20viewBox%3D%220%200%20160%206%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22160%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22160%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3Crect%20x%3D%220%22%20width%3D%2271%22%20height%3D%226%22%20fill%3D%22%237fb685%22%2F%3E%3Crect%20x%3D%2271%22%20width%3D%2218%22%20height%3D%226%22%20fill%3D%22%237aa7d9%22%2F%3E%3Crect%20x%3D%2289%22%20width%3D%2227%22%20height%3D%226%22%20fill%3D%22%23e0ad4e%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="160">
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; flex-shrink:1
+        ; min-width:0ch
+        <img alt="Plan progress: 8 of 18 done, 44%, 2 in progress, 3 on you, 3 waiting, 2 free" class="pr-svg pr-svg-fill" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%25%22%20height%3D%226%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22100%25%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3Crect%20x%3D%220%25%22%20width%3D%2244.4%25%22%20height%3D%226%22%20fill%3D%22%237fb685%22%2F%3E%3Crect%20x%3D%2244.4%25%22%20width%3D%2211.2%25%22%20height%3D%226%22%20fill%3D%22%237aa7d9%22%2F%3E%3Crect%20x%3D%2255.6%25%22%20width%3D%2216.6%25%22%20height%3D%226%22%20fill%3D%22%23e0ad4e%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
       <span class="pr-text pr-size-caption pr-tabular pr-dim">
         "8/18"
     <div class="pr-box pr-k21" data-key="bar:all">
       ; flex-direction:row
-      ; flex-shrink:0
       ; align-items:center
       ; column-gap:1ch
-      <img alt="Plan progress: 12 of 12 done, 100%" class="pr-svg" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%226%22%20viewBox%3D%220%200%20160%206%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22160%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22160%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3Crect%20x%3D%220%22%20width%3D%22160%22%20height%3D%226%22%20fill%3D%22%237fb685%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="160">
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; flex-shrink:1
+        ; min-width:0ch
+        <img alt="Plan progress: 12 of 12 done, 100%" class="pr-svg pr-svg-fill" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%25%22%20height%3D%226%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22100%25%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3Crect%20x%3D%220%25%22%20width%3D%22100%25%22%20height%3D%226%22%20fill%3D%22%237fb685%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
       <span class="pr-text pr-size-caption pr-tabular pr-dim">
         "12/12"
     <span class="pr-text pr-size-footnote pr-weight-semibold pr-dim">
@@ -432,8 +628,8 @@
       "Answer line of a decision card: Select, reason and button, one row that wraps"
     <div class="pr-box pr-col pr-border pr-round pr-k25" data-key="card:answer">
       ; flex-direction:column
-      ; padding-left:8px
-      ; padding-right:8px
+      ; row-gap:4px
+      ; padding:8px
       ; background-color:#8881
       <span class="pr-text pr-weight-semibold">
         "F0-03 · Serve"
@@ -463,8 +659,8 @@
       "State of an action, in place of the row of buttons: queued, sent and dropped"
     <div class="pr-box pr-col pr-border pr-round pr-k27" data-key="card:state">
       ; flex-direction:column
-      ; padding-left:8px
-      ; padding-right:8px
+      ; row-gap:4px
+      ; padding:8px
       ; background-color:#8881
       <div class="pr-box pr-k28" data-key="action-state:piece-queued">
         ; flex-direction:row
@@ -514,8 +710,8 @@
       "Confirmation, in place of a row of buttons"
     <div class="pr-box pr-col pr-border pr-round pr-k31" data-key="confirm:piece-answer">
       ; flex-direction:column
-      ; padding-left:8px
-      ; padding-right:8px
+      ; row-gap:4px
+      ; padding:8px
       ; background-color:#8881
       <span class="pr-text pr-weight-semibold">
         "Send your answer to F0-01 to the agent?"
@@ -536,8 +732,8 @@
       "Confirmation that destroys, with a reason"
     <div class="pr-box pr-col pr-border pr-round pr-k33" data-key="confirm:piece-giveup">
       ; flex-direction:column
-      ; padding-left:8px
-      ; padding-right:8px
+      ; row-gap:4px
+      ; padding:8px
       ; border-color:var(--pr-c-error)
       ; background-color:#8881
       <span class="pr-text pr-weight-semibold">

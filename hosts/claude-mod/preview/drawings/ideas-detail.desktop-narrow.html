@@ -26,28 +26,43 @@
         ; column-gap:1ch
         <span class="pr-text pr-size-caption pr-dim">
           "Updated at 09:05"
-        <button class="pr-button pr-plain" data-key="refresh" type="button">
-          "↻ Refresh"
+        <button aria-label="Refresh" class="pr-button pr-plain" data-key="refresh" type="button">
+          "↻"
     <div class="pr-box pr-k3" data-key="tabs">
       ; flex-direction:row
-      ; flex-wrap:wrap
-      ; column-gap:1ch
       ; margin-top:1lh
-      <button class="pr-button" data-hotkey="1" data-key="tab-now" type="button">
-        "Now "
-        <span class="pr-text pr-tabular pr-dim">
-          "4"
-        <span class="pr-text">
-          ; color:var(--pr-c-warning)
-          "◆ 2"
-      <button class="pr-button" data-hotkey="2" data-key="tab-plans" type="button">
-        "Plans "
-        <span class="pr-text pr-tabular pr-dim">
-          "1"
-      <button autofocus class="pr-button pr-primary" data-hotkey="3" data-key="tab-ideas" type="button">
-        "▸ Ideas "
-        <span class="pr-text pr-tabular pr-dim">
-          "3"
+      ; padding:4px
+      ; background-color:#8881
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button class="pr-button pr-plain pr-dim" data-hotkey="1" data-key="tab-now" type="button">
+          "Now "
+          <span class="pr-text pr-tabular pr-dim">
+            "4"
+          <span class="pr-text">
+            ; color:var(--pr-c-warning)
+            "◆ 2"
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button class="pr-button pr-plain pr-dim" data-hotkey="2" data-key="tab-plans" type="button">
+          "Plans "
+          <span class="pr-text pr-tabular pr-dim">
+            "1"
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button autofocus class="pr-button" data-hotkey="3" data-key="tab-ideas" type="button">
+          "Ideas "
+          <span class="pr-text pr-tabular pr-dim">
+            "3"
     <div class="pr-box pr-col pr-k4" data-key="body">
       ; flex-direction:column
       ; margin-top:1lh
@@ -67,8 +82,8 @@
             "New idea"
         <div class="pr-box pr-col pr-border pr-round pr-k7" data-key="ideas-card:open">
           ; flex-direction:column
-          ; padding-left:8px
-          ; padding-right:8px
+          ; row-gap:4px
+          ; padding:8px
           ; background-color:#8881
           <div class="pr-box pr-k8 pr-h0" data-key="line:ideas-section:open">
             ; flex-direction:row
@@ -97,11 +112,21 @@
               ; flex-grow:1
               ; flex-shrink:1
               ; min-width:0ch
-              <button class="pr-button pr-plain" data-key="idea:/home/dev/project/agent_plans/_ideas/a-open.md" type="button">
-                <span class="pr-text pr-dim">
-                  "○"
-                <span class="pr-text pr-cut">
-                  "Open one"
+              <button aria-label="○ Open one" class="pr-button pr-plain" data-key="idea:/home/dev/project/agent_plans/_ideas/a-open.md" type="button">
+                <div class="pr-box">
+                  ; flex-direction:row
+                  ; align-items:center
+                  ; column-gap:1ch
+                  ; min-width:0ch
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; flex-shrink:0
+                    ; justify-content:center
+                    ; width:2ch
+                    <span class="pr-text pr-dim">
+                      "○"
+                  <span class="pr-text pr-cut">
+                    "Open one"
             <div class="pr-box pr-h2">
               ; flex-direction:row
               ; flex-shrink:0
@@ -124,12 +149,22 @@
               ; flex-grow:1
               ; flex-shrink:1
               ; min-width:0ch
-              <button class="pr-button pr-plain" data-key="idea:/home/dev/project/agent_plans/_ideas/b-refining.md" type="button">
-                <span class="pr-text">
-                  ; color:var(--pr-c-suggestion)
-                  "◐"
-                <span class="pr-text pr-cut">
-                  "Refining one"
+              <button aria-label="◐ Refining one" class="pr-button pr-plain" data-key="idea:/home/dev/project/agent_plans/_ideas/b-refining.md" type="button">
+                <div class="pr-box">
+                  ; flex-direction:row
+                  ; align-items:center
+                  ; column-gap:1ch
+                  ; min-width:0ch
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; flex-shrink:0
+                    ; justify-content:center
+                    ; width:2ch
+                    <span class="pr-text">
+                      ; color:var(--pr-c-suggestion)
+                      "◐"
+                  <span class="pr-text pr-cut">
+                    "Refining one"
             <div class="pr-box pr-h4">
               ; flex-direction:row
               ; flex-shrink:0
@@ -174,12 +209,22 @@
               ; flex-grow:1
               ; flex-shrink:1
               ; min-width:0ch
-              <button class="pr-button pr-plain" data-key="idea:/home/dev/project/agent_plans/_ideas/c-ready.md" type="button">
-                <span class="pr-text">
-                  ; color:var(--pr-c-success)
-                  "◉"
-                <span class="pr-text pr-cut">
-                  "Ready one"
+              <button aria-label="◉ Ready one" class="pr-button pr-plain" data-key="idea:/home/dev/project/agent_plans/_ideas/c-ready.md" type="button">
+                <div class="pr-box">
+                  ; flex-direction:row
+                  ; align-items:center
+                  ; column-gap:1ch
+                  ; min-width:0ch
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; flex-shrink:0
+                    ; justify-content:center
+                    ; width:2ch
+                    <span class="pr-text">
+                      ; color:var(--pr-c-success)
+                      "◉"
+                  <span class="pr-text pr-cut">
+                    "Ready one"
             <div class="pr-box pr-h6">
               ; flex-direction:row
               ; flex-shrink:0
@@ -194,8 +239,8 @@
                 "ready to map"
         <div class="pr-box pr-col pr-border pr-round pr-k14" data-key="ideas-card:mapped">
           ; flex-direction:column
-          ; padding-left:8px
-          ; padding-right:8px
+          ; row-gap:4px
+          ; padding:8px
           ; background-color:#8881
           <div class="pr-box pr-k15 pr-h7" data-key="line:ideas-section:mapped">
             ; flex-direction:row

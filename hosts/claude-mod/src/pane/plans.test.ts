@@ -15,10 +15,10 @@ import { parseRunJournal } from '@plan-relay/reader';
 import { runReview } from '../data/run';
 import { fakeAgent } from '../testing/agent';
 import { JOURNAL } from '../testing/journal';
-import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
+import { byKey, byType, fakeElements, nodeOf, press, terminalElements, textOf, walk, type UiNode } from '../testing/ui';
 import { ACTIVE_MARK, CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import { OpenTasks } from './detail';
-import { LINE_KEY_PREFIX } from './pieces';
+import { ID_COLUMN, LINE_KEY_PREFIX } from './pieces';
 import { phaseGlyph, plansBody, progressText } from './plans';
 import { RING_SIZE } from './progress';
 import { PaneStates } from './state';
@@ -187,6 +187,23 @@ describe('the cards', () => {
     expect(textOf(byKey(tree, `head:${ALPHA}`) as UiNode)).not.toContain(x.t('panel.runOpen'));
   });
 
+  it('on a graphical surface, the badge is a pill: a round border in its own color around the text', () => {
+    const tree = setUp([alpha({ badge: 'owner' }), { ...beta(), badge: 'idle' }]).draw();
+    const pill = (id: string) =>
+      walk(tree).find((w) => w.node.children.some((c) => typeof c !== 'string' && c.props.key === `badge:${id}`))?.node;
+    expect(pill(ALPHA)?.props).toMatchObject({ borderStyle: 'round', borderColor: 'warning', paddingX: 'xs', flexShrink: 0 });
+    // A badge with no color has a dim border, as its text is dim.
+    expect(pill(BETA)?.props).toMatchObject({ borderStyle: 'round', borderDimColor: true });
+    expect(pill(BETA)?.props.borderColor).toBeUndefined();
+  });
+
+  it('on the terminal, the badge stays text with no border: a bordered Box takes three lines there', () => {
+    const s = setUp([alpha({ badge: 'owner' })]);
+    const tree = nodeOf(plansBody(terminalElements(), s.panes.of('p'), x, (t) => s.panes.change('p', t), fakeAgent()));
+    expect(walk(tree).some((w) => w.node.props.borderStyle !== undefined && w.node.props.key !== `plan:${ALPHA}`)).toBe(false);
+    expect(textOf(byKey(tree, `badge:${ALPHA}`) as UiNode)).toBe(`${TASK_GLYPHS.owner} ${badgeLabel('owner', x)}`);
+  });
+
   it('the second line is the progress bar; its text where there is no Svg', () => {
     const s = setUp();
     const bar = byKey(s.draw(), `progress:${ALPHA}`) as UiNode;
@@ -209,8 +226,18 @@ describe('the cards', () => {
     expect(byKey(tree, `run-plan:${ALPHA}`)?.props.variant).toBe('primary');
     const more = byKey(tree, `menu:${ALPHA}`);
     expect(more?.props.plain).toBe(true);
-    expect(more?.props.label).toBe(`⋯ ${x.t('panel.moreActions')}`);
+    // A graphical surface draws «⋯» alone; the words are its accessible name.
+    expect(more?.props.label).toBe(x.t('panel.moreActions'));
+    expect(more?.children).toEqual(['⋯']);
     expect(byKey(tree, `plan-actions:${ALPHA}`)).toBeUndefined();
+  });
+
+  it('on the terminal, «⋯» keeps its words beside it: the label is what the terminal draws', () => {
+    const s = setUp();
+    const tree = nodeOf(plansBody(terminalElements(), s.panes.of('p'), x, (t) => s.panes.change('p', t), fakeAgent()));
+    const more = byKey(tree, `menu:${ALPHA}`);
+    expect(more?.props.label).toBe(`⋯ ${x.t('panel.moreActions')}`);
+    expect(more?.children).toEqual([]);
   });
 
   it('a long attention wraps inside its own space and the buttons stay at the right; wrapped in a narrow pane, they wrap to the right', () => {
@@ -279,11 +306,26 @@ describe('the cards', () => {
 });
 
 describe('by phase', () => {
+  it('on a graphical surface, the ID column of a phase is as wide as its longest ID, the least width when all are short', () => {
+    const long = [task('F1-01', 'available', 'phase-2'), task('F1-01.1.1', 'available', 'phase-2', { depth: 2 })];
+    const s = setUp([{ ...beta(), id: ALPHA, phases: [phase('phase-2', 'Two', long)], tasks: long }]);
+    const tree = s.open();
+    const idColumn = (id: string) =>
+      byType(byKey(tree, rowKey(id)) as UiNode, 'Box').find((b) => b.props.minWidth !== undefined && b.props.minWidth !== 0);
+    expect([idColumn('F1-01')?.props.minWidth, idColumn('F1-01.1.1')?.props.minWidth]).toEqual([9, 9]);
+    const short = setUp().open();
+    const shortColumn = byType(byKey(short, rowKey('A3')) as UiNode, 'Box').find(
+      (b) => b.props.minWidth !== undefined && b.props.minWidth !== 0,
+    );
+    expect(shortColumn?.props.minWidth).toBe(ID_COLUMN);
+  });
+
   it('the phases to do, the running one open by default; each a section row: the ring, the title, done/total at the right', () => {
     const tree = setUp().open();
     expect(label(tree, phaseKey('phase-2'))).toBe(`${OPEN_MARK} Reading`);
     expect(rightOf(tree, phaseKey('phase-2'))).toBe('0/4');
-    const [ring] = byKey(tree, `${LINE_KEY_PREFIX}${phaseKey('phase-2')}`)?.children as UiNode[];
+    // Between the mark and the title, inside the Button, as the mockup.
+    const [ring] = byType(byKey(tree, phaseKey('phase-2')) as UiNode, 'Svg');
     expect(ring?.type).toBe('Svg');
     expect(ring?.props.width).toBe(RING_SIZE);
     expect(ring?.props.alt).toBe(x.t('progress.ringAlt', 0, 4));
@@ -327,9 +369,10 @@ describe('by phase', () => {
   it('a phase of drafts only: the title dim and «◌ n draft» at the right', () => {
     const tree = setUp().open();
     expect(label(tree, phaseKey('phase-3'))).toBe(`${CLOSED_MARK} Actions`);
-    expect(byKey(tree, phaseKey('phase-3'))?.props.dimColor).toBe(true);
+    const title = (dir: string) => byType(byKey(tree, phaseKey(dir)) as UiNode, 'Text').at(-1);
+    expect(title('phase-3')?.props.dimColor).toBe(true);
     expect(rightOf(tree, phaseKey('phase-3'))).toBe(`${TASK_GLYPHS.draft} ${PER_PAGE + 2} ${x.t('detail.status-draft')}`);
-    expect(byKey(tree, phaseKey('phase-2'))?.props.dimColor).toBeUndefined();
+    expect(title('phase-2')?.props.dimColor).toBeUndefined();
   });
 
   it('without Svg the ring is the phase glyph of today', () => {

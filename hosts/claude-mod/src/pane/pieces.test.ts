@@ -1,11 +1,13 @@
 import { STATE_ORDER } from '@plan-relay/panel/model';
 import { actionProblems, colorless, THEME_KEYS } from '../testing/a11y';
 import { piecesScreen } from '../testing/pieces-screen';
-import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
+import { byKey, byType, fakeElements, nodeOf, press, terminalElements, textOf, walk, type UiNode } from '../testing/ui';
 import { CLOSED_MARK, OPEN_MARK, TASK_COLORS, TASK_GLYPHS } from './glyphs';
-import { answerRow, card, CARD_BACKGROUND, LIT_BACKGROUND, sectionRow, taskLine } from './pieces';
+import { answerRow, card, CARD_BACKGROUND, ID_COLUMN, LIT_BACKGROUND, sectionRow, taskLine } from './pieces';
 
 const el = fakeElements();
+/** The terminal's table: the lines and the card as they were before the Desktop's finish, which it never gets. */
+const term = terminalElements();
 
 const child = (node: UiNode, i: number): UiNode => {
   const c = node.children[i];
@@ -32,7 +34,7 @@ describe('the backgrounds', () => {
 describe('card', () => {
   it('is a column Box with a round border, the card background and a padding in steps, around what it is given', () => {
     const inside = el.Text({ children: 'inside' });
-    const tree = nodeOf(card(el, { key: 'card:a', children: [inside] }));
+    const tree = nodeOf(card(term, { key: 'card:a', children: [inside] }));
     expect(tree.type).toBe('Box');
     expect(tree.props).toMatchObject({ key: 'card:a', flexDirection: 'column', borderStyle: 'round', backgroundColor: CARD_BACKGROUND });
     expect(typeof tree.props.paddingX).toBe('string');
@@ -44,6 +46,19 @@ describe('card', () => {
     const tree = nodeOf(card(el, { key: 'card:b', borderColor: 'error', children: [] }));
     expect(tree.props.borderColor).toBe('error');
     expect(tree.children).toEqual([]);
+  });
+
+  it('on a graphical surface, breathes: a padding on every side and a gap between its rows, as the mockup spaces it', () => {
+    const tree = nodeOf(card(el, { key: 'card:c', children: [] }));
+    expect(tree.props).toMatchObject({ padding: 'sm', rowGap: 'xs' });
+    expect(tree.props.paddingX).toBeUndefined();
+  });
+
+  it('on the terminal, keeps the horizontal padding alone: a vertical one would be a blank line', () => {
+    const tree = nodeOf(card(term, { key: 'card:d', children: [] }));
+    expect(tree.props).toMatchObject({ paddingX: 'sm' });
+    expect(tree.props.padding).toBeUndefined();
+    expect(tree.props.rowGap).toBeUndefined();
   });
 });
 
@@ -66,14 +81,39 @@ describe('sectionRow', () => {
     expect(tree.children).toHaveLength(1);
   });
 
-  it('puts a leading figure (the phase ring) before the Button, outside it, so the press stays on the title', () => {
-    const ring = el.Text({ children: '◐' });
+  it('on the terminal, puts a leading figure (the phase glyph) before the Button, outside it, so the press stays on the title', () => {
+    const ring = term.Text({ children: '◐' });
     const tree = nodeOf(
-      sectionRow(el, { key: 'phase:d', open: true, title: 'Phase 4', lead: ring, count: '1/2', onPress: () => undefined }),
+      sectionRow(term, { key: 'phase:d', open: true, title: 'Phase 4', lead: ring, count: '1/2', onPress: () => undefined }),
     );
     expect(child(tree, 0)).toEqual(nodeOf(ring));
     expect(byKey(child(tree, 1), 'phase:d')?.props.label).toBe(`${OPEN_MARK} Phase 4`);
     expectRightColumn(child(tree, 2), '1/2');
+  });
+
+  it('on a graphical surface, draws the mark, the ring and the title in that order inside the Button, as the mockup', () => {
+    const ring = el.Svg({ source: '<svg/>', alt: 'Phase progress: 1 of 2 done', width: 14, height: 14 });
+    const tree = nodeOf(
+      sectionRow(el, { key: 'phase:g', open: true, title: 'Phase 5', lead: ring, count: '1/2', onPress: () => undefined }),
+    );
+    const button = byKey(tree, 'phase:g') as UiNode;
+    // The label names the card Button: the mark and the title, the ring's alt aside.
+    expect(button.props).toMatchObject({ plain: true, label: `${OPEN_MARK} Phase 5` });
+    const [inside] = button.children;
+    expect(typeof inside === 'string' ? inside : inside?.props).toMatchObject({ flexDirection: 'row', alignItems: 'center' });
+    const order = walk(button)
+      .map(({ node }) => node)
+      .filter((n) => n.type === 'Svg' || n.type === 'Text')
+      .map((n) => (n.type === 'Svg' ? 'ring' : textOf(n)));
+    expect(order).toEqual([OPEN_MARK, 'ring', 'Phase 5']);
+    expectRightColumn(child(tree, 1), '1/2');
+  });
+
+  it('on a graphical surface, dims the title inside the Button of a section that is not under way', () => {
+    const ring = el.Svg({ source: '<svg/>', alt: 'Phase progress: 0 of 2 done', width: 14, height: 14 });
+    const tree = nodeOf(sectionRow(el, { key: 'phase:h', open: false, title: 'Drafts', lead: ring, dim: true, onPress: () => undefined }));
+    const title = byType(byKey(tree, 'phase:h') as UiNode, 'Text').find((t) => textOf(t) === 'Drafts');
+    expect(title?.props).toMatchObject({ dimColor: true, wrap: 'truncate-end' });
   });
 
   it('dims the title of a section that is not under way, and only then', () => {
@@ -86,24 +126,100 @@ describe('sectionRow', () => {
 
 describe('taskLine without a glyph', () => {
   it('an empty glyph draws nothing before the ID: the section already says the state', () => {
-    const tree = nodeOf(taskLine(el, { key: 'task:a:F1-04', glyph: '', id: 'F1-04', title: 'Flat', onPress: () => undefined }));
-    expect(textOf(byKey(tree, 'task:a:F1-04') as UiNode)).toBe('F1-04 Flat');
+    for (const e of [el, term]) {
+      const tree = nodeOf(taskLine(e, { key: 'task:a:F1-04', glyph: '', id: 'F1-04', title: 'Flat', onPress: () => undefined }));
+      expect(textOf(byKey(tree, 'task:a:F1-04') as UiNode)).toBe('F1-04 Flat');
+    }
   });
 });
 
 describe('taskLine without an ID', () => {
   it('draws no ID in mono and no space after it: the glyph and the title only', () => {
-    const tree = nodeOf(taskLine(el, { key: 'idea:a', glyph: '○', title: 'An idea', onPress: () => undefined }));
-    const button = byKey(tree, 'idea:a') as UiNode;
-    expect(textOf(button)).toBe('○ An idea');
-    expect(walk(button).filter(({ node }) => node.props.mono === true)).toHaveLength(0);
+    for (const e of [el, term]) {
+      const tree = nodeOf(taskLine(e, { key: 'idea:a', glyph: '○', title: 'An idea', onPress: () => undefined }));
+      const button = byKey(tree, 'idea:a') as UiNode;
+      expect(textOf(button)).toBe('○ An idea');
+      expect(walk(button).filter(({ node }) => node.props.mono === true)).toHaveLength(0);
+    }
+  });
+});
+
+describe('taskLine on a graphical surface', () => {
+  const line = (extra: Partial<Parameters<typeof taskLine>[1]> = {}) =>
+    nodeOf(
+      taskLine(el, {
+        key: 'task:a:F1-02',
+        glyph: TASK_GLYPHS['in-progress'],
+        glyphColor: 'suggestion',
+        id: 'F1-02',
+        title: 'A title long enough to be cut',
+        right: 'in progress',
+        onPress: () => undefined,
+        ...extra,
+      }),
+    );
+  /** The cells inside the Button's row, in order. */
+  const cells = (tree: UiNode): UiNode[] => {
+    const [inside] = (byKey(tree, 'task:a:F1-02') as UiNode).children;
+    if (inside === undefined || typeof inside === 'string') throw new Error('no row in the Button');
+    return inside.children.filter((c): c is UiNode => typeof c !== 'string');
+  };
+
+  it('lines up its columns: the glyph in a cell of fixed width, the ID in a column of its own, the title after them', () => {
+    const tree = line();
+    const button = byKey(tree, 'task:a:F1-02') as UiNode;
+    expect(button.props).toMatchObject({ plain: true, label: `${TASK_GLYPHS['in-progress']} F1-02 A title long enough to be cut` });
+    const [glyph, id, title] = cells(tree);
+    expect(glyph?.props).toMatchObject({ width: 2, flexShrink: 0 });
+    expect(byType(glyph as UiNode, 'Text')[0]?.props.color).toBe('suggestion');
+    expect(id?.props).toMatchObject({ minWidth: ID_COLUMN, flexShrink: 0 });
+    expect(byType(id as UiNode, 'Text')[0]?.props).toMatchObject({ mono: true, dimColor: true });
+    expect(title?.type).toBe('Text');
+    expect(title?.props.wrap).toBe('truncate-end');
+    expectRightColumn(child(tree, 1), 'in progress');
+  });
+
+  it('takes the width of the ID column from its list, so a longer ID of a subtask keeps the column', () => {
+    const [, id] = cells(line({ idWidth: 7 }));
+    expect(id?.props.minWidth).toBe(7);
+  });
+
+  it('draws no glyph cell for an empty glyph and no ID column without an ID', () => {
+    const flat = cells(line({ glyph: '' }));
+    expect(flat.map((c) => textOf(c))).toEqual(['F1-02', 'A title long enough to be cut']);
+    const bare = cells(
+      nodeOf(
+        taskLine(el, {
+          key: 'task:a:F1-02',
+          glyph: TASK_GLYPHS['in-progress'],
+          title: 'A title long enough to be cut',
+          onPress: () => undefined,
+        }),
+      ),
+    );
+    expect(bare.map((c) => textOf(c))).toEqual([TASK_GLYPHS['in-progress'], 'A title long enough to be cut']);
+  });
+
+  it('keeps the open mark first, in the glyph’s place before it', () => {
+    const [mark] = cells(line({ mark: CLOSED_MARK }));
+    expect(textOf(mark as UiNode)).toBe(CLOSED_MARK);
+  });
+
+  it('is still one Button per line, keeps its press and its state word with every color removed', () => {
+    const pressed: string[] = [];
+    const tree = line({ onPress: () => pressed.push('a') });
+    expect(byType(tree, 'Button')).toHaveLength(1);
+    press(tree, 'task:a:F1-02', 'desktop');
+    expect(pressed).toEqual(['a']);
+    const text = textOf(colorless(tree));
+    for (const part of [TASK_GLYPHS['in-progress'], 'F1-02', 'in progress']) expect(text).toContain(part);
   });
 });
 
 describe('taskLine', () => {
   const line = (extra: Partial<Parameters<typeof taskLine>[1]> = {}) =>
     nodeOf(
-      taskLine(el, {
+      taskLine(term, {
         key: 'task:a:F1-02',
         glyph: TASK_GLYPHS['in-progress'],
         glyphColor: 'suggestion',

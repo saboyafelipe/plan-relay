@@ -16,28 +16,43 @@
         ; column-gap:1ch
         <span class="pr-text pr-size-caption pr-dim">
           "Updated at 09:05"
-        <button class="pr-button pr-plain" data-key="refresh" type="button">
-          "↻ Refresh"
+        <button aria-label="Refresh" class="pr-button pr-plain" data-key="refresh" type="button">
+          "↻"
     <div class="pr-box pr-k3" data-key="tabs">
       ; flex-direction:row
-      ; flex-wrap:wrap
-      ; column-gap:1ch
       ; margin-top:1lh
-      <button class="pr-button" data-hotkey="1" data-key="tab-now" type="button">
-        "Now "
-        <span class="pr-text pr-tabular pr-dim">
-          "4"
-        <span class="pr-text">
-          ; color:var(--pr-c-warning)
-          "◆ 2"
-      <button autofocus class="pr-button pr-primary" data-hotkey="2" data-key="tab-plans" type="button">
-        "▸ Plans "
-        <span class="pr-text pr-tabular pr-dim">
-          "1"
-      <button class="pr-button" data-hotkey="3" data-key="tab-ideas" type="button">
-        "Ideas "
-        <span class="pr-text pr-tabular pr-dim">
-          "3"
+      ; padding:4px
+      ; background-color:#8881
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button class="pr-button pr-plain pr-dim" data-hotkey="1" data-key="tab-now" type="button">
+          "Now "
+          <span class="pr-text pr-tabular pr-dim">
+            "4"
+          <span class="pr-text">
+            ; color:var(--pr-c-warning)
+            "◆ 2"
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button autofocus class="pr-button" data-hotkey="2" data-key="tab-plans" type="button">
+          "Plans "
+          <span class="pr-text pr-tabular pr-dim">
+            "1"
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button class="pr-button pr-plain pr-dim" data-hotkey="3" data-key="tab-ideas" type="button">
+          "Ideas "
+          <span class="pr-text pr-tabular pr-dim">
+            "3"
     <div class="pr-box pr-col pr-k4" data-key="body">
       ; flex-direction:column
       ; margin-top:1lh
@@ -82,8 +97,8 @@
                 "Collapse all"
         <div class="pr-box pr-col pr-border pr-round pr-k9" data-key="plan:/home/dev/project/agent_plans/recipes">
           ; flex-direction:column
-          ; padding-left:8px
-          ; padding-right:8px
+          ; row-gap:4px
+          ; padding:8px
           ; background-color:#8881
           <div class="pr-box pr-k10" data-key="head:/home/dev/project/agent_plans/recipes">
             ; flex-direction:row
@@ -99,18 +114,25 @@
                   "▸"
                 <span class="pr-text pr-size-heading pr-weight-semibold pr-cut">
                   "recipes"
-            <div class="pr-box">
+            <div class="pr-box pr-border pr-round">
               ; flex-direction:row
               ; flex-shrink:0
+              ; padding-left:4px
+              ; padding-right:4px
+              ; border-color:var(--pr-c-warning)
               <span class="pr-text pr-size-caption">
                 ; color:var(--pr-c-warning)
                 "◆ needs you"
           <div class="pr-box pr-k11" data-key="progress:/home/dev/project/agent_plans/recipes">
             ; flex-direction:row
-            ; flex-shrink:0
             ; align-items:center
             ; column-gap:1ch
-            <img alt="Plan progress: 1 of 6 done, 17%, 2 in progress, 1 on you, 1 waiting, 1 free" class="pr-svg" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%226%22%20viewBox%3D%220%200%20160%206%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22160%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22160%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3Crect%20x%3D%220%22%20width%3D%2227%22%20height%3D%226%22%20fill%3D%22%237fb685%22%2F%3E%3Crect%20x%3D%2227%22%20width%3D%2253%22%20height%3D%226%22%20fill%3D%22%237aa7d9%22%2F%3E%3Crect%20x%3D%2280%22%20width%3D%2227%22%20height%3D%226%22%20fill%3D%22%23e0ad4e%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="160">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-grow:1
+              ; flex-shrink:1
+              ; min-width:0ch
+              <img alt="Plan progress: 1 of 6 done, 17%, 2 in progress, 1 on you, 1 waiting, 1 free" class="pr-svg pr-svg-fill" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%25%22%20height%3D%226%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22100%25%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3Crect%20x%3D%220%25%22%20width%3D%2216.7%25%22%20height%3D%226%22%20fill%3D%22%237fb685%22%2F%3E%3Crect%20x%3D%2216.7%25%22%20width%3D%2233.3%25%22%20height%3D%226%22%20fill%3D%22%237aa7d9%22%2F%3E%3Crect%20x%3D%2250%25%22%20width%3D%2216.7%25%22%20height%3D%226%22%20fill%3D%22%23e0ad4e%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
             <span class="pr-text pr-size-caption pr-tabular pr-dim">
               "1/6"
           <div class="pr-box pr-k12" data-key="actions-line:/home/dev/project/agent_plans/recipes">
@@ -176,8 +198,8 @@
               ; column-gap:1ch
               <button class="pr-button pr-primary" data-key="run-plan:/home/dev/project/agent_plans/recipes" type="button">
                 "Run plan"
-              <button class="pr-button pr-plain" data-key="menu:/home/dev/project/agent_plans/recipes" type="button">
-                "⋯ More actions"
+              <button aria-label="More actions" class="pr-button pr-plain" data-key="menu:/home/dev/project/agent_plans/recipes" type="button">
+                "⋯"
           <div class="pr-box pr-k14" data-key="plan-actions:/home/dev/project/agent_plans/recipes">
             ; flex-direction:row
             ; flex-wrap:wrap

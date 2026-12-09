@@ -4,7 +4,9 @@ import { largePlan } from '@plan-relay/panel/testing';
 import { parseOwnerTask } from '@plan-relay/reader';
 import { inboxMessage, type InboxMessage } from '../data/inbox';
 import { fakeAgent } from '../testing/agent';
-import { byKey, byText, byType, fakeElements, isInside, nodeOf, press, textOf } from '../testing/ui';
+import type { Elements } from '../mod-api';
+import { byKey, byText, byType, fakeElements, isInside, nodeOf, press, terminalElements, textOf, type UiNode } from '../testing/ui';
+import { CARD_BACKGROUND } from './pieces';
 import { shell, type ShellActions } from './shell';
 import { PaneStates } from './state';
 
@@ -34,7 +36,7 @@ function inbox(): InboxMessage {
   return inboxMessage([{ name: 'big', folder: '/home/dev/project/agent_plans/big', items: [decision] }], x);
 }
 
-function setUp() {
+function setUp(elements: () => Elements = terminalElements) {
   const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
   const refreshed: number[] = [];
   const actions: ShellActions = {
@@ -43,9 +45,39 @@ function setUp() {
     act: (transition) => panes.change('p', transition),
     agent: fakeAgent(),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions, panes.inboxRead()));
+  const draw = () => nodeOf(shell(elements(), panes.of('p'), x, actions, panes.inboxRead()));
   return { panes, refreshed, draw };
 }
+
+describe('shell on a graphical surface', () => {
+  it('the tabs are a segmented control: a track across the pane, each tab a third of it, the active one a pill', () => {
+    const tree = setUp(fakeElements).draw();
+    const track = byKey(tree, 'tabs') as UiNode;
+    expect(track.props).toMatchObject({ flexDirection: 'row', backgroundColor: CARD_BACKGROUND, padding: 'xs' });
+    expect(track.props.flexWrap).toBeUndefined();
+    const thirds = track.children.filter((c): c is UiNode => typeof c !== 'string');
+    expect(thirds).toHaveLength(3);
+    for (const third of thirds) expect(third.props).toMatchObject({ flexGrow: 1, width: 0, justifyContent: 'center' });
+    const [now, plans, ideas] = ['now', 'plans', 'ideas'].map((t) => byKey(tree, `tab-${t}`) as UiNode);
+    // The active one is the pill: a Button with chrome, not the primary; the others are text, dim at rest.
+    expect([plans?.props.plain, plans?.props.variant, plans?.props.autoFocus]).toEqual([undefined, undefined, true]);
+    for (const other of [now, ideas]) expect(other?.props).toMatchObject({ plain: true, dimColor: true });
+    // The pill says which is active with no mark: the shape, not the color, tells them apart.
+    expect([now, plans, ideas].map((b) => textOf(b ?? ''))).toEqual(['Now 0', 'Plans 0', 'Ideas 0']);
+    expect([now, plans, ideas].map((b) => b?.props.hotkey)).toEqual(['1', '2', '3']);
+  });
+
+  it('«Refresh» is the glyph alone, its words the accessible name', () => {
+    const s = setUp(fakeElements);
+    const refresh = byKey(s.draw(), 'refresh');
+    expect(refresh?.props).toMatchObject({ plain: true, label: 'Refresh' });
+    expect(refresh?.children).toEqual(['↻']);
+    s.panes.setLoading(true, true);
+    const loading = byKey(s.draw(), 'refresh');
+    expect(loading?.props).toMatchObject({ label: 'Refreshing…', dimColor: true });
+    expect(loading?.children).toEqual(['↻']);
+  });
+});
 
 describe('shell', () => {
   it('the title and the refresh glyph share the first row, the three tabs the second, both wrapping where they do not fit', () => {

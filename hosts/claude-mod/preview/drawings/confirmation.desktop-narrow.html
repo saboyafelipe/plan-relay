@@ -27,28 +27,43 @@
         ; column-gap:1ch
         <span class="pr-text pr-size-caption pr-dim">
           "Updated at 09:05"
-        <button class="pr-button pr-plain" data-key="refresh" type="button">
-          "↻ Refresh"
+        <button aria-label="Refresh" class="pr-button pr-plain" data-key="refresh" type="button">
+          "↻"
     <div class="pr-box pr-k3" data-key="tabs">
       ; flex-direction:row
-      ; flex-wrap:wrap
-      ; column-gap:1ch
       ; margin-top:1lh
-      <button class="pr-button" data-hotkey="1" data-key="tab-now" type="button">
-        "Now "
-        <span class="pr-text pr-tabular pr-dim">
-          "4"
-        <span class="pr-text">
-          ; color:var(--pr-c-warning)
-          "◆ 2"
-      <button autofocus class="pr-button pr-primary" data-hotkey="2" data-key="tab-plans" type="button">
-        "▸ Plans "
-        <span class="pr-text pr-tabular pr-dim">
-          "1"
-      <button class="pr-button" data-hotkey="3" data-key="tab-ideas" type="button">
-        "Ideas "
-        <span class="pr-text pr-tabular pr-dim">
-          "3"
+      ; padding:4px
+      ; background-color:#8881
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button class="pr-button pr-plain pr-dim" data-hotkey="1" data-key="tab-now" type="button">
+          "Now "
+          <span class="pr-text pr-tabular pr-dim">
+            "4"
+          <span class="pr-text">
+            ; color:var(--pr-c-warning)
+            "◆ 2"
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button autofocus class="pr-button" data-hotkey="2" data-key="tab-plans" type="button">
+          "Plans "
+          <span class="pr-text pr-tabular pr-dim">
+            "1"
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button class="pr-button pr-plain pr-dim" data-hotkey="3" data-key="tab-ideas" type="button">
+          "Ideas "
+          <span class="pr-text pr-tabular pr-dim">
+            "3"
     <div class="pr-box pr-col pr-k4" data-key="body">
       ; flex-direction:column
       ; margin-top:1lh
@@ -93,8 +108,8 @@
                 "Collapse all"
         <div class="pr-box pr-col pr-border pr-round pr-k9" data-key="plan:/home/dev/project/agent_plans/recipes">
           ; flex-direction:column
-          ; padding-left:8px
-          ; padding-right:8px
+          ; row-gap:4px
+          ; padding:8px
           ; background-color:#8881
           <div class="pr-box pr-k10" data-key="head:/home/dev/project/agent_plans/recipes">
             ; flex-direction:row
@@ -110,18 +125,25 @@
                   "▾"
                 <span class="pr-text pr-size-heading pr-weight-semibold pr-cut">
                   "recipes"
-            <div class="pr-box">
+            <div class="pr-box pr-border pr-round">
               ; flex-direction:row
               ; flex-shrink:0
+              ; padding-left:4px
+              ; padding-right:4px
+              ; border-color:var(--pr-c-warning)
               <span class="pr-text pr-size-caption">
                 ; color:var(--pr-c-warning)
                 "◆ needs you"
           <div class="pr-box pr-k11" data-key="progress:/home/dev/project/agent_plans/recipes">
             ; flex-direction:row
-            ; flex-shrink:0
             ; align-items:center
             ; column-gap:1ch
-            <img alt="Plan progress: 1 of 6 done, 17%, 2 in progress, 1 on you, 1 waiting, 1 free" class="pr-svg" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%226%22%20viewBox%3D%220%200%20160%206%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22160%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22160%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3Crect%20x%3D%220%22%20width%3D%2227%22%20height%3D%226%22%20fill%3D%22%237fb685%22%2F%3E%3Crect%20x%3D%2227%22%20width%3D%2253%22%20height%3D%226%22%20fill%3D%22%237aa7d9%22%2F%3E%3Crect%20x%3D%2280%22%20width%3D%2227%22%20height%3D%226%22%20fill%3D%22%23e0ad4e%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="160">
+            <div class="pr-box">
+              ; flex-direction:row
+              ; flex-grow:1
+              ; flex-shrink:1
+              ; min-width:0ch
+              <img alt="Plan progress: 1 of 6 done, 17%, 2 in progress, 1 on you, 1 waiting, 1 free" class="pr-svg pr-svg-fill" height="6" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22100%25%22%20height%3D%226%22%3E%3CclipPath%20id%3D%22c%22%3E%3Crect%20width%3D%22100%25%22%20height%3D%226%22%20rx%3D%223%22%2F%3E%3C%2FclipPath%3E%3Cg%20clip-path%3D%22url(%23c)%22%3E%3Crect%20x%3D%220%22%20width%3D%22100%25%22%20height%3D%226%22%20fill%3D%22%238883%22%2F%3E%3Crect%20x%3D%220%25%22%20width%3D%2216.7%25%22%20height%3D%226%22%20fill%3D%22%237fb685%22%2F%3E%3Crect%20x%3D%2216.7%25%22%20width%3D%2233.3%25%22%20height%3D%226%22%20fill%3D%22%237aa7d9%22%2F%3E%3Crect%20x%3D%2250%25%22%20width%3D%2216.7%25%22%20height%3D%226%22%20fill%3D%22%23e0ad4e%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
             <span class="pr-text pr-size-caption pr-tabular pr-dim">
               "1/6"
           <div class="pr-box pr-k12" data-key="actions-line:/home/dev/project/agent_plans/recipes">
@@ -187,8 +209,8 @@
               ; column-gap:1ch
               <button class="pr-button pr-primary" data-key="run-plan:/home/dev/project/agent_plans/recipes" type="button">
                 "Run plan"
-              <button class="pr-button pr-plain" data-key="menu:/home/dev/project/agent_plans/recipes" type="button">
-                "⋯ More actions"
+              <button aria-label="More actions" class="pr-button pr-plain" data-key="menu:/home/dev/project/agent_plans/recipes" type="button">
+                "⋯"
           <div class="pr-box pr-col pr-k14" data-key="sec:phase:/home/dev/project/agent_plans/recipes:phase-0-base">
             ; flex-direction:column
             <div class="pr-box pr-k15 pr-h0" data-key="line:phase:/home/dev/project/agent_plans/recipes:phase-0-base">
@@ -196,14 +218,22 @@
               ; align-items:center
               ; column-gap:1ch
               ; width:100%
-              <img alt="Phase progress: 1 of 4 done" class="pr-svg" height="14" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2214%22%20height%3D%2214%22%20viewBox%3D%220%200%2014%2014%22%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%238884%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%237fb685%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%228.64%2034.56%22%20transform%3D%22rotate(-90%207%207)%22%2F%3E%3C%2Fsvg%3E" width="14">
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="phase:/home/dev/project/agent_plans/recipes:phase-0-base" type="button">
-                  "▾ phase-0-base"
+                <button aria-label="▾ phase-0-base" class="pr-button pr-plain" data-key="phase:/home/dev/project/agent_plans/recipes:phase-0-base" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <span class="pr-text pr-dim">
+                      "▾"
+                    <img alt="Phase progress: 1 of 4 done" class="pr-svg" height="14" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2214%22%20height%3D%2214%22%20viewBox%3D%220%200%2014%2014%22%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%238884%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%237fb685%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%228.64%2034.56%22%20transform%3D%22rotate(-90%207%207)%22%2F%3E%3C%2Fsvg%3E" width="14">
+                    <span class="pr-text pr-cut">
+                      "phase-0-base"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -219,14 +249,28 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F0-01" type="button">
-                  <span class="pr-text">
-                    ; color:var(--pr-c-success)
-                    "●"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F0-01"
-                  <span class="pr-text pr-cut">
-                    "Setup"
+                <button aria-label="● F0-01 Setup" class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F0-01" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text">
+                        ; color:var(--pr-c-success)
+                        "●"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F0-01"
+                    <span class="pr-text pr-cut">
+                      "Setup"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -242,14 +286,28 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F0-02" type="button">
-                  <span class="pr-text">
-                    ; color:var(--pr-c-suggestion)
-                    "◐"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F0-02"
-                  <span class="pr-text pr-cut">
-                    "Bake"
+                <button aria-label="◐ F0-02 Bake" class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F0-02" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text">
+                        ; color:var(--pr-c-suggestion)
+                        "◐"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F0-02"
+                    <span class="pr-text pr-cut">
+                      "Bake"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -265,14 +323,28 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F0-03" type="button">
-                  <span class="pr-text">
-                    ; color:var(--pr-c-warning)
-                    "◆"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F0-03"
-                  <span class="pr-text pr-cut">
-                    "Serve"
+                <button aria-label="◆ F0-03 Serve" class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F0-03" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text">
+                        ; color:var(--pr-c-warning)
+                        "◆"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F0-03"
+                    <span class="pr-text pr-cut">
+                      "Serve"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -289,14 +361,28 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F0-04" type="button">
-                  <span class="pr-text">
-                    ; color:var(--pr-c-suggestion)
-                    "◐"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F0-04"
-                  <span class="pr-text pr-cut">
-                    "Keys"
+                <button aria-label="◐ F0-04 Keys" class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F0-04" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text">
+                        ; color:var(--pr-c-suggestion)
+                        "◐"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F0-04"
+                    <span class="pr-text pr-cut">
+                      "Keys"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -309,14 +395,22 @@
               ; align-items:center
               ; column-gap:1ch
               ; width:100%
-              <img alt="Phase progress: 0 of 2 done" class="pr-svg" height="14" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2214%22%20height%3D%2214%22%20viewBox%3D%220%200%2014%2014%22%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%238884%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E" width="14">
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="phase:/home/dev/project/agent_plans/recipes:phase-1-table" type="button">
-                  "▾ phase-1-table"
+                <button aria-label="▾ phase-1-table" class="pr-button pr-plain" data-key="phase:/home/dev/project/agent_plans/recipes:phase-1-table" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <span class="pr-text pr-dim">
+                      "▾"
+                    <img alt="Phase progress: 0 of 2 done" class="pr-svg" height="14" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2214%22%20height%3D%2214%22%20viewBox%3D%220%200%2014%2014%22%3E%3Ccircle%20cx%3D%227%22%20cy%3D%227%22%20r%3D%225.5%22%20fill%3D%22none%22%20stroke%3D%22%238884%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E" width="14">
+                    <span class="pr-text pr-cut">
+                      "phase-1-table"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -332,13 +426,27 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F1-01" type="button">
-                  <span class="pr-text pr-dim">
-                    "○"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F1-01"
-                  <span class="pr-text pr-cut">
-                    "Plates"
+                <button aria-label="○ F1-01 Plates" class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F1-01" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text pr-dim">
+                        "○"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F1-01"
+                    <span class="pr-text pr-cut">
+                      "Plates"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
@@ -354,8 +462,8 @@
                 "free · code · Track table · Tier junior · unblocks 1"
               <div class="pr-box pr-col pr-border pr-round pr-k24" data-key="confirm:giveup:/home/dev/project/agent_plans/recipes:F1-01">
                 ; flex-direction:column
-                ; padding-left:8px
-                ; padding-right:8px
+                ; row-gap:4px
+                ; padding:8px
                 ; border-color:var(--pr-c-error)
                 ; background-color:#8881
                 <span class="pr-text pr-weight-semibold">
@@ -394,13 +502,27 @@
                 ; flex-grow:1
                 ; flex-shrink:1
                 ; min-width:0ch
-                <button class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F1-02" type="button">
-                  <span class="pr-text pr-dim">
-                    "⊘"
-                  <span class="pr-text pr-mono pr-dim">
-                    "F1-02"
-                  <span class="pr-text pr-cut">
-                    "Eat"
+                <button aria-label="⊘ F1-02 Eat" class="pr-button pr-plain" data-key="task:/home/dev/project/agent_plans/recipes:F1-02" type="button">
+                  <div class="pr-box">
+                    ; flex-direction:row
+                    ; align-items:center
+                    ; column-gap:1ch
+                    ; min-width:0ch
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; justify-content:center
+                      ; width:2ch
+                      <span class="pr-text pr-dim">
+                        "⊘"
+                    <div class="pr-box">
+                      ; flex-direction:row
+                      ; flex-shrink:0
+                      ; min-width:5ch
+                      <span class="pr-text pr-mono pr-dim">
+                        "F1-02"
+                    <span class="pr-text pr-cut">
+                      "Eat"
               <div class="pr-box">
                 ; flex-direction:row
                 ; flex-shrink:0
