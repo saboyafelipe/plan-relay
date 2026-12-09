@@ -1,7 +1,7 @@
 // The card of a plan on the Plans tab: the name and the badge on the first line, the progress bar on the second, and on
 // the third what asks for attention, the primary action and «⋯», which opens the secondary actions under it, inside the
-// card. A confirmation or an action's state takes the place of the buttons. What the open card shows below (the last
-// run, the tree) comes from the caller.
+// card. A confirmation or an action's state takes the place of the buttons. What the open card shows below (the tree,
+// then the last run) comes from the caller.
 import type { Strings } from '@plan-relay/i18n';
 import {
   badgeLabel,
@@ -148,13 +148,16 @@ export function planCard(c: CardCtx, p: PlanView, below: readonly RenderElement[
     actions.asked.length > 0
       ? []
       : [Box({ flexDirection: 'row', alignItems: 'center', columnGap: 1, flexShrink: 0, children: [...actions.primary, more] })];
+  // The attention starts from no width and grows into what the buttons leave, wrapping there, so a long one never pushes
+  // the buttons to the next row; they wrap only when they alone are wider than the pane, and then to the right edge.
   const third = Box({
     key: `actions-line:${p.id}`,
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     columnGap: 1,
-    children: [Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [attention(c, p)] }), ...buttons],
+    children: [Box({ width: 0, flexGrow: 1, flexShrink: 1, minWidth: 0, children: [attention(c, p)] }), ...buttons],
   });
   const under = actions.asked.length > 0 ? actions.asked : c.menuOpen ? actions.secondary : [];
   return card(c.el, {

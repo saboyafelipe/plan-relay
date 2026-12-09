@@ -130,6 +130,30 @@ function section(
   return c.el.Box({ key: `sec:${key}`, flexDirection: 'column', children: [row, ...(head.open ? body() : [])] });
 }
 
+/**
+ * The phases open by default, as the approved mockup draws them: only the active phase, the first with a task running,
+ * free or on the owner; on a completed plan, the completed block. The panel model opens every running phase, which the
+ * VS Code panel keeps; this pane draws its own default and starts a toggle from it.
+ */
+export function activePhases(p: PlanView): string[] {
+  const shared = openPhasesByDefault(p);
+  if (shared.includes(DONE_BLOCK)) return shared;
+  const working = new Set<TaskView['group']>(['in-progress', 'available', 'owner']);
+  const active = p.phases.find((f) => !f.abandoned && !phaseDone(f) && f.tasks.some((t) => working.has(t.group)));
+  return active ? [active.dir] : [];
+}
+
+/** The phases of the plan open now: what the person opened, or the default. */
+function openedPhases(s: PanelState, p: PlanView): readonly string[] {
+  return s.openPhases[p.id] ?? activePhases(p);
+}
+
+/** Opens or closes a phase or a block, from this pane's default when nothing was opened yet. */
+function togglePlanPhase(s: PanelState, p: PlanView, dir: string): PanelState {
+  const seeded = s.openPhases[p.id] === undefined ? { ...s, openPhases: { ...s.openPhases, [p.id]: activePhases(p) } } : s;
+  return togglePhase(seeded, p.id, dir);
+}
+
 /** A phase that has only drafts: nothing in it is ready yet. */
 const onlyDrafts = (f: PhaseView): boolean => f.tasks.length > 0 && f.tasks.every((t) => t.group === 'draft');
 
@@ -151,7 +175,7 @@ function phaseSection(c: Ctx, p: PlanView, f: PhaseView, opened: ReadonlySet<str
       lead: ringFigure(c.el, c.x, { done: f.done, total: f.total, glyph: phaseGlyph(f) }),
       dim: drafts,
     },
-    (st) => togglePhase(st, p.id, f.dir),
+    (st) => togglePlanPhase(st, p, f.dir),
     () => taskList(c, p, f.dir, tasks, false),
   );
 }
@@ -171,7 +195,7 @@ function phaseBlock(c: Ctx, p: PlanView, block: string, phases: readonly PhaseVi
         count: c.x.t('panel.nTasks', n),
         dim: true,
       },
-      (st) => togglePhase(st, p.id, block),
+      (st) => togglePlanPhase(st, p, block),
       () => phases.map((f) => phaseSection(c, p, f, opened)).filter((e): e is RenderElement => e !== undefined),
     ),
   ];
@@ -179,7 +203,7 @@ function phaseBlock(c: Ctx, p: PlanView, block: string, phases: readonly PhaseVi
 
 /** The phases of the plan; with a filter, only those with a result, all open, and no blocks. */
 function planPhases(c: Ctx, p: PlanView): RenderElement[] {
-  const opened = new Set(c.s.openPhases[p.id] ?? openPhasesByDefault(p));
+  const opened = new Set(openedPhases(c.s, p));
   const draw = (fs: readonly PhaseView[]) =>
     fs.map((f) => phaseSection(c, p, f, opened)).filter((e): e is RenderElement => e !== undefined);
   if (c.active) return draw(p.phases);
@@ -208,11 +232,11 @@ function planGroups(c: Ctx, p: PlanView): RenderElement[] {
   });
 }
 
-/** A plan's card, with the last run and the tree under its three lines while open. */
+/** A plan's card, with the tree and then the last run under its three lines while open, as the mockup orders them. */
 function card(c: Ctx, p: PlanView): RenderElement {
   const expanded = c.active || c.s.expanded.includes(p.id);
   const tree = expanded ? (c.s.view === 'status' ? planGroups(c, p) : planPhases(c, p)) : [];
-  const below = expanded ? [...runReviewRows(c, p, c.runs.get(p.id)), ...tree] : [];
+  const below = expanded ? [...tree, ...runReviewRows(c, p, c.runs.get(p.id))] : [];
   return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
 }
 

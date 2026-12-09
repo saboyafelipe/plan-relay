@@ -6255,9 +6255,10 @@ function planCard(c, p, below) {
     key: `actions-line:${p.id}`,
     flexDirection: "row",
     flexWrap: "wrap",
+    justifyContent: "flex-end",
     alignItems: "center",
     columnGap: 1,
-    children: [Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [attention(c, p)] }), ...buttons]
+    children: [Box({ width: 0, flexGrow: 1, flexShrink: 1, minWidth: 0, children: [attention(c, p)] }), ...buttons]
   });
   const under = actions.asked.length > 0 ? actions.asked : c.menuOpen ? actions.secondary : [];
   return card(c.el, {
@@ -6630,6 +6631,20 @@ function section2(c, key, head2, toggle, body3) {
   const row3 = sectionRow(c.el, { key, ...head2, onPress: () => c.act(toggle) });
   return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [row3, ...head2.open ? body3() : []] });
 }
+function activePhases(p) {
+  const shared = openPhasesByDefault(p);
+  if (shared.includes(DONE_BLOCK)) return shared;
+  const working = /* @__PURE__ */ new Set(["in-progress", "available", "owner"]);
+  const active = p.phases.find((f) => !f.abandoned && !phaseDone(f) && f.tasks.some((t) => working.has(t.group)));
+  return active ? [active.dir] : [];
+}
+function openedPhases(s, p) {
+  return s.openPhases[p.id] ?? activePhases(p);
+}
+function togglePlanPhase(s, p, dir) {
+  const seeded = s.openPhases[p.id] === void 0 ? { ...s, openPhases: { ...s.openPhases, [p.id]: activePhases(p) } } : s;
+  return togglePhase(seeded, p.id, dir);
+}
 var onlyDrafts = (f) => f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft");
 function phaseSection(c, p, f, opened) {
   const tasks2 = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
@@ -6648,7 +6663,7 @@ function phaseSection(c, p, f, opened) {
       lead: ringFigure(c.el, c.x, { done: f.done, total: f.total, glyph: phaseGlyph(f) }),
       dim: drafts
     },
-    (st) => togglePhase(st, p.id, f.dir),
+    (st) => togglePlanPhase(st, p, f.dir),
     () => taskList(c, p, f.dir, tasks2, false)
   );
 }
@@ -6666,13 +6681,13 @@ function phaseBlock(c, p, block, phases, opened) {
         count: c.x.t("panel.nTasks", n),
         dim: true
       },
-      (st) => togglePhase(st, p.id, block),
+      (st) => togglePlanPhase(st, p, block),
       () => phases.map((f) => phaseSection(c, p, f, opened)).filter((e) => e !== void 0)
     )
   ];
 }
 function planPhases(c, p) {
-  const opened = new Set(c.s.openPhases[p.id] ?? openPhasesByDefault(p));
+  const opened = new Set(openedPhases(c.s, p));
   const draw = (fs) => fs.map((f) => phaseSection(c, p, f, opened)).filter((e) => e !== void 0);
   if (c.active) return draw(p.phases);
   const ongoing = p.phases.filter((f) => !phaseDone(f) && !f.abandoned);
@@ -6700,7 +6715,7 @@ function planGroups(c, p) {
 function card2(c, p) {
   const expanded = c.active || c.s.expanded.includes(p.id);
   const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
-  const below = expanded ? [...runReviewRows(c, p, c.runs.get(p.id)), ...tree] : [];
+  const below = expanded ? [...tree, ...runReviewRows(c, p, c.runs.get(p.id))] : [];
   return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
 }
 function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks()) {
@@ -6803,6 +6818,10 @@ function savedOf(s) {
   const { last: _last, ...saved } = toSaved(s);
   return saved;
 }
+function withoutFilters(saved) {
+  const initial = readSaved(void 0);
+  return { ...saved, filters: initial.filters, view: initial.view, advanced: initial.advanced };
+}
 var PaneStates = class {
   deps;
   states = /* @__PURE__ */ new Map();
@@ -6858,7 +6877,7 @@ var PaneStates = class {
   /** What the store held: the UI choices of every pane come from it, the reading stays. Nothing held, nothing changes. */
   restore(raw) {
     if (raw === void 0) return;
-    const saved = readSaved(raw);
+    const saved = withoutFilters(readSaved(raw));
     const inboxTab = typeof raw === "object" && raw !== null && raw.inbox === true;
     this.saved = inboxTab ? savedOf(selectTab(fromSaved(saved), "now")) : saved;
     for (const id of this.states.keys()) this.states.set(id, this.fresh());

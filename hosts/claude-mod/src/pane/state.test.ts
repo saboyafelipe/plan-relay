@@ -59,6 +59,30 @@ describe('PaneStates', () => {
     expect(s.panes.of('a').tab).toBe('plans');
   });
 
+  it('the store is the plugin’s, for every project: the filters, the grouping and the open filter panel do not come back from it', () => {
+    const s = setUp();
+    s.panes.restore({
+      version: 3,
+      tab: 'plans',
+      filters: { plans: { q: 'search', groups: ['owner'], track: 'host', tier: 'senior' }, now: {}, ideas: { states: ['open'] } },
+      view: 'status',
+      advanced: true,
+      expanded: ['/home/dev/project/agent_plans/alpha'],
+    });
+    const a = s.panes.of('a');
+    expect(a.filters.plans).toEqual({ q: '', groups: [], track: '', tier: '' });
+    expect(a.filters.ideas.states).toEqual([]);
+    expect([a.view, a.advanced]).toEqual(['phase', false]);
+    // What is keyed by the plan's absolute folder stays: it cannot reach another project.
+    expect([a.tab, a.expanded]).toEqual(['plans', ['/home/dev/project/agent_plans/alpha']]);
+  });
+
+  it('within the session, a filter chosen in one pane is what the next pane opens with', () => {
+    const s = setUp();
+    s.panes.change('a', (st) => ({ ...st, filters: { ...st.filters, plans: { ...st.filters.plans, groups: ['owner'] } } }));
+    expect(s.panes.of('b').filters.plans.groups).toEqual(['owner']);
+  });
+
   it('what the store held with no pane open waits for the first pane, and draws nothing', () => {
     const s = setUp();
     s.panes.restore({ version: 3, tab: 'now' });

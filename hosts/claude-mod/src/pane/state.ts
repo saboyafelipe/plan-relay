@@ -1,7 +1,7 @@
 // The PanelState of each pane, by the `requestId` its render carries, moved by the transitions of
 // @plan-relay/panel/model. A change asks the surface to draw again through `invalidate` ($.ui.invalidate('ui.render')),
-// once per change. The UI choices (tab, open cards and phases, filters) outlive the session in the plugin's store, as
-// `toSaved` gives them without the last reading: the pane reads the plans again when it opens.
+// once per change. The UI choices (tab, open cards and phases) outlive the session in the plugin's store, as `toSaved`
+// gives them without the last reading: the pane reads the plans again when it opens. The filters last only the session.
 //
 // An older store may hold `inbox: true`, from when the Inbox was a tab of the pane; it restores as the Now tab, which
 // shows what waits on the owner now, and a save never writes it again.
@@ -35,6 +35,16 @@ export interface PaneStatesDeps {
 export function savedOf(s: PanelState): Saved {
   const { last: _last, ...saved } = toSaved(s);
   return saved;
+}
+
+/**
+ * What the store held, without the filters, the grouping and the open filter panel. The store is the plugin's, the same for
+ * every project, so a filter chosen in one project would open the next one filtered, hiding tasks with nothing chosen
+ * there. The open cards and phases stay: they are keyed by the plan's absolute folder.
+ */
+function withoutFilters(saved: Saved): Saved {
+  const initial = readSaved(undefined);
+  return { ...saved, filters: initial.filters, view: initial.view, advanced: initial.advanced };
 }
 
 export class PaneStates {
@@ -100,7 +110,7 @@ export class PaneStates {
   /** What the store held: the UI choices of every pane come from it, the reading stays. Nothing held, nothing changes. */
   restore(raw: unknown): void {
     if (raw === undefined) return;
-    const saved = readSaved(raw);
+    const saved = withoutFilters(readSaved(raw));
     const inboxTab = typeof raw === 'object' && raw !== null && (raw as { inbox?: unknown }).inbox === true;
     this.saved = inboxTab ? savedOf(selectTab(fromSaved(saved), 'now')) : saved;
     for (const id of this.states.keys()) this.states.set(id, this.fresh());

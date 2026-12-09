@@ -119,7 +119,7 @@ describe('the Last run section of a card', () => {
   const drawWith = (s: ReturnType<typeof setUp>) =>
     nodeOf(plansBody(fakeElements(), s.panes.of('p'), x, (t) => s.panes.change('p', t), fakeAgent(), runs));
 
-  it('only an open card has it, under the progress and before the tree, and a plan with no journal has none', () => {
+  it('only an open card has it, as the card’s last row, after the phases and their blocks; a plan with no journal has none', () => {
     const s = setUp();
     expect(byKey(drawWith(s), `run-toggle:${ALPHA}`)).toBeUndefined();
     press(s.draw(), `card:${ALPHA}`);
@@ -127,8 +127,9 @@ describe('the Last run section of a card', () => {
     const tree = drawWith(s);
     const card = byKey(tree, `plan:${ALPHA}`);
     const keys = (card?.children ?? []).map((c) => (typeof c === 'string' ? '' : String(c.props.key)));
-    expect(keys.indexOf(`progress:${ALPHA}`)).toBeLessThan(keys.indexOf(`run:${ALPHA}`));
-    expect(keys.indexOf(`run:${ALPHA}`)).toBeLessThan(keys.findIndex((k) => k.startsWith('sec:phase:')));
+    expect(keys.at(-1)).toBe(`run:${ALPHA}`);
+    expect(keys).toContain(`sec:${phaseKey('@done')}`);
+    expect(keys).toContain(`sec:${phaseKey('phase-2')}`);
     expect(byKey(tree, `run-toggle:${BETA}`)).toBeUndefined();
   });
 
@@ -212,6 +213,19 @@ describe('the cards', () => {
     expect(byKey(tree, `plan-actions:${ALPHA}`)).toBeUndefined();
   });
 
+  it('a long attention wraps inside its own space and the buttons stay at the right; wrapped in a narrow pane, they wrap to the right', () => {
+    const tree = setUp().draw();
+    const line = byKey(tree, `actions-line:${ALPHA}`) as UiNode;
+    const [space, buttons] = line.children.filter((n): n is UiNode => typeof n !== 'string');
+    // A zero basis that grows: the attention never pushes the buttons to the next row, it wraps in what is left.
+    expect(byKey(space as UiNode, `attention:${ALPHA}`)).toBeDefined();
+    expect([space?.props.width, space?.props.flexGrow, space?.props.minWidth]).toEqual([0, 1, 0]);
+    expect(buttons?.props.flexShrink).toBe(0);
+    expect(byKey(buttons as UiNode, `menu:${ALPHA}`)).toBeDefined();
+    // The buttons wrap only when they alone are wider than the pane, and then to the right edge.
+    expect([line.props.flexWrap, line.props.justifyContent]).toEqual(['wrap', 'flex-end']);
+  });
+
   it('the primary: Resume run with a run open, none on a completed plan, whose line says all is done', () => {
     const done = [task('C1', 'done', 'phase-1')];
     const tree = setUp([
@@ -275,6 +289,39 @@ describe('by phase', () => {
     expect(ring?.props.alt).toBe(x.t('progress.ringAlt', 0, 4));
     expect(byKey(tree, rowKey('A3'))).toBeDefined();
     expect(byKey(tree, rowKey('D1'))).toBeUndefined();
+  });
+
+  it('only the active phase opens by default: the first with a task running, free or on the owner; the others stay closed', () => {
+    const two = [
+      phase('phase-1', 'One', [task('P1', 'blocked', 'phase-1', { waitingOn: ['P2'] })]),
+      phase('phase-2', 'Two', [task('P2', 'available', 'phase-2')]),
+      phase('phase-3', 'Three', [task('P3', 'in-progress', 'phase-3', { duration: 5 })]),
+      phase('phase-4', 'Four', [task('P4', 'in-progress', 'phase-4', { duration: 5 })]),
+    ];
+    const tasks = two.flatMap((f) => f.tasks);
+    const s = setUp([{ ...beta(), id: ALPHA, phases: two, tasks }]);
+    const tree = s.open();
+    expect(label(tree, phaseKey('phase-2'))).toBe(`${OPEN_MARK} Two`);
+    for (const [dir, title] of [
+      ['phase-1', 'One'],
+      ['phase-3', 'Three'],
+      ['phase-4', 'Four'],
+    ])
+      expect(label(tree, phaseKey(dir as string))).toBe(`${CLOSED_MARK} ${title}`);
+    expect(keysOf(tree, `task:${ALPHA}:`)).toEqual([rowKey('P2')]);
+    // Opening another phase adds it to what was open, and opens nothing else.
+    press(tree, phaseKey('phase-1'));
+    expect(keysOf(s.draw(), `task:${ALPHA}:`)).toEqual([rowKey('P1'), rowKey('P2')]);
+  });
+
+  it('a completed plan opens its completed block, and what the person opened stays open', () => {
+    const done = [phase('phase-1', 'One', [task('C1', 'done', 'phase-1')])];
+    const s = setUp([{ ...beta(), id: ALPHA, phases: done, tasks: done.flatMap((f) => f.tasks) }]);
+    expect(label(s.open(), phaseKey('@done'))).toBe(`${OPEN_MARK} Completed phases`);
+    const t = setUp();
+    press(t.open(), phaseKey('phase-3'));
+    const tree = t.draw();
+    expect([label(tree, phaseKey('phase-2')), label(tree, phaseKey('phase-3'))]).toEqual([`${OPEN_MARK} Reading`, `${OPEN_MARK} Actions`]);
   });
 
   it('a phase of drafts only: the title dim and «◌ n draft» at the right', () => {
