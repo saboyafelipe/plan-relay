@@ -1,6 +1,7 @@
 // The answers of the cards that wait on the owner. A decision's card gets the answer line: a Select of its options (the
 // recommended one chosen and said in words) with «Other» last, an Input for an optional reason, and «Answer…» as the
-// primary, with an Input for the owner's own decision above it when «Other» is chosen or no option was prepared; a human
+// primary, with an Input for the owner's own decision when «Other» is chosen or no option was prepared (under the Select
+// on a graphical surface, above the line in the terminal); a human
 // task's card gets «Mark as done…» as the primary at the right edge, with «Full steps ›» at its left on the Desktop,
 // which asks the agent for the screen of the task's whole steps. Each answer opens the inline
 // confirmation in the card, in place of the fields and the button, with the exact command it will send, and «Send» runs the plan skill with the answer after the ID through
@@ -87,23 +88,21 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
             agent.redraw();
           },
         };
-  // The owner's own decision gets a line of its own, above the answer line.
+  // The owner's own decision gets a line of its own: on a graphical surface inside the answer line, between the Select
+  // and the reason; in the terminal, above the answer line.
+  const graphic = hasSvg(el);
   const custom = other
-    ? [
-        el.Input(
-          fieldProps(el, {
-            key: `inbox-custom:${key}`,
-            label: x.t('inbox.answerCustom', t.id),
-            // The name in view too: in a card with no options, the field stands alone above the reason. A graphical
-            // surface draws no label and gives the field a fixed width: a short placeholder.
-            placeholder: hasSvg(el) ? x.t('inbox.customPlaceholder') : x.t('inbox.answerCustom', t.id),
-            value: a.custom,
-            onInput: (value: string) => (a.custom = value),
-            onSubmit: () => undefined,
-          }),
-        ),
-      ]
-    : [];
+    ? {
+        key: `inbox-custom:${key}`,
+        label: x.t('inbox.answerCustom', t.id),
+        // The name in view too: in a card with no options, the field stands alone above the reason. A graphical
+        // surface draws no label and gives the field a fixed width: a short placeholder.
+        placeholder: graphic ? x.t('inbox.customPlaceholder') : x.t('inbox.answerCustom', t.id),
+        value: a.custom,
+        onInput: (value: string) => (a.custom = value),
+        onSubmit: () => undefined,
+      }
+    : undefined;
   const reason = {
     key: `inbox-reason:${key}`,
     label: x.t('inbox.answerReason'),
@@ -129,10 +128,12 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
   const row = answerRow(el, {
     key: `inbox-answer-row:${key}`,
     ...(choice === undefined ? {} : { select: choice }),
+    ...(custom !== undefined && graphic ? { custom } : {}),
     input: reason,
     button: { key: origin, label: x.t('inbox.answerButton'), autoFocus: focusReturn() === origin, onPress: press },
   });
-  return actionsOrConfirmation(c, [origin], [...custom, row]);
+  const above = custom !== undefined && !graphic ? [el.Input(fieldProps(el, custom))] : [];
+  return actionsOrConfirmation(c, [origin], [...above, row]);
 }
 
 /**

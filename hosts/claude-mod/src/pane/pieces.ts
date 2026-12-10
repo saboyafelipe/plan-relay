@@ -90,6 +90,11 @@ export interface AnswerRowData {
     value?: string;
     onSelect: (value: string) => void;
   };
+  /**
+   * The owner's own decision, when «Other» is chosen or nothing was prepared: on a graphical surface, a line of its own
+   * between the Select and the reason. Only a graphical surface draws it here; the terminal's caller puts it above the row.
+   */
+  custom?: AnswerRowData['input'];
   input: {
     key: string;
     label?: string;
@@ -142,8 +147,8 @@ export function reasonField(el: Elements, d: ReasonFieldData): RenderElement[] {
 }
 
 /**
- * The answer line of a decision card. On a graphical surface, the Select, the reason field and «Answer…» each on a line, the
- * Button at the right edge. In the terminal, the Select, the reason field and the primary Button, one row that wraps. Where it is
+ * The answer line of a decision card. On a graphical surface, the Select, the owner's own decision when there is one, the
+ * reason field and «Answer…» each on a line, the Button at the right edge. In the terminal, the Select, the reason field and the primary Button, one row that wraps. Where it is
  * wide they sit on one line with the Button at the right edge; where it is not, the reason field drops to the line below
  * with the Button, and no width is ever asked for. A graphical surface draws no label (`fieldProps`).
  */
@@ -157,6 +162,7 @@ export function answerRow(el: Elements, d: AnswerRowData): RenderElement {
       rowGap: 'xs',
       children: [
         ...(d.select === undefined ? [] : [Select(fieldProps(el, { ...d.select }))]),
+        ...(d.custom === undefined ? [] : [Input(fieldProps(el, { ...d.custom }))]),
         Input(fieldProps(el, { ...d.input })),
         Box({
           flexDirection: 'row',

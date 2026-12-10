@@ -340,6 +340,25 @@ describe('answerRow', () => {
     expect(keysOf(bare)).toEqual(['row', 'why', 'send']);
   });
 
+  it('on a graphical surface, puts the owner’s own decision between the Select and the reason, whatever the options’ length', () => {
+    const shapes = ['A', 'A long option that takes the whole width of the card and more, as a decision often does'].map((label) =>
+      nodeOf(
+        answerRow(el, {
+          key: 'row',
+          select: { key: 'sel', options: [{ value: 'a', label }, { value: ':other', label: 'Other' }], value: ':other', onSelect: () => undefined },
+          custom: { key: 'custom', placeholder: 'Your decision', value: '', onSubmit: () => undefined },
+          input: { key: 'why', placeholder: 'Reason', value: '', onSubmit: () => undefined },
+          button: { key: 'send', label: 'Answer…', onPress: () => undefined },
+        }),
+      ),
+    );
+    for (const shape of shapes) {
+      expect(shape.props.flexDirection).toBe('column');
+      expect(keysOf(shape)).toEqual(['row', 'sel', 'custom', 'why', 'send']);
+      expect(byKey(shape, 'custom')?.type).toBe('Input');
+    }
+  });
+
   it('in the terminal, stays one row that wraps, with the reason field growing and the Button kept at the right', () => {
     const term = nodeOf(
       answerRow(terminalElements(), {

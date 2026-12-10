@@ -9,7 +9,7 @@ import { inboxMessage, type PlanInbox } from '../data/inbox';
 import { actionProblems, themeProblems } from '../testing/a11y';
 import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
-import { byKey, byType, fakeElements, isInside, nodeOf, press, terminalElements, textOf, type UiNode } from '../testing/ui';
+import { byKey, byType, fakeElements, isInside, nodeOf, press, terminalElements, textOf, walk, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { forgetOpenCards } from './inbox';
 import { forgetAnswers } from './inbox-actions';
@@ -192,6 +192,30 @@ describe('the answers of the inbox cards', () => {
     press(tree, `confirm-ok:inbox-answer:${CARD}`);
     await settle();
     expect(runs).toEqual([{ command: 'plan-relay:plan', args: 'alpha F0-01 answer: Both, behind a flag' }]);
+  });
+
+  it('Other on a graphical surface: the Select, the owner’s own decision, the reason, then Answer, in one column', () => {
+    const { draw } = setUp();
+    select(draw(), `inbox-choice:${CARD}`, ':other');
+    const tree = draw();
+    const row = byKey(tree, `inbox-answer-row:${CARD}`);
+    expect(row?.props.flexDirection).toBe('column');
+    const keys = walk(row!)
+      .map(({ node }) => node.props.key)
+      .filter((k) => typeof k === 'string' && k !== `inbox-answer-row:${CARD}`);
+    expect(keys).toEqual([`inbox-choice:${CARD}`, `inbox-custom:${CARD}`, `inbox-reason:${CARD}`, `inbox-answer:${CARD}`]);
+  });
+
+  it('Other in the terminal: the owner’s own decision on a line above the answer row, as before', () => {
+    const { draw } = setUp({ graphic: false });
+    select(draw(), `inbox-choice:${CARD}`, ':other');
+    const tree = draw();
+    expect(byKey(tree, `inbox-custom:${CARD}`)).toBeDefined();
+    expect(isInside(tree, `inbox-custom:${CARD}`, `inbox-answer-row:${CARD}`)).toBe(false);
+    const keys = walk(tree)
+      .map(({ node }) => node.props.key)
+      .filter((k) => k === `inbox-custom:${CARD}` || k === `inbox-answer-row:${CARD}`);
+    expect(keys).toEqual([`inbox-custom:${CARD}`, `inbox-answer-row:${CARD}`]);
   });
 
   it('Enter in a field neither sends nor opens the confirmation', async () => {

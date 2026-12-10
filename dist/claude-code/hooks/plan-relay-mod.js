@@ -4852,6 +4852,7 @@ function answerRow(el, d) {
       rowGap: "xs",
       children: [
         ...d.select === void 0 ? [] : [Select(fieldProps(el, { ...d.select }))],
+        ...d.custom === void 0 ? [] : [Input(fieldProps(el, { ...d.custom }))],
         Input(fieldProps(el, { ...d.input })),
         Box({
           flexDirection: "row",
@@ -5865,20 +5866,17 @@ function decisionAnswer(c, plan, key, t, d) {
       agent.redraw();
     }
   };
-  const custom = other ? [
-    el.Input(
-      fieldProps(el, {
-        key: `inbox-custom:${key}`,
-        label: x.t("inbox.answerCustom", t.id),
-        // The name in view too: in a card with no options, the field stands alone above the reason. A graphical
-        // surface draws no label and gives the field a fixed width: a short placeholder.
-        placeholder: hasSvg(el) ? x.t("inbox.customPlaceholder") : x.t("inbox.answerCustom", t.id),
-        value: a.custom,
-        onInput: (value) => a.custom = value,
-        onSubmit: () => void 0
-      })
-    )
-  ] : [];
+  const graphic = hasSvg(el);
+  const custom = other ? {
+    key: `inbox-custom:${key}`,
+    label: x.t("inbox.answerCustom", t.id),
+    // The name in view too: in a card with no options, the field stands alone above the reason. A graphical
+    // surface draws no label and gives the field a fixed width: a short placeholder.
+    placeholder: graphic ? x.t("inbox.customPlaceholder") : x.t("inbox.answerCustom", t.id),
+    value: a.custom,
+    onInput: (value) => a.custom = value,
+    onSubmit: () => void 0
+  } : void 0;
   const reason = {
     key: `inbox-reason:${key}`,
     label: x.t("inbox.answerReason"),
@@ -5903,10 +5901,12 @@ function decisionAnswer(c, plan, key, t, d) {
   const row3 = answerRow(el, {
     key: `inbox-answer-row:${key}`,
     ...choice === void 0 ? {} : { select: choice },
+    ...custom !== void 0 && graphic ? { custom } : {},
     input: reason,
     button: { key: origin, label: x.t("inbox.answerButton"), autoFocus: focusReturn() === origin, onPress: press }
   });
-  return actionsOrConfirmation(c, [origin], [...custom, row3]);
+  const above = custom !== void 0 && !graphic ? [el.Input(fieldProps(el, custom))] : [];
+  return actionsOrConfirmation(c, [origin], [...above, row3]);
 }
 function humanAnswer(c, plan, key, t) {
   const origin = `inbox-done:${key}`;
