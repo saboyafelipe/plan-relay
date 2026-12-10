@@ -556,6 +556,31 @@ describe('buildRunSummaryPayload', () => {
     });
   });
 
+  it('shows the tier a task was relaunched in, not the tier its entry names', async () => {
+    await writeFile(
+      join(planDir, 'notes', 'run-2026-12-06.md'),
+      [
+        '# Autopilot — demo-run — 2026-12-06',
+        '',
+        '## Tasks',
+        '- 10:00 launched F1-01 (mid, sonnet)',
+        '- 10:30 relaunched F1-01 (senior, opus)',
+        '### 11:00 F1-01 - COMPLETED',
+        '- Tier: mid (opus)',
+        '- Escalation: escalated from mid to senior: interrupted twice',
+        '### 11:10 F1-02 - COMPLETED',
+        '- Tier: mid (sonnet)',
+        '- Escalation: —',
+      ].join('\n'),
+      'utf8',
+    );
+    const result = await buildRunSummaryPayload({ planDir, workspaceDir, locale: 'en', strings: stringsFor('en'), gitExec: noGit });
+    if ('error' in result) throw new Error('show_run_summary payload failed');
+    const rows = result.phases.flatMap((p) => p.tasks);
+    expect(rows.find((r) => r.id === 'F1-01')).toMatchObject({ tier: 'senior', model: 'opus', escalated: true });
+    expect(rows.find((r) => r.id === 'F1-02')).toMatchObject({ tier: 'mid', escalated: false });
+  });
+
   it('sends empty totals and no phases when the plan has no journal', async () => {
     await rm(join(planDir, 'notes'), { recursive: true, force: true });
     const result = await buildRunSummaryPayload({ planDir, workspaceDir, gitExec: noGit });

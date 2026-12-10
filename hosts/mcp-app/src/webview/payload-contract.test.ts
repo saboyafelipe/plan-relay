@@ -293,7 +293,8 @@ describe('show_run_summary payload contract', () => {
       id: 'F7-01',
       title: 'F7-01',
       result: 'COMPLETED',
-      tier: null,
+      // No `Tier:` line, but the escalation names where the task went: the reader's default target is senior.
+      tier: 'senior',
       model: null,
       seconds: null,
       tokens: null,

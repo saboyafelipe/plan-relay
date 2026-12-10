@@ -425,13 +425,33 @@
   white-space: nowrap;
 }
 
+/* The card's head: glyph, id, title and badge on one line; the actions sit together at the right and, when they do not fit
+   beside the title, drop together to a row of their own. */
 :root[data-look='pane'] .pl-card .ag-inspector-head {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 :root[data-look='pane'] .pl-card .ag-inspector-title-wrap {
-  flex: 1 1 auto;
+  flex: 1 1 14em;
+  flex-wrap: nowrap;
   min-width: 0;
+}
+
+:root[data-look='pane'] .pl-card .ag-inspector-title-wrap .pl-heading {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-card .ag-inspector-title-wrap .pl-badge {
+  flex-shrink: 0;
+  margin-left: 0;
+}
+
+:root[data-look='pane'] .pl-card .ag-inspector-actions {
+  flex: 0 1 auto;
+  margin-left: auto;
 }
 
 /* Inline Markdown of a task's line: code in the mono face on the lit background. */

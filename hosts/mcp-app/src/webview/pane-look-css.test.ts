@@ -166,6 +166,19 @@ describe('pane-look.css classes', () => {
     expect(right?.declarations['flex-shrink']).toBe('0');
     expect(right?.declarations['font-variant-numeric']).toBe('tabular-nums');
   });
+
+  it("keeps the node card's glyph, id, title and badge on one line and the actions together at the right", () => {
+    const decl = (selector: string): Record<string, string> =>
+      rules.find((r) => r.selectors.includes(`${SCOPE} ${selector}`))?.declarations ?? {};
+    const titleWrap = decl('.pl-card .ag-inspector-title-wrap');
+    expect(titleWrap['flex-wrap']).toBe('nowrap');
+    expect(titleWrap['min-width']).toBe('0');
+    expect(decl('.pl-card .ag-inspector-title-wrap .pl-heading')['text-overflow']).toBe('ellipsis');
+    expect(decl('.pl-card .ag-inspector-title-wrap .pl-badge')['margin-left']).toBe('0');
+    // The head wraps whole actions to a row of their own instead of spreading the buttons over two rows beside the title.
+    expect(decl('.pl-card .ag-inspector-head')['flex-wrap']).toBe('wrap');
+    expect(decl('.pl-card .ag-inspector-actions')['margin-left']).toBe('auto');
+  });
 });
 
 describe('pane-look.css isolation', () => {

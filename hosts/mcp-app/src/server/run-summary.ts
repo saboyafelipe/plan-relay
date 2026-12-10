@@ -241,11 +241,14 @@ function taskRows(tasks: readonly TaskStatus[], entries: readonly JournalTaskEnt
     const last = list[list.length - 1]!;
     const entryMinutes = sumKnown(list.map((e) => e.durationMinutes));
     const minutes = entryMinutes ?? minutesBetweenIsoUtc(task?.started ?? null, task?.finished ?? null);
+    // The entry's `Tier:` is the task's own tier; the tier it was relaunched in is the target of its last escalation,
+    // the same one the pane shows ("mid → senior").
+    const lastEscalation = [...list].reverse().find((e) => e.escalation?.escalated === true)?.escalation;
     rows.push({
       id,
       title: task?.title ?? id,
       result: last.result,
-      tier: last.tier,
+      tier: lastEscalation?.toTier ?? last.tier,
       model: last.model,
       seconds: minutes === null ? null : minutes * 60,
       tokens: sumKnown(list.map((e) => e.tokens ?? null)),
