@@ -529,13 +529,23 @@ describe('by state', () => {
 });
 
 describe('the toolbar', () => {
+  it('the short search placeholder fits the Desktop field in both languages; the terminal keeps the long one', () => {
+    for (const lang of ['en', 'pt-BR'] as const) expect(stringsFor(lang).t('filter.searchTasksShort').length).toBeLessThanOrEqual(20);
+    const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
+    panes.status({ type: 'status', plans: [alpha()], updated: '09:05', ideas: ideasView([], []) });
+    panes.selectTab('p', 'plans');
+    const tree = nodeOf(plansBody(terminalElements(), panes.of('p'), x, (t) => panes.change('p', t), fakeAgent()));
+    expect(byKey(tree, 'search')?.props.placeholder).toBe(x.t('filter.search'));
+  });
+
   it('one row that wraps: the search, a growing space, the state Select and «Filters» with the f key', () => {
     const tree = setUp().draw();
     const row = byKey(tree, 'search-row') as UiNode;
     expect(row.props.flexDirection).toBe('row');
     expect(row.props.flexWrap).toBe('wrap');
     expect(byKey(row, 'search')?.type).toBe('Input');
-    expect(byKey(row, 'search')?.props.placeholder).toBe(x.t('filter.search'));
+    // A graphical surface gives the Input a fixed width: the placeholder is the short one.
+    expect(byKey(row, 'search')?.props.placeholder).toBe(x.t('filter.searchTasksShort'));
     expect(byKey(row, 'filter-state')?.type).toBe('Select');
     const filters = byKey(row, 'advanced') as UiNode;
     expect(filters.props.label).toBe(x.t('plans.filters'));

@@ -230,7 +230,7 @@ function splitOptionMetadata(text: string): { description: string; cost: string 
     }
   }
 
-  return { description: description || text.trim(), cost, consequence };
+  return { description, cost, consequence };
 }
 
 function parseOptionLine(rawItem: string): Omit<DecisionOption, 'id'> & { rawId: string } {

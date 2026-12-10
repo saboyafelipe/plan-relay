@@ -23,6 +23,7 @@ import type { Elements, RenderElement } from '../mod-api';
 import { ACTIVE_MARK, TASK_GLYPHS } from './glyphs';
 import type { Act } from './now';
 import { card } from './pieces';
+import { hasSvg } from './progress';
 
 /** The Select's value for «all» in track and tier: a track or tier named `*` is not a thing. */
 const ALL = '*';
@@ -110,7 +111,7 @@ function toolRow(c: ToolbarCtx): RenderElement {
     children: [
       Input({
         key: 'search',
-        placeholder: c.x.t('filter.search'),
+        placeholder: c.x.t(hasSvg(c.el) ? 'filter.searchTasksShort' : 'filter.search'),
         value: c.s.filters.plans.q,
         onInput: (value) => c.act((st) => setField(st, 'q', value)),
         onSubmit: () => undefined,

@@ -152,6 +152,7 @@
   "filter.searchNow": "x-test:filter.searchNow",
   "filter.searchIdeas": "x-test:filter.searchIdeas",
   "filter.searchIdeasShort": "x-test:filter.searchIdeasShort",
+  "filter.searchTasksShort": "x-test:filter.searchTasksShort",
   "filter.more": "x-test:filter.more",
   "filter.moreActive": "x-test:filter.moreActive",
   "filter.plan": "x-test:filter.plan",

@@ -570,6 +570,30 @@ describe('parseDecisionDetails: spacing and separators of an option', () => {
     });
   });
 
+  it.each([
+    ['- **(a) SQLite database — one file next to the site.** Cost: medium. Consequence: a migration.', 'Cost', 'Consequence', false],
+    [
+      '- **(a) SQLite database — one file next to the site (recommended).** Cost: medium. Consequence: a migration.',
+      'Cost',
+      'Consequence',
+      true,
+    ],
+    ['- **(a) Banco SQLite — um arquivo ao lado do site.** Custo: médio. Consequência: uma migração.', 'Custo', 'Consequência', false],
+    [
+      '- **(a) Banco SQLite — um arquivo ao lado do site (recomendada).** Custo: médio. Consequência: uma migração.',
+      'Custo',
+      'Consequência',
+      true,
+    ],
+  ])('shows the cost and consequence once when the whole description is in the bold (%s)', (line, _c, _q, recommended) => {
+    const [option] = parseDecisionDetails(`# T\n## Options\n${line}\n`).options;
+    expect(option?.description).toBe('');
+    expect(option?.label).not.toMatch(/recommend|recomend/i);
+    expect(option?.cost).toBe(line.includes('Custo') ? 'médio' : 'medium');
+    expect(option?.consequence).toBe(line.includes('Custo') ? 'uma migração' : 'a migration');
+    expect(option?.recommended).toBe(recommended);
+  });
+
   it('drops the closed comments of a line and what follows a comment left open', () => {
     expect(fields('keep <!-- a --> this <!-- b')).toEqual(['keep-this', 'keep  this', 'keep this', false]);
     // A comment that only appears once another one is removed is cut as an open one, never left in the text.

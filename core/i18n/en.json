@@ -152,6 +152,7 @@
   "filter.searchNow": "Search what needs attention",
   "filter.searchIdeas": "Search ideas by name or title",
   "filter.searchIdeasShort": "Search ideas",
+  "filter.searchTasksShort": "Search tasks",
   "filter.more": "More filters",
   "filter.moreActive": "More filters (some are active)",
   "filter.plan": "Plan",

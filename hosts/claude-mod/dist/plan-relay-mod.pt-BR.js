@@ -153,6 +153,7 @@ var pt_BR_default = {
   "filter.searchNow": "Buscar no que pede aten\xE7\xE3o",
   "filter.searchIdeas": "Buscar ideias por nome ou t\xEDtulo",
   "filter.searchIdeasShort": "Buscar ideias",
+  "filter.searchTasksShort": "Buscar tasks",
   "filter.more": "Mais filtros",
   "filter.moreActive": "Mais filtros (algum est\xE1 valendo)",
   "filter.plan": "Plano",
@@ -901,6 +902,7 @@ var en_default = {
   "filter.searchNow": "Search what needs attention",
   "filter.searchIdeas": "Search ideas by name or title",
   "filter.searchIdeasShort": "Search ideas",
+  "filter.searchTasksShort": "Search tasks",
   "filter.more": "More filters",
   "filter.moreActive": "More filters (some are active)",
   "filter.plan": "Plan",
@@ -3517,7 +3519,7 @@ function splitOptionMetadata(text3) {
       consequence = val;
     }
   }
-  return { description: description || text3.trim(), cost, consequence };
+  return { description, cost, consequence };
 }
 function parseOptionLine(rawItem) {
   const cleaned = rawItem.trim();
@@ -4819,6 +4821,30 @@ function reasonField(el, d) {
 }
 function answerRow(el, d) {
   const { Box, Select, Input, Button } = el;
+  if (hasSvg(el)) {
+    return Box({
+      key: d.key,
+      flexDirection: "column",
+      rowGap: "xs",
+      children: [
+        ...d.select === void 0 ? [] : [Select(fieldProps(el, { ...d.select }))],
+        Input(fieldProps(el, { ...d.input })),
+        Box({
+          flexDirection: "row",
+          justifyContent: "flex-end",
+          children: [
+            Button({
+              key: d.button.key,
+              label: d.button.label,
+              variant: "primary",
+              ...d.button.autoFocus === true ? { autoFocus: true } : {},
+              onPress: d.button.onPress
+            })
+          ]
+        })
+      ]
+    });
+  }
   return Box({
     key: d.key,
     flexDirection: "row",
@@ -6452,7 +6478,7 @@ function toolRow(c) {
     children: [
       Input({
         key: "search",
-        placeholder: c.x.t("filter.search"),
+        placeholder: c.x.t(hasSvg(c.el) ? "filter.searchTasksShort" : "filter.search"),
         value: c.s.filters.plans.q,
         onInput: (value) => c.act((st) => setField(st, "q", value)),
         onSubmit: () => void 0

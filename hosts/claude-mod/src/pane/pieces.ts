@@ -142,12 +142,38 @@ export function reasonField(el: Elements, d: ReasonFieldData): RenderElement[] {
 }
 
 /**
- * The answer line of a decision card: the Select, the reason field and the primary Button, one row that wraps. Where it is
+ * The answer line of a decision card. On a graphical surface, the Select, the reason field and «Answer…» each on a line, the
+ * Button at the right edge. In the terminal, the Select, the reason field and the primary Button, one row that wraps. Where it is
  * wide they sit on one line with the Button at the right edge; where it is not, the reason field drops to the line below
  * with the Button, and no width is ever asked for. A graphical surface draws no label (`fieldProps`).
  */
 export function answerRow(el: Elements, d: AnswerRowData): RenderElement {
   const { Box, Select, Input, Button } = el;
+  if (hasSvg(el)) {
+    // The options are seldom short: the fields each take a line and «Answer…» sits under them, at the right edge.
+    return Box({
+      key: d.key,
+      flexDirection: 'column',
+      rowGap: 'xs',
+      children: [
+        ...(d.select === undefined ? [] : [Select(fieldProps(el, { ...d.select }))]),
+        Input(fieldProps(el, { ...d.input })),
+        Box({
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+          children: [
+            Button({
+              key: d.button.key,
+              label: d.button.label,
+              variant: 'primary',
+              ...(d.button.autoFocus === true ? { autoFocus: true as const } : {}),
+              onPress: d.button.onPress,
+            }),
+          ],
+        }),
+      ],
+    });
+  }
   return Box({
     key: d.key,
     flexDirection: 'row',

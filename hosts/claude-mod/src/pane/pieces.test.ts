@@ -314,21 +314,48 @@ describe('answerRow', () => {
     }),
   );
 
-  it('is one row that wraps, with the Select, the reason field and the primary Button in that order', () => {
-    expect(tree.props).toMatchObject({ key: 'answer-row', flexDirection: 'row', flexWrap: 'wrap' });
-    expect(
-      walk(tree)
-        .map(({ node }) => node.props.key)
-        .filter((k) => typeof k === 'string'),
-    ).toEqual(['answer-row', 'sel', 'why', 'send']);
+  const keysOf = (t: UiNode) =>
+    walk(t)
+      .map(({ node }) => node.props.key)
+      .filter((k) => typeof k === 'string');
+
+  it('on a graphical surface, is a column: the Select, the reason field, then «Answer…» alone on the line below, at the right', () => {
+    expect(tree.props).toMatchObject({ key: 'answer-row', flexDirection: 'column' });
+    expect(keysOf(tree)).toEqual(['answer-row', 'sel', 'why', 'send']);
     expect(byKey(tree, 'send')?.props.variant).toBe('primary');
+    const action = walk(tree).find(({ node }) => node.children.some((c) => typeof c !== 'string' && c.props.key === 'send'))?.node;
+    expect(action?.props).toMatchObject({ flexDirection: 'row', justifyContent: 'flex-end' });
   });
 
-  it('lets the reason field grow, never below a width of its own, and keeps the Button from shrinking at the right', () => {
-    const field = walk(tree).find(({ node }) => node.children.some((c) => typeof c !== 'string' && c.props.key === 'why'))?.node;
+  it('on a graphical surface, keeps «Answer…» on its own line without a Select too', () => {
+    const bare = nodeOf(
+      answerRow(el, {
+        key: 'row',
+        input: { key: 'why', placeholder: 'Reason', value: '', onSubmit: () => undefined },
+        button: { key: 'send', label: 'Answer…', autoFocus: true, onPress: () => undefined },
+      }),
+    );
+    expect(byKey(bare, 'send')?.props.autoFocus).toBe(true);
+    expect(bare.props.flexDirection).toBe('column');
+    expect(keysOf(bare)).toEqual(['row', 'why', 'send']);
+  });
+
+  it('in the terminal, stays one row that wraps, with the reason field growing and the Button kept at the right', () => {
+    const term = nodeOf(
+      answerRow(terminalElements(), {
+        key: 'row',
+        select: { key: 'sel', options: [{ value: 'a' }], value: 'a', onSelect: () => undefined },
+        input: { key: 'why', placeholder: 'Reason', value: '', onSubmit: () => undefined },
+        button: { key: 'send', label: 'Answer…', autoFocus: true, onPress: () => undefined },
+      }),
+    );
+    expect(byKey(term, 'send')?.props.autoFocus).toBe(true);
+    expect(term.props).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    expect(keysOf(term)).toEqual(['row', 'sel', 'why', 'send']);
+    const field = walk(term).find(({ node }) => node.children.some((c) => typeof c !== 'string' && c.props.key === 'why'))?.node;
     expect(field?.props).toMatchObject({ flexGrow: 1, flexShrink: 1 });
     expect(typeof field?.props.minWidth).toBe('number');
-    const action = walk(tree).find(({ node }) => node.children.some((c) => typeof c !== 'string' && c.props.key === 'send'))?.node;
+    const action = walk(term).find(({ node }) => node.children.some((c) => typeof c !== 'string' && c.props.key === 'send'))?.node;
     expect(action?.props).toMatchObject({ flexShrink: 0, justifyContent: 'flex-end' });
   });
 
