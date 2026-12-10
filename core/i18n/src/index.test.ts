@@ -7,6 +7,8 @@ import en from '../en.json';
 import { createStrings, format, FALLBACK_LANGUAGE, availableLanguage, stringsFor } from './index';
 
 const ARGUMENT = /\{\d+\}/g;
+// The areas tools/script-strings.sh embeds in the sh scripts, whose awk msg() only knows {n}.
+const SCRIPT_AREAS = ['status', 'task', 'map', 'selftest', 'copy', 'profile', 'check', 'boundary', 'idea', 'summary'];
 
 describe('core/i18n', () => {
   it('the two tables are flat, made of text, and have the same keys', () => {
@@ -64,9 +66,20 @@ describe('core/i18n', () => {
     }
   });
 
+  it('a count that can be 1 never writes a fixed plural noun: «{n} tasks» takes {n|task|tasks}', () => {
+    // Fixed plurals stay only where the text cannot hold a marker (the sh scripts' areas) or where the caller only
+    // uses it for more than one (notify.many*, log.events*).
+    const FIXED_PLURAL = /\{\d+\} (?:more |open )?(?:tasks|ideas|ideias|plans|planos|questions|perguntas|folders|pastas)\b/;
+    const ONLY_MANY = /^(notify\.many|log\.events)/;
+    for (const table of [ptBR, en]) {
+      const fixed = Object.entries(table).filter(
+        ([key, text]) => FIXED_PLURAL.test(text) && !SCRIPT_AREAS.includes(key.slice(0, key.indexOf('.'))) && !ONLY_MANY.test(key),
+      );
+      expect(fixed).toEqual([]);
+    }
+  });
+
   it('a plural marker {n|one|other} names an argument the text shows, and the scripts never get one', () => {
-    // The areas tools/script-strings.sh embeds in the sh scripts, whose awk msg() only knows {n}.
-    const SCRIPT_AREAS = ['status', 'task', 'map', 'selftest', 'copy', 'profile', 'check', 'boundary', 'idea', 'summary'];
     for (const table of [ptBR, en]) {
       for (const [key, text] of Object.entries(table)) {
         const markers = [...text.matchAll(/\{(\d+)\|/g)].map((m) => m[1]);

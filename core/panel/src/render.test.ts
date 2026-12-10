@@ -145,7 +145,7 @@ describe('render — phases in an accordion', () => {
     expect(html.indexOf('data-phase="p2"')).toBeLessThan(html.indexOf('data-phase="@done"'));
     expect(html).toContain('class="sec done-block group-done"');
     expect(html).toContain('<span class="sec-title">Fases concluídas</span>');
-    expect(html).toContain('<span class="sec-num pc status-done">1 tasks</span>');
+    expect(html).toContain('<span class="sec-num pc status-done">1 task</span>');
     expect(html).not.toContain('Concluída');
   });
 
@@ -1302,7 +1302,7 @@ describe('render — accessible tree', () => {
     const h = ofPlan(html('status'));
     const group = elementOf(h, '.sec-head[role="treeitem"][data-action="group"][tabindex="0"]');
     expect(group.getAttribute('aria-level')).toBe('1');
-    expect(group.getAttribute('aria-label')).toMatch(/, 1 tasks$/);
+    expect(group.getAttribute('aria-label')).toMatch(/, 1 task$/);
     expect(attributeOf(h, '[role="treeitem"][data-id="F1-02"]', 'aria-level')).toBe('2');
   });
 });

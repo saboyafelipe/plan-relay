@@ -33,4 +33,11 @@ describe('screen strings with a count', () => {
       }
     }
   });
+
+  it('a count never writes a fixed plural noun: «{n} tasks» takes {n|task|tasks}', () => {
+    for (const table of [barPtBR, barEn]) {
+      expect(Object.entries(table).filter(([, text]) => /\{\d+\} (?:tasks|ideas|ideias|plans|planos)\b/.test(text))).toEqual([]);
+    }
+    expect([1, 2].map((n) => fill(barEn, 'graph.paneCount', n))).toEqual(['1 task', '2 tasks']);
+  });
 });

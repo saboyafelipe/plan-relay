@@ -236,7 +236,7 @@
   "graph.statusInvalid": "inválida",
   "graph.legendCritical": "Caminho crítico",
   "graph.paneTitle": "grafo",
-  "graph.paneCount": "{0} tasks",
+  "graph.paneCount": "{0} {0|task|tasks}",
   "graph.paneCritical": "caminho crítico de {0}",
   "graph.paneCriticalPath": "caminho crítico",
   "graph.stateOwner": "com você",

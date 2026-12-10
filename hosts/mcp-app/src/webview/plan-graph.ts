@@ -997,8 +997,8 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
       // «n tasks · critical path of n» under the title, in place of the two pills.
       const count = doc.createElement('span');
       count.className = 'pl-count pl-caption pl-dim';
-      const parts = [strings['graph.paneCount'].replace('{0}', String(data.nodes.length))];
-      if (data.criticalPath.length > 0) parts.push(strings['graph.paneCritical'].replace('{0}', String(data.criticalPath.length)));
+      const parts = [fill(strings, 'graph.paneCount', data.nodes.length)];
+      if (data.criticalPath.length > 0) parts.push(fill(strings, 'graph.paneCritical', data.criticalPath.length));
       count.textContent = parts.join(' · ');
       if (data.criticalPath.length > 0) count.title = data.criticalPath.join(' → ');
       titleWrap.append(title, count);

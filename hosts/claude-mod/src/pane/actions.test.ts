@@ -462,7 +462,7 @@ describe('the Ideas tab', () => {
     // In the idea's detail, in place of its footer.
     expect(isInside(tree, `confirm:${key}`, 'idea-detail:agent_plans/_ideas/a.md')).toBe(true);
     expect(byKey(tree, 'idea-actions')).toBeUndefined();
-    expect(textOf(byKey(tree, 'confirm-text') as UiNode)).toBe('The idea "A" has 1 open questions.');
+    expect(textOf(byKey(tree, 'confirm-text') as UiNode)).toBe('The idea "A" has 1 open question.');
     expect(textOf(byKey(tree, 'confirm-detail') as UiNode)).toContain('refining the idea first');
     press(tree, `confirm-back:${key}`);
     tree = pane.draw();
