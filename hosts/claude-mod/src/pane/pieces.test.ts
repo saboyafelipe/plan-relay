@@ -345,7 +345,15 @@ describe('answerRow', () => {
       nodeOf(
         answerRow(el, {
           key: 'row',
-          select: { key: 'sel', options: [{ value: 'a', label }, { value: ':other', label: 'Other' }], value: ':other', onSelect: () => undefined },
+          select: {
+            key: 'sel',
+            options: [
+              { value: 'a', label },
+              { value: ':other', label: 'Other' },
+            ],
+            value: ':other',
+            onSelect: () => undefined,
+          },
           custom: { key: 'custom', placeholder: 'Your decision', value: '', onSubmit: () => undefined },
           input: { key: 'why', placeholder: 'Reason', value: '', onSubmit: () => undefined },
           button: { key: 'send', label: 'Answer…', onPress: () => undefined },
