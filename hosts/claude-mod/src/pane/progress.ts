@@ -10,9 +10,13 @@ import type { CountByGroup, TaskGroup } from '@plan-relay/panel/model';
 import type { Elements, GraphicElements, RenderElement } from '../mod-api';
 
 /**
- * The units the bar's segments are worked out in: per mille of its width, drawn as percents with one decimal. The bar has
- * no width of its own: the surface gives the image the width of its slot, the card's less the count beside it.
+ * The bar's width in CSS pixels: thin, and wide enough to tell a few tasks apart. Fixed, because the Desktop gives an Svg
+ * with no width the markup's own and does not grow it into its slot: the bar stopped at half the card and pushed the
+ * count to the next line.
  */
+export const BAR_WIDTH = 160;
+
+/** The units the bar's segments are worked out in: per mille of its width, drawn as percents with one decimal. */
 export const BAR_UNITS = 1000;
 const BAR_HEIGHT = 6;
 
@@ -103,10 +107,7 @@ function withCount(el: Elements, key: string, figure: RenderElement, done: numbe
 /** Per mille as a percent with one decimal at most: 444 is `44.4%`. */
 const percent = (units: number): string => `${units / 10}%`;
 
-/**
- * The bar in percents of its own width and no viewBox: stretched to any width, the round ends keep their radius in
- * pixels, where a viewBox stretched with `preserveAspectRatio="none"` would flatten them.
- */
+/** The bar at its fixed width, its segments in percents of it and no viewBox, so the round ends keep their radius. */
 function barSource(counts: CountByGroup, total: number): string {
   const segments = barSegments(counts, total, BAR_UNITS).flatMap((s) => {
     const fill = BAR_COLORS[s.group];
@@ -114,7 +115,7 @@ function barSource(counts: CountByGroup, total: number): string {
   });
   const radius = BAR_HEIGHT / 2;
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${BAR_HEIGHT}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_WIDTH}" height="${BAR_HEIGHT}">` +
     `<clipPath id="c"><rect width="100%" height="${BAR_HEIGHT}" rx="${radius}"/></clipPath>` +
     `<g clip-path="url(#c)"><rect x="0" width="100%" height="${BAR_HEIGHT}" fill="${BAR_TRACK}"/>${segments.join('')}</g></svg>`
   );
@@ -126,23 +127,11 @@ function barAlt(x: Strings, d: PlanBarData): string {
   return [x.t('progress.barAlt', whole(d.done), whole(d.total), whole(d.pct)), ...others].join(', ');
 }
 
-/**
- * The plan's bar: the thin bar stacked by state across the card, in a slot that grows into what «done/total» leaves; without
- * Svg, the text of today.
- */
+/** The plan's bar: the thin bar stacked by state at its fixed width and «done/total» beside it; without Svg, the text of today. */
 export function planBar(el: Elements, x: Strings, d: PlanBarData): RenderElement {
   if (!hasSvg(el)) return el.Text({ key: d.key, dimColor: true, wrap: 'wrap', children: d.text });
-  const svg = el.Svg({ source: barSource(d.counts, d.total), alt: barAlt(x, d), height: BAR_HEIGHT });
-  return el.Box({
-    key: d.key,
-    flexDirection: 'row',
-    alignItems: 'center',
-    columnGap: 1,
-    children: [
-      el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [svg] }),
-      el.Text({ dimColor: true, size: 'caption', tabular: true, children: `${whole(d.done)}/${whole(d.total)}` }),
-    ],
-  });
+  const svg = el.Svg({ source: barSource(d.counts, d.total), alt: barAlt(x, d), width: BAR_WIDTH, height: BAR_HEIGHT });
+  return withCount(el, d.key, svg, whole(d.done), whole(d.total));
 }
 
 function ringSource(done: number, total: number): string {

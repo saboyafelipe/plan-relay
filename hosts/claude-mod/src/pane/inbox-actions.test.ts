@@ -9,7 +9,7 @@ import { inboxMessage, type PlanInbox } from '../data/inbox';
 import { actionProblems, themeProblems } from '../testing/a11y';
 import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
-import { byKey, byType, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { byKey, byType, fakeElements, isInside, nodeOf, press, terminalElements, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { forgetOpenCards } from './inbox';
 import { forgetAnswers } from './inbox-actions';
@@ -28,7 +28,11 @@ const BARE = 'Status: in-progress\nType: decision\nTrack: base\n\n# F0-03 - Name
 
 const CARD = `${ALPHA}:F0-01`;
 
-function setUp({ fails, surface = 'terminal' }: { fails?: Error; surface?: 'desktop' | 'terminal' } = {}) {
+function setUp({
+  fails,
+  surface = 'terminal',
+  graphic = true,
+}: { fails?: Error; surface?: 'desktop' | 'terminal'; graphic?: boolean } = {}) {
   dropConfirmation();
   clearNotice();
   clearActionState();
@@ -66,7 +70,8 @@ function setUp({ fails, surface = 'terminal' }: { fails?: Error; surface?: 'desk
       },
     }),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions, inboxMessage(inboxes, x)));
+  const el = graphic ? fakeElements() : terminalElements();
+  const draw = () => nodeOf(shell(el, panes.of('p'), x, actions, inboxMessage(inboxes, x)));
   return { draw, runs, submits };
 }
 
@@ -88,7 +93,8 @@ describe('the answers of the inbox cards', () => {
     const tree = draw();
     const choice = byKey(tree, `inbox-choice:${CARD}`);
     expect(choice?.type).toBe('Select');
-    expect(choice?.props.label).toBe(x.t('inbox.answerChoice', 'F0-01'));
+    // A graphical surface draws a label as text beside the field: the line keeps only the fields and the button.
+    expect(choice?.props.label).toBeUndefined();
     expect(choice?.props.value).toBe('postgres');
     expect(choice?.props.options).toEqual([
       { value: 'sqlite', label: 'SQLite' },
@@ -96,7 +102,7 @@ describe('the answers of the inbox cards', () => {
       { value: ':other', label: x.t('inbox.answerOther') },
     ]);
     expect(byKey(tree, `inbox-custom:${CARD}`)).toBeUndefined();
-    expect(byKey(tree, `inbox-reason:${CARD}`)?.props.label).toBe(x.t('inbox.answerReason'));
+    expect(byKey(tree, `inbox-reason:${CARD}`)?.props.label).toBeUndefined();
     expect(byKey(tree, `inbox-reason:${CARD}`)?.props.placeholder).toBe(x.t('inbox.reasonPlaceholder'));
     expect(textOf(byKey(tree, `inbox-answer:${CARD}`) ?? '')).toBe(x.t('inbox.answerButton'));
     expect(byKey(tree, `inbox-answer:${CARD}`)?.props.variant).toBe('primary');
@@ -104,6 +110,18 @@ describe('the answers of the inbox cards', () => {
     for (const key of [`inbox-choice:${CARD}`, `inbox-reason:${CARD}`, `inbox-answer:${CARD}`])
       expect(isInside(tree, key, `inbox-answer-row:${CARD}`)).toBe(true);
     expect(isInside(tree, `inbox-answer-row:${CARD}`, `inbox-card:${CARD}`)).toBe(true);
+  });
+
+  it('on the terminal, the Select and the reason keep the label that names them, as before', () => {
+    const { draw } = setUp({ graphic: false });
+    const tree = draw();
+    expect(byKey(tree, `inbox-choice:${CARD}`)?.props.label).toBe(x.t('inbox.answerChoice', 'F0-01'));
+    expect(byKey(tree, `inbox-reason:${CARD}`)?.props.label).toBe(x.t('inbox.answerReason'));
+    expect(byKey(tree, `inbox-reason:${CARD}`)?.props.placeholder).toBe(x.t('inbox.reasonPlaceholder'));
+    select(tree, `inbox-choice:${CARD}`, ':other');
+    const other = draw();
+    expect(byKey(other, `inbox-custom:${CARD}`)?.props.label).toBe(x.t('inbox.answerCustom', 'F0-01'));
+    expect(byKey(other, `inbox-custom:${CARD}`)?.props.placeholder).toBe(x.t('inbox.answerCustom', 'F0-01'));
   });
 
   it('Answer opens the confirmation with the exact command; Send runs it once and says it was sent', async () => {
@@ -160,8 +178,9 @@ describe('the answers of the inbox cards', () => {
     const { draw, runs } = setUp();
     select(draw(), `inbox-choice:${CARD}`, ':other');
     let tree = draw();
-    expect(byKey(tree, `inbox-custom:${CARD}`)?.props.label).toBe(x.t('inbox.answerCustom', 'F0-01'));
-    expect(byKey(tree, `inbox-custom:${CARD}`)?.props.placeholder).toBe(x.t('inbox.answerCustom', 'F0-01'));
+    // A graphical surface: no label beside the field, a placeholder short enough for its width.
+    expect(byKey(tree, `inbox-custom:${CARD}`)?.props.label).toBeUndefined();
+    expect(byKey(tree, `inbox-custom:${CARD}`)?.props.placeholder).toBe(x.t('inbox.customPlaceholder'));
     press(tree, `inbox-answer:${CARD}`);
     tree = draw();
     expect(byKey(tree, 'confirm-text')).toBeUndefined();

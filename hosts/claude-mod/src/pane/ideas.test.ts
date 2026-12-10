@@ -1,7 +1,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import { ideasView, type IdeaInput, type PlanView } from '@plan-relay/panel/model';
 import { fakeAgent } from '../testing/agent';
-import { byKey, byType, fakeElements, nodeOf, press, textOf, walk, type UiNode } from '../testing/ui';
+import { byKey, byType, fakeElements, nodeOf, press, terminalElements, textOf, walk, type UiNode } from '../testing/ui';
 import { CLOSED_MARK, IDEA_GLYPHS, OPEN_MARK } from './glyphs';
 import { OpenIdeas } from './idea-detail';
 import { ideasBody } from './ideas';
@@ -73,13 +73,25 @@ describe('the toolbar', () => {
     const row = byKey(tree, 'search-row') as UiNode;
     expect(row.props.flexDirection).toBe('row');
     expect(row.props.flexWrap).toBe('wrap');
-    expect(byKey(tree, 'search')?.props.placeholder).toBe(x.t('filter.searchIdeas'));
+    // A graphical surface gives the Input a fixed width: the placeholder is the short one.
+    expect(byKey(tree, 'search')?.props.placeholder).toBe(x.t('filter.searchIdeasShort'));
     expect((byKey(tree, 'search')?.props.onSubmit as (v: string) => void)('new')).toBeUndefined();
     const keys = row.children.map((c) => (typeof c === 'string' ? c : c.props.key));
     expect(keys[0]).toBe('search');
     expect(keys.at(-1)).toBe('new-idea');
     expect(keysOf(tree, 'chip-')).toEqual([]);
     expect(byKey(tree, 'clear')).toBeUndefined();
+  });
+
+  it('the short placeholder fits the width of the Desktop field in both languages; the terminal keeps the long one', () => {
+    // The Desktop cut «Search ideas by name or title» after 23 characters.
+    for (const lang of ['en', 'pt-BR'] as const) expect(stringsFor(lang).t('filter.searchIdeasShort').length).toBeLessThanOrEqual(20);
+    const terminal = terminalElements();
+    const panes = new PaneStates({ invalidate: () => undefined, persist: () => undefined });
+    panes.status({ type: 'status', plans: [alpha], updated: '09:05', ideas: ideasView(IDEAS, []) });
+    panes.selectTab('p', 'ideas');
+    const tree = nodeOf(ideasBody(terminal, panes.of('p'), x, (t) => panes.change('p', t), fakeAgent(), panes.ideaDetails('p')));
+    expect(byKey(tree, 'search')?.props.placeholder).toBe(x.t('filter.searchIdeas'));
   });
 
   it('the search matches slug and title, narrows the cards and nothing found says so', () => {

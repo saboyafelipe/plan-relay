@@ -25,6 +25,7 @@ import type { ActionCtx } from './actions';
 import { askConfirmation, closeConfirmation, isAsked } from './confirm';
 import { TASK_GLYPHS } from './glyphs';
 import { notifier } from './notice';
+import { reasonField } from './pieces';
 
 /** The text of a reader refusal; `task.notFound` also gets the plan folder. */
 export function refusalText(r: Refusal, folder: string, x: Strings): string {
@@ -189,9 +190,12 @@ export async function askGiveUp(c: ActionCtx, p: PlanView, t: TaskView, origin: 
         el.Text({ key: `abandoned-phase:${f}`, bold: true, wrap: 'wrap', children: x.t('giveup.phase', phases(f)) }),
       ),
       ...preview.falls.map((q) => fallRow(el, q, phases, x)),
-      el.Input({
+      ...reasonField(el, {
         key: `giveup-reason:${t.id}`,
         label: x.t('giveup.reasonQuestion', t.id),
+        question: x.t('giveup.reasonPrompt', t.id),
+        questionKey: `giveup-question:${t.id}`,
+        placeholder: x.t('giveup.reasonPlaceholder'),
         value: open.reason,
         autoFocus: true,
         onInput: (value) => {

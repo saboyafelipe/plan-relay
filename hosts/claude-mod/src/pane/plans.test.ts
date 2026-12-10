@@ -19,6 +19,7 @@ import { byKey, byType, fakeElements, nodeOf, press, terminalElements, textOf, w
 import { ACTIVE_MARK, CLOSED_MARK, ERROR_GLYPH, OPEN_MARK, TASK_GLYPHS } from './glyphs';
 import { OpenTasks } from './detail';
 import { ID_COLUMN, LINE_KEY_PREFIX } from './pieces';
+import { BADGE_BACKGROUND } from './plan-card';
 import { phaseGlyph, plansBody, progressText } from './plans';
 import { RING_SIZE } from './progress';
 import { PaneStates } from './state';
@@ -187,14 +188,19 @@ describe('the cards', () => {
     expect(textOf(byKey(tree, `head:${ALPHA}`) as UiNode)).not.toContain(x.t('panel.runOpen'));
   });
 
-  it('on a graphical surface, the badge is a pill: a round border in its own color around the text', () => {
+  it('on a graphical surface, the badge is a pill of the text’s height: a fill behind the text, with no border', () => {
     const tree = setUp([alpha({ badge: 'owner' }), { ...beta(), badge: 'idle' }]).draw();
     const pill = (id: string) =>
       walk(tree).find((w) => w.node.children.some((c) => typeof c !== 'string' && c.props.key === `badge:${id}`))?.node;
-    expect(pill(ALPHA)?.props).toMatchObject({ borderStyle: 'round', borderColor: 'warning', paddingX: 'xs', flexShrink: 0 });
-    // A badge with no color has a dim border, as its text is dim.
-    expect(pill(BETA)?.props).toMatchObject({ borderStyle: 'round', borderDimColor: true });
-    expect(pill(BETA)?.props.borderColor).toBeUndefined();
+    expect(pill(ALPHA)?.props).toMatchObject({ backgroundColor: BADGE_BACKGROUND, paddingX: 'xs', flexShrink: 0 });
+    // The Desktop drew the bordered Box about three times as tall as the text.
+    for (const id of [ALPHA, BETA]) {
+      expect(pill(id)?.props.borderStyle).toBeUndefined();
+      expect(pill(id)?.props.padding).toBeUndefined();
+    }
+    // The text keeps its color, or its dim with no color: the state never rests on the fill.
+    expect(byKey(tree, `badge:${ALPHA}`)?.props.color).toBe('warning');
+    expect(byKey(tree, `badge:${BETA}`)?.props.dimColor).toBe(true);
   });
 
   it('on the terminal, the badge stays text with no border: a bordered Box takes three lines there', () => {

@@ -6,7 +6,7 @@ import type { Elements, RenderElement } from '../mod-api';
 import { stateLine } from '../pane/action-state';
 import { confirmBlock } from '../pane/confirm';
 import { TASK_COLORS, TASK_GLYPHS } from '../pane/glyphs';
-import { answerRow, card, sectionRow, taskLine } from '../pane/pieces';
+import { answerRow, card, reasonField, sectionRow, taskLine } from '../pane/pieces';
 import { phaseRing, planBar, ringFigure } from '../pane/progress';
 
 const LONG_TITLE = 'A task whose title is far too long to fit on one line of the pane, so it is cut with an ellipsis at the end';
@@ -181,14 +181,16 @@ export function piecesScreen(el: Elements, press: (key: string) => void): Render
           ownFocus: true,
           keepOpen: true,
           ready: () => false,
-          rows: () => [
-            el.Input({
+          rows: () =>
+            reasonField(el, {
               key: 'piece-reason',
               label: x.t('giveup.reasonQuestion', 'F1-02'),
+              question: x.t('giveup.reasonPrompt', 'F1-02'),
+              questionKey: 'piece-reason-question',
+              placeholder: x.t('giveup.reasonPlaceholder'),
               value: '',
               onSubmit: () => undefined,
             }),
-          ],
           onConfirm: on('confirm-ok:piece-giveup'),
         },
         on('confirm-back:piece-giveup'),

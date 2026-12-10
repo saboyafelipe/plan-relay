@@ -105,9 +105,46 @@ export interface AnswerRowData {
 const REASON_MIN_WIDTH = 40;
 
 /**
+ * A field's props as the surface draws them: the terminal draws the `label` before the field, which names it; a graphical
+ * surface draws it as text beside the field, where it splits the line and narrows the field, so it goes and the
+ * `placeholder` says what the field asks.
+ */
+export function fieldProps<P extends { label?: string }>(el: Elements, props: P): P {
+  if (!hasSvg(el)) return props;
+  const { label: _label, ...rest } = props;
+  return rest as P;
+}
+
+/** What a reason field asks, in the two ways a surface draws it. */
+export interface ReasonFieldData {
+  key: string;
+  /** The question as the terminal's label of the field. */
+  label: string;
+  /** The question on a graphical surface, a line of its own above the field, keyed `questionKey`. */
+  question: string;
+  questionKey: string;
+  /** What the empty field says on a graphical surface, short enough for its fixed width. */
+  placeholder: string;
+  value?: string;
+  autoFocus?: true;
+  onInput?: (value: string) => void;
+  onSubmit: (value: string) => void;
+}
+
+/**
+ * A reason asked in a confirmation. The terminal keeps the question as the field's label; a graphical surface puts it on a
+ * line of its own above the field, which then takes its whole width with a short placeholder.
+ */
+export function reasonField(el: Elements, d: ReasonFieldData): RenderElement[] {
+  const { key, label, question, questionKey, placeholder, ...rest } = d;
+  if (!hasSvg(el)) return [el.Input({ key, label, ...rest })];
+  return [el.Text({ key: questionKey, wrap: 'wrap', children: question }), el.Input({ key, placeholder, ...rest })];
+}
+
+/**
  * The answer line of a decision card: the Select, the reason field and the primary Button, one row that wraps. Where it is
  * wide they sit on one line with the Button at the right edge; where it is not, the reason field drops to the line below
- * with the Button, and no width is ever asked for.
+ * with the Button, and no width is ever asked for. A graphical surface draws no label (`fieldProps`).
  */
 export function answerRow(el: Elements, d: AnswerRowData): RenderElement {
   const { Box, Select, Input, Button } = el;
@@ -118,12 +155,12 @@ export function answerRow(el: Elements, d: AnswerRowData): RenderElement {
     alignItems: 'center',
     columnGap: 1,
     children: [
-      ...(d.select === undefined ? [] : [Select({ ...d.select })]),
+      ...(d.select === undefined ? [] : [Select(fieldProps(el, { ...d.select }))]),
       Box({
         flexGrow: 1,
         flexShrink: 1,
         minWidth: REASON_MIN_WIDTH,
-        children: [Input({ ...d.input })],
+        children: [Input(fieldProps(el, { ...d.input }))],
       }),
       Box({
         flexShrink: 0,

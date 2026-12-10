@@ -63,17 +63,20 @@ function countOf(p: PlanView): CountByGroup {
   return n;
 }
 
+/** The fill behind the badge's text on a graphical surface: a translucent gray a step above the card's, on either theme. */
+export const BADGE_BACKGROUND = '#8883';
+
 /**
- * The badge: its glyph and its word in the theme color. A graphical surface draws it as a pill, a round border in the same
- * color (dim with no color); the terminal as text alone, since a bordered Box takes three lines there.
+ * The badge: its glyph and its word in the theme color (dim with no color). A graphical surface draws it as a pill of the
+ * text's height, a fill behind the text; a border would not do, since the Desktop drew a bordered Box about three times as
+ * tall as the text. The terminal draws the text alone.
  */
 function badgeText(el: Elements, x: Strings, key: string, badge: CardBadge): RenderElement {
   const look = BADGE_LOOK[badge];
   const tone = look.color === undefined ? { dimColor: true } : { color: look.color };
   const text = el.Text({ key, ...tone, size: 'caption', children: `${look.glyph} ${badgeLabel(badge, x)}` });
   if (!hasSvg(el)) return el.Box({ flexShrink: 0, children: [text] });
-  const border = look.color === undefined ? { borderDimColor: true } : { borderColor: look.color };
-  return el.Box({ flexShrink: 0, borderStyle: 'round', ...border, paddingX: 'xs', children: [text] });
+  return el.Box({ flexShrink: 0, backgroundColor: BADGE_BACKGROUND, paddingX: 'xs', children: [text] });
 }
 
 /** The first line: the name, which opens and closes the card, cut on one line; the badge at the right edge. */

@@ -117,6 +117,8 @@ var pt_BR_default = {
   "giveup.back": "Voltar",
   "giveup.reasonTitle": "Desistir da {0}",
   "giveup.reasonQuestion": "Por que desistir? O motivo vai para o ## Log da {0}.",
+  "giveup.reasonPrompt": "Por que desistir? O motivo vai para o registro da {0}.",
+  "giveup.reasonPlaceholder": "Motivo (obrigat\xF3rio)",
   "giveup.changed": "O plano mudou enquanto a confirma\xE7\xE3o estava aberta, e nada foi gravado. {0}",
   "giveup.graphChanged": "O que cai n\xE3o \xE9 mais o mesmo: desista de novo para ver o grafo novo.",
   "giveup.doneOnly": "{0} abandonada",
@@ -150,6 +152,7 @@ var pt_BR_default = {
   "filter.noResult": "Nenhuma task com esses filtros.",
   "filter.searchNow": "Buscar no que pede aten\xE7\xE3o",
   "filter.searchIdeas": "Buscar ideias por nome ou t\xEDtulo",
+  "filter.searchIdeasShort": "Buscar ideias",
   "filter.more": "Mais filtros",
   "filter.moreActive": "Mais filtros (algum est\xE1 valendo)",
   "filter.plan": "Plano",
@@ -734,6 +737,7 @@ var pt_BR_default = {
   "inbox.checklistCount": "checklist {0} / {1}",
   "inbox.options": "Op\xE7\xF5es",
   "inbox.reasonPlaceholder": "Motivo (opcional)",
+  "inbox.customPlaceholder": "Sua decis\xE3o",
   "inbox.seeInPlan": "Ver na \xE1rvore do plano \u203A",
   "inbox.fullSteps": "Passos completos \u203A",
   "action.queued": "Na fila: roda quando a sess\xE3o ficar livre",
@@ -861,6 +865,8 @@ var en_default = {
   "giveup.back": "Go back",
   "giveup.reasonTitle": "Give up {0}",
   "giveup.reasonQuestion": "Why give up? The reason goes to the ## Log of {0}.",
+  "giveup.reasonPrompt": "Why give up? The reason goes to the task log of {0}.",
+  "giveup.reasonPlaceholder": "Reason (required)",
   "giveup.changed": "The plan changed while the confirmation was open, and nothing was written. {0}",
   "giveup.graphChanged": "What falls is no longer the same: give up again to see the new graph.",
   "giveup.doneOnly": "{0} abandoned",
@@ -894,6 +900,7 @@ var en_default = {
   "filter.noResult": "No task matches these filters.",
   "filter.searchNow": "Search what needs attention",
   "filter.searchIdeas": "Search ideas by name or title",
+  "filter.searchIdeasShort": "Search ideas",
   "filter.more": "More filters",
   "filter.moreActive": "More filters (some are active)",
   "filter.plan": "Plan",
@@ -1478,6 +1485,7 @@ var en_default = {
   "inbox.checklistCount": "checklist {0} / {1}",
   "inbox.options": "Options",
   "inbox.reasonPlaceholder": "Reason (optional)",
+  "inbox.customPlaceholder": "Your decision",
   "inbox.seeInPlan": "See in the plan tree \u203A",
   "inbox.fullSteps": "Full steps \u203A",
   "action.queued": "Queued: it runs once the session is free",
@@ -4678,6 +4686,7 @@ var CLOSED_MARK = "\u25B8";
 var ERROR_GLYPH = "\u26A0";
 
 // hosts/claude-mod/src/pane/progress.ts
+var BAR_WIDTH = 160;
 var BAR_UNITS = 1e3;
 var BAR_HEIGHT = 6;
 var RING_SIZE = 14;
@@ -4709,6 +4718,16 @@ function barSegments(counts, total, width) {
   }
   return out;
 }
+function withCount(el, key, figure, done, total) {
+  return el.Box({
+    key,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    flexShrink: 0,
+    children: [figure, el.Text({ dimColor: true, size: "caption", tabular: true, children: `${done}/${total}` })]
+  });
+}
 var percent = (units) => `${units / 10}%`;
 function barSource(counts, total) {
   const segments = barSegments(counts, total, BAR_UNITS).flatMap((s) => {
@@ -4716,7 +4735,7 @@ function barSource(counts, total) {
     return fill === void 0 ? [] : [`<rect x="${percent(s.x)}" width="${percent(s.width)}" height="${BAR_HEIGHT}" fill="${fill}"/>`];
   });
   const radius = BAR_HEIGHT / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${BAR_HEIGHT}"><clipPath id="c"><rect width="100%" height="${BAR_HEIGHT}" rx="${radius}"/></clipPath><g clip-path="url(#c)"><rect x="0" width="100%" height="${BAR_HEIGHT}" fill="${BAR_TRACK}"/>${segments.join("")}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_WIDTH}" height="${BAR_HEIGHT}"><clipPath id="c"><rect width="100%" height="${BAR_HEIGHT}" rx="${radius}"/></clipPath><g clip-path="url(#c)"><rect x="0" width="100%" height="${BAR_HEIGHT}" fill="${BAR_TRACK}"/>${segments.join("")}</g></svg>`;
 }
 function barAlt(x, d) {
   const others = BAR_STATES.filter((g) => g !== "done" && whole(d.counts[g]) > 0).map((g) => `${whole(d.counts[g])} ${x.t(`group.${g}`)}`);
@@ -4724,17 +4743,8 @@ function barAlt(x, d) {
 }
 function planBar(el, x, d) {
   if (!hasSvg(el)) return el.Text({ key: d.key, dimColor: true, wrap: "wrap", children: d.text });
-  const svg = el.Svg({ source: barSource(d.counts, d.total), alt: barAlt(x, d), height: BAR_HEIGHT });
-  return el.Box({
-    key: d.key,
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 1,
-    children: [
-      el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [svg] }),
-      el.Text({ dimColor: true, size: "caption", tabular: true, children: `${whole(d.done)}/${whole(d.total)}` })
-    ]
-  });
+  const svg = el.Svg({ source: barSource(d.counts, d.total), alt: barAlt(x, d), width: BAR_WIDTH, height: BAR_HEIGHT });
+  return withCount(el, d.key, svg, whole(d.done), whole(d.total));
 }
 function ringSource(done, total) {
   const c = RING_SIZE / 2;
@@ -4763,6 +4773,16 @@ var INDENT = 2;
 var ID_COLUMN = 5;
 var GLYPH_CELL = 2;
 var REASON_MIN_WIDTH = 40;
+function fieldProps(el, props) {
+  if (!hasSvg(el)) return props;
+  const { label: _label, ...rest } = props;
+  return rest;
+}
+function reasonField(el, d) {
+  const { key, label, question, questionKey, placeholder, ...rest } = d;
+  if (!hasSvg(el)) return [el.Input({ key, label, ...rest })];
+  return [el.Text({ key: questionKey, wrap: "wrap", children: question }), el.Input({ key, placeholder, ...rest })];
+}
 function answerRow(el, d) {
   const { Box, Select, Input, Button } = el;
   return Box({
@@ -4772,12 +4792,12 @@ function answerRow(el, d) {
     alignItems: "center",
     columnGap: 1,
     children: [
-      ...d.select === void 0 ? [] : [Select({ ...d.select })],
+      ...d.select === void 0 ? [] : [Select(fieldProps(el, { ...d.select }))],
       Box({
         flexGrow: 1,
         flexShrink: 1,
         minWidth: REASON_MIN_WIDTH,
-        children: [Input({ ...d.input })]
+        children: [Input(fieldProps(el, { ...d.input }))]
       }),
       Box({
         flexShrink: 0,
@@ -5231,9 +5251,12 @@ async function askGiveUp(c, p, t, origin) {
         (f) => el.Text({ key: `abandoned-phase:${f}`, bold: true, wrap: "wrap", children: x.t("giveup.phase", phases(f)) })
       ),
       ...preview.falls.map((q) => fallRow(el, q, phases, x)),
-      el.Input({
+      ...reasonField(el, {
         key: `giveup-reason:${t.id}`,
         label: x.t("giveup.reasonQuestion", t.id),
+        question: x.t("giveup.reasonPrompt", t.id),
+        questionKey: `giveup-question:${t.id}`,
+        placeholder: x.t("giveup.reasonPlaceholder"),
         value: open.reason,
         autoFocus: true,
         onInput: (value) => {
@@ -5666,7 +5689,8 @@ function toolbar(c, f) {
     children: [
       Input({
         key: "search",
-        placeholder: c.x.t("filter.searchIdeas"),
+        // A graphical surface gives the field a fixed width that cut the long placeholder.
+        placeholder: c.x.t(hasSvg(c.el) ? "filter.searchIdeasShort" : "filter.searchIdeas"),
         value: f.q,
         onInput: (value) => c.act((st) => setField(st, "q", value)),
         onSubmit: () => void 0
@@ -5758,15 +5782,18 @@ function decisionAnswer(c, plan, key, t, d) {
     }
   };
   const custom = other ? [
-    el.Input({
-      key: `inbox-custom:${key}`,
-      label: x.t("inbox.answerCustom", t.id),
-      // The name in view too: in a card with no options, the field stands alone above the reason.
-      placeholder: x.t("inbox.answerCustom", t.id),
-      value: a.custom,
-      onInput: (value) => a.custom = value,
-      onSubmit: () => void 0
-    })
+    el.Input(
+      fieldProps(el, {
+        key: `inbox-custom:${key}`,
+        label: x.t("inbox.answerCustom", t.id),
+        // The name in view too: in a card with no options, the field stands alone above the reason. A graphical
+        // surface draws no label and gives the field a fixed width: a short placeholder.
+        placeholder: hasSvg(el) ? x.t("inbox.customPlaceholder") : x.t("inbox.answerCustom", t.id),
+        value: a.custom,
+        onInput: (value) => a.custom = value,
+        onSubmit: () => void 0
+      })
+    )
   ] : [];
   const reason = {
     key: `inbox-reason:${key}`,
@@ -6228,13 +6255,13 @@ function countOf2(p) {
   for (const t of p.tasks) n[t.group] = (n[t.group] ?? 0) + 1;
   return n;
 }
+var BADGE_BACKGROUND = "#8883";
 function badgeText(el, x, key, badge) {
   const look = BADGE_LOOK[badge];
   const tone = look.color === void 0 ? { dimColor: true } : { color: look.color };
   const text3 = el.Text({ key, ...tone, size: "caption", children: `${look.glyph} ${badgeLabel(badge, x)}` });
   if (!hasSvg(el)) return el.Box({ flexShrink: 0, children: [text3] });
-  const border = look.color === void 0 ? { borderDimColor: true } : { borderColor: look.color };
-  return el.Box({ flexShrink: 0, borderStyle: "round", ...border, paddingX: "xs", children: [text3] });
+  return el.Box({ flexShrink: 0, backgroundColor: BADGE_BACKGROUND, paddingX: "xs", children: [text3] });
 }
 function head(c, p) {
   const { Box, Button, Text } = c.el;

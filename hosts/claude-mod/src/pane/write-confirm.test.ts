@@ -10,7 +10,7 @@ import { settle } from '../testing/clock';
 import { PLAN, ROOT } from '../testing/dollar';
 import { memoryFs, type MemoryFs } from '../testing/fs';
 import { ABANDONED_BLOCK, DONE_BLOCK } from '@plan-relay/panel/model';
-import { byKey, byType, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { byKey, byType, fakeElements, isInside, nodeOf, press, terminalElements, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { clearNotice } from './notice';
 import { shell, type ShellActions } from './shell';
@@ -43,7 +43,10 @@ function planFiles(): Record<string, string> {
   };
 }
 
-async function setUp({ processed = { exitCode: 0, stdout: '', stderr: '' } }: { processed?: ProcessRunResult | Error } = {}) {
+async function setUp({
+  processed = { exitCode: 0, stdout: '', stderr: '' },
+  graphic = true,
+}: { processed?: ProcessRunResult | Error; graphic?: boolean } = {}) {
   dropConfirmation();
   clearNotice();
   const fs: MemoryFs = memoryFs(planFiles());
@@ -72,7 +75,8 @@ async function setUp({ processed = { exitCode: 0, stdout: '', stderr: '' } }: { 
       reload: () => reloads.count++,
     }),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions));
+  const el = graphic ? fakeElements() : terminalElements();
+  const draw = () => nodeOf(shell(el, panes.of('p'), x, actions));
   /** Opens the detail of `id` below its line, every phase open; the detail opened before closes. */
   let opened: string | undefined;
   const open = (id: string) => {
@@ -140,11 +144,23 @@ describe('Give up', () => {
     expect(byKey(tree, 'fall:F1-01')?.props.paddingLeft).toBe(2);
     expect(text(tree, 'fall:F1-02')).toBe('◌ F1-02 — Salad · phase-1-more · draft · also depends on F2-01');
     expect(byKey(tree, 'fall:F1-02')?.props.paddingLeft).toBe(4);
-    expect(reasonField(tree).props.label).toBe('Why give up? The reason goes to the ## Log of F0-01.');
+    // A graphical surface: the question as a line of its own above the field, no label beside it, no raw «## Log».
+    expect(text(tree, 'giveup-question:F0-01')).toBe('Why give up? The reason goes to the task log of F0-01.');
+    expect(reasonField(tree).props.label).toBeUndefined();
+    expect(reasonField(tree).props.placeholder).toBe('Reason (required)');
     // The reason's field takes the focus, not «Go back».
     expect(reasonField(tree).props.autoFocus).toBe(true);
     expect(byKey(tree, `confirm-back:${GIVE_UP}`)?.props.autoFocus).toBeUndefined();
     expect(byKey(tree, `confirm-ok:${GIVE_UP}`)?.props.label).toBe('Abandon 3 tasks');
+  });
+
+  it('on the terminal, the question stays the label of the field, as before', async () => {
+    const pane = await setUp({ graphic: false });
+    pane.open('F0-01');
+    const tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
+    expect(byKey(tree, 'giveup-question:F0-01')).toBeUndefined();
+    expect(reasonField(tree).props.label).toBe('Why give up? The reason goes to the ## Log of F0-01.');
+    expect(reasonField(tree).props.placeholder).toBeUndefined();
   });
 
   it('opens inside the task’s detail, in place of its buttons, with the error border; the rest of the body stays', async () => {

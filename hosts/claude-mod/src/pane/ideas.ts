@@ -24,6 +24,7 @@ import { IDEA_GLYPHS } from './glyphs';
 import { goToPlan, ideaDetail, isWorked, OpenIdeas, planText, planWasRead, questionsText } from './idea-detail';
 import type { Act } from './now';
 import { card, sectionRow, taskLine } from './pieces';
+import { hasSvg } from './progress';
 
 /** The theme color of an idea's glyph; the open one, with none, is dim. */
 const GLYPH_COLORS: Readonly<Partial<Record<IdeaState, Color>>> = {
@@ -109,7 +110,8 @@ function toolbar(c: Ctx, f: IdeasFilters): RenderElement {
     children: [
       Input({
         key: 'search',
-        placeholder: c.x.t('filter.searchIdeas'),
+        // A graphical surface gives the field a fixed width that cut the long placeholder.
+        placeholder: c.x.t(hasSvg(c.el) ? 'filter.searchIdeasShort' : 'filter.searchIdeas'),
         value: f.q,
         onInput: (value) => c.act((st) => setField(st, 'q', value)),
         onSubmit: () => undefined,

@@ -1,7 +1,7 @@
 import { stringsFor } from '@plan-relay/i18n';
 import type { Elements } from '../mod-api';
 import { byType, fakeElements, nodeOf, textOf, type UiNode } from '../testing/ui';
-import { BAR_UNITS, barSegments, hasSvg, phaseRing, planBar, RING_SIZE, ringFigure } from './progress';
+import { BAR_UNITS, BAR_WIDTH, barSegments, hasSvg, phaseRing, planBar, RING_SIZE, ringFigure } from './progress';
 
 const graphic = fakeElements();
 const { Svg: _svg, ...terminal } = graphic;
@@ -86,23 +86,22 @@ describe('planBar', () => {
     text: `${HOSTILE} today's text`,
   });
 
-  it('with Svg, draws the thin bar across the card, «done/total» beside it', () => {
+  it('with Svg, draws the thin bar at a fixed width, «done/total» beside it on the same line', () => {
     const tree = nodeOf(planBar(graphic, en, data({ done: 2, 'in-progress': 1 }, 2, 5, 40)));
     const svg = svgOf(tree);
-    // No width: the surface gives the image the width of its slot, which grows into what the count leaves.
-    expect(svg.props.width).toBeUndefined();
+    // A fixed width: on the Desktop an Svg with none stopped at half the card and pushed the count to the next line.
+    expect(svg.props.width).toBe(BAR_WIDTH);
     expect(svg.props.height).toBe(6);
-    const slot = byType(tree, 'Box').find((b) => b.children.includes(svg));
-    expect(slot?.props).toMatchObject({ flexGrow: 1, minWidth: 0 });
-    expect(tree.props.flexShrink).toBeUndefined();
+    expect(tree.props).toMatchObject({ flexDirection: 'row', flexShrink: 0 });
+    expect(tree.children).toContain(svg);
     const [count] = byType(tree, 'Text');
     expect(textOf(count ?? '')).toBe('2/5');
     expect(count?.props).toMatchObject({ tabular: true });
   });
 
-  it('draws in percent of its own width, with no viewBox, so the round ends keep their shape at any width', () => {
+  it('draws the markup at the same fixed width, its segments in percent, with no viewBox', () => {
     const source = sourceOf(nodeOf(planBar(graphic, en, data({ done: 2, 'in-progress': 1 }, 2, 5, 40))));
-    expect(source).toContain('width="100%"');
+    expect(source.startsWith(`<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_WIDTH}" height="6">`)).toBe(true);
     expect(source).not.toContain('viewBox');
     expect(source).not.toContain('preserveAspectRatio');
     expect(source).toContain('rx="3"');

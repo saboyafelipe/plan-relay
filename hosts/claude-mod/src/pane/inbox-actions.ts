@@ -14,7 +14,8 @@ import type { ActionCtx } from './actions';
 import { reporter, stateRows } from './action-state';
 import { actionsOrConfirmation, askConfirmation, focusReturn } from './confirm';
 import { notifier } from './notice';
-import { answerRow } from './pieces';
+import { answerRow, fieldProps } from './pieces';
+import { hasSvg } from './progress';
 
 /** The Select value of «Other»: never an option's id, which is a slug. */
 const OTHER = ':other';
@@ -89,15 +90,18 @@ export function decisionAnswer(c: ActionCtx, plan: string, key: string, t: Inbox
   // The owner's own decision gets a line of its own, above the answer line.
   const custom = other
     ? [
-        el.Input({
-          key: `inbox-custom:${key}`,
-          label: x.t('inbox.answerCustom', t.id),
-          // The name in view too: in a card with no options, the field stands alone above the reason.
-          placeholder: x.t('inbox.answerCustom', t.id),
-          value: a.custom,
-          onInput: (value) => (a.custom = value),
-          onSubmit: () => undefined,
-        }),
+        el.Input(
+          fieldProps(el, {
+            key: `inbox-custom:${key}`,
+            label: x.t('inbox.answerCustom', t.id),
+            // The name in view too: in a card with no options, the field stands alone above the reason. A graphical
+            // surface draws no label and gives the field a fixed width: a short placeholder.
+            placeholder: hasSvg(el) ? x.t('inbox.customPlaceholder') : x.t('inbox.answerCustom', t.id),
+            value: a.custom,
+            onInput: (value: string) => (a.custom = value),
+            onSubmit: () => undefined,
+          }),
+        ),
       ]
     : [];
   const reason = {
