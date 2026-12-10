@@ -466,6 +466,13 @@ describe('plan-graph in the pane look', () => {
     expect(root.querySelector('g[data-task-id="F2-04"] .ag-dag-node-box')?.getAttribute('stroke-dasharray')).toBe('4 3');
   });
 
+  it('draws the edges before the nodes, so a node covers an edge that runs under it', () => {
+    const { root } = mount();
+    const edges = root.querySelector('.ag-dag-edges')!;
+    const nodes = root.querySelector('.ag-dag-nodes')!;
+    expect(edges.compareDocumentPosition(nodes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('draws a one-line legend of seven items, each a glyph and a word', () => {
     const { root } = mount();
     const items = [...root.querySelectorAll('.pl-legend > span')];

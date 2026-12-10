@@ -34,6 +34,8 @@
   /* Raw translucent gray, so the same value reads on both themes: weaker on the card, stronger on a lit row. */
   --pl-card-bg: #8881;
   --pl-lit-bg: #8883;
+  /* The card's tint laid over the page color, which makes it opaque: a graph node hides the edges under it. */
+  --pl-node-bg: color-mix(in srgb, #888 7%, var(--color-background-primary, #ffffff));
   --pl-radius: 10px;
 
   /* Progress: a thin bar stacked by state on a plan, a ring on a phase. */
@@ -67,6 +69,7 @@
   --pl-dim: var(--color-text-secondary, #a09e96);
   --pl-line: rgba(255, 255, 255, 0.08);
   --pl-accent: #d97757;
+  --pl-node-bg: color-mix(in srgb, #888 7%, var(--color-background-primary, #1f1e1d));
 }
 
 /* Text sizes and the dim text. */
@@ -300,12 +303,19 @@
   color: inherit;
 }
 
-/* The graph sits in a card: the weakest background, the round line border. */
+/* The graph sits in a card: the weakest background, the round line border. The scrollbar takes the theme's colors
+   (the color scheme and the thumb and track), so the track is no light strip under a dark graph. */
 :root[data-look='pane'] .pl-graph-canvas {
+  color-scheme: light;
+  scrollbar-color: var(--pl-dim) transparent;
   padding: var(--pl-space-sm);
   border: 1px solid var(--pl-line);
   border-radius: var(--pl-radius);
   background: var(--pl-card-bg);
+}
+
+:root[data-look='pane'][data-theme='dark'] .pl-graph-canvas {
+  color-scheme: dark;
 }
 
 :root[data-look='pane'] .ag-dag-phase-band {
@@ -347,8 +357,9 @@
   fill: var(--pl-suggestion);
 }
 
+/* Opaque, so an edge that runs under a node disappears behind it instead of striking its text. */
 :root[data-look='pane'] .ag-dag-node-box {
-  fill: var(--pl-card-bg);
+  fill: var(--pl-node-bg);
   stroke: var(--pl-line);
   stroke-width: 1;
 }
@@ -616,13 +627,20 @@
   background: var(--pl-card-bg);
 }
 
-:root[data-look='pane'] .pl-kpi-label,
-:root[data-look='pane'] .pl-kpi-caption {
+:root[data-look='pane'] .pl-kpi-label {
   overflow: hidden;
   color: var(--pl-dim);
   font-size: var(--pl-size-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The caption's footer wraps to a second line instead of cutting. */
+:root[data-look='pane'] .pl-kpi-caption {
+  color: var(--pl-dim);
+  font-size: var(--pl-size-caption);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 :root[data-look='pane'] .pl-kpi-value {
@@ -677,11 +695,12 @@
   vertical-align: middle;
 }
 
-/* The task table: the title cuts, the numbers sit right with tabular figures, «—» stays dim. */
+/* The task table: the columns size to their content and never cut, so the title is the one that yields and cuts with
+   «…»; the numbers sit right with tabular figures, «—» stays dim. */
 :root[data-look='pane'] .pl-run-table {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
+  table-layout: auto;
 }
 
 :root[data-look='pane'] .pl-run-table th {
@@ -695,11 +714,17 @@
 }
 
 :root[data-look='pane'] .pl-run-table td {
-  overflow: hidden;
   padding: 5px var(--pl-space-sm);
   border-bottom: 1px solid var(--pl-line);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A zero max-width with a full width makes the title cell take what the other columns leave and cut inside it. */
+:root[data-look='pane'] .pl-run-table td.pl-col-task {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 :root[data-look='pane'] .pl-run-table tbody tr:last-child td {
@@ -715,24 +740,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-:root[data-look='pane'] .pl-run-table .pl-col-result {
-  width: 10.5em;
-}
-
-:root[data-look='pane'] .pl-run-table .pl-col-tier {
-  width: 9.5em;
-}
-
-:root[data-look='pane'] .pl-run-table .pl-col-time {
-  width: 6.5em;
-}
-
+:root[data-look='pane'] .pl-run-table .pl-col-result,
+:root[data-look='pane'] .pl-run-table .pl-col-tier,
+:root[data-look='pane'] .pl-run-table .pl-col-time,
 :root[data-look='pane'] .pl-run-table .pl-col-tokens {
-  width: 5.5em;
+  width: 1%;
+  white-space: nowrap;
 }
 
 :root[data-look='pane'] .pl-run-table .pl-col-esc {
-  width: 1.8em;
+  width: 1%;
   padding-left: 0;
   text-align: center;
 }

@@ -181,6 +181,48 @@ describe('pane-look.css classes', () => {
   });
 });
 
+describe('pane-look.css screens', () => {
+  const decl = (selector: string): Record<string, string> =>
+    rules.find((r) => r.selectors.includes(`${SCOPE} ${selector}`))?.declarations ?? {};
+
+  it('fills a graph node with an opaque color in both themes, so an edge under it does not show', () => {
+    expect(decl('.ag-dag-node-box').fill).toBe('var(--pl-node-bg)');
+    expect(light['--pl-node-bg']).toMatch(/^color-mix\(.*var\(--color-background-primary/);
+    expect(dark['--pl-node-bg']).toMatch(/^color-mix\(.*var\(--color-background-primary/);
+    // The translucent card tint would let the edge through.
+    expect(light['--pl-node-bg']).not.toContain('--pl-card-bg');
+  });
+
+  it("ties the graph's scrollbar to the theme", () => {
+    const canvas = decl('.pl-graph-canvas');
+    expect(canvas['color-scheme']).toBe('light');
+    expect(canvas['scrollbar-color']).toContain('transparent');
+    const darkCanvas = rules.find((r) => r.selectors.includes(`${DARK} .pl-graph-canvas`));
+    expect(darkCanvas?.declarations['color-scheme']).toBe('dark');
+  });
+
+  it('sizes the run table columns by content and lets only the task title cut', () => {
+    expect(decl('.pl-run-table')['table-layout']).toBe('auto');
+    const cell = decl('.pl-run-table td');
+    expect(cell['white-space']).toBe('nowrap');
+    expect(cell['text-overflow']).toBeUndefined();
+    const title = rules.find((r) => r.selectors.includes(`${SCOPE} .pl-run-table td.pl-col-task`))?.declarations ?? {};
+    expect(title['max-width']).toBe('0');
+    expect(title['text-overflow']).toBe('ellipsis');
+    for (const col of ['result', 'tier', 'time', 'tokens']) {
+      const rule = rules.find((r) => r.selectors.includes(`${SCOPE} .pl-run-table .pl-col-${col}`));
+      expect(rule?.declarations.width, col).toBe('1%');
+      expect(rule?.declarations['white-space'], col).toBe('nowrap');
+    }
+  });
+
+  it('wraps the KPI footer instead of cutting it', () => {
+    const caption = decl('.pl-kpi-caption');
+    expect(caption['white-space']).toBe('normal');
+    expect(caption['text-overflow']).toBeUndefined();
+  });
+});
+
 describe('pane-look.css isolation', () => {
   it('scopes every rule under the attribute only the MCP server screens carry', () => {
     expect(rules.length).toBeGreaterThan(0);
