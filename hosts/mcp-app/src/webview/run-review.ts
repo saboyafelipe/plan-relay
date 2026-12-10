@@ -1,5 +1,6 @@
 import type { AutopilotDecisionView, JournalCommitView, PlanView, ShareConflictView } from '../../../../core/panel/src/index.ts';
 import type { DecisionReviewStatus, WorkspaceMode } from '../../../../core/reader/src/index.ts';
+import { fill } from './fill.ts';
 import type barEn from './i18n/en.json';
 
 export type ReviewStrings = typeof barEn;
@@ -481,13 +482,11 @@ export function createRunReviewManager(options: RunReviewManagerOptions): RunRev
     const summary = doc.createElement('p');
     summary.className = 'ag-review-sub';
     if (unpushedCommits.isGitRepo && unpushedCommits.hasUpstream && unpushedCommits.upstream) {
-      summary.textContent = strings['review.unpushedAhead']
-        .replace('{0}', String(unpushedCommits.aheadCount))
-        .replace('{1}', unpushedCommits.upstream);
+      summary.textContent = fill(strings, 'review.unpushedAhead', unpushedCommits.aheadCount, unpushedCommits.upstream);
     } else if (unpushedCommits.isGitRepo && !unpushedCommits.hasUpstream && unpushedCommits.gitBranch) {
       summary.textContent = strings['review.unpushedNoUpstream'].replace('{0}', unpushedCommits.gitBranch);
     } else if (commits.length > 0) {
-      summary.textContent = strings['review.unpushedJournal'].replace('{0}', String(commits.length));
+      summary.textContent = fill(strings, 'review.unpushedJournal', commits.length);
     } else {
       summary.textContent = strings['review.unpushedEmpty'];
     }
@@ -609,10 +608,10 @@ export function createRunReviewManager(options: RunReviewManagerOptions): RunRev
       const conflicts = data.shareConflicts.length + data.unpushedCommits.unmergedFiles.length;
       const unpushed = data.unpushedCommits.aheadCount > 0 ? data.unpushedCommits.aheadCount : data.unpushedCommits.journalCommits.length;
 
-      if (pending > 0) titleWrap.appendChild(makePill(doc, strings['review.badgePending'].replace('{0}', String(pending)), 'warn'));
-      if (flagged > 0) titleWrap.appendChild(makePill(doc, strings['review.badgeNeedsReview'].replace('{0}', String(flagged)), 'warn'));
-      if (approved > 0) titleWrap.appendChild(makePill(doc, strings['review.badgeApproved'].replace('{0}', String(approved)), 'ok'));
-      if (conflicts > 0) titleWrap.appendChild(makePill(doc, strings['review.badgeConflicts'].replace('{0}', String(conflicts)), 'danger'));
+      if (pending > 0) titleWrap.appendChild(makePill(doc, fill(strings, 'review.badgePending', pending), 'warn'));
+      if (flagged > 0) titleWrap.appendChild(makePill(doc, fill(strings, 'review.badgeNeedsReview', flagged), 'warn'));
+      if (approved > 0) titleWrap.appendChild(makePill(doc, fill(strings, 'review.badgeApproved', approved), 'ok'));
+      if (conflicts > 0) titleWrap.appendChild(makePill(doc, fill(strings, 'review.badgeConflicts', conflicts), 'danger'));
       if (unpushed > 0) titleWrap.appendChild(makePill(doc, strings['review.badgeUnpushed'].replace('{0}', String(unpushed)), 'neutral'));
     }
 

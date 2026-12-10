@@ -22,6 +22,10 @@ Claude Code plugin.
 - New hooks: a guard that refuses writing a task's `Status:` outside `task.sh`, a stop check that asks for the `Next step:` of a task in progress, a `PreCompact` handoff, a check of each worker's report and a `FileChanged` signal that makes the pane refresh when a plan file changes.
 - `/plan-relay:check` tests each native feature (the scripts see `node` and a turned-off Workflow, the agent sees the session's tools) and says which one is missing and what falls back. The README has a section on it.
 
+### Changed
+
+- Counts agree with their number in English and in Portuguese («1 task run», «2 tasks run») in the pane, the MCP screens and the panels, instead of writing «task(s)». The "Last run" section counts a relaunched task once. The give-up, reopen and selftest messages of the plan scripts put the count after a label (scripts version 25).
+
 ## [claude-code-v0.1.0] - 2026-11-16
 
 First public release of the Claude Code plugin.

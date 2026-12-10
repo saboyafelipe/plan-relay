@@ -453,7 +453,7 @@ while [ "$r" -le "$rounds" ]; do
   sh "$race/task.sh" giveup F1-02 --reason "race two" --yes > "$tmp/race-2" 2>&1 &
   b=$!
   wait "$a"; wait "$b"
-  counts=$(sed -n 's/.* com \([0-9][0-9]*\) task(s) no total$/\1/p' "$tmp/race-1" "$tmp/race-2" | sort | tr '\n' ' ')
+  counts=$(sed -n 's/.*; tasks no total: \([0-9][0-9]*\)$/\1/p' "$tmp/race-1" "$tmp/race-2" | sort | tr '\n' ' ')
   logs=$(grep -c '^- ' "$race/phase-1-x/F1-03-c.md")
   case "$counts:$logs" in "1 2 :1"|"2 :1") ;; *) wrong="$wrong r$r:[$counts]logs=$logs" ;; esac
   r=$((r + 1))

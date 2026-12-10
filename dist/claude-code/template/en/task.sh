@@ -1,5 +1,5 @@
 #!/bin/sh
-# scripts_version: 24
+# scripts_version: 25
 # (the stamp above is the same in status.sh, task.sh and map.sh and goes up when any of them changes)
 # Changes a task's state in its header, with the protocol's checks.
 # Usage: sh <plan-dir>/task.sh claim|close|release|reopen <ID>
@@ -184,12 +184,12 @@ task.giveupStuck	{0} cannot be given up: tasks that already started or finished 
 task.reopenOnlyAbandoned	{0} is "{1}": only an abandoned task can be reopened.
 task.reopenAtRoot	{0} fell with {1}: reopen {1}, the root.
 task.cancelDone	{0} cancelled
-task.giveupPreview	Giving up {0} abandons {1} task(s):
+task.giveupPreview	Giving up {0} abandons these tasks ({1}):
 task.giveupAlso	also depends on {0}
 task.giveupPhases	Phases that end up abandoned: {0}
 task.giveupNothingChanged	Nothing changed. To give up: sh {0}/task.sh giveup {1} --reason "<reason>" --yes
-task.giveupDone	{0} abandoned, {1} task(s) in all
-task.reopenDone	{0} reopened, {1} task(s) in all
+task.giveupDone	{0} abandoned; tasks in all: {1}
+task.reopenDone	{0} reopened; tasks in all: {1}
 task.trashOutside	{0} is not a plan folder directly inside agent_plans/; nothing was moved.
 task.trashFailed	Could not move {0} to {1}; the plan stayed where it was.
 ' ;;

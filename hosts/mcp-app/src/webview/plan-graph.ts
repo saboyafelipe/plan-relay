@@ -1,6 +1,7 @@
 // Lightweight interactive SVG DAG view component for `show_plan_graph` (inline chat card, <= 800 px).
 import type { Group, Tier } from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
+import { fill } from './fill.ts';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
 import { languagePrompt } from '../../../../core/panel/src/prompts.ts';
 import { createPromptButton, isExecutable, openPlanText, runTaskPrompt, type SendPrompt } from './prompt-buttons.ts';
@@ -1201,7 +1202,7 @@ export function createPlanGraphView(options: PlanGraphViewOptions): PlanGraphCon
     if (data.excludedCount > 0) {
       const foot = doc.createElement('p');
       foot.className = 'ag-inline-foot';
-      foot.textContent = strings['graph.excludedNote'].replace('{0}', String(data.excludedCount));
+      foot.textContent = fill(strings, 'graph.excludedNote', data.excludedCount);
       container.appendChild(foot);
     }
 

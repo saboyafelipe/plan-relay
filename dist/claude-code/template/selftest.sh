@@ -64,7 +64,7 @@ selftest.releaseOk	release {0} volta a ready sem Started:
 selftest.giveupUntouched	giveup {0} sem --yes não muda nada
 selftest.giveupChanged	giveup {0} sem --yes mudou arquivos
 selftest.allGood	Selftest: tudo certo (cópia apagada; {0} intacta)
-selftest.failures	Selftest: {0} falha(s)
+selftest.failures	Selftest com falhas: {0}
 ' ;;
   *) MSG_TABLE='selftest.usage	Usage: sh selftest.sh <plan-dir> (the folder needs status.sh)
 selftest.fail	FAIL
@@ -90,7 +90,7 @@ selftest.releaseOk	release {0} goes back to ready without Started:
 selftest.giveupUntouched	giveup {0} without --yes changes nothing
 selftest.giveupChanged	giveup {0} without --yes changed files
 selftest.allGood	Selftest: all good (copy deleted; {0} untouched)
-selftest.failures	Selftest: {0} failure(s)
+selftest.failures	Selftest failures: {0}
 ' ;;
 esac
 # shellcheck disable=SC2090 # a table read by awk from the environment, never split by the shell

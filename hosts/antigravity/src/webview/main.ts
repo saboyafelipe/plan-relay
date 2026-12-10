@@ -15,6 +15,7 @@ import {
 import type { GiveUpPreview } from '../../../../core/reader/src/index.ts';
 import barEn from '../../../mcp-app/src/webview/i18n/en.json';
 import barPtBR from '../../../mcp-app/src/webview/i18n/pt-BR.json';
+import { fill } from '../../../mcp-app/src/webview/fill.ts';
 import { asAutomationsData, createAutomationsManager, type AutomationsManager, type AutomationsSnapshotData } from './automations.ts';
 import { asDiagnosticsData, diagnosticsIndicatorState, openDiagnosticsModal, type DiagnosticsData } from './diagnostics.ts';
 import { createFocusCoordinator } from './focus.ts';
@@ -956,7 +957,7 @@ async function boot(): Promise<void> {
         if (snap) pushSnapshot(snap);
         const archivedIds = (res.structuredContent as { archivedIds?: unknown } | undefined)?.archivedIds;
         const count = Array.isArray(archivedIds) ? archivedIds.length : 0;
-        const notice = count > 0 ? labels['live.archivedCountNotice'].replace('{0}', String(count)) : labels['live.archivedNoneNotice'];
+        const notice = count > 0 ? fill(labels, 'live.archivedCountNotice', count) : labels['live.archivedNoneNotice'];
         emit({ type: 'notices', notices: [notice] });
       },
     });

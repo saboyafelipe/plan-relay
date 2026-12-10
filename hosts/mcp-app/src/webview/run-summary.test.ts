@@ -64,7 +64,7 @@ function makeSummaryData(overrides: Partial<RunSummaryViewData> = {}): RunSummar
       total: 1,
       decisions: 1,
       humans: 0,
-      summaryLabel: '1 item(s) waiting on you (1 decision, 0 checklist)',
+      summaryLabel: '1 item waiting on you (1 decision, 0 checklists)',
       items: [
         {
           id: 'F1-04',
@@ -132,7 +132,7 @@ function makeSummaryData(overrides: Partial<RunSummaryViewData> = {}): RunSummar
       averageTaskDurationLabel: '6 min',
       averageWaveDurationLabel: '11 min',
       totalTaskMinutes: 30,
-      summaryLabel: '2 run(s) · 5 execution(s) · escalation 20% · avg task 6 min',
+      summaryLabel: '2 runs · 5 executions · escalation 20% · avg task 6 min',
     },
     tokens: {
       entries: [
@@ -222,7 +222,10 @@ describe('run-summary webview component', () => {
 
     expect(root.textContent).toContain('demo');
     expect(root.textContent).toContain('2/6 (33%) → 5/6 (83%)');
-    expect(root.textContent).toContain('+3 task(s)');
+    expect(root.textContent).toContain('+3 tasks in this run');
+    expect(root.textContent).toContain('1 of 5 execs · 1 task');
+    expect(root.textContent).toContain('2 runs · 5 execs');
+    expect(root.textContent).toContain('1 pending · 1 approved · 0 flagged');
     expect(root.textContent).toContain('flash_lite');
     expect(root.textContent).toContain('flash');
     expect(root.textContent).toContain('pro');
@@ -414,17 +417,17 @@ describe('run-summary webview component', () => {
     const notRepo = { gitAvailable: true, isGitRepo: false, hasUpstream: false, upstream: null, gitBranch: null };
 
     it('says the branch was never pushed when it has no upstream', () => {
-      expect(ownerPreview('en', noUpstream)).toContain('No upstream, never pushed: 3 commit(s) listed in journal');
-      expect(ownerPreview('pt-BR', noUpstream)).toContain('Sem upstream, nunca enviado: 3 commit(s) no diário');
+      expect(ownerPreview('en', noUpstream)).toContain('No upstream, never pushed: 3 commits listed in journal');
+      expect(ownerPreview('pt-BR', noUpstream)).toContain('Sem upstream, nunca enviado: 3 commits no diário');
     });
 
     it('says the git state is unknown, not never pushed, without git or outside a repository', () => {
       for (const git of [noGit, notRepo]) {
         const en = ownerPreview('en', git);
-        expect(en).toContain('Git state unknown: 3 commit(s) listed in journal');
+        expect(en).toContain('Git state unknown: 3 commits listed in journal');
         expect(en.join('\n')).not.toContain('never pushed');
         const pt = ownerPreview('pt-BR', git);
-        expect(pt).toContain('Estado do git desconhecido: 3 commit(s) no diário');
+        expect(pt).toContain('Estado do git desconhecido: 3 commits no diário');
         expect(pt.join('\n')).not.toContain('nunca enviado');
       }
     });
@@ -589,11 +592,11 @@ describe('run-summary in the pane look', () => {
     expect(forYou.getAttribute('aria-expanded')).toBe('true');
     const items = [...root.querySelectorAll('.pl-for-you li')].map((li) => li.textContent ?? '');
     expect(items).toEqual([
-      expect.stringContaining('1 [autopilot] decision(s) to review'),
+      expect.stringContaining('1 [autopilot] decision to review'),
       expect.stringContaining('F1-03 waits on you — resolve conflict in src/server.ts'),
       expect.stringContaining('F1-04 in your inbox — Choose storage backend'),
       '2 ahead of origin/main',
-      '1 surprise(s) — F1-03 hit conflict on server.ts',
+      '1 surprise — F1-03 hit conflict on server.ts',
     ]);
     expect(root.querySelector('.pl-for-you li')?.className).toBe('pl-for-you-cut');
     expect(forYou.closest('.pl-section')?.querySelector('.pl-right')?.textContent).toBe('5');
@@ -606,7 +609,7 @@ describe('run-summary in the pane look', () => {
     const { root } = mount(escalated());
     const phase = root.querySelector<HTMLElement>('[data-ag-section="phase:phase-0-base"]')!;
     expect(phase.textContent).toContain('Phase 0 - Base');
-    expect(phase.closest('.pl-section')?.querySelector('.pl-right')?.textContent).toBe('2 task(s) · 1 h 16 min · 1.4 M');
+    expect(phase.closest('.pl-section')?.querySelector('.pl-right')?.textContent).toBe('2 tasks · 1 h 16 min · 1.4 M');
     expect(root.querySelector('tr[data-task-id="F0-01"]')).not.toBeNull();
     phase.click();
     expect(root.querySelector('tr[data-task-id="F0-01"]')).toBeNull();

@@ -42,6 +42,40 @@ describe('core/i18n', () => {
     expect(format('{0} e {1}', ['a'])).toBe('a e {1}');
   });
 
+  it('{n|one|other} takes the form that agrees with argument n, by the plural rules of the language', () => {
+    const text = '{0} {0|tarefa rodada|tarefas rodadas}';
+    expect([0, 1, 2].map((n) => format(text, [n], 'pt-BR'))).toEqual(['0 tarefa rodada', '1 tarefa rodada', '2 tarefas rodadas']);
+    const en = '{0} {0|task|tasks} run';
+    expect([0, 1, 2].map((n) => format(en, [n], 'en'))).toEqual(['0 tasks run', '1 task run', '2 tasks run']);
+    expect(format(en, ['1'], 'en')).toBe('1 task run');
+    expect(format(en, ['many'], 'en')).toBe('many tasks run');
+    expect(format('{1|a|b}', [1])).toBe('{1|a|b}');
+    expect(format('{0} {0|item|items}', [1], 'x-test')).toBe('1 item');
+  });
+
+  it('t chooses the plural form in the language of its table', () => {
+    expect([0, 1, 2].map((n) => stringsFor('pt-BR').t('run.ran', n))).toEqual(['0 task rodada', '1 task rodada', '2 tasks rodadas']);
+    expect([0, 1, 2].map((n) => stringsFor('en').t('run.ran', n))).toEqual(['0 tasks run', '1 task run', '2 tasks run']);
+  });
+
+  it('no string writes a plural in parentheses: a count takes {n|one|other}', () => {
+    for (const table of [ptBR, en]) {
+      expect(Object.entries(table).filter(([, text]) => /\((s|es|ns|ões)\)/.test(text))).toEqual([]);
+    }
+  });
+
+  it('a plural marker {n|one|other} names an argument the text shows, and the scripts never get one', () => {
+    // The areas tools/script-strings.sh embeds in the sh scripts, whose awk msg() only knows {n}.
+    const SCRIPT_AREAS = ['status', 'task', 'map', 'selftest', 'copy', 'profile', 'check', 'boundary', 'idea', 'summary'];
+    for (const table of [ptBR, en]) {
+      for (const [key, text] of Object.entries(table)) {
+        const markers = [...text.matchAll(/\{(\d+)\|/g)].map((m) => m[1]);
+        for (const n of markers) expect(text, key).toContain(`{${n}}`);
+        if (SCRIPT_AREAS.includes(key.slice(0, key.indexOf('.')))) expect(markers, key).toEqual([]);
+      }
+    }
+  });
+
   it('t uses the table of the language', () => {
     expect(stringsFor('pt-BR').t('duration.hMin', 2, 5)).toBe('há 2 h 5 min');
     expect(createStrings('x-test', xTest).t('duration.hMin', 2, 5)).toBe('x-test:duration.hMin 2 5');

@@ -501,12 +501,12 @@ var pt_BR_default = {
   "task.reopenOnlyAbandoned": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se retoma uma task abandoned.",
   "task.reopenAtRoot": "{0} caiu junto com {1}: retome {1}, a raiz.",
   "task.cancelDone": "{0} cancelada",
-  "task.giveupPreview": "Desistir de {0} abandona {1} task(s):",
+  "task.giveupPreview": "Desistir de {0} abandona estas tasks ({1}):",
   "task.giveupAlso": "tamb\xE9m depende de {0}",
   "task.giveupPhases": "Fases que ficam abandonadas: {0}",
   "task.giveupNothingChanged": "Nada mudou. Para desistir: sh {0}/task.sh giveup {1} --reason \xAB<motivo>\xBB --yes",
-  "task.giveupDone": "{0} abandonada, com {1} task(s) no total",
-  "task.reopenDone": "{0} retomada, com {1} task(s) no total",
+  "task.giveupDone": "{0} abandonada; tasks no total: {1}",
+  "task.reopenDone": "{0} retomada; tasks no total: {1}",
   "task.trashOutside": "{0} n\xE3o \xE9 uma pasta de plano direto dentro de agent_plans/; nada foi movido.",
   "task.trashFailed": "N\xE3o foi poss\xEDvel mover {0} para {1}; o plano ficou onde estava.",
   "map.noTask": "Nenhuma task encontrada em {0}/phase-*/",
@@ -583,7 +583,7 @@ var pt_BR_default = {
   "selftest.giveupUntouched": "giveup {0} sem --yes n\xE3o muda nada",
   "selftest.giveupChanged": "giveup {0} sem --yes mudou arquivos",
   "selftest.allGood": "Selftest: tudo certo (c\xF3pia apagada; {0} intacta)",
-  "selftest.failures": "Selftest: {0} falha(s)",
+  "selftest.failures": "Selftest com falhas: {0}",
   "copy.usage": "Uso: sh copy.sh [--lang <l\xEDngua>] <pasta do plano> | sh copy.sh [--lang <l\xEDngua>] <arquivo do modelo> <destino>",
   "copy.notAName": "copy.sh: \xAB{0}\xBB n\xE3o \xE9 um nome de arquivo da pasta do modelo",
   "copy.missing": "copy.sh: falta {0} no modelo ({1})",
@@ -661,7 +661,7 @@ var pt_BR_default = {
   "screen.openPlanPrompt": 'Abra o plano "{0}": {1}',
   "screen.markDonePrompt": 'D\xEA por feita a task {1} do plano "{0}": {2}',
   "inbox.empty": "Nada esperando na caixa do dono.",
-  "inbox.summary": "{0} item(ns) esperando voc\xEA ({1} decis\xE3o, {2} checklist)",
+  "inbox.summary": "{0} {0|item esperando|itens esperando} voc\xEA ({1} {1|decis\xE3o|decis\xF5es}, {2} {2|checklist|checklists})",
   "inbox.checklistProgress": "{0}/{1} marcados",
   "inbox.readyToClose": "Pronta para fechar",
   "inbox.noOptions": "Sem op\xE7\xF5es preparadas ainda",
@@ -671,7 +671,7 @@ var pt_BR_default = {
   "inbox.invalidChoice": "Escolha uma op\xE7\xE3o preparada ou informe uma decis\xE3o personalizada v\xE1lida.",
   "inbox.invalidReason": "Informe uma justificativa v\xE1lida (mais de um \xFAnico caractere repetido).",
   "inbox.invalidChecklistIndex": "O item {0} do checklist est\xE1 fora do intervalo de {1}.",
-  "inbox.checklistIncomplete": "N\xE3o \xE9 poss\xEDvel concluir {0}: ainda h\xE1 {1} item(ns) obrigat\xF3rio(s) do checklist sem marcar.",
+  "inbox.checklistIncomplete": "N\xE3o \xE9 poss\xEDvel concluir {0}: ainda h\xE1 {1} {1|item obrigat\xF3rio|itens obrigat\xF3rios} do checklist sem marcar.",
   "inbox.noChanges": "Nenhuma atualiza\xE7\xE3o de checklist ou nota foi informada para {0}.",
   "inbox.decisionsDocTitle": "Decis\xF5es \u2014 {0}",
   "inbox.decisionsHeading": "Decis\xF5es",
@@ -686,13 +686,13 @@ var pt_BR_default = {
   "inbox.logHumanProgress": "Progresso: Checklist atualizado ({0}/{1}).",
   "inbox.logHumanProgressNote": "Progresso: Checklist atualizado ({0}/{1}). Evid\xEAncia: {2}",
   "telemetry.noRuns": "Nenhuma corrida do piloto registrada ainda.",
-  "telemetry.summary": "{0} corrida(s) \xB7 {1} execu\xE7\xE3o(\xF5es) \xB7 escalada {2} \xB7 m\xE9dia por task {3}",
+  "telemetry.summary": "{0} {0|corrida|corridas} \xB7 {1} {1|execu\xE7\xE3o|execu\xE7\xF5es} \xB7 escalada {2} \xB7 m\xE9dia por task {3}",
   "telemetry.modelOther": "outros",
   "journal.open": "aberto",
   "journal.closed": "fechado",
-  "journal.pendingDecisions": "{0} decis\xE3o(\xF5es) para revisar",
-  "journal.conflicts": "{0} conflito(s) em share",
-  "journal.pendingPush": "{0} commit(s) aguardando push",
+  "journal.pendingDecisions": "{0} {0|decis\xE3o|decis\xF5es} para revisar",
+  "journal.conflicts": "{0} {0|conflito|conflitos} em share",
+  "journal.pendingPush": "{0} {0|commit aguardando|commits aguardando} push",
   "run.title": "\xDAltimo run",
   "run.tasks": "Tasks ({0})",
   "run.decisions": "Decis\xF5es do piloto ({0})",
@@ -701,11 +701,11 @@ var pt_BR_default = {
   "run.pendingPush": "Commits por enviar ({0})",
   "run.branch": "branch {0}",
   "run.section": "\xDAltimo run \xB7 {0}, {1}",
-  "run.gained": "+{0} feita(s)",
+  "run.gained": "+{0} {0|feita|feitas}",
   "run.toReview": "{0} a revisar",
-  "run.escalated": "{0} escalada(s)",
-  "run.ran": "{0} task(s) rodada(s)",
-  "run.toPush": "{0} commit(s) a enviar",
+  "run.escalated": "{0} {0|escalada|escaladas}",
+  "run.ran": "{0} {0|task rodada|tasks rodadas}",
+  "run.toPush": "{0} {0|commit|commits} a enviar",
   "run.result-COMPLETED": "conclu\xEDda",
   "run.result-INTERRUPTED": "interrompida",
   "run.result-BLOCKED": "bloqueada",
@@ -1250,12 +1250,12 @@ var en_default = {
   "task.reopenOnlyAbandoned": '{0} is "{1}": only an abandoned task can be reopened.',
   "task.reopenAtRoot": "{0} fell with {1}: reopen {1}, the root.",
   "task.cancelDone": "{0} cancelled",
-  "task.giveupPreview": "Giving up {0} abandons {1} task(s):",
+  "task.giveupPreview": "Giving up {0} abandons these tasks ({1}):",
   "task.giveupAlso": "also depends on {0}",
   "task.giveupPhases": "Phases that end up abandoned: {0}",
   "task.giveupNothingChanged": 'Nothing changed. To give up: sh {0}/task.sh giveup {1} --reason "<reason>" --yes',
-  "task.giveupDone": "{0} abandoned, {1} task(s) in all",
-  "task.reopenDone": "{0} reopened, {1} task(s) in all",
+  "task.giveupDone": "{0} abandoned; tasks in all: {1}",
+  "task.reopenDone": "{0} reopened; tasks in all: {1}",
   "task.trashOutside": "{0} is not a plan folder directly inside agent_plans/; nothing was moved.",
   "task.trashFailed": "Could not move {0} to {1}; the plan stayed where it was.",
   "map.noTask": "No task found in {0}/phase-*/",
@@ -1332,7 +1332,7 @@ var en_default = {
   "selftest.giveupUntouched": "giveup {0} without --yes changes nothing",
   "selftest.giveupChanged": "giveup {0} without --yes changed files",
   "selftest.allGood": "Selftest: all good (copy deleted; {0} untouched)",
-  "selftest.failures": "Selftest: {0} failure(s)",
+  "selftest.failures": "Selftest failures: {0}",
   "copy.usage": "Usage: sh copy.sh [--lang <language>] <plan folder> | sh copy.sh [--lang <language>] <template file> <destination>",
   "copy.notAName": 'copy.sh: "{0}" is not a file name in the template folder',
   "copy.missing": "copy.sh: {0} is missing from the template ({1})",
@@ -1410,7 +1410,7 @@ var en_default = {
   "screen.openPlanPrompt": 'Open the plan "{0}": {1}',
   "screen.markDonePrompt": 'Mark the task {1} of the plan "{0}" as done: {2}',
   "inbox.empty": "Nothing waiting in the owner inbox.",
-  "inbox.summary": "{0} item(s) waiting on you ({1} decision, {2} checklist)",
+  "inbox.summary": "{0} {0|item|items} waiting on you ({1} {1|decision|decisions}, {2} {2|checklist|checklists})",
   "inbox.checklistProgress": "{0}/{1} checked",
   "inbox.readyToClose": "Ready to close",
   "inbox.noOptions": "No prepared options yet",
@@ -1420,7 +1420,7 @@ var en_default = {
   "inbox.invalidChoice": "Choose a prepared option or enter a valid custom decision.",
   "inbox.invalidReason": "Enter a valid justification (more than a single repeated character).",
   "inbox.invalidChecklistIndex": "Checklist item index {0} is out of range for {1}.",
-  "inbox.checklistIncomplete": "Cannot close {0}: {1} required checklist item(s) remain unchecked.",
+  "inbox.checklistIncomplete": "Cannot close {0}: {1} required checklist {1|item remains|items remain} unchecked.",
   "inbox.noChanges": "No checklist updates or note were provided for {0}.",
   "inbox.decisionsDocTitle": "Decisions \u2014 {0}",
   "inbox.decisionsHeading": "Decisions",
@@ -1435,13 +1435,13 @@ var en_default = {
   "inbox.logHumanProgress": "Progress: Checklist updated ({0}/{1}).",
   "inbox.logHumanProgressNote": "Progress: Checklist updated ({0}/{1}). Note: {2}",
   "telemetry.noRuns": "No autopilot runs recorded yet.",
-  "telemetry.summary": "{0} run(s) \xB7 {1} execution(s) \xB7 escalation {2} \xB7 avg task {3}",
+  "telemetry.summary": "{0} {0|run|runs} \xB7 {1} {1|execution|executions} \xB7 escalation {2} \xB7 avg task {3}",
   "telemetry.modelOther": "other",
   "journal.open": "open",
   "journal.closed": "closed",
-  "journal.pendingDecisions": "{0} decision(s) to review",
-  "journal.conflicts": "{0} share conflict(s)",
-  "journal.pendingPush": "{0} commit(s) waiting for push",
+  "journal.pendingDecisions": "{0} {0|decision|decisions} to review",
+  "journal.conflicts": "{0} share {0|conflict|conflicts}",
+  "journal.pendingPush": "{0} {0|commit|commits} waiting for push",
   "run.title": "Last run",
   "run.tasks": "Tasks ({0})",
   "run.decisions": "Autopilot decisions ({0})",
@@ -1453,8 +1453,8 @@ var en_default = {
   "run.gained": "+{0} done",
   "run.toReview": "{0} to review",
   "run.escalated": "{0} escalated",
-  "run.ran": "{0} task(s) run",
-  "run.toPush": "{0} commit(s) to push",
+  "run.ran": "{0} {0|task|tasks} run",
+  "run.toPush": "{0} {0|commit|commits} to push",
   "run.result-COMPLETED": "completed",
   "run.result-INTERRUPTED": "interrupted",
   "run.result-BLOCKED": "blocked",
@@ -1496,6 +1496,33 @@ var en_default = {
   "action.dismiss": "Dismiss"
 };
 
+// core/i18n/src/plural.ts
+var RULES = /* @__PURE__ */ new Map();
+function rulesFor(language) {
+  let rules = RULES.get(language);
+  if (rules === void 0) {
+    try {
+      rules = new Intl.PluralRules(language);
+    } catch {
+      rules = new Intl.PluralRules("en");
+    }
+    RULES.set(language, rules);
+  }
+  return rules;
+}
+function pluralForm(count, one, other, language) {
+  return rulesFor(language).select(Number(count)) === "one" ? one : other;
+}
+function format(text3, args, language = "en") {
+  return text3.replace(/\{(\d+)(\|[^{}|]*\|[^{}|]*)?\}/g, (marker, n, forms) => {
+    const arg = args[Number(n)];
+    if (arg === void 0) return marker;
+    if (forms === void 0) return String(arg);
+    const bar = forms.indexOf("|", 1);
+    return pluralForm(arg, forms.slice(1, bar), forms.slice(bar + 1), language);
+  });
+}
+
 // core/i18n/src/index.ts
 var FALLBACK_LANGUAGE = "en";
 var TABLES = { "pt-BR": pt_BR_default, en: en_default };
@@ -1505,11 +1532,8 @@ function isLanguage(name) {
 function languages() {
   return Object.keys(TABLES).filter(isLanguage);
 }
-function format(text3, args) {
-  return text3.replace(/\{(\d+)\}/g, (marker, n) => Number(n) < args.length ? String(args[Number(n)]) : marker);
-}
 function createStrings(language, table) {
-  return { language, t: (key, ...args) => format(table[key], args) };
+  return { language, t: (key, ...args) => format(table[key], args, language) };
 }
 function availableLanguage(requested) {
   if (!requested) return FALLBACK_LANGUAGE;
@@ -6601,8 +6625,11 @@ var RESULT_GROUP = {
   "WAITING-ON-OWNER": "owner",
   UNKNOWN: "available"
 };
+function distinctTasks(rows) {
+  return new Set(rows.map((t) => t.taskId)).size;
+}
 function gained(x, review) {
-  const done = review.tasks.filter((t) => t.result === "COMPLETED").length;
+  const done = distinctTasks(review.tasks.filter((t) => t.result === "COMPLETED"));
   const toReview = review.view.pendingDecisionsCount + review.view.needsReviewDecisionsCount;
   const parts = [
     ...done > 0 ? [x.t("run.gained", done)] : [],
@@ -6613,8 +6640,9 @@ function gained(x, review) {
 }
 function summary2(x, review) {
   const push = review.view.pendingPush.count;
+  const ran = distinctTasks(review.tasks);
   return [
-    ...review.tasks.length > 0 ? [x.t("run.ran", review.tasks.length)] : [],
+    ...ran > 0 ? [x.t("run.ran", ran)] : [],
     ...review.escalations.length > 0 ? [x.t("run.escalated", review.escalations.length)] : [],
     ...push > 0 ? [x.t("run.toPush", push)] : []
   ].join(SEPARATOR4);

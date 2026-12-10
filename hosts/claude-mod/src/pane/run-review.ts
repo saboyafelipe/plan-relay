@@ -43,9 +43,14 @@ const RESULT_GROUP = {
   UNKNOWN: 'available',
 } as const;
 
+/** How many tasks of `rows` there are: a task relaunched in the run is in the journal more than once but counts once. */
+function distinctTasks(rows: readonly { taskId: string }[]): number {
+  return new Set(rows.map((t) => t.taskId)).size;
+}
+
 /** What the run gained, at the right of the closed section: tasks done, decisions to review, escalations; nothing when none. */
 function gained(x: Strings, review: RunReview): string | undefined {
-  const done = review.tasks.filter((t) => t.result === 'COMPLETED').length;
+  const done = distinctTasks(review.tasks.filter((t) => t.result === 'COMPLETED'));
   const toReview = review.view.pendingDecisionsCount + review.view.needsReviewDecisionsCount;
   const parts = [
     ...(done > 0 ? [x.t('run.gained', done)] : []),
@@ -58,8 +63,9 @@ function gained(x: Strings, review: RunReview): string | undefined {
 /** The summary line: tasks run, escalations and commits to push; what is zero is left out. */
 function summary(x: Strings, review: RunReview): string {
   const push = review.view.pendingPush.count;
+  const ran = distinctTasks(review.tasks);
   return [
-    ...(review.tasks.length > 0 ? [x.t('run.ran', review.tasks.length)] : []),
+    ...(ran > 0 ? [x.t('run.ran', ran)] : []),
     ...(review.escalations.length > 0 ? [x.t('run.escalated', review.escalations.length)] : []),
     ...(push > 0 ? [x.t('run.toPush', push)] : []),
   ].join(SEPARATOR);

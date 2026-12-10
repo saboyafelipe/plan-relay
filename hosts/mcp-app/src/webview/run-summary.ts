@@ -17,6 +17,7 @@ import type {
   WorkspaceMode,
 } from '../../../../core/reader/src/index.ts';
 import type barEn from './i18n/en.json';
+import { fill } from './fill.ts';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
 import { createPromptButton, openPlanText, runTaskPrompt, type SendPrompt } from './prompt-buttons.ts';
 import type { UnpushedCommitsView } from './run-review.ts';
@@ -303,6 +304,12 @@ export function buildSummaryTaskResourceLink(
   };
 }
 
+/** «2 pending · 1 approved · 0 flagged», each word agreeing with its count. */
+function decisionStats(data: RunSummaryViewData, strings: SummaryStrings): string {
+  const c = data.decisionCounts;
+  return fill(strings, 'summary.decisionStats', c.pending, c.approved, c.needsReview);
+}
+
 function decisionStatusLabel(status: DecisionReviewStatus, strings: SummaryStrings): string {
   if (status === 'approved') return strings['summary.statusApproved'];
   if (status === 'needs-review') return strings['summary.statusNeedsReview'];
@@ -567,7 +574,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     if (data.deltaDone > 0) {
       const delta = doc.createElement('span');
       delta.className = 'ag-inline-pill ag-pill-available';
-      delta.textContent = strings['summary.progressDelta'].replace('{0}', String(data.deltaDone));
+      delta.textContent = fill(strings, 'summary.progressDelta', data.deltaDone);
       row.appendChild(delta);
     }
     sec.appendChild(row);
@@ -645,10 +652,13 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     escVal.textContent = data.telemetry.escalationRateLabel;
     const escSub = doc.createElement('div');
     escSub.className = 'ag-sum-kpi-sub';
-    escSub.textContent = strings['summary.escalationsDetail']
-      .replace('{0}', String(data.telemetry.escalationCount))
-      .replace('{1}', String(data.telemetry.totalExecutions))
-      .replace('{2}', String(data.telemetry.tasksEscalated));
+    escSub.textContent = fill(
+      strings,
+      'summary.escalationsDetail',
+      data.telemetry.escalationCount,
+      data.telemetry.totalExecutions,
+      data.telemetry.tasksEscalated,
+    );
     escCard.append(escTitle, escVal, escSub);
 
     // Card 3: Duration & runs
@@ -662,11 +672,12 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     durVal.textContent = data.telemetry.averageTaskDurationLabel;
     const durSub = doc.createElement('div');
     durSub.className = 'ag-sum-kpi-sub';
-    durSub.textContent = `${strings['summary.avgWave'].replace('{0}', data.telemetry.averageWaveDurationLabel)} · ${strings[
-      'summary.runsCount'
-    ]
-      .replace('{0}', String(data.telemetry.totalRuns))
-      .replace('{1}', String(data.telemetry.totalExecutions))}`;
+    durSub.textContent = `${strings['summary.avgWave'].replace('{0}', data.telemetry.averageWaveDurationLabel)} · ${fill(
+      strings,
+      'summary.runsCount',
+      data.telemetry.totalRuns,
+      data.telemetry.totalExecutions,
+    )}`;
     durCard.append(durTitle, durVal, durSub);
 
     grid.append(modelCard, escCard, durCard);
@@ -763,10 +774,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     decTitle.textContent = strings['summary.decisionsHeading'];
     const decStats = doc.createElement('span');
     decStats.className = 'ag-inline-muted';
-    decStats.textContent = strings['summary.decisionStats']
-      .replace('{0}', String(data.decisionCounts.pending))
-      .replace('{1}', String(data.decisionCounts.approved))
-      .replace('{2}', String(data.decisionCounts.needsReview));
+    decStats.textContent = decisionStats(data, strings);
     decHead.append(decTitle, decStats);
     decBox.appendChild(decHead);
 
@@ -859,10 +867,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     box.className = 'ag-sum-scroll-box';
     const stats = doc.createElement('p');
     stats.className = 'ag-inline-muted';
-    stats.textContent = strings['summary.decisionStats']
-      .replace('{0}', String(data.decisionCounts.pending))
-      .replace('{1}', String(data.decisionCounts.approved))
-      .replace('{2}', String(data.decisionCounts.needsReview));
+    stats.textContent = decisionStats(data, strings);
     box.appendChild(stats);
     if (data.autopilotDecisions.length === 0) {
       const empty = doc.createElement('p');
@@ -911,7 +916,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     } else if (data.unpushedCommits.gitBranch) {
       sub.textContent = strings['summary.unpushedBranch'].replace('{0}', data.unpushedCommits.gitBranch);
     } else {
-      sub.textContent = strings['summary.unpushedJournal'].replace('{0}', String(commits.length));
+      sub.textContent = fill(strings, 'summary.unpushedJournal', commits.length);
     }
     const out: HTMLElement[] = [sub];
     if (commits.length > 0) {
@@ -933,9 +938,9 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     const git = data.unpushedCommits;
     const commits = git.aheadCount > 0 ? git.aheadCount : git.journalCommits.length;
     if (commits === 0) return undefined;
-    if (!git.gitAvailable || !git.isGitRepo) return strings['summary.unpushedGitUnknown'].replace('{0}', String(commits));
-    if (!git.hasUpstream) return strings['summary.unpushedNoUpstream'].replace('{0}', String(commits));
-    return strings['summary.unpushedAhead'].replace('{0}', String(commits)).replace('{1}', git.upstream ?? 'upstream');
+    if (!git.gitAvailable || !git.isGitRepo) return fill(strings, 'summary.unpushedGitUnknown', commits);
+    if (!git.hasUpstream) return fill(strings, 'summary.unpushedNoUpstream', commits);
+    return fill(strings, 'summary.unpushedAhead', commits, git.upstream ?? 'upstream');
   };
 
   const renderOwnerTab = (data: RunSummaryViewData, strings: SummaryStrings): HTMLElement => {
@@ -1347,7 +1352,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
 
     const byResult = RESULT_ORDER.map((code) => [code, rows.filter((r) => r.result === code).length] as const)
       .filter(([, n]) => n > 0)
-      .map(([code, n]) => strings[`summary.paneCount-${code}`].replace('{0}', String(n)));
+      .map(([code, n]) => fill(strings, `summary.paneCount-${code}`, n));
     grid.appendChild(kpiBox('tasks', strings['summary.paneTasksRun'], String(data.totals.tasks), byResult.join(SEPARATOR)));
 
     const untimed = rows.filter((r) => r.seconds === null).length;
@@ -1412,7 +1417,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     const toReview = data.autopilotDecisions.filter((d) => d.reviewStatus !== 'approved');
     if (toReview.length > 0) {
       const first = toReview[0]!;
-      const count = strings['summary.paneToReview'].replace('{0}', String(toReview.length));
+      const count = fill(strings, 'summary.paneToReview', toReview.length);
       items.push(forYouItem(`${count} — ${first.taskId}: ${first.text}`, { owner: true, cut: true }));
     }
     for (const w of data.waitingTasks) {
@@ -1474,7 +1479,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     if (push !== undefined) items.push(forYouItem(push));
     const surprise = data.surprises[0];
     if (surprise !== undefined) {
-      const text = strings['summary.paneSurprise'].replace('{0}', String(data.surprises.length)).replace('{1}', surprise);
+      const text = fill(strings, 'summary.paneSurprise', data.surprises.length, surprise);
       items.push(forYouItem(text, { cut: true }));
     }
     return items;
@@ -1531,7 +1536,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
   };
 
   const phaseRight = (phase: RunSummaryPhaseData, strings: SummaryStrings, locale: string): string => {
-    const parts = [strings['summary.panePhaseRight'].replace('{0}', String(phase.tasks.length))];
+    const parts = [fill(strings, 'summary.panePhaseRight', phase.tasks.length)];
     if (phase.seconds !== null) parts.push(formatRunDuration(phase.seconds));
     const counted = phase.tasks.filter((t) => t.tokens !== null);
     if (counted.length > 0)
@@ -1584,10 +1589,7 @@ export function createRunSummaryView(options: RunSummaryViewOptions): RunSummary
     // the telemetry by model, closed until pressed.
     const extras = el('div', 'pl-card pl-run-card pl-run-extras');
     if (data.autopilotDecisions.length > 0) {
-      const stats = strings['summary.decisionStats']
-        .replace('{0}', String(data.decisionCounts.pending))
-        .replace('{1}', String(data.decisionCounts.approved))
-        .replace('{2}', String(data.decisionCounts.needsReview));
+      const stats = decisionStats(data, strings);
       extras.appendChild(
         paneSection('decisions', strings['summary.decisionsHeading'], stats, false, () => {
           const list = el('ul', 'ag-sum-list');

@@ -167,7 +167,7 @@ describe('core/panel runJournalReviewView & runTelemetryView', () => {
       ['pro', 1, 50],
       ['other', 0, 0],
     ]);
-    expect(telView.summaryLabel).toBe('1 run(s) · 2 execution(s) · escalation 50% · avg task 7 min');
+    expect(telView.summaryLabel).toBe('1 run · 2 executions · escalation 50% · avg task 7 min');
 
     const center = planCommandCenterView(
       {
@@ -182,6 +182,6 @@ describe('core/panel runJournalReviewView & runTelemetryView', () => {
     expect(center.planName).toBe('demo');
     expect(center.inbox.total).toBe(0);
     expect(center.latestRun?.statusLabel).toBe('fechado');
-    expect(center.telemetry.summaryLabel).toContain('1 corrida(s)');
+    expect(center.telemetry.summaryLabel).toContain('1 corrida · ');
   });
 });

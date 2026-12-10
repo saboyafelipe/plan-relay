@@ -84,8 +84,21 @@ describe('the Last run section', () => {
   it('open, the summary line says the tasks run, the escalations and the commits to push', () => {
     const tree = setUp().drawOpen();
     expect(byKey(tree, toggle)?.props.label).toBe(`${OPEN_MARK} ${x.t('run.section', '2026-12-03', x.t('journal.closed'))}`);
+    // Four journal entries, but F1-02 was relaunched: three tasks ran.
     expect(textOf(byKey(tree, `run-recap:${PLAN}`) ?? '')).toBe(
-      [x.t('run.ran', 4), x.t('run.escalated', 1), x.t('run.toPush', 4)].join(' · '),
+      [x.t('run.ran', 3), x.t('run.escalated', 1), x.t('run.toPush', 4)].join(' · '),
+    );
+    expect(x.t('run.ran', 3)).toBe('3 tasks run');
+  });
+
+  it('a relaunched task, twice in the journal, counts once in the tasks run and in what the run gained', () => {
+    const relaunched = setUp((r) => ({ ...r, tasks: [...r.tasks, ...r.tasks.slice(0, 1)] }));
+    const closed = relaunched.draw();
+    expect(textOf(byKey(closed, `${LINE_KEY_PREFIX}${toggle}`) ?? '')).toContain(x.t('run.gained', 2));
+    const open = relaunched.drawOpen();
+    expect(keys(open, 'run-task:')).toHaveLength(5);
+    expect(textOf(byKey(open, `run-recap:${PLAN}`) ?? '')).toBe(
+      [x.t('run.ran', 3), x.t('run.escalated', 1), x.t('run.toPush', 4)].join(' · '),
     );
   });
 
