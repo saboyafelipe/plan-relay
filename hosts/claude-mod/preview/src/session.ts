@@ -125,11 +125,11 @@ type Pending = { call: Call; resolve: (value: unknown) => void; reject: (error: 
 
 type RenderHook = ($: Dollar, e: PaneRenderInput, next: (e: PaneRenderInput) => Promise<unknown>) => unknown;
 
-/** The `on` of the preview: keeps the render hook; the others are never fired. */
+/** The `on` of the preview: keeps the pane's render hook; the others, the band's render included, are never fired. */
 function hookOn(keep: (hook: RenderHook) => void): On {
   const on = (event: string, ...rest: unknown[]) => {
     const hook = rest.pop();
-    if (event === 'ui.render') keep(hook as RenderHook);
+    if (event === 'ui.render' && (rest[0] as { component?: string } | undefined)?.component === 'Pane') keep(hook as RenderHook);
     return { catch: () => undefined };
   };
   return on;

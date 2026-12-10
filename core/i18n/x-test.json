@@ -640,6 +640,7 @@
   "gate.noFolder": "x-test:gate.noFolder",
   "log.windowGate": "x-test:log.windowGate {0} {1}",
   "mod.command": "x-test:mod.command",
+  "mod.reopen": "x-test:mod.reopen",
   "mod.notCopied": "x-test:mod.notCopied {0}",
   "mod.scriptNotRun": "x-test:mod.scriptNotRun {0}",
   "mod.trash": "x-test:mod.trash {0}",

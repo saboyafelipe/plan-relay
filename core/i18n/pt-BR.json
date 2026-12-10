@@ -640,6 +640,7 @@
   "gate.noFolder": "abra uma pasta para ligar ou desligar o portão da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} → {1}",
   "mod.command": "Abre o painel do Plan Relay",
+  "mod.reopen": "Abrir o Plan Relay",
   "mod.notCopied": "O comando não foi copiado: {0}",
   "mod.scriptNotRun": "O script do plano não rodou ({0}), e nada mudou. Você pode pedir a ação ao agente.",
   "mod.trash": "Apagar move a pasta do plano (agent_plans/{0}/) para agent_plans/_trash/, de onde dá para recuperá-la.",

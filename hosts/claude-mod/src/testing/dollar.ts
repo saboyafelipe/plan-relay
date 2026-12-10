@@ -3,15 +3,12 @@
 import type {
   CommandRunArgs,
   PromptSubmitArgs,
-  CommandRunInput,
-  CommandRunResult,
   Dollar,
   Elements,
   ElementsBySurface,
   PaneOpenArgs,
   ProcessRunInit,
   ProcessRunResult,
-  Registration,
   Surface,
   UiCopyArgs,
   UiCopyResult,
@@ -48,8 +45,9 @@ export function fakeOn() {
     const hook = rest.pop() as AnyHook;
     const registered: Registered = { event, matcher: rest[0], hook };
     hooks.push(registered);
-    const registration: Registration<CommandRunInput, CommandRunResult> = {
-      catch: (handler) => {
+    // Any registration's `.catch`: a handler of any input is one of `e: never`.
+    const registration = {
+      catch: (handler: ($: Dollar, e: never, next: never) => unknown) => {
         registered.caught = handler as AnyHook;
       },
     };
@@ -61,12 +59,18 @@ export function fakeOn() {
     return found;
   };
   const hookOf = (event: string) => find(event).hook;
+  /** The `ui.render` hook of one component, where the mod hooks more than one. */
+  const renderOf = (component: string) => {
+    const found = hooks.find((h) => h.event === 'ui.render' && (h.matcher as { component?: string } | undefined)?.component === component);
+    if (!found) throw new Error(`no ui.render hook for ${component}`);
+    return found;
+  };
   const catchOf = (event: string) => {
     const { caught } = find(event);
     if (!caught) throw new Error(`no .catch for ${event}`);
     return caught;
   };
-  return { on, hooks, hookOf, catchOf };
+  return { on, hooks, hookOf, catchOf, renderOf };
 }
 
 export interface FakeOptions {

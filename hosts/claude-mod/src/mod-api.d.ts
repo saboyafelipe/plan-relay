@@ -430,6 +430,19 @@ export interface PaneRenderInput {
   props: unknown;
 }
 
+/**
+ * The band directly above the prompt input: asked once per plugin, `e.plugin` naming it. A hook draws its plugin's
+ * row or passes with `next(e)`; a survey holds the band while `hasSurvey` is true, and a hook yields to it.
+ */
+export interface AbovePromptRenderInput {
+  surface: Surface;
+  component: 'AbovePrompt';
+  requestId: string;
+  plugin?: string;
+  viewport?: Viewport;
+  props: { hasSurvey: boolean; isCollapsed: boolean; isWorking: boolean };
+}
+
 /** A tool call: the tool's name and id, and its arguments spread beside them (`file_path`, `command`…). */
 export interface ToolCallInput {
   tool: string;
@@ -467,6 +480,11 @@ export interface On {
     hook: Hook<CommandRunInput, CommandRunResult>,
   ): Registration<CommandRunInput, CommandRunResult>;
   (event: 'ui.render', matcher: { component: 'Pane' }, hook: Hook<PaneRenderInput, RenderElement>): unknown;
+  (
+    event: 'ui.render',
+    matcher: { component: 'AbovePrompt' },
+    hook: Hook<AbovePromptRenderInput, RenderElement | null>,
+  ): Registration<AbovePromptRenderInput, RenderElement | null>;
   (event: 'ui.close', hook: Hook<PaneCloseInput, unknown>): unknown;
   (event: 'tool.call', hook: Hook<ToolCallInput, unknown>): unknown;
   (event: 'turn.complete', hook: Hook<TurnCompleteInput, unknown>): unknown;

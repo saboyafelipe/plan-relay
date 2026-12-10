@@ -641,6 +641,7 @@ var pt_BR_default = {
   "gate.noFolder": "abra uma pasta para ligar ou desligar o port\xE3o da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} \u2192 {1}",
   "mod.command": "Abre o painel do Plan Relay",
+  "mod.reopen": "Abrir o Plan Relay",
   "mod.notCopied": "O comando n\xE3o foi copiado: {0}",
   "mod.scriptNotRun": "O script do plano n\xE3o rodou ({0}), e nada mudou. Voc\xEA pode pedir a a\xE7\xE3o ao agente.",
   "mod.trash": "Apagar move a pasta do plano (agent_plans/{0}/) para agent_plans/_trash/, de onde d\xE1 para recuper\xE1-la.",
@@ -1384,6 +1385,7 @@ var en_default = {
   "gate.noFolder": "open a folder to turn the 5-hour window gate on or off.",
   "log.windowGate": "5-hour window: {0} \u2192 {1}",
   "mod.command": "Opens the Plan Relay panel",
+  "mod.reopen": "Open Plan Relay",
   "mod.notCopied": "The command was not copied: {0}",
   "mod.scriptNotRun": "The plan script did not run ({0}), and nothing changed. You can ask the agent to do it.",
   "mod.trash": "Deleting moves the plan folder (agent_plans/{0}/) to agent_plans/_trash/, where it can be recovered.",
@@ -4627,7 +4629,7 @@ function statusMessage(reading, when, strings2) {
 
 // hosts/claude-mod/src/open.ts
 function shouldOpen({ trigger, surface, hasPlans: hasPlans2 }) {
-  if (trigger === "command") return true;
+  if (trigger === "command" || trigger === "button") return true;
   if (!hasPlans2) return false;
   if (trigger === "session.start") return surface === "terminal";
   return surface === "desktop";
@@ -4635,6 +4637,9 @@ function shouldOpen({ trigger, surface, hasPlans: hasPlans2 }) {
 function outcomeOf(settled) {
   if (!settled.ok) return { kind: "refused", reason: settled.error instanceof Error ? settled.error.message : String(settled.error) };
   return settled.value.isPlaced ? { kind: "placed" } : { kind: "waiting", reason: settled.value.reason };
+}
+function showsReopen({ surface, isPaneOpen, hasSurvey, hasPlans: hasPlans2 }) {
+  return surface === "desktop" && !isPaneOpen && !hasSurvey && hasPlans2;
 }
 
 // hosts/claude-mod/src/pane/glyphs.ts
@@ -7140,15 +7145,25 @@ function debug($, text3) {
 function message(error) {
   return error instanceof Error ? error.message : String(error);
 }
-async function openPane($, trigger) {
+async function settleOpen(open, log, trigger) {
   let settled;
   try {
-    settled = { ok: true, value: await $.ui.open({ id: PANE_ID, title: TITLE }) };
+    settled = { ok: true, value: await open() };
   } catch (error) {
     settled = { ok: false, error };
   }
   const outcome2 = outcomeOf(settled);
-  debug($, `pane (${trigger}): ${outcome2.kind}${outcome2.kind === "placed" ? "" : `, ${outcome2.reason}`}`);
+  log(`pane (${trigger}): ${outcome2.kind}${outcome2.kind === "placed" ? "" : `, ${outcome2.reason}`}`);
+  return outcome2;
+}
+async function openPane($, trigger) {
+  return settleOpen(
+    () => $.ui.open({ id: PANE_ID, title: TITLE }),
+    (text3) => {
+      $.ui.log(text3, { to: "debug" });
+    },
+    trigger
+  );
 }
 async function hasPlans($) {
   try {
@@ -7158,8 +7173,20 @@ async function hasPlans($) {
     return false;
   }
 }
-async function openIfDue($, trigger, surface) {
-  if (shouldOpen({ trigger, surface, hasPlans: await hasPlans($) })) await openPane($, trigger);
+var PaneShown = class {
+  shown = false;
+  get isOpen() {
+    return this.shown;
+  }
+  set(shown, redraw) {
+    if (this.shown === shown) return;
+    this.shown = shown;
+    redraw();
+  }
+};
+async function openIfDue($, trigger, surface, shown) {
+  if (!shouldOpen({ trigger, surface, hasPlans: await hasPlans($) })) return;
+  if ((await openPane($, trigger)).kind === "placed") shown.set(true, () => $.ui.invalidate("ui.render"));
 }
 async function registerCommand($, strings2) {
   try {
@@ -7261,17 +7288,18 @@ function paneHost(strings2) {
 }
 function registerPane(on, strings2) {
   const host = paneHost(strings2);
+  const shown = new PaneShown();
   on("session.start", async ($, e, next) => {
-    void openIfDue($, "session.start", e.surface);
+    void openIfDue($, "session.start", e.surface, shown);
     await registerCommand($, strings2);
     return next(e);
   });
   on("session.attach", ($, e, next) => {
-    void openIfDue($, "session.attach", e.surface);
+    void openIfDue($, "session.attach", e.surface, shown);
     return next(e);
   });
   on("command.run", { command: "plan-relay-panel" }, async ($) => {
-    await openPane($, "command");
+    if ((await openPane($, "command")).kind === "placed") shown.set(true, () => $.ui.invalidate("ui.render"));
     return {};
   }).catch(($) => {
     debug($, `/${COMMAND}: the pane did not open in time`);
@@ -7281,6 +7309,7 @@ function registerPane(on, strings2) {
     if (e.requestId !== PANE_ID) return next(e);
     const api = hostApi($);
     host.start(api);
+    shown.set(true, () => void 0);
     const id = e.requestId;
     return shell(
       $.ui.resolve(e),
@@ -7310,8 +7339,34 @@ function registerPane(on, strings2) {
       host.panes.runsOf()
     );
   });
-  on("ui.close", (_$, e, next) => {
-    if (e.id === PANE_ID) host.stop(e.id);
+  on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
+    const band = { surface: e.surface, isPaneOpen: shown.isOpen, hasSurvey: e.props.hasSurvey };
+    if (!showsReopen({ ...band, hasPlans: true }) || !showsReopen({ ...band, hasPlans: await hasPlans($) })) return next(e);
+    const open = () => $.ui.open({ id: PANE_ID, title: TITLE });
+    const log = (text3) => {
+      $.ui.log(text3, { to: "debug" });
+    };
+    const redraw = () => {
+      $.ui.invalidate("ui.render");
+    };
+    const { Box, Button } = $.ui.resolve(e);
+    return Box({
+      key: "plan-relay-reopen",
+      flexDirection: "row",
+      children: Button({
+        key: "plan-relay-reopen-button",
+        label: strings2.t("mod.reopen"),
+        onPress: async () => {
+          if ((await settleOpen(open, log, "button")).kind === "placed") shown.set(true, redraw);
+        }
+      })
+    });
+  }).catch((_$, e, next) => next(e));
+  on("ui.close", ($, e, next) => {
+    if (e.id === PANE_ID) {
+      host.stop(e.id);
+      shown.set(false, () => $.ui.invalidate("ui.render"));
+    }
     return next(e);
   });
   on("turn.complete", (_$, e, next) => {

@@ -10,8 +10,8 @@ import { modFiles, type ModFs } from './data/files';
 import { inboxMessage } from './data/inbox';
 import { readPlans, statusMessage } from './data/load';
 import { runMessage } from './data/run';
-import type { Dollar, On, Surface, TimerCall } from './mod-api';
-import { outcomeOf, shouldOpen, type OpenSettled, type Trigger } from './open';
+import type { Dollar, On, Surface, TimerCall, UiOpenResult } from './mod-api';
+import { outcomeOf, shouldOpen, showsReopen, type OpenOutcome, type OpenSettled, type Trigger } from './open';
 import { shell, TITLE } from './pane/shell';
 import { PaneStates, STORE_KEY } from './pane/state';
 import { Refresh, SIGNAL_FILE, touchesPlans, type RefreshReason } from './refresh';
@@ -30,16 +30,28 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Opens the pane and logs what became of it; never rejects. */
-async function openPane($: Dollar, trigger: Trigger): Promise<void> {
+/** Asks for the pane through `open` and logs what became of it; never rejects. */
+async function settleOpen(open: () => Promise<UiOpenResult>, log: (text: string) => void, trigger: Trigger): Promise<OpenOutcome> {
   let settled: OpenSettled;
   try {
-    settled = { ok: true, value: await $.ui.open({ id: PANE_ID, title: TITLE }) };
+    settled = { ok: true, value: await open() };
   } catch (error) {
     settled = { ok: false, error };
   }
   const outcome = outcomeOf(settled);
-  debug($, `pane (${trigger}): ${outcome.kind}${outcome.kind === 'placed' ? '' : `, ${outcome.reason}`}`);
+  log(`pane (${trigger}): ${outcome.kind}${outcome.kind === 'placed' ? '' : `, ${outcome.reason}`}`);
+  return outcome;
+}
+
+/** Opens the pane and logs what became of it; never rejects. */
+async function openPane($: Dollar, trigger: Trigger): Promise<OpenOutcome> {
+  return settleOpen(
+    () => $.ui.open({ id: PANE_ID, title: TITLE }),
+    (text) => {
+      $.ui.log(text, { to: 'debug' });
+    },
+    trigger,
+  );
 }
 
 /** Whether `agent_plans/` exists at the session's root; false when it cannot be checked. */
@@ -52,9 +64,28 @@ async function hasPlans($: Dollar): Promise<boolean> {
   }
 }
 
+/**
+ * Whether the pane is drawn in this session, which the band's button reads. Set by an open that placed it and by its
+ * render, cleared by its close; each change redraws the band through `redraw`.
+ */
+class PaneShown {
+  private shown = false;
+
+  get isOpen(): boolean {
+    return this.shown;
+  }
+
+  set(shown: boolean, redraw: () => void): void {
+    if (this.shown === shown) return;
+    this.shown = shown;
+    redraw();
+  }
+}
+
 /** Opens the pane when the rule says so. Not awaited by the session hooks: the session does not wait for the pane. */
-async function openIfDue($: Dollar, trigger: Trigger, surface: Surface | null): Promise<void> {
-  if (shouldOpen({ trigger, surface, hasPlans: await hasPlans($) })) await openPane($, trigger);
+async function openIfDue($: Dollar, trigger: Trigger, surface: Surface | null, shown: PaneShown): Promise<void> {
+  if (!shouldOpen({ trigger, surface, hasPlans: await hasPlans($) })) return;
+  if ((await openPane($, trigger)).kind === 'placed') shown.set(true, () => $.ui.invalidate('ui.render'));
 }
 
 async function registerCommand($: Dollar, strings: Strings): Promise<void> {
@@ -194,24 +225,25 @@ function paneHost(strings: Strings) {
  */
 export function registerPane(on: On, strings: Strings): void {
   const host = paneHost(strings);
+  const shown = new PaneShown();
 
   // A hook that returns without next(e) is skipped, so every path returns it.
   on('session.start', async ($, e, next) => {
-    void openIfDue($, 'session.start', e.surface);
+    void openIfDue($, 'session.start', e.surface, shown);
     await registerCommand($, strings);
     return next(e);
   });
 
   // The Desktop app's session starts with no surface; the pane opens when the app attaches.
   on('session.attach', ($, e, next) => {
-    void openIfDue($, 'session.attach', e.surface);
+    void openIfDue($, 'session.attach', e.surface, shown);
     return next(e);
   });
 
   // The matcher is a literal, not COMMAND: `claude plugin validate` reads it from the bundle's text. The command is a
   // gate, so a `.catch` answers it even when the open overruns the hook's budget.
   on('command.run', { command: 'plan-relay-panel' }, async ($) => {
-    await openPane($, 'command');
+    if ((await openPane($, 'command')).kind === 'placed') shown.set(true, () => $.ui.invalidate('ui.render'));
     return {};
   }).catch(($) => {
     debug($, `/${COMMAND}: the pane did not open in time`);
@@ -222,6 +254,9 @@ export function registerPane(on: On, strings: Strings): void {
     if (e.requestId !== PANE_ID) return next(e);
     const api = hostApi($);
     host.start(api);
+    // An open that waited for a surface draws here first. No redraw from inside a render: the first read, which this
+    // render starts, redraws at its end, and the band loses its button then.
+    shown.set(true, () => undefined);
     const id = e.requestId;
     return shell(
       $.ui.resolve(e),
@@ -252,9 +287,40 @@ export function registerPane(on: On, strings: Strings): void {
     );
   });
 
-  // The pane closing stops its schedule; next(e) lets it close.
-  on('ui.close', (_$, e, next) => {
-    if (e.id === PANE_ID) host.stop(e.id);
+  // The band above the prompt: on the Desktop app, a button that reopens the closed pane, since no menu of the app can.
+  // Passes (next(e)) wherever the rule says no. The press takes closures of `$.ui.open`, `$.ui.log` and
+  // `$.ui.invalidate`, never `$`. A `.catch` passes too, so a failed check leaves the band as it was.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const band = { surface: e.surface, isPaneOpen: shown.isOpen, hasSurvey: e.props.hasSurvey };
+    // The folder is asked last, only when the rest already says yes.
+    if (!showsReopen({ ...band, hasPlans: true }) || !showsReopen({ ...band, hasPlans: await hasPlans($) })) return next(e);
+    const open = () => $.ui.open({ id: PANE_ID, title: TITLE });
+    const log = (text: string) => {
+      $.ui.log(text, { to: 'debug' });
+    };
+    const redraw = () => {
+      $.ui.invalidate('ui.render');
+    };
+    const { Box, Button } = $.ui.resolve(e);
+    return Box({
+      key: 'plan-relay-reopen',
+      flexDirection: 'row',
+      children: Button({
+        key: 'plan-relay-reopen-button',
+        label: strings.t('mod.reopen'),
+        onPress: async () => {
+          if ((await settleOpen(open, log, 'button')).kind === 'placed') shown.set(true, redraw);
+        },
+      }),
+    });
+  }).catch((_$, e, next) => next(e));
+
+  // The pane closing stops its schedule and gives the band its button back; next(e) lets it close.
+  on('ui.close', ($, e, next) => {
+    if (e.id === PANE_ID) {
+      host.stop(e.id);
+      shown.set(false, () => $.ui.invalidate('ui.render'));
+    }
     return next(e);
   });
 
