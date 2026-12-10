@@ -157,6 +157,16 @@ describe('the Last run section', () => {
     expect(textOf(byKey(tree, `run-push:0:${PLAN}`) ?? '')).toBe('abc1234 — Add it');
   });
 
+  it('two commits to push: one line each, hash and message', () => {
+    const commits = [
+      { hash: 'd4e5f6a', repo: null, message: 'Add style tokens and base layout', raw: 'd4e5f6a Add style tokens and base layout' },
+      { hash: '7f8e9d0', repo: null, message: 'Render the recipe page skeleton', raw: '7f8e9d0 Render the recipe page skeleton' },
+    ];
+    const tree = setUp((r) => ({ ...r, view: { ...r.view, pendingPush: { ...r.view.pendingPush, commits } } })).drawOpen();
+    expect(textOf(byKey(tree, `run-push:0:${PLAN}`) ?? '')).toBe('d4e5f6a — Add style tokens and base layout');
+    expect(textOf(byKey(tree, `run-push:1:${PLAN}`) ?? '')).toBe('7f8e9d0 — Render the recipe page skeleton');
+  });
+
   it('a list with nothing in it is left out, and a journal with nothing at all keeps only its row', () => {
     const empty = setUp((r) => ({
       ...r,

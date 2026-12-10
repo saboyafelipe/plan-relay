@@ -466,6 +466,35 @@ describe('parseRunJournal', () => {
     '',
   ].join('\n');
 
+  it('reads each commit waiting to be pushed on its own, also when one line holds several with their messages', () => {
+    const closing = (line: string) =>
+      [
+        '# Run',
+        '',
+        '## Closing',
+        '- Progress: 0 of 2 (0 %) → 2 of 2 (100 %)',
+        '',
+        '### For the owner',
+        '**Commits waiting to be pushed**',
+        line,
+        '',
+      ].join('\n');
+    const spaced = parseRunJournal(
+      closing('- branch plan/recipes: d4e5f6a Add style tokens and base layout 7f8e9d0 Render the recipe page skeleton'),
+      'notes/run-x.md',
+    );
+    expect(spaced.pendingPush.branch).toBe('plan/recipes');
+    expect(spaced.pendingPush.commits.map((c) => [c.hash, c.message])).toEqual([
+      ['d4e5f6a', 'Add style tokens and base layout'],
+      ['7f8e9d0', 'Render the recipe page skeleton'],
+    ]);
+    const commas = parseRunJournal(closing('- branch plan/recipes: d4e5f6a Add tokens, 7f8e9d0 Render page'), 'notes/run-x.md');
+    expect(commas.pendingPush.commits.map((c) => [c.hash, c.message])).toEqual([
+      ['d4e5f6a', 'Add tokens'],
+      ['7f8e9d0', 'Render page'],
+    ]);
+  });
+
   it('reads the model of a relaunched run written as «<tier>, run 2 on <model> (escalated)»', () => {
     const parsed = parseRunJournal(HAND_WRITTEN, 'notes/run-2026-12-05.md');
     const second = parsed.entries.filter((e) => e.taskId === 'F1-03')[1];

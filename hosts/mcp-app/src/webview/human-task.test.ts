@@ -99,6 +99,23 @@ describe('createHumanTaskView', () => {
     expect(items[0]!.querySelector('code')!.textContent).toBe('https://recipes.example.com');
   });
 
+  it('draws the fenced block of a step as a code block under its item, with the text as it is', () => {
+    const steps = ['Point the CNAME.', 'Check it with:\n```sh\ndig +short www.example.test CNAME\n  <b>x</b>\n```', 'Wait.'];
+    const { root } = setup(true, sample({ steps }));
+    const items = root.querySelectorAll('[data-part="steps"] ol > li');
+    expect(items).toHaveLength(3);
+    expect(items[1]!.firstChild!.textContent).toBe('Check it with:');
+    const block = items[1]!.querySelector('pre > code')!;
+    expect(block.textContent).toBe('dig +short www.example.test CNAME\n  <b>x</b>');
+    expect(items[1]!.querySelector('b')).toBeNull();
+    expect(items[0]!.querySelector('pre')).toBeNull();
+  });
+
+  it('a block that a cap left open still draws as a code block', () => {
+    const { root } = setup(true, sample({ steps: ['Run:\n```\nmake all'] }));
+    expect(root.querySelector('[data-part="steps"] li pre > code')!.textContent).toBe('make all');
+  });
+
   it('draws the checklist with a box character, and a press only changes the local draft and the counts', () => {
     const { root, send, copy } = setup(true);
     const checks = root.querySelectorAll<HTMLButtonElement>('[data-part="done-when"] [role="checkbox"]');

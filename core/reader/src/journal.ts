@@ -757,9 +757,18 @@ function parseCommitsField(raw: string): JournalCommit[] {
         }
         continue;
       }
-      for (const sha of extractShas(sub)) {
-        if (!seen.has(sha)) {
-          seen.add(sha);
+      const found = [...sub.matchAll(SHA_WITH_DIGIT_RE)];
+      for (const [k, m] of found.entries()) {
+        const sha = m[0];
+        if (seen.has(sha)) continue;
+        seen.add(sha);
+        // Each hash takes the text after it, up to the next hash, as its message: one commit apiece. A note in
+        // parentheses is a tag, not a message.
+        const message = sub.slice(m.index + sha.length, found[k + 1]?.index ?? sub.length).trim();
+        const several = found.length > 1 || m.index === 0 || /^branch[ \t]/i.test(sub);
+        if (several && message !== '' && !message.startsWith('(')) {
+          commits.push({ hash: sha, repo: null, message, raw: `${sha} ${message}` });
+        } else {
           commits.push({ hash: sha, repo: null, message: null, raw: sub });
         }
       }

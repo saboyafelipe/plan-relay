@@ -106,6 +106,14 @@ describe('buildHumanTaskPayload', () => {
     expect(result.doneCommand).toBe('/plan-relay:plan recipes F0-04 done');
   });
 
+  it('keeps the fenced block of a step in the step the screen draws', () => {
+    const status = makeStatus([makeTask({ id: 'F0-04', status: 'in-progress', group: 'in-progress' })]);
+    const text = '# F0-04 - Domain\n\n## Steps\n\n1. Check with:\n\n   ```sh\n   dig +short www.example.test CNAME\n   ```\n';
+    const result = buildHumanTaskPayload({ ...base, status, id: 'F0-04', text });
+    if (isHumanTaskRefusal(result)) throw new Error(result.error);
+    expect(result.steps).toEqual(['Check with:\n```sh\ndig +short www.example.test CNAME\n```']);
+  });
+
   it('cuts a step that is too long, and leaves out the steps past the budget, never refusing the answer', () => {
     const long = 'x'.repeat(HUMAN_TASK_LIMITS.itemChars + 500);
     const many = Array.from({ length: 200 }, (_, i) => `${i + 1}. ${'y'.repeat(HUMAN_TASK_LIMITS.itemChars - 10)}`);

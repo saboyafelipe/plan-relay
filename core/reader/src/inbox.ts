@@ -210,7 +210,9 @@ function splitOptionMetadata(text: string): { description: string; cost: string 
     return { description: text.trim(), cost: null, consequence: null };
   }
 
-  const description = text.slice(0, first.index).trim();
+  // The dash that joins a text to the next field belongs to neither.
+  const unjoin = (s: string): string => stripEnd(s, ' \t—–');
+  const description = unjoin(text.slice(0, first.index));
   let cost: string | null = null;
   let consequence: string | null = null;
 
@@ -219,11 +221,7 @@ function splitOptionMetadata(text: string): { description: string; cost: string 
     const valStart = m.index + m[0].length;
     const nextMatch = matches[i + 1];
     const nextStart = nextMatch ? nextMatch.index : text.length;
-    const val = text
-      .slice(valStart, nextStart)
-      .trim()
-      .replace(/[.;]+$/, '')
-      .trim();
+    const val = stripEnd(unjoin(text.slice(valStart, nextStart)), '.;').trim();
     if (!val) continue;
     if (key === 'custo' || key === 'cost') {
       cost = val;
@@ -530,6 +528,47 @@ export function parseDecisionDetails(text: string): DecisionTaskDetails {
   };
 }
 
+const FENCE = '`'.repeat(3);
+
+/** The width of the line's leading spaces and tabs. */
+function indentOf(line: string): number {
+  return skipWhile(line, 0, isBlank);
+}
+
+/**
+ * Appends the steps of a runbook section to `out`. A fenced block indented under a list item belongs to that step: the
+ * step text keeps it as a closed fence after a line break, dedented by the fence's own indent. The lines inside the
+ * block are never read as steps.
+ */
+function readSteps(lines: ReadonlyArray<{ text: string }>, out: string[]): void {
+  let current = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.text;
+    const indent = indentOf(line);
+    if (current >= 0 && indent > 0 && line.slice(indent).startsWith('```')) {
+      const info = line.slice(indent + 3).trim();
+      const body: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i]!.text.trim().startsWith('```')) {
+        const inner = lines[i]!.text;
+        body.push(inner.slice(Math.min(indent, indentOf(inner))));
+        i++;
+      }
+      while (body.length > 0 && body[body.length - 1]!.trim() === '') body.pop();
+      out[current] = [out[current]!, FENCE + info, ...body, FENCE].join('\n');
+      continue;
+    }
+    const m = LIST_ITEM_RE.exec(line);
+    if (m?.[1]) {
+      const clean = m[1].trim();
+      if (clean && !/^<[^>]+>$/.test(clean)) {
+        out.push(clean);
+        current = out.length - 1;
+      }
+    }
+  }
+}
+
 /** Extracts goal, runbook steps, and `## Done when` checklist items from a `human` task markdown file. */
 export function parseHumanDetails(text: string): HumanTaskDetails {
   const header = readHeader(text);
@@ -540,13 +579,7 @@ export function parseHumanDetails(text: string): HumanTaskDetails {
   const steps: string[] = [];
   for (const sec of sections) {
     if (!STEPS_SECTION_RE.test(sec.heading)) continue;
-    for (const { text: line } of stripComments(sec.lines)) {
-      const m = LIST_ITEM_RE.exec(line);
-      if (m?.[1]) {
-        const clean = m[1].trim();
-        if (clean && !/^<[^>]+>$/.test(clean)) steps.push(clean);
-      }
-    }
+    readSteps(stripComments(sec.lines), steps);
   }
 
   const checklist: HumanChecklistItem[] = [];

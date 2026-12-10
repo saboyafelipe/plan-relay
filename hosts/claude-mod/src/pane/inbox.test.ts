@@ -112,6 +112,25 @@ describe('waitingSection', () => {
     expect(textOf(byKey(tree, `inbox-recommendation:${ALPHA}:F0-01`) ?? '')).toBe(x.t('inbox.recommendation', 'SQLite'));
   });
 
+  it('an option numbered (a): the id stays plain, the name is bold, and one dash joins each part', () => {
+    const text =
+      'Status: ready\nType: decision\n\n# F0-06 - Pick the format\n\n## Options\n\n- (a) (recommended) — Markdown files, one per recipe — Cost: low — Consequence: easy to diff\n- (b) — A database — slower to start\n';
+    const tree = setUp([{ name: 'alpha', folder: ALPHA, items: [item(text, 'F0-06', 'phase-0-base/F0-06-format.md')] }]).draw();
+    expect(byKey(tree, `inbox-option:${ALPHA}:F0-06:a`)?.props.text).toBe(
+      `★ (a) **Markdown files, one per recipe** (${x.t('inbox.recommended')}) · ${x.t('inbox.cost', 'low')} · ${x.t('inbox.consequence', 'easy to diff')}`,
+    );
+    expect(byKey(tree, `inbox-option:${ALPHA}:F0-06:b`)?.props.text).toBe('(b) **A database** — slower to start');
+  });
+
+  it('a step with a fenced block: the command stays under its item as a code block', () => {
+    const text =
+      'Status: in-progress\nType: human\n\n# F0-07 - Domain\n\n## Steps\n\n1. Point the CNAME.\n2. Check it with:\n\n   ```sh\n   dig +short www.example.test CNAME\n   ```\n\n## Done when\n\n- [ ] Done\n';
+    const tree = setUp([{ name: 'alpha', folder: ALPHA, items: [item(text, 'F0-07', 'phase-0-base/F0-07-domain.md')] }]).draw();
+    expect(byKey(tree, `inbox-steps:${ALPHA}:F0-07`)?.props.text).toBe(
+      '1. Point the CNAME.\n2. Check it with:\n   ```sh\n   dig +short www.example.test CNAME\n   ```',
+    );
+  });
+
   it('pressing a closed line opens it and the first stays open; pressing it again closes it', () => {
     const { draw } = setUp(THREE);
     press(draw(), line('F0-02'));

@@ -129,8 +129,29 @@ export function createHumanTaskView(options: HumanTaskViewOptions): HumanTaskCon
     const caption = el('span', 'pl-caption pl-dim', fill(x['human.steps'], total));
     if (d.steps.length === 0) return card('steps', caption, el('p', 'pl-dim', x['human.noSteps']));
     const list = el('ol', 'pl-md pl-human-steps');
-    for (const step of d.steps) list.appendChild(md('li', '', step));
+    for (const step of d.steps) list.appendChild(stepItem(step));
     return card('steps', caption, list);
+  }
+
+  /** A step: its first line as inline Markdown, then each fenced block of the rest as a `pre > code`, text only. */
+  function stepItem(step: string): HTMLElement {
+    const lines = step.split('\n');
+    const item = md('li', '', lines[0] ?? '');
+    let i = 1;
+    while (i < lines.length) {
+      if (!lines[i]!.startsWith('```')) {
+        i++;
+        continue;
+      }
+      const body: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i]!.startsWith('```')) body.push(lines[i++]!);
+      i++;
+      const pre = el('pre', 'pl-human-code');
+      pre.appendChild(el('code', undefined, body.join('\n')));
+      item.appendChild(pre);
+    }
+    return item;
   }
 
   function doneWhen(d: HumanTaskViewData, x: HumanStrings, checked: number): HTMLElement {

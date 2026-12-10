@@ -47,10 +47,26 @@ interface Ctx {
   act: Act;
 }
 
+/** Whether the label only numbers the option — `(a)`, `Option B`, `C`, `2` — so its name is the description's. */
+function isBareId(label: string): boolean {
+  return /^(?:\([a-z0-9]{1,3}\)|(?:option|opção)[ \t][a-z0-9]{1,3}|[a-z]|\d{1,3})$/i.test(label.trim());
+}
+
 function optionText(o: InboxDecisionOptionView, x: Strings): string {
-  const head = `${o.recommended ? '★ ' : ''}**${o.label}**${o.recommended ? ` (${x.t('inbox.recommended')})` : ''}`;
+  const mark = o.recommended ? '★ ' : '';
+  const tag = o.recommended ? ` (${x.t('inbox.recommended')})` : '';
+  const hasDescription = o.description !== '' && o.description !== o.label;
+  let head = `${mark}**${o.label}**${tag}`;
+  let rest = hasDescription ? o.description : '';
+  if (hasDescription && isBareId(o.label)) {
+    // The name is what comes before the first « — » of the description; the rest explains it.
+    const at = o.description.indexOf(' — ');
+    const name = at < 0 ? o.description : o.description.slice(0, at);
+    head = `${mark}${o.label} **${name}**${tag}`;
+    rest = at < 0 ? '' : o.description.slice(at + 3);
+  }
   const parts = [
-    o.description && o.description !== o.label ? `${head} — ${o.description}` : head,
+    rest ? `${head} — ${rest}` : head,
     ...(o.cost ? [x.t('inbox.cost', o.cost)] : []),
     ...(o.consequence ? [x.t('inbox.consequence', o.consequence)] : []),
   ];
@@ -86,11 +102,16 @@ function decisionRows(el: Elements, key: string, t: InboxTaskView, d: InboxDecis
   return [...prompt, ...options, ...recommendation];
 }
 
+/** A step as a numbered item; the lines of its code block hang under the item, as Markdown wants them. */
+function numbered(step: string, i: number): string {
+  const [first = '', ...block] = step.split('\n');
+  return [`${i + 1}. ${first}`, ...block.map((l) => `   ${l}`)].join('\n');
+}
+
 function humanRows(el: Elements, key: string, h: InboxHumanView): RenderElement[] {
   const { Box, Markdown } = el;
   const goalRow = h.goal ? [goal(el, `inbox-goal:${key}`, h.goal)] : [];
-  const steps =
-    h.steps.length === 0 ? [] : [Markdown({ key: `inbox-steps:${key}`, text: h.steps.map((step, i) => `${i + 1}. ${step}`).join('\n') })];
+  const steps = h.steps.length === 0 ? [] : [Markdown({ key: `inbox-steps:${key}`, text: h.steps.map(numbered).join('\n') })];
   // One line per item, the box as a character, so the state never rests on the color.
   const checklist = h.checklist.map((c) =>
     Markdown({

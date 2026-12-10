@@ -2802,9 +2802,16 @@ function parseCommitsField(raw) {
         }
         continue;
       }
-      for (const sha of extractShas(sub)) {
-        if (!seen.has(sha)) {
-          seen.add(sha);
+      const found = [...sub.matchAll(SHA_WITH_DIGIT_RE)];
+      for (const [k, m] of found.entries()) {
+        const sha = m[0];
+        if (seen.has(sha)) continue;
+        seen.add(sha);
+        const message2 = sub.slice(m.index + sha.length, found[k + 1]?.index ?? sub.length).trim();
+        const several = found.length > 1 || m.index === 0 || /^branch[ \t]/i.test(sub);
+        if (several && message2 !== "" && !message2.startsWith("(")) {
+          commits.push({ hash: sha, repo: null, message: message2, raw: `${sha} ${message2}` });
+        } else {
           commits.push({ hash: sha, repo: null, message: null, raw: sub });
         }
       }
@@ -3493,7 +3500,8 @@ function splitOptionMetadata(text3) {
   if (!first) {
     return { description: text3.trim(), cost: null, consequence: null };
   }
-  const description = text3.slice(0, first.index).trim();
+  const unjoin = (s) => stripEnd(s, " 	\u2014\u2013");
+  const description = unjoin(text3.slice(0, first.index));
   let cost = null;
   let consequence = null;
   for (const [i, m] of matches.entries()) {
@@ -3501,7 +3509,7 @@ function splitOptionMetadata(text3) {
     const valStart = m.index + m[0].length;
     const nextMatch = matches[i + 1];
     const nextStart = nextMatch ? nextMatch.index : text3.length;
-    const val = text3.slice(valStart, nextStart).trim().replace(/[.;]+$/, "").trim();
+    const val = stripEnd(unjoin(text3.slice(valStart, nextStart)), ".;").trim();
     if (!val) continue;
     if (key === "custo" || key === "cost") {
       cost = val;
@@ -3761,6 +3769,38 @@ function parseDecisionDetails(text3) {
     waitingOnOwner
   };
 }
+var FENCE = "`".repeat(3);
+function indentOf(line2) {
+  return skipWhile(line2, 0, isBlank);
+}
+function readSteps(lines, out) {
+  let current3 = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line2 = lines[i].text;
+    const indent = indentOf(line2);
+    if (current3 >= 0 && indent > 0 && line2.slice(indent).startsWith("```")) {
+      const info = line2.slice(indent + 3).trim();
+      const body3 = [];
+      i++;
+      while (i < lines.length && !lines[i].text.trim().startsWith("```")) {
+        const inner = lines[i].text;
+        body3.push(inner.slice(Math.min(indent, indentOf(inner))));
+        i++;
+      }
+      while (body3.length > 0 && body3[body3.length - 1].trim() === "") body3.pop();
+      out[current3] = [out[current3], FENCE + info, ...body3, FENCE].join("\n");
+      continue;
+    }
+    const m = LIST_ITEM_RE.exec(line2);
+    if (m?.[1]) {
+      const clean = m[1].trim();
+      if (clean && !/^<[^>]+>$/.test(clean)) {
+        out.push(clean);
+        current3 = out.length - 1;
+      }
+    }
+  }
+}
 function parseHumanDetails(text3) {
   const header = readHeader(text3);
   const waitingOnOwner = extractWaitingOnOwner(header.next_step);
@@ -3769,13 +3809,7 @@ function parseHumanDetails(text3) {
   const steps = [];
   for (const sec of sections) {
     if (!STEPS_SECTION_RE.test(sec.heading)) continue;
-    for (const { text: line2 } of stripComments(sec.lines)) {
-      const m = LIST_ITEM_RE.exec(line2);
-      if (m?.[1]) {
-        const clean = m[1].trim();
-        if (clean && !/^<[^>]+>$/.test(clean)) steps.push(clean);
-      }
-    }
+    readSteps(stripComments(sec.lines), steps);
   }
   const checklist = [];
   for (const sec of sections) {
@@ -5865,10 +5899,23 @@ function humanAnswer(c, plan, key, t) {
 var GOAL_LINES = 2;
 var toggled2 = /* @__PURE__ */ new Map();
 var listSeen = "";
+function isBareId(label) {
+  return /^(?:\([a-z0-9]{1,3}\)|(?:option|opção)[ \t][a-z0-9]{1,3}|[a-z]|\d{1,3})$/i.test(label.trim());
+}
 function optionText(o, x) {
-  const head2 = `${o.recommended ? "\u2605 " : ""}**${o.label}**${o.recommended ? ` (${x.t("inbox.recommended")})` : ""}`;
+  const mark = o.recommended ? "\u2605 " : "";
+  const tag = o.recommended ? ` (${x.t("inbox.recommended")})` : "";
+  const hasDescription = o.description !== "" && o.description !== o.label;
+  let head2 = `${mark}**${o.label}**${tag}`;
+  let rest = hasDescription ? o.description : "";
+  if (hasDescription && isBareId(o.label)) {
+    const at = o.description.indexOf(" \u2014 ");
+    const name = at < 0 ? o.description : o.description.slice(0, at);
+    head2 = `${mark}${o.label} **${name}**${tag}`;
+    rest = at < 0 ? "" : o.description.slice(at + 3);
+  }
   const parts = [
-    o.description && o.description !== o.label ? `${head2} \u2014 ${o.description}` : head2,
+    rest ? `${head2} \u2014 ${rest}` : head2,
     ...o.cost ? [x.t("inbox.cost", o.cost)] : [],
     ...o.consequence ? [x.t("inbox.consequence", o.consequence)] : []
   ];
@@ -5895,10 +5942,14 @@ function decisionRows(el, key, t, d, x) {
   ] : [];
   return [...prompt, ...options, ...recommendation];
 }
+function numbered(step, i) {
+  const [first = "", ...block] = step.split("\n");
+  return [`${i + 1}. ${first}`, ...block.map((l) => `   ${l}`)].join("\n");
+}
 function humanRows(el, key, h) {
   const { Box, Markdown } = el;
   const goalRow = h.goal ? [goal(el, `inbox-goal:${key}`, h.goal)] : [];
-  const steps = h.steps.length === 0 ? [] : [Markdown({ key: `inbox-steps:${key}`, text: h.steps.map((step, i) => `${i + 1}. ${step}`).join("\n") })];
+  const steps = h.steps.length === 0 ? [] : [Markdown({ key: `inbox-steps:${key}`, text: h.steps.map(numbered).join("\n") })];
   const checklist = h.checklist.map(
     (c) => Markdown({
       key: `inbox-check:${key}:${c.index}`,
