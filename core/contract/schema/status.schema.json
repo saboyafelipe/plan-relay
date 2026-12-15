@@ -19,6 +19,10 @@
       "description": "profile from plan.json, full when absent. Passed through as text.",
       "type": "string"
     },
+    "shape": {
+      "description": "shape from plan.json, passed through as text: wide makes the plan wide, anything else is treated as narrow. Present only when plan.json has it. Since scripts_version 26; readers treat a missing key as narrow.",
+      "type": "string"
+    },
     "scripts_version": {
       "description": "The '# scripts_version: <N>' stamp of the status.sh that produced this output, or null when the stamp is missing.",
       "type": ["integer", "null"],
@@ -174,6 +178,21 @@
           "description": "The Given up with: value (the id of the root the task fell with). Present only when the header has the key with a non-empty value. Since scripts_version 9; readers treat a missing key as null.",
           "type": "string",
           "minLength": 1
+        },
+        "owns": {
+          "description": "The Owns: globs as written, split on commas without spaces, tabs or empty items; invalid globs included. Present only when the list has at least one item. Since scripts_version 26; readers treat a missing key as no Owns:.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1
+        },
+        "role": {
+          "description": "The Role: value as written (contract, leaf, assembly or verify in a wide plan; not checked here). Present only when the header has the key with a non-empty value. Since scripts_version 26; readers treat a missing key as no role.",
+          "type": "string",
+          "minLength": 1
+        },
+        "paused": {
+          "description": "Present, and true, only when the task is in-progress and some id of its Blocked by: is not a done task. The group stays in-progress. Since scripts_version 26; readers treat a missing key as false.",
+          "const": true
         }
       },
       "additionalProperties": true

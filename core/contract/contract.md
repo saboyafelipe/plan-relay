@@ -31,6 +31,8 @@ The contract version is the integer `contract`, in `plan.json` and at the top of
 
 Contract 1 was still unpublished when `abandoned` joined the values of `Status:` and `group` (scripts version 9), so that addition did not raise the version: no released reader knows contract 1 without it. From the first public release on, a new value in a set like these is a breaking change.
 
+The wide shape (scripts version 26) is additive and keeps `contract: 1`: the header keys `Owns:` and `Role:`, the key `shape` in `plan.json` and at the top of `status.sh --json`, the task keys `owns`, `role` and `paused`, the refusals of [map.sh checks](#mapsh-checks), which only a wide plan has, and the [checked close](#the-checked-close). The `group` values do not change. An older reader of a newer plan ignores `Owns:`, `Role:` and `shape`, suggests `parallel` by `Repos:` alone, and shows a paused task as one in progress.
+
 The scripts carry their own version, independent of the contract; see [Scripts version](#scripts-version).
 
 ## Files and folders
@@ -85,6 +87,8 @@ A header line is the key at the start of the line, the colon, optional spaces or
 | `Tier:` | `junior`, `mid` or `senior`: how much judgment the task needs, which an agent maps to a model of its own. Missing, or any other value (including another letter case), counts as `senior`. No effect on `human` tasks, which the autopilot does not launch. Written by whoever details the task; never by the autopilot. |
 | `Repos:` | Comma-separated repositories the task changes; used to suggest parallel sessions. Omitted when none. |
 | `Blocked by:` | Comma-separated task ids. Omitted when none. |
+| `Owns:` | Comma-separated globs of the files the task changes, in the dialect of [Owns: globs](#owns-globs). Omitted when none. Optional in every plan; what it changes is in [`parallel`](#parallel) and in [map.sh checks](#mapsh-checks). Since scripts version 26. |
+| `Role:` | `contract`, `leaf`, `assembly` or `verify`, exactly so (lowercase): the part the task plays in a phase of a [wide plan](#planjson) (the foundation, a leaf that owns its files, the assembly of the leaves, the verification). Required on every task of a wide plan, whatever its type, by [map.sh checks](#mapsh-checks); in a narrow plan it is an unknown key that nobody checks. Never makes a task `invalid`. Since scripts version 26. |
 | `Started:` | `YYYY-MM-DDTHH:MMZ` (UTC), written by `task.sh claim`. |
 | `Finished:` | `YYYY-MM-DDTHH:MMZ` (UTC), written by `task.sh close`. |
 | `Replaced by:` | The id of the task that took this one's place. Written by `task.sh cancel --replaced-by`; only on `cancelled` tasks. |
@@ -92,9 +96,25 @@ A header line is the key at the start of the line, the colon, optional spaces or
 | `Given up with:` | The id of the root. Marks a task that fell with that root because it depended on it. Written by `task.sh giveup`; only on `abandoned` tasks. |
 | `Previous status:` | `draft`. The status to go back to on `reopen`, written only when it was `draft`; without it, `reopen` gives `ready`. Written by `task.sh giveup`; only on `abandoned` tasks. |
 
-In `Repos:` and `Blocked by:`, spaces and tabs are removed and the value is split on commas; empty items are dropped.
+In `Repos:`, `Blocked by:` and `Owns:`, spaces and tabs are removed and the value is split on commas; empty items are dropped.
 
 **Title.** The `# ` line without the `# ` and without a leading id prefix. Writers write `# <ID> - <title>`, with the task's own id and the hyphen. Readers remove the longest match of the regular expression `^F[0-9]+-[0-9]+(\.[0-9]+)*[ \t]*(—|-)[ \t]*` (an id, optional spaces or tabs, a hyphen-minus or an em dash, optional spaces or tabs), whatever the id: it need not be the task's own, and the spaces may be missing (`# F1-01-Foo` gives `Foo`). Any other dash, or no dash, keeps the line whole (`# F1-04 – Foo` with the en dash gives `F1-04 – Foo`). The case `title-prefix` of the conformance suite fixes these forms.
+
+### Owns: globs
+
+Each item of `Owns:` is a glob over paths relative to the repository root (not to the plan folder):
+
+- Segments are split on `/`. `*` matches any sequence of characters inside one segment, the empty one and a leading `.` included; `?` matches exactly one character inside one segment; `**` is allowed only as a whole segment and matches zero or more segments. Every other character is a literal, compared without letter case (`README.md` and `readme.md` are the same file on a disk that ignores case).
+- A glob without `/` is at the root: `*.ts` does not match `core/a.ts`; at any depth is `**/*.ts`.
+
+A glob is **invalid** for the first of these reasons, checked in this order (the reason is a word of the contract, given by [map.sh checks](#mapsh-checks)):
+
+1. `absolute`: it starts with `/`.
+2. Then segment by segment, from the left: `empty-segment` (an empty segment: `//`, a trailing `/`); `dot-segment` (a segment that is `.` or `..`); and, character by character in a segment other than `**`, `unsupported-character` (one of `[`, `]`, `{`, `}`, `\`) or `double-star` (a `*` followed by another `*`: `a**.ts`, `**.ts`, `***`).
+
+An `Owns:` with at least one invalid glob is **invalid as a whole**: [`parallel`](#parallel) treats the task as if it had no `Owns:`, `map.sh` refuses it in a wide plan, and the task is never `invalid` because of it.
+
+<a id="overlap"></a>**Overlap.** Two globs overlap when some path matches both. The rule is exact for this dialect, without looking at the disk: it walks the segments of both globs (a `**` advances without consuming, or consumes one segment of the other side and stays), and the characters of two segments the same way (a `*` matches nothing or reads one character and stays; `?` reads any character; two literals meet when equal ignoring case). Two lists overlap when some glob of one overlaps some glob of the other; the **overlapping pair** is the first one found taking the globs of the first list in order and, for each, the globs of the second list in order. The parsers scan characters; they use no regular expression. The overlap is symmetric, and these results follow from the rule even though no file may exist to match both: `core/reader/**` overlaps `core/reader` (`**` matches zero segments), and `**/*.test.ts` overlaps `core/reader/**`. The table [`conformance/overlap.json`](conformance/overlap.json) fixes the expected result of each pair it holds.
 
 ## Body markers
 
@@ -135,15 +155,16 @@ Schema: [`schema/plan.schema.json`](schema/plan.schema.json).
 | `created` | yes | `YYYY-MM-DDTHH:MMZ` (UTC). |
 | `language` | no | Language of the free text: `pt-BR` or `en`. Default `pt-BR`. Only the top-level key counts: a `language` nested in another object, or quoted inside a string value, is not the plan's language. |
 | `profile` | no | Template profile: `full` or `lean`. Default `full`. |
+| `shape` | no | The shape of the plan's graph: `wide` (phases split into a foundation, leaves that own their files, an assembly and a verification, for many agents at once) or `narrow` (phases by product delivery). Default `narrow`. Only `wide`, exactly so, makes a plan wide; any other value is passed through by `status.sh` and the scripts treat the plan as narrow. Writers of new plans always write it. Since scripts version 26. |
 | `scripts_version` | no | The scripts version the plan received (see [Scripts version](#scripts-version)). |
 
-A `language` or `profile` outside the documented values is passed through as text by `status.sh`; the consumer decides what to do with it.
+A `language`, `profile` or `shape` outside the documented values is passed through as text by `status.sh`; the consumer decides what to do with it.
 
 **Language rule.** Whoever writes free text for a plan (the scripts' output and `## Log` lines, a host's edits) picks the string table from `language` the same way: the table whose name is equal ignoring case (`PT-br` is `pt-BR`); else the one with the same base language, the part before the first `-`, ignoring case (`en-US` is `en`, `pt` and `pt-PT` are `pt-BR`); else English, the fallback. A missing `language` is `pt-BR`, as above.
 
 Writers of `plan.json` write only `pt-BR` or `en`: a plan in any other language has its text in that language and `language` set to `en`, so the scripts answer in English. A plan's copy of the scripts carries only the table of its language and the English one (plus the `x-test` table of the conformance cases).
 
-**Reading a field.** `language` and `profile` are read from the top-level object only: a key with the same name inside a nested object or array, or quoted inside a string value, does not count. When the key repeats at the top level, the last one wins. A value that is not a string, is empty, or contains a backslash counts as missing.
+**Reading a field.** `language`, `profile` and `shape` are read from the top-level object only: a key with the same name inside a nested object or array, or quoted inside a string value, does not count. When the key repeats at the top level, the last one wins. A value that is not a string, is empty, or contains a backslash counts as missing.
 
 ## status.sh
 
@@ -165,11 +186,12 @@ Schema: [`schema/status.schema.json`](schema/status.schema.json).
 
 ```json
 {
-  "contract": 1, "name": "demo", "language": "pt-BR", "profile": "full", "scripts_version": 1,
+  "contract": 1, "name": "demo", "language": "pt-BR", "profile": "full", "shape": "wide", "scripts_version": 1,
   "progress": {"done": 1, "total": 9, "pct": 11, "in_progress": 1, "draft": 1},
   "phases": [{"dir": "phase-1-core", "title": "Phase 1 - Core", "done": 1, "total": 5, "in_progress": 1}],
   "tasks": [{"id": "F1-02", "title": "In progress", "status": "in-progress", "type": "code", "track": "core",
              "tier": "mid", "repos": ["repo-a"], "blocked_by": ["F1-01"], "waiting_on": [], "group": "in-progress",
+             "owns": ["core/parser/**"], "role": "leaf",
              "unblocks": 1, "started": "2026-11-02T08:30Z", "finished": null,
              "next_step": "write the parser", "file": "phase-1-core/F1-02-in-progress.md"}],
   "parallel": ["F1-04"],
@@ -177,17 +199,21 @@ Schema: [`schema/status.schema.json`](schema/status.schema.json).
 }
 ```
 
-**Top level.** `name` is the plan folder name. `language` and `profile` come from `plan.json`, with the defaults above when the key or the file is missing. `scripts_version` is the stamp of the `status.sh` that produced the output (`null` when the stamp line is missing).
+**Top level.** `name` is the plan folder name. `language` and `profile` come from `plan.json`, with the defaults above when the key or the file is missing. `scripts_version` is the stamp of the `status.sh` that produced the output (`null` when the stamp line is missing). `shape` is the `shape` of `plan.json`, read as `language` and `profile` and passed through as written; it exists **only when `plan.json` has it**, and consumers read a missing key as `narrow` (since scripts version 26; the plans made before it have no `shape`, and their output stays as it was).
 
 **Which tasks.** Every file `phase-*/F<digit>*.md` is a task; its id is the leading `F<n>-<nn>[.<k>…]` of the file name. `tasks` holds the tasks that pass the filter, in numeric order of phase and id (see [Order](#order)). `file` is the path relative to the plan folder. A name with spaces or glob characters (`F1-01 first draft.md`, `F1-03 [draft].md`) is a task like any other (case `file-name-space`, since scripts version 22); writers still name files `<ID>-<slug>.md`, without spaces.
 
-<a id="duplicated-id"></a>**Duplicated id.** When more than one file has the same id, each file is still an entry of `tasks`, with the fields of its own header (`status` as written), but in everything that reads the state it has none: its `group` is `invalid`; `progress` and `phases` count it only in `total`; its `Blocked by:` counts in `unblocks`; it occupies no repository in `parallel`; and a `Blocked by:` that cites the id is not done (the id goes to `waiting_on`, without `(?)`). The `unblocks` of each file is that of the id. The text output lists the files of a duplicated id under a heading of their own, and every verb refuses the id (see [task.sh and map.sh](#tasksh-and-mapsh)). The case `duplicate-id` checks it (since scripts version 22; older scripts merged the headers of the files into one).
+<a id="duplicated-id"></a>**Duplicated id.** When more than one file has the same id, each file is still an entry of `tasks`, with the fields of its own header (`status` as written), but in everything that reads the state it has none: its `group` is `invalid`; `progress` and `phases` count it only in `total`; its `Blocked by:` counts in `unblocks`; it occupies no repository and no file in `parallel`, nor is it paused; and a `Blocked by:` that cites the id is not done (the id goes to `waiting_on`, without `(?)`). The `unblocks` of each file is that of the id. The text output lists the files of a duplicated id under a heading of their own, and every verb refuses the id (see [task.sh and map.sh](#tasksh-and-mapsh)). The case `duplicate-id` checks it (since scripts version 22; older scripts merged the headers of the files into one).
 
 **Task fields.** `status`, `type`, `track` are the header values as written, or `""` when the key is missing. `tier` is the `Tier:` value already normalized: `junior` or `mid` when written exactly so, `senior` otherwise (missing, `senior`, or any other value), whatever the type and status; added in scripts version 6, so output from older scripts lacks it and consumers read its absence as `senior`.
 
 `repos` and `blocked_by` are the lists from the header (`[]` when missing). `started`, `finished` are the header text or `null`. `next_step` is the value of the last `Next step:` line below the title (a line starting with the marker, see [Body markers](#body-markers)), or `null`, whatever the status. `replaced_by`, `given_up_by` and `given_up_with` are the values of `Replaced by:`, `Given up by:` and `Given up with:`, whatever the status, and exist **only on tasks whose header has the key** with a non-empty value; consumers read a missing key as `null`. They exist since scripts version 9.
 
-**Group.** Each task gets exactly one `group`:
+`owns` is the list of `Owns:` as written, split as in [Task header](#task-header), invalid globs included; `role` is the value of `Role:` as written, in a narrow plan as in a wide one. Each exists **only on tasks whose header has the key** with at least one item (`owns`) or a non-empty value (`role`); consumers read a missing `owns` as no `Owns:` and a missing `role` as none. They exist since scripts version 26.
+
+<a id="paused"></a>`paused` is `true` when the task's status is `in-progress` and some id in its `Blocked by:` is not a task whose status is `done` (a `cancelled` or `abandoned` blocker, or an id that matches no task file, counts as not done, as in [Group](#group-table)): the task stopped to wait for a fix of the contract and resumes from its `Next step:` once the fix is done. The key exists **only when true**; consumers read a missing key as `false`. A paused task keeps the `group` `in-progress`, and its `waiting_on` stays `[]`. Since scripts version 26.
+
+<a id="group-table"></a>**Group.** Each task gets exactly one `group`:
 
 | `Status:` | Condition | `group` |
 | :--- | :--- | :--- |
@@ -213,11 +239,18 @@ The blocker check looks at every task of the plan, not only the filtered ones.
 
 <a id="abandoned-phase"></a>A phase is **abandoned** when every task in it is `cancelled` or `abandoned` and at least one is `abandoned`: the owner gave up on what was left of it, and nothing in it was done. Its entry gets `"abandoned": true`; other entries do not have the key, and consumers read a missing key as `false`. This looks at every task of the phase, not only the filtered ones, because it describes the phase, not the view. A phase with a `done` task is never abandoned: what left it stops counting in `total`, as with cancelled tasks. A phase whose tasks are all `cancelled` is not abandoned either (the case `cancelled-first`). The key exists since scripts version 9.
 
-<a id="parallel"></a>**`parallel`.** A suggestion of tasks to run at the same time without touching the same repository:
+<a id="parallel"></a>**`parallel`.** A suggestion of tasks to run at the same time without touching the same repository or the same files:
 
 1. Take the `available` tasks and sort them by `unblocks`, highest first; ties keep the order of `tasks` (stable sort).
-2. Mark as occupied every repository in `Repos:` of the filtered `in-progress` tasks.
-3. Walk the sorted list: a task with a repository already occupied is skipped; otherwise it joins `parallel` and its repositories become occupied. A task without `Repos:` never collides.
+2. Mark as occupied every repository in `Repos:` and every glob of a valid `Owns:` of the filtered `in-progress` tasks, paused ones included.
+3. Walk the sorted list: a task is skipped when one of its repositories is occupied or when its `Owns:` [overlaps](#overlap) the occupied globs; otherwise it joins `parallel`, and its repositories and globs become occupied. A task skipped occupies nothing.
+
+A task without `Owns:`, or with an [invalid](#owns-globs) one, has no globs. What it does then depends on the [shape](#planjson) of the plan:
+
+- **Narrow plan:** it never collides by files, as a task without `Repos:` never collides by repository.
+- **Wide plan:** it collides with everything. Available, it joins only when nothing is occupied yet (no repository and no glob), and then it occupies everything, so no task after it joins. `In-progress`, it occupies everything from step 2, so `parallel` is empty.
+
+A `status.sh` older than scripts version 26 reads neither `Owns:` nor `shape`: it suggests by `Repos:` alone and shows a paused task as one in progress.
 
 **`run`.** The latest autopilot log, or `null` when there is none. Logs are the files `notes/run-YYYY-MM-DD.md` and `notes/run-YYYY-MM-DD-N.md` (N a positive integer); other names in `notes/` are not logs. The latest is the one with the highest date, then the highest N, where no suffix counts as 1 (`run-2026-11-13.md` < `run-2026-11-13-2.md` < `run-2026-11-13-10.md` < `run-2026-11-14.md`). `log` is its path relative to the plan folder; `open` is `true` while it has no line starting with `## Closing`.
 
@@ -237,6 +270,7 @@ The conformance suite does not cover these; implementations may differ, and writ
 
 ```
 sh agent_plans/<plan>/task.sh claim|close|release|reopen <ID>
+sh agent_plans/<plan>/task.sh close <ID> [--cwd <folder>]
 sh agent_plans/<plan>/task.sh cancel <ID> [--replaced-by <ID>] --reason <text>
 sh agent_plans/<plan>/task.sh giveup <ID> [--json]
 sh agent_plans/<plan>/task.sh giveup <ID> --reason <text> --yes
@@ -254,7 +288,19 @@ sh agent_plans/<plan>/map.sh
 - Every verb is a writer and follows [Writers](#writers): lock, write order, temporary files.
 - Exit code `0` when the file changed (and for a `giveup` preview that would be accepted), `1` with the reason on stderr when refused or on wrong usage.
 - A refusal is identified by its key (`task.invalidReason`, `task.reopenAtRoot`, …), not by its text: the wording is translated and is not part of the contract. An implementation conforms when it refuses with the same key; the conformance cases (`x-test` language) compare keys.
-- `map.sh` rewrites `MAP.md` from the headers.
+- `map.sh` rewrites `MAP.md` from the headers and, in a wide plan, checks them: see [map.sh checks](#mapsh-checks).
+
+### map.sh checks
+
+In a **wide plan** (`"shape": "wide"` in `plan.json`), `map.sh` checks the headers of every task whose status is not `cancelled` or `abandoned`. In a narrow plan it checks nothing of this (since scripts version 26; an older `map.sh` checks nothing in any plan). Each problem is one line on stderr, the text of its key with the arguments (`x-test:<key> <arguments>` in the `x-test` language of the [conformance](#conformance) cases), in this order:
+
+1. Task by task, in [order](#order): first its `Role:`, then each invalid glob of its `Owns:`, in list order.
+   - `map.roleMissing` (the id): no `Role:`, or an empty one.
+   - `map.roleInvalid` (the id, the value): a value other than `contract`, `leaf`, `assembly`, `verify`.
+   - `map.ownsInvalid` (the id, the glob, the reason): an [invalid glob](#owns-globs), with its reason word (`absolute`, `empty-segment`, `dot-segment`, `unsupported-character`, `double-star`).
+2. Then `map.ownsOverlap` (the first id, its glob, the second id, its glob): two tasks whose `Owns:` [overlap](#overlap) when there is **no path** of `Blocked by:` between them in either direction. A path follows `Blocked by:` from task to task across phases, through tasks of any status; a task with an invalid `Owns:`, or without one, is left out of this check. The globs are the overlapping pair, the first task's first. The pairs come by the first task in order, then by the second; a subtask is a task like any other, so a subtask that overlaps its parent needs a path to it or a narrower `Owns:`.
+
+With at least one problem, `map.sh` still rewrites `MAP.md`, which lists the same problems for people, and exits `1`; without problems it exits `0`. Being wide or narrow changes nothing in `status.sh` other than [`parallel`](#parallel): it never makes a task `invalid` because of `Role:` or `Owns:`.
 
 ## Cancel, give up and reopen
 
@@ -363,8 +409,19 @@ A **writer** is anything that changes a task file: `task.sh` and any host that i
 These three rewrite only the header, as in [What the verbs write](#what-the-verbs-write): the `Status:` line becomes `Status: <new>` on the line where it was, and every other line stays. None of them writes to the `## Log`. `<now>` is the current time, `YYYY-MM-DDTHH:MMZ` in UTC.
 
 - `claim <ID>`. Refusals, in this order: the task is `in-progress` (`task.alreadyInProgress`, with its `Started:`); the task is not `ready` (`task.claimOnlyReady`); an id in its `Blocked by:` is not a task with `Status: done` (`task.stillWaiting`, with those ids). Effect: `Status: in-progress`; every `Started:` and `Finished:` header line is removed, and `Started: <now>` goes right after the `Status:` line.
-- `close <ID>`. Refusals, in this order: the task is not `in-progress` (`task.closeOnlyInProgress`); an open box remains (`task.doneWhenUnchecked`, followed on stderr by the open lines as they are). A **Done when section** starts at each line that starts with `## Done when` and runs up to the next line that starts with `## `; an **open box** is a line inside it that starts with `- [ ]`, with no indentation. Effect: `Status: done`; every `Started:` and `Finished:` header line is removed, and right after the `Status:` line go `Started: <the old value>` (only when the task had one) and `Finished: <now>`.
+- `close <ID>`. Refusals, in this order: the task is not `in-progress` (`task.closeOnlyInProgress`); an open box remains (`task.doneWhenUnchecked`, followed on stderr by the open lines as they are). A **Done when section** starts at each line that starts with `## Done when` and runs up to the next line that starts with `## `; an **open box** is a line inside it that starts with `- [ ]`, with no indentation. Then, since scripts version 26: `--cwd` that is not a folder (`task.cwdNotFound`, with the value as given); a command of the Done when section that fails (`task.doneWhenFailed`, see [The checked close](#the-checked-close)). Effect: `Status: done`; every `Started:` and `Finished:` header line is removed, and right after the `Status:` line go `Started: <the old value>` (only when the task had one) and `Finished: <now>`.
 - `release <ID>`. Refusal: the task is not `in-progress` (`task.releaseOnlyInProgress`). Effect: `Status: ready`, and every `Started:` and `Finished:` header line is removed.
+
+#### The checked close
+
+Since scripts version 26, `close` runs again the commands that prove the task, in every host, before it writes `done`:
+
+- **Which items.** A **command item** is a line of a Done when section that starts with `- [x] `, with no indentation, whose text after those six characters, without spaces and tabs at both ends, is exactly one code span: it starts and ends with a backtick and has no other backtick inside. The command is the text between the two backticks. Any other text does not run: prose, two code spans (`` `a` or `b` ``), an indented box, a box outside the Done when sections.
+- **How.** Each command runs with `sh -c`, in the folder given by `--cwd <folder>` (a relative path is taken from the caller's directory) or, without it, in the caller's directory: workers do not change directory, and a task proves its work in the worktree where it was made. Each one has a fixed limit of 300 seconds, past which its whole process tree is stopped and the exit code is `124`. There is no option to skip the commands or change the limit; whoever needs to close without running a command rewrites the item, and the diff shows it.
+- **Order.** The commands run in file order, after the refusals that come before them and **before the lock is taken**, so that a long command does not hold the task's lock past `TASK_LOCK_STALE_MIN`; under the lock, the verb reads the task again and runs the earlier checks again, as every writer does.
+- **Failure.** The first command that exits with a code other than `0` stops the verb: the later ones do not run, the task file does not change, and the verb exits `1`. Stderr gets `task.doneWhenFailed` (the id, the exit code, the command), followed by the last 20 lines of the command's output, stdout and stderr together in the order written, as they are.
+- **Success.** The output of the commands that passed is for people and is not part of the contract.
+- **Dependencies.** The limit needs `ps` and `mktemp` besides `sh`, `awk`, `sed` and `jq`.
 
 ### Lock
 
@@ -475,6 +532,14 @@ conformance/
     after/agent_plans/<plan>/…   optional: the plan after; without it, nothing may change
     stderr                     optional: the expected stderr (refusals)
     preview.json               optional: the expected stdout of a giveup --json preview
+    since                      optional: the lowest scripts version that implements the case
+  maps.sh                      runs a map.sh against every map case and compares
+  maps/<case>/
+    agent_plans/<plan>/…       the input plan, without scripts
+    exit                       the expected exit code
+    stderr                     optional: the expected stderr; without it, stderr must be empty
+    since                      the lowest scripts version that implements the case
+  overlap.json                 pairs of Owns: lists and whether they overlap
   reasons.json                 reasons and whether each is valid, with the normalized text
   invalid/<schema>/*.json      documents that schema/<schema>.schema.json must refuse, one broken rule each
 ```
@@ -482,6 +547,7 @@ conformance/
 ```
 sh core/contract/conformance/run.sh <status.sh> [case…]
 sh core/contract/conformance/edit.sh <task.sh> [case…]
+sh core/contract/conformance/maps.sh <map.sh> [case…]
 sh core/contract/conformance/validate.sh <status.sh> <check.sh>
 ```
 
@@ -491,7 +557,11 @@ A case with a `since` above the stamp of the `status.sh` under test is skipped a
 
 A case with `expected.tsv` instead runs `status.sh` with `args` alone and compares stdout with the file byte for byte; only `status.sh` runs these cases, since no reader implements `--options`. It needs `jq`.
 
-`edit.sh` copies each edit case to a temporary folder, puts the given `task.sh` in the plan folder, runs it with the arguments of `args` under `LC_ALL=C` and with `TASK_TEST_NOW=2026-01-02T03:04Z` (a `task.sh` writes that value as `<now>` when the variable is set), and compares the exit code, the plan tree (with `after/`, or with `before/` when there is no `after/`), `stderr` when the case has one, and stdout with `preview.json` after `jq -S` when the case has one.
+`edit.sh` copies each edit case to a temporary folder, puts the given `task.sh` in the plan folder, runs it with the arguments of `args` under `LC_ALL=C` and with `TASK_TEST_NOW=2026-01-02T03:04Z` (a `task.sh` writes that value as `<now>` when the variable is set), and compares the exit code, the plan tree (with `after/`, or with `before/` when there is no `after/`), `stderr` when the case has one, and stdout with `preview.json` after `jq -S` when the case has one. An edit case with a `since` above the stamp of the `task.sh` under test is skipped, as in `run.sh`; the cases older than scripts version 26 have no `since` and always run.
+
+<a id="overlap-table"></a>`overlap.json` holds pairs of `Owns:` lists, each with `overlap`: `yes` (some path matches both), `no`, or `invalid` (the left list is [invalid](#owns-globs); the right one is valid). Both implementations must agree on every pair. `run.sh` checks the table through `status.sh`, as the pseudo-case `overlap`, skipped like a case when the table's `since` is above the stamp: for `yes` and `no`, a narrow plan with two `available` tasks, the first owning the left list and the second the right one, and then the same with the lists swapped, must give a `parallel` of the first task alone (`yes`) or of both (`no`); for `invalid`, a wide plan with an `in-progress` task that owns `zz-elsewhere/**` and an `available` task that owns the left list must give an empty `parallel`, since that task counts as having no `Owns:`. A reader in another language may call its overlap rule on the pairs directly.
+
+`maps.sh` copies each map case to a temporary folder, puts the given `map.sh` in the plan folder, runs it there under `LC_ALL=C`, and compares the exit code with `exit` and stderr with `stderr` (empty when the case has none), without the trailing line feed on either side. `MAP.md` and stdout are for people and are not compared. A case with a `since` above the stamp of the `map.sh` under test is skipped, as in `run.sh`. The plans of the map cases are in `x-test`.
 
 The plans of the edit cases are in the language `x-test`, so the texts are the i18n keys with their arguments and do not depend on a translation. Every case of `edits/` and the table `reasons.json` are what a host that writes the files itself (the TypeScript of `core/`) runs too, the same way, except the cases of the verbs it does not implement (`core/` has no `claim`, `close` or `release`).
 
@@ -511,7 +581,11 @@ Since scripts version 9: a give-up chain across two phases (`abandoned-chain`), 
 
 Since scripts version 22: tasks and a `PHASE.md` saved with CRLF, in several groups (`crlf`); task names with spaces and with `[` (`file-name-space`); and an id that two files in two phases have, with a task that cites it and a task its copy cites (`duplicate-id`).
 
-The edit cases cover each verb with its refusals; `cancel` and `claim` with `Status:` off line 1, in the task and in its blocker (`cancel-status-not-first`, `claim-status-not-first`); and the `close` that an indented box or a box outside `## Done when` does not hold (`close-plain`). Since scripts version 22, also CRLF tasks claimed and cancelled (`claim-crlf`, `cancel-crlf`), a task with spaces in its name cancelled (`cancel-file-name-space`), and the refusals of a duplicated id: as the task of the verb (`cancel-duplicate-id`, `claim-duplicate-id`) and as a task that would fall or come back (`giveup-duplicate-dependent`, `reopen-duplicate-dependent`).
+Since scripts version 26: in a narrow plan, `parallel` skipping by an `Owns:` that overlaps an `in-progress` task and one that overlaps a task that joined before it, a skipped task that occupies nothing, a task without `Owns:` that collides with nothing, `Repos:` still counting, an `Owns:` with spaces and empty items, and `Role:` passed through, with an odd value too (`owns-narrow`); in a wide plan, with `Role:` missing on a task that is still not `invalid`, a task without `Owns:` that joins alone and takes everything (`owns-wide`), an `in-progress` task whose globs block an overlapping task (letter case ignored), a task without `Owns:` and one with an invalid `Owns:` that cannot join while something is occupied, and a task that does not overlap (`owns-wide-busy`), and an `in-progress` task without `Owns:` that leaves `parallel` empty (`owns-wide-unowned`); a task paused by a blocker that is `ready`, by one that is `cancelled` and by one that does not exist, next to one whose blocker is `done`, with a paused task still occupying its globs (`paused`); and a `shape` outside the set, passed through and treated as narrow (`shape-unknown`). Every older case is a plan without `shape`.
+
+The map cases (since scripts version 26) cover: two tasks whose `Owns:` overlap without a path, next to an overlap that a `Blocked by:` allows (`overlap-no-edge`); a chain A → B → C across phases where A and C overlap (`overlap-transitive`, accepted); a subtask that overlaps its parent without a path, next to one that has it (`overlap-subtask`); `cancelled` and `abandoned` tasks that overlap live ones, and a task without `Owns:` (`overlap-gone`, accepted); each reason of an invalid glob, and a task with an invalid `Owns:` left out of the overlap check (`owns-invalid`); `Role:` missing and out of the set, and a cancelled task without it (`role-wide`); and a narrow plan with all of these, which `map.sh` accepts (`narrow-unchecked`).
+
+The edit cases cover each verb with its refusals; `cancel` and `claim` with `Status:` off line 1, in the task and in its blocker (`cancel-status-not-first`, `claim-status-not-first`); and the `close` that an indented box or a box outside `## Done when` does not hold (`close-plain`). Since scripts version 22, also CRLF tasks claimed and cancelled (`claim-crlf`, `cancel-crlf`), a task with spaces in its name cancelled (`cancel-file-name-space`), and the refusals of a duplicated id: as the task of the verb (`cancel-duplicate-id`, `claim-duplicate-id`) and as a task that would fall or come back (`giveup-duplicate-dependent`, `reopen-duplicate-dependent`). Since scripts version 26, the checked close: command items that pass under `--cwd`, next to items that do not run (prose, two code spans, an indented box, a box outside `## Done when`), any of which would fail if it ran (`close-runs-done-when`); a command that fails after one that passes, with the last 20 lines of its output and a later command that does not run (`close-done-when-fails`); and a `--cwd` that is not a folder (`close-cwd-missing`).
 
 Also a `draft` that is cancelled, a replacement that is the task itself or no task, a `draft` root and a `ready` root in the `blocked` group given up, a cycle in `Blocked by:`, a root without `Given up by:` reopened, a `reopen` with `Status:` and `Previous status:` repeated, where the last one counts in both directions (`reopen-repeated-key`), and the log line in an empty `## Log` checked byte for byte: at the end of a file with no final line feed, before trailing blank lines, and right before another section (`giveup-empty-logs`).
 

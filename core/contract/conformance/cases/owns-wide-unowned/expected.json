@@ -1,0 +1,24 @@
+{
+  "contract": 1,
+  "name": "unowned",
+  "language": "pt-BR",
+  "profile": "full",
+  "shape": "wide",
+  "scripts_version": 26,
+  "progress": {"done": 0, "total": 2, "pct": 0, "in_progress": 1, "draft": 0},
+  "phases": [
+    {"dir": "phase-1-work", "title": "Work", "done": 0, "total": 2, "in_progress": 1}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Busy, without Owns", "status": "in-progress", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "in-progress", "unblocks": 0,
+     "started": "2026-12-01T09:00Z", "finished": null, "next_step": null, "file": "phase-1-work/F1-01-busy.md",
+     "role": "leaf"},
+    {"id": "F1-02", "title": "Free, but the busy one takes everything", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-02-free.md",
+     "owns": ["a/**"], "role": "leaf"}
+  ],
+  "parallel": [],
+  "run": null
+}

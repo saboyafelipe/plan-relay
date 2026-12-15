@@ -12,6 +12,8 @@ edits/<case>/
   after/agent_plans/<plan>/…    only when the verb changes files: the whole plan after the verb
   stderr                        only on refusals: the expected stderr
   preview.json                  only on a giveup --json preview: the expected stdout
+  since                         optional: the lowest scripts version that implements the case; a task.sh
+                                with a lower stamp skips it (the cases older than version 26 have none)
 ```
 
 How to compare:
@@ -71,6 +73,9 @@ Lists inside an argument are joined with `, `: ids in plan order for `task.cance
 | `close-plain` | `close` | `Started:` moves right after `Status:`, followed by `Finished:`; an indented `- [ ]` and a `- [ ]` outside `## Done when` do not hold the close |
 | `close-unchecked` | `close` | refused: an open box in `## Done when`, printed after the refusal |
 | `close-not-in-progress` | `close` | refused: the task is `ready` |
+| `close-runs-done-when` | `close --cwd` | since 26: the command items run in the folder of `--cwd` (one with spaces around its code span) and pass; prose that cites a command, two code spans, an indented box and a box outside `## Done when` do not run, though each would fail |
+| `close-done-when-fails` | `close` | since 26, refused: the second command exits 2; `task.doneWhenFailed` with the id, the code and the command, then the last 20 lines of its output, stdout and stderr together; the third command does not run and the task does not change |
+| `close-cwd-missing` | `close --cwd` | since 26, refused: `task.cwdNotFound` with the folder as given |
 | `release-plain` | `release` | `Status:` on line 2 becomes `ready` and `Started:` goes away |
 | `release-not-in-progress` | `release` | refused: the task is `done` |
 | `giveup-preview` | `giveup --json` | the tree across three phases: a `draft` child, a grandchild with another live parent (`also_depends_on`), a task with two parents that both fall (shown once, under the first that reached it), a `cancelled` dependent left out, the phase that ends up abandoned |

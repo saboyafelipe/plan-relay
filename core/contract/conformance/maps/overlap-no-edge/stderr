@@ -1,0 +1,2 @@
+x-test:map.ownsOverlap F1-01 core/a/** F1-02 core/a/b.ts
+x-test:map.ownsOverlap F1-01 core/a/** F1-04 core/a/c.ts
