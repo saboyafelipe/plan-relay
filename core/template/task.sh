@@ -1,15 +1,18 @@
 #!/bin/sh
-# scripts_version: 25
+# scripts_version: 26
 # (the stamp above is the same in status.sh, task.sh and map.sh and goes up when any of them changes)
 # Changes a task's state in its header, with the protocol's checks.
-# Usage: sh <plan-dir>/task.sh claim|close|release|reopen <ID>
+# Usage: sh <plan-dir>/task.sh claim|release|reopen <ID>
+#        sh <plan-dir>/task.sh close <ID> [--cwd <folder>]
 #        sh <plan-dir>/task.sh cancel <ID> [--replaced-by <ID>] --reason <reason>
 #        sh <plan-dir>/task.sh giveup <ID> [--json]
 #        sh <plan-dir>/task.sh giveup <ID> --reason <reason> --yes
 #        sh <plan-dir>/task.sh trash --yes
 #        sh <plan-dir>/task.sh --help   (or -h: this usage, from the strings below, exit 0)
 #   claim    ready with no unfinished blockers → in-progress, writes "Started:" (UTC)
-#   close    in-progress with no "- [ ]" in the "## Done when" section → done, writes "Finished:"
+#   close    in-progress with no "- [ ]" in the "## Done when" section → done, writes "Finished:"; first it
+#            runs again each "- [x]" item that is only one command between backticks, with sh -c in --cwd
+#            (default: the caller's folder), 300 s each, and refuses when one fails (contract, "The checked close")
 #   release  in-progress → ready, removes "Started:" (a session that gave up before changing anything)
 #   cancel   draft, ready or in-progress with no live dependent → cancelled, with "Replaced by:" when
 #            there is a replacement; never cascades
@@ -23,6 +26,8 @@
 # Exits 0 when it changed the file (and on an accepted preview); 1 with the reason when it refused.
 # Messages follow the plan.json language (strings from core/i18n embedded below).
 
+# The caller's folder, where close runs the commands of "## Done when" unless --cwd says another.
+caller_dir=$(pwd)
 cd "$(dirname "$0")" || exit 1
 # Command path from the project root: agent_plans/<name> when inside agent_plans/ (as in map.sh).
 cmd_path=$(basename "$(pwd)")
@@ -116,6 +121,8 @@ task.stillWaiting	x-test:task.stillWaiting {0} {1}
 task.claimDone	x-test:task.claimDone {0} {1}
 task.closeOnlyInProgress	x-test:task.closeOnlyInProgress {0} {1}
 task.doneWhenUnchecked	x-test:task.doneWhenUnchecked {0}
+task.cwdNotFound	x-test:task.cwdNotFound {0}
+task.doneWhenFailed	x-test:task.doneWhenFailed {0} {1} {2}
 task.closeDone	x-test:task.closeDone {0} {1}
 task.releaseOnlyInProgress	x-test:task.releaseOnlyInProgress {0} {1}
 task.releaseDone	x-test:task.releaseDone {0}
@@ -143,9 +150,9 @@ task.reopenDone	x-test:task.reopenDone {0} {1}
 task.trashOutside	x-test:task.trashOutside {0}
 task.trashFailed	x-test:task.trashFailed {0} {1}
 ' ;;
-  pt-BR) MSG_TABLE='task.usage	Uso: sh {0}/task.sh claim|close|release|reopen <ID> · cancel <ID> [--replaced-by <ID>] --reason <motivo> · giveup <ID> [--json] · giveup <ID> --reason <motivo> --yes · trash --yes
+  pt-BR) MSG_TABLE='task.usage	Uso: sh {0}/task.sh claim|release|reopen <ID> · close <ID> [--cwd <pasta>] · cancel <ID> [--replaced-by <ID>] --reason <motivo> · giveup <ID> [--json] · giveup <ID> --reason <motivo> --yes · trash --yes
 task.helpClaim	  claim    ready, com todo bloqueio feito → in-progress
-task.helpClose	  close    in-progress, sem "- [ ]" em "## Done when" → done
+task.helpClose	  close    in-progress, sem "- [ ]" em "## Done when" e com os itens de comando passando de novo → done
 task.helpRelease	  release  in-progress → ready (sessão que desistiu antes de alterar qualquer coisa)
 task.helpCancel	  cancel   troca a task por outra → cancelled; recusa enquanto houver dependente viva
 task.helpGiveup	  giveup   o dono tira a task e as dependentes do plano; sem --yes, só mostra o que cairia
@@ -166,6 +173,8 @@ task.stillWaiting	{0} ainda espera:{1}
 task.claimDone	{0} em andamento desde {1}
 task.closeOnlyInProgress	{0} está «{1}»: só se fecha uma task in-progress.
 task.doneWhenUnchecked	{0} tem itens do «## Done when» por marcar:
+task.cwdNotFound	--cwd não é uma pasta: {0}
+task.doneWhenFailed	{0} não foi fechada: um comando do «## Done when» saiu com {1} (124 é o limite de tempo): {2}
 task.closeDone	{0} concluída em {1}
 task.releaseOnlyInProgress	{0} está «{1}»: só se liberta uma task in-progress.
 task.releaseDone	{0} voltou a ready
@@ -193,9 +202,9 @@ task.reopenDone	{0} retomada; tasks no total: {1}
 task.trashOutside	{0} não é uma pasta de plano direto dentro de agent_plans/; nada foi movido.
 task.trashFailed	Não foi possível mover {0} para {1}; o plano ficou onde estava.
 ' ;;
-  *) MSG_TABLE='task.usage	Usage: sh {0}/task.sh claim|close|release|reopen <ID> · cancel <ID> [--replaced-by <ID>] --reason <reason> · giveup <ID> [--json] · giveup <ID> --reason <reason> --yes · trash --yes
+  *) MSG_TABLE='task.usage	Usage: sh {0}/task.sh claim|release|reopen <ID> · close <ID> [--cwd <folder>] · cancel <ID> [--replaced-by <ID>] --reason <reason> · giveup <ID> [--json] · giveup <ID> --reason <reason> --yes · trash --yes
 task.helpClaim	  claim    ready, with every blocker done → in-progress
-task.helpClose	  close    in-progress, with no "- [ ]" left in "## Done when" → done
+task.helpClose	  close    in-progress, with no "- [ ]" left in "## Done when", and its command items passing again → done
 task.helpRelease	  release  in-progress → ready (a session that gave up before changing anything)
 task.helpCancel	  cancel   swaps the task for another → cancelled; refused while a live task depends on it
 task.helpGiveup	  giveup   the owner takes the task and its dependents out; without --yes it only shows what would fall
@@ -216,6 +225,8 @@ task.stillWaiting	{0} is still waiting on:{1}
 task.claimDone	{0} in progress since {1}
 task.closeOnlyInProgress	{0} is "{1}": only an in-progress task can be closed.
 task.doneWhenUnchecked	{0} has "## Done when" items still unchecked:
+task.cwdNotFound	--cwd is not a folder: {0}
+task.doneWhenFailed	{0} was not closed: a command of "## Done when" exited with {1} (124 is the time limit): {2}
 task.closeDone	{0} done on {1}
 task.releaseOnlyInProgress	{0} is "{1}": only an in-progress task can be released.
 task.releaseDone	{0} is back to ready
@@ -285,9 +296,9 @@ HEADER_AWK='
 #   hdr_line(id) { next }
 # hdr_line first takes one CR off the end of the line, header or body, so a task saved with CRLF reads
 # like one saved with LF; a program that calls it on every line sees $0 without the CR.
-# The values go to these arrays, by key: state, type, track, tier, repos, blockers, started, finished,
-# replaced, gave_up, fell_with, prev_state, title. Any key can be on any header line, Status: too; a
-# repeated key keeps its last value. Repos: and Blocked by: lose their spaces and tabs; the title
+# The values go to these arrays, by key: state, type, track, tier, repos, blockers, owns, role, started,
+# finished, replaced, gave_up, fell_with, prev_state, title. Any key can be on any header line, Status:
+# too; a repeated key keeps its last value. Repos:, Blocked by: and Owns: lose their spaces and tabs; the title
 # loses a leading "<ID> - " or "<ID> — ". hdr_get(id, name) gives the array of that name.
 # An id that more than one file has (a duplicated id) gets a key per file: the id for the first file
 # read, "<ID>#2", "<ID>#3"… for the next ones; hdr_dup[<ID>] is set and hdr_idof(key) gives the id back.
@@ -326,6 +337,8 @@ function hdr_line(id,   k, v) {
   else if (k == "Tier") tier[id] = v
   else if (k == "Repos") { gsub(/[ \t]/, "", v); repos[id] = v }
   else if (k == "Blocked by") { gsub(/[ \t]/, "", v); blockers[id] = v }
+  else if (k == "Owns") { gsub(/[ \t]/, "", v); owns[id] = v }
+  else if (k == "Role") role[id] = v
   else if (k == "Started") started[id] = v
   else if (k == "Finished") finished[id] = v
   else if (k == "Replaced by") replaced[id] = v
@@ -342,6 +355,8 @@ function hdr_get(id, name) {
   if (name == "tier") return tier[id]
   if (name == "repos") return repos[id]
   if (name == "blockers") return blockers[id]
+  if (name == "owns") return owns[id]
+  if (name == "role") return role[id]
   if (name == "started") return started[id]
   if (name == "finished") return finished[id]
   if (name == "replaced") return replaced[id]
@@ -433,8 +448,11 @@ has_repl=0
 yes=0
 as_json=0
 usage_error=0
+cwd=""
+has_cwd=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --cwd) if [ "$#" -ge 2 ]; then cwd=$2; has_cwd=1; shift; else usage_error=1; fi ;;
     --reason) has_reason=1; if [ "$#" -ge 2 ]; then reason=$2; shift; fi ;;
     --replaced-by) if [ "$#" -ge 2 ]; then repl=$2; has_repl=1; shift; else usage_error=1; fi ;;
     --yes) yes=1 ;;
@@ -450,6 +468,7 @@ case "$action" in
   giveup) if [ "$has_repl" != 0 ] || [ "$yes$as_json" = 11 ]; then usage_error=1; fi ;;
   trash) if [ "$has_reason$has_repl$yes$as_json" != 0010 ]; then usage_error=1; fi ;;
 esac
+if [ "$has_cwd" = 1 ] && [ "$action" != close ]; then usage_error=1; fi
 if [ "$usage_error" = 1 ]; then
   msg task.usage "$cmd_path" >&2
   exit 1
@@ -500,6 +519,109 @@ if [ "$action" != trash ]; then
   esac
 fi
 
+# The checked close (contract, "The checked close"). run_limited runs one command with sh -c under a time
+# limit in plain sh, since macOS has no timeout(1), and it works in dash and in bash-as-sh: no job control
+# (dash refuses it without a terminal). Past the limit it sends TERM to the command and to every descendant,
+# KILL two seconds later to what is still there, and the exit code is 124 (the code of GNU timeout). The
+# descendants come from "ps -A -o pid= -o ppid=" (POSIX ps) and awk, since without job control the command
+# shares this script's process group. The temporary files come from mktemp.
+# kill_tree <signal> <pid>: the pid and all its descendants, in one kill.
+kill_tree() {
+  kt_list=$(ps -A -o pid= -o ppid= | awk -v root="$2" '
+    { parent[$1] = $2 }
+    END {
+      list = root; n = 1; q[1] = root
+      while (n > 0) {
+        p = q[n]; n--
+        for (c in parent) if (parent[c] == p && c != root) { list = list " " c; q[++n] = c }
+      }
+      print list
+    }')
+  # shellcheck disable=SC2086 # the list is split on purpose
+  kill -"$1" $kt_list 2>/dev/null
+}
+# stop_checked: on exit (or HUP/INT/TERM, which exit), stops a command and a watcher that are still running.
+# shellcheck disable=SC2329 # called from the EXIT trap string, which shellcheck does not follow
+stop_checked() {
+  if [ -n "${cc_pid:-}" ]; then kill_tree TERM "$cc_pid"; fi
+  if [ -n "${cc_watch:-}" ]; then kill_tree TERM "$cc_watch"; fi
+  cc_pid=""
+  cc_watch=""
+}
+# run_limited <seconds> <folder> <command> <output file>: runs the command in the folder with its stdout
+# and stderr together in the output file, and returns its exit code, or 124 past the limit.
+run_limited() {
+  cc_marker=$(mktemp "${TMPDIR:-/tmp}/task-limit.XXXXXX") || return 125
+  rm -f "$cc_marker"
+  ( cd "$2" && exec sh -c "$3" ) > "$4" 2>&1 &
+  cc_pid=$!
+  ( sleep "$1"
+    : > "$cc_marker"
+    kill_tree TERM "$cc_pid"
+    sleep 2
+    kill_tree KILL "$cc_pid" ) > /dev/null 2>&1 &
+  cc_watch=$!
+  # 2>/dev/null: bash-as-sh prints "Killed: 9" for a job ended by KILL.
+  wait "$cc_pid" 2>/dev/null
+  rl_status=$?
+  kill_tree TERM "$cc_watch"
+  wait "$cc_watch" 2>/dev/null
+  cc_pid=""
+  cc_watch=""
+  if [ -e "$cc_marker" ]; then rl_status=124; fi
+  rm -f "$cc_marker"
+  cc_marker=""
+  return "$rl_status"
+}
+# checked_close: the part of close that runs before the lock is taken, so that a long command does not hold
+# the lock of the task past TASK_LOCK_STALE_MIN. A task that is not in progress or has an open box is left
+# to the checks under the lock, which refuse it with the same texts and in the same order. TASK_TEST_LIMIT
+# shortens the limit for the tests only; there is no option to skip the commands or to change the limit.
+checked_close() {
+  [ "$(header "$f" state)" = "in-progress" ] || return 0
+  [ -z "$(awk '/^## Done when/ { c = 1; next } /^## / { c = 0 } c && /^- \[ \]/' "$f")" ] || return 0
+  # An item to run: "- [x] " and then exactly one code span (backticks at both ends, none inside), spaces
+  # and tabs around it aside; a CR at the end of a line is not part of the text.
+  cc_cmds=$(awk '
+    /^## Done when/ { c = 1; next }
+    /^## / { c = 0 }
+    c && substr($0, 1, 6) == "- [x] " {
+      t = substr($0, 7); sub(/\r$/, "", t)
+      sub(/^[ \t]+/, "", t); sub(/[ \t]+$/, "", t)
+      n = length(t)
+      if (n < 3 || substr(t, 1, 1) != "`" || substr(t, n, 1) != "`") next
+      t = substr(t, 2, n - 2)
+      if (index(t, "`") == 0) print t
+    }' "$f")
+  cc_dir=$caller_dir
+  if [ "$has_cwd" = 1 ]; then
+    cc_dir=$cwd
+    case "$cc_dir" in /*) ;; *) cc_dir="$caller_dir/$cc_dir" ;; esac
+    if [ ! -d "$cc_dir" ]; then
+      msg task.cwdNotFound "$cwd" >&2
+      exit 1
+    fi
+  fi
+  [ -n "$cc_cmds" ] || return 0
+  cc_limit=${TASK_TEST_LIMIT:-300}
+  case "$cc_limit" in ''|*[!0-9]*) cc_limit=300 ;; esac
+  cc_list=$(mktemp "${TMPDIR:-/tmp}/task-cmds.XXXXXX") || { msg task.rewriteFailed "$f" >&2; exit 1; }
+  cc_out=$(mktemp "${TMPDIR:-/tmp}/task-out.XXXXXX") || { msg task.rewriteFailed "$f" >&2; exit 1; }
+  printf '%s\n' "$cc_cmds" > "$cc_list"
+  while IFS= read -r cc_cmd; do
+    run_limited "$cc_limit" "$cc_dir" "$cc_cmd" "$cc_out"
+    cc_code=$?
+    if [ "$cc_code" != 0 ]; then
+      msg task.doneWhenFailed "$id" "$cc_code" "$cc_cmd" >&2
+      tail -n 20 "$cc_out" >&2
+      exit 1
+    fi
+  done < "$cc_list"
+  rm -f "$cc_list" "$cc_out"
+  cc_list=""
+  cc_out=""
+}
+
 # Locks (contract, "Writers"). A writer takes the lock of each task it changes, the directory
 # .lock-<ID>: mkdir is atomic, so two sessions touching the same task pass one at a time, and the
 # second already reads what the first one wrote. Right after mkdir the owner writes .lock-<ID>/owner,
@@ -512,7 +634,7 @@ held=""
 me=""
 host=$(uname -n 2>/dev/null)
 stale_min=${TASK_LOCK_STALE_MIN:-1}
-trap 'rm -f phase-*/*"$suffix" ".list$suffix" .lock-*/owner"$suffix"; release_locks' EXIT
+trap 'stop_checked; rm -f phase-*/*"$suffix" ".list$suffix" .lock-*/owner"$suffix" "${cc_list:-}" "${cc_out:-}" "${cc_marker:-}"; release_locks' EXIT
 trap 'exit 1' HUP INT TERM
 
 # owner_of <id>: the owner line of the lock, or nothing
@@ -923,6 +1045,7 @@ rollback() {
 # A dry run that refuses still takes the task's lock, so the refusal is given under it. A giveup
 # preview writes nothing and takes none.
 case "$action" in
+  close) checked_close; take "$id" ;;
   giveup|reopen)
     if [ "$action" = reopen ] || [ "$yes" = 1 ]; then
       ids=$(edit_plan dry 2>/dev/null) || ids=""

@@ -209,6 +209,70 @@ check "order: the text lists the available ones in numeric order" "$(sh "$o/stat
 sh "$o/map.sh" >/dev/null
 check "order: MAP.md with phases and tasks in numeric order" "$(sed -n 's/^| \[\([^]]*\)\].*/\1/p;s/^## \(.*\)/\1/p' "$o/MAP.md" | tr '\n' ' ')" "phase-1-um F1-01 phase-2-dois F2-9 F2-10 F2-10.2 F2-10.10 Fase 10 F10-01 "
 
+# Owns:, Role:, parallel by files and the paused task (scripts version 26)
+ow="$tmp/owns-plan/agent_plans/o"
+mkdir -p "$ow/phase-1-work" && cp "$template/status.sh" "$ow/"
+# task <id> <status> <header lines…>: a task file in the plan, with a log line when it is in progress
+task() {
+  tid=$1; tst=$2; shift 2
+  { printf 'Status: %s\nType: code\nTrack: t\n' "$tst"; for hl in "$@"; do printf '%s\n' "$hl"; done; printf '\n# %s - Task %s\n\n## Log\n\n- Next step: go on\n' "$tid" "$tid"; } > "$ow/phase-1-work/$tid-x.md"
+}
+par() { sh "$ow/status.sh" --json | jq -r '.parallel | join(" ")'; }
+task F1-01 in-progress 'Owns: core/reader/**' 'Role: leaf'
+task F1-02 ready 'Owns:  core/reader/src/a.ts , ,	docs/x.md,'
+task F1-03 ready 'Owns: core/panel/**'
+task F1-04 ready 'Owns: core/panel/src/*.css'
+task F1-05 ready
+task F1-06 ready 'Owns: DOCS/**'
+check "owns: --json passes the list with spaces and empty items cleaned" "$(sh "$ow/status.sh" --json | jq -c '.tasks[1].owns')" '["core/reader/src/a.ts","docs/x.md"]'
+check "owns: only on the tasks whose header has it" "$(sh "$ow/status.sh" --json | jq -r '[.tasks[] | has("owns")] | join(" ")')" "true true true true false true"
+check "role: passed as written, only when present" "$(sh "$ow/status.sh" --json | jq -r '[.tasks[] | .role // "-"] | join(" ")')" "leaf - - - - -"
+check "owns: a narrow plan skips the overlapping ones and keeps the task without Owns:" "$(par)" "F1-03 F1-05 F1-06"
+check "owns: no shape key without shape in plan.json" "$(sh "$ow/status.sh" --json | jq 'has("shape")')" "false"
+task F1-02 ready 'Owns: '
+check "owns: an empty Owns: is no Owns: (no key)" "$(sh "$ow/status.sh" --json | jq '.tasks[1] | has("owns")')" "false"
+task F1-02 ready 'Owns: a/[b]'
+check "owns: an invalid glob is passed through and the task is not invalid" "$(sh "$ow/status.sh" --json | jq -c '.tasks[1] | [.group, .owns]')" '["available",["a/[b]"]]'
+check "owns: a narrow plan lets a task with an invalid Owns: join" "$(par)" "F1-02 F1-03 F1-05 F1-06"
+printf '{"language": "en", "shape": "wide"}\n' > "$ow/plan.json"
+check "shape: passed through at the top" "$(sh "$ow/status.sh" --json | jq -r .shape)" "wide"
+check "owns: a wide plan with a task in progress keeps out the invalid and the unowned" "$(par)" "F1-03 F1-06"
+task F1-01 in-progress
+check "owns: a wide in-progress task without Owns: holds everything" "$(par)" ""
+task F1-01 done
+for t in F1-02 F1-04 F1-05 F1-06; do rm "$ow/phase-1-work/$t-x.md"; done
+check "owns: a wide plan lets a task without Owns: join alone" "$(par)" "F1-03"
+task F1-03 ready
+task F1-07 ready 'Owns: core/**'
+check "owns: in a wide plan the first task without Owns: takes everything" "$(par)" "F1-03"
+printf '{"language": "en", "shape": "wide"}\n' > "$ow/plan.json"
+task F1-03 ready 'Owns: a/**'
+check "owns: a wide plan, two disjoint owners and no unowned one" "$(par)" "F1-03 F1-07"
+task F1-07 ready 'Owns: a/b/*.ts'
+check "owns: a wide plan skips the overlap" "$(par)" "F1-03"
+printf '{"language": "en", "shape": "odd"}\n' > "$ow/plan.json"
+check "shape: a value outside the set is passed through and the plan is narrow" "$(sh "$ow/status.sh" --json | jq -r '"\(.shape) \(.parallel | join(" "))"')" "odd F1-03"
+rm "$ow/plan.json"
+
+# paused: in progress with a blocker that is not done
+for t in F1-03 F1-07; do rm "$ow/phase-1-work/$t-x.md"; done
+task F1-01 done
+task F1-02 in-progress 'Blocked by: F1-01' 'Owns: core/**'
+task F1-03 in-progress 'Blocked by: F1-04, F1-09'
+task F1-04 ready
+task F1-05 ready 'Owns: core/x/*.ts'
+task F1-06 in-progress
+printf '{"language": "en"}\n' > "$ow/plan.json"
+pj=$(sh "$ow/status.sh" --json)
+check "paused: only an in-progress task with a blocker that is not done" "$(printf '%s\n' "$pj" | jq -r '[.tasks[] | .paused // false] | join(" ")')" "false false true false false false"
+check "paused: the group stays in-progress and waiting_on stays empty" "$(printf '%s\n' "$pj" | jq -c '.tasks[2] | [.group, .waiting_on]')" '["in-progress",[]]'
+check "paused: the task still holds its files (a ready task that overlaps is skipped)" "$(printf '%s\n' "$pj" | jq -r '.parallel | join(" ")')" "F1-04"
+check "paused: the text says what it waits on" "$(sh "$ow/status.sh" | sed -n 's/^  F1-03 .*\((paused: .*)\)$/\1/p')" "(paused: waiting on F1-04, F1-09(?))"
+check "paused: a task that is not paused has no suffix" "$(sh "$ow/status.sh" | grep -c 'F1-06.*paused')" "0"
+printf '{"language": "pt-BR"}\n' > "$ow/plan.json"
+check "paused: the text in pt-BR" "$(sh "$ow/status.sh" | sed -n 's/^  F1-03 .*\((pausada: .*)\)$/\1/p')" "(pausada: espera F1-04, F1-09(?))"
+rm "$ow/plan.json"
+
 # plan without tasks: --json is still a valid object
 mkdir -p "$tmp/agent_plans/empty" && cp "$template/status.sh" "$tmp/agent_plans/empty/"
 check "empty plan: JSON with total 0" "$(sh "$tmp/agent_plans/empty/status.sh" --json | jq -r '"\(.contract) \(.progress.total) \(.tasks | length)"')" "1 0 0"
@@ -884,6 +948,95 @@ check "trash: a plan outside agent_plans/ is refused with task.trashOutside, not
   "$rc_tr|$out_tr|$(test -d "$tmp/outside-tp/tp" && echo kept)|$(test -e "$tmp/outside-tp/_trash" && echo trash)" "1|x-test:task.trashOutside tp|kept|"
 out_tr=$(sh "$trashed/tp-20261117T093100Z/task.sh" trash --yes 2>&1); rc_tr=$?
 check "trash: a plan already in _trash/ is refused the same way" "$rc_tr|$out_tr" "1|x-test:task.trashOutside tp-20261117T093100Z"
+
+# The checked close: task.sh close runs again each Done when item that is only a command between
+# backticks, in --cwd (or the caller's folder), under a time limit, and refuses to close when one fails.
+# The tests shorten the limit through TASK_TEST_LIMIT, which is for tests only: there is no public flag.
+# shellcheck disable=SC2016,SC2009 # the items in single quotes are text for the task file; ps -A -o args= is the POSIX way to list processes
+{
+cc_root="$tmp/checked-close"
+cc_plan="$cc_root/agent_plans/cc"
+cc_work="$cc_root/work"
+mkdir -p "$cc_plan/phase-1-a" "$cc_work/sub" "$cc_root/elsewhere" || exit 2
+printf '{"contract": 1, "name": "cc", "source": null, "created": "2026-11-15T09:00Z", "language": "x-test"}\n' > "$cc_plan/plan.json"
+cp "$template/task.sh" "$cc_plan/" || exit 2
+cc_file="$cc_plan/phase-1-a/F1-01-only.md"
+# cc_write <Done when line>…: an in-progress task whose Done when section has the given lines
+cc_write() {
+  { printf 'Status: in-progress\nType: code\nStarted: 2026-11-15T09:00Z\n\n# F1-01 - Only\n\n## Done when\n\n'
+    for cc_line do printf '%s\n' "$cc_line"; done
+    printf '\n## Log\n'; } > "$cc_file"
+  cp "$cc_file" "$cc_root/before.md"
+}
+# cc_close [args…]: closes F1-01 from the work folder; stderr in $cc_root/err, exit code in $cc_rc
+cc_close() {
+  (cd "$cc_work" && sh "$cc_plan/task.sh" close F1-01 "$@" > "$cc_root/out" 2> "$cc_root/err")
+  cc_rc=$?
+}
+cc_unchanged() { if cmp -s "$cc_file" "$cc_root/before.md"; then echo unchanged; else echo changed; fi; }
+
+# 1. a command that passes closes the task, and it ran in the caller's folder, not in the plan's
+rm -f "$cc_work/ran" "$cc_plan/ran"
+cc_write '- [x] `touch ran`' '- [x] `test -f ran`'
+cc_close
+check "checked close: commands that pass close the task, run in the caller's folder" \
+  "$cc_rc|$(sed -n 1p "$cc_file")|$(test -f "$cc_work/ran" && echo caller)|$(test -f "$cc_plan/ran" && echo plan)" "0|Status: done|caller|"
+
+# 2. a command that fails refuses: the id, the code, the command and the last 20 lines; the file does not change
+cc_write '- [x] `true`' '- [x] `i=1; while [ $i -le 25 ]; do echo "n $i"; i=$((i + 1)); done; echo oops >&2; exit 3`' '- [x] `touch never`'
+cc_close
+check "checked close: a failing command refuses with code 3, the command and the last 20 lines of output" \
+  "$cc_rc|$(sed -n 1p "$cc_root/err")|$(sed -n 2p "$cc_root/err")|$(sed -n '$p' "$cc_root/err")|$(wc -l < "$cc_root/err" | tr -d ' ')" \
+  '1|x-test:task.doneWhenFailed F1-01 3 i=1; while [ $i -le 25 ]; do echo "n $i"; i=$((i + 1)); done; echo oops >&2; exit 3|n 7|oops|21'
+check "checked close: a refusal leaves the task as it was and runs no later command" \
+  "$(cc_unchanged)|$(test -f "$cc_work/never" && echo ran)" "unchanged|"
+
+# 3. a command past the limit: 124, and the whole process tree is stopped
+cc_write '- [x] `sleep 31 & sleep 32`'
+cc_start=$(date +%s)
+TASK_TEST_LIMIT=1; export TASK_TEST_LIMIT
+cc_close
+unset TASK_TEST_LIMIT
+cc_secs=$(($(date +%s) - cc_start))
+check "checked close: a command past the limit refuses with 124" \
+  "$cc_rc|$(sed -n 1p "$cc_root/err")|$(cc_unchanged)|$([ "$cc_secs" -le 8 ] && echo in-time)" \
+  "1|x-test:task.doneWhenFailed F1-01 124 sleep 31 & sleep 32|unchanged|in-time"
+sleep 1
+check "checked close: the processes of a command past the limit are gone" "$(ps -A -o args= | grep -c '[s]leep 3[12]')" "0"
+
+# 4. an item with text beyond the command does not run
+cc_write '- [x] proved by hand; `false` would fail' '- [x] `false` or `false`' '- [x] ```false```' '  - [x] `false`' '- [X] `false`'
+cc_close
+check "checked close: items that are not only one code span do not run" "$cc_rc|$(sed -n 1p "$cc_file")" "0|Status: done"
+
+# 5. --cwd: an absolute and a relative folder (taken from the caller's), and one that does not exist
+: > "$cc_root/elsewhere/marker"
+: > "$cc_work/sub/relative"
+cc_write '- [x] `test -f marker`'
+cc_close --cwd "$cc_root/elsewhere"
+check "checked close: --cwd with an absolute folder" "$cc_rc|$(sed -n 1p "$cc_file")" "0|Status: done"
+cc_write '- [x] `test -f relative`'
+cc_close --cwd sub
+check "checked close: --cwd with a folder relative to the caller's" "$cc_rc|$(sed -n 1p "$cc_file")" "0|Status: done"
+cc_write '- [x] `true`'
+cc_close --cwd "$cc_root/no-such-folder"
+check "checked close: --cwd that is not a folder refuses with task.cwdNotFound" \
+  "$cc_rc|$(cat "$cc_root/err")|$(cc_unchanged)" "1|x-test:task.cwdNotFound $cc_root/no-such-folder|unchanged"
+cc_write '- [x] `true`'
+cc_close --cwd
+check "checked close: --cwd without a value is a usage error" "$cc_rc|$(sed -n 1p "$cc_root/err" | cut -c1-26)|$(cc_unchanged)" "1|x-test:task.usage agent_pl|unchanged"
+check "checked close: --cwd belongs to close only" "$(cd "$cc_work" && sh "$cc_plan/task.sh" release F1-01 --cwd . 2>&1 | cut -c1-26)" "x-test:task.usage agent_pl"
+
+# 6. the open box is refused before any command runs, and without the lock held past the commands
+cc_write '- [ ] `touch never-box`' '- [x] `touch never-box`'
+cc_close
+check "checked close: an open box refuses before any command runs" \
+  "$cc_rc|$(sed -n 1p "$cc_root/err")|$(test -f "$cc_work/never-box" && echo ran)" "1|x-test:task.doneWhenUnchecked F1-01|"
+
+# 7. the limit function under the shell of the system (dash on Ubuntu)
+if sh "$here/check-timeout.sh" /bin/sh > "$tmp/check-timeout.out" 2>&1; then ok "checked close: the time limit under /bin/sh"
+else ko "checked close: the time limit under /bin/sh"; sed 's/^/        /' "$tmp/check-timeout.out"; fi
+}
 
 # text and --options equal to the old status.sh's
 if [ -n "$old" ]; then

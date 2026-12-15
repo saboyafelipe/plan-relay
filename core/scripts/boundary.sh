@@ -87,9 +87,9 @@ HEADER_AWK='
 #   hdr_line(id) { next }
 # hdr_line first takes one CR off the end of the line, header or body, so a task saved with CRLF reads
 # like one saved with LF; a program that calls it on every line sees $0 without the CR.
-# The values go to these arrays, by key: state, type, track, tier, repos, blockers, started, finished,
-# replaced, gave_up, fell_with, prev_state, title. Any key can be on any header line, Status: too; a
-# repeated key keeps its last value. Repos: and Blocked by: lose their spaces and tabs; the title
+# The values go to these arrays, by key: state, type, track, tier, repos, blockers, owns, role, started,
+# finished, replaced, gave_up, fell_with, prev_state, title. Any key can be on any header line, Status:
+# too; a repeated key keeps its last value. Repos:, Blocked by: and Owns: lose their spaces and tabs; the title
 # loses a leading "<ID> - " or "<ID> — ". hdr_get(id, name) gives the array of that name.
 # An id that more than one file has (a duplicated id) gets a key per file: the id for the first file
 # read, "<ID>#2", "<ID>#3"… for the next ones; hdr_dup[<ID>] is set and hdr_idof(key) gives the id back.
@@ -128,6 +128,8 @@ function hdr_line(id,   k, v) {
   else if (k == "Tier") tier[id] = v
   else if (k == "Repos") { gsub(/[ \t]/, "", v); repos[id] = v }
   else if (k == "Blocked by") { gsub(/[ \t]/, "", v); blockers[id] = v }
+  else if (k == "Owns") { gsub(/[ \t]/, "", v); owns[id] = v }
+  else if (k == "Role") role[id] = v
   else if (k == "Started") started[id] = v
   else if (k == "Finished") finished[id] = v
   else if (k == "Replaced by") replaced[id] = v
@@ -144,6 +146,8 @@ function hdr_get(id, name) {
   if (name == "tier") return tier[id]
   if (name == "repos") return repos[id]
   if (name == "blockers") return blockers[id]
+  if (name == "owns") return owns[id]
+  if (name == "role") return role[id]
   if (name == "started") return started[id]
   if (name == "finished") return finished[id]
   if (name == "replaced") return replaced[id]
