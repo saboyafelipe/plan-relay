@@ -4,7 +4,8 @@
 # subagent's transcript (agent_transcript_path); without one (Claude Code before the tool existed),
 # the text of the last assistant message there, else last_assistant_message from the stdin.
 # It asks for every label of the worker prompt's final report (RESULT, TASK, DONE,
-# AUTOPILOT-DECISIONS, SURPRISES, COMMITS, SUBTASKS, CANCELLED, WAITING-ON-OWNER, NEXT-STEP), a
+# AUTOPILOT-DECISIONS, SURPRISES, COMMITS, SUBTASKS, CANCELLED, CONTRACT-BREAK, OUTSIDE-OWNS,
+# WAITING-ON-OWNER, NEXT-STEP), a
 # known RESULT value, and, when RESULT is COMPLETED and the task is of type code in a git
 # project, at least one commit under COMMITS. What is missing goes back with decision "block",
 # which keeps the subagent running so it sends the report again.
@@ -68,7 +69,7 @@ scan=$(printf '%s\n' "$report" | awk '
   }
   function flush() { if (cur != "") printf "%s\t%s\n", cur, val }
   BEGIN {
-    n = split("RESULT TASK DONE AUTOPILOT-DECISIONS SURPRISES COMMITS SUBTASKS CANCELLED WAITING-ON-OWNER NEXT-STEP", names, " ")
+    n = split("RESULT TASK DONE AUTOPILOT-DECISIONS SURPRISES COMMITS SUBTASKS CANCELLED CONTRACT-BREAK OUTSIDE-OWNS WAITING-ON-OWNER NEXT-STEP", names, " ")
     cur = ""; val = ""
   }
   {
@@ -102,7 +103,7 @@ add() { if [ -z "$missing" ]; then missing=$1; else missing="$missing; $1"; fi; 
 if [ -z "$report" ]; then
   add "no report found (neither a SubagentHandback call nor a final message)"
 else
-  for label in RESULT TASK DONE AUTOPILOT-DECISIONS SURPRISES COMMITS SUBTASKS CANCELLED WAITING-ON-OWNER NEXT-STEP; do
+  for label in RESULT TASK DONE AUTOPILOT-DECISIONS SURPRISES COMMITS SUBTASKS CANCELLED CONTRACT-BREAK OUTSIDE-OWNS WAITING-ON-OWNER NEXT-STEP; do
     [ "$(value_of "$label")" = "$(printf '\001')" ] && add "the $label: line is missing"
   done
   result=$(value_of RESULT)

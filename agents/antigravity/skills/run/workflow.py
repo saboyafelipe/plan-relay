@@ -48,12 +48,51 @@ WORKER_RESULT_SCHEMA: Dict[str, Any] = {
             "type": "array",
             "items": {"type": "string"},
         },
+        "contract_break": {"type": "string"},
+        "outside_owns": {
+            "type": "array",
+            "items": {"type": "string"},
+        },
         "waiting_on_owner": {"type": "string"},
         "next_step": {"type": "string"},
         "report": {"type": "string"},
     },
     "required": ["result", "task", "done", "next_step"],
 }
+
+_EMPTY_REPORT_VALUES = ("", "—", "-", "--", "none")
+
+
+def _read_contract_fields(payload: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], List[str]]:
+    """The contract break and the requests outside Owns of a worker report.
+
+    contract_break is "<fix ID> — affects: <IDs>" (or "—"): it comes back as {"fix", "affects"},
+    or None. outside_owns is one "<path> — <what needs to change>" per item (or "—"): it comes
+    back as the list of the non-empty items. Reading only: what the run does with them is
+    elsewhere. Scanned with string operations, without regex.
+    """
+    raw_break = str(payload.get("contract_break") or "").strip()
+    contract_break: Optional[Dict[str, Any]] = None
+    if raw_break.lower() not in _EMPTY_REPORT_VALUES:
+        at = raw_break.lower().find("affects:")
+        head = raw_break if at < 0 else raw_break[:at]
+        tail = "" if at < 0 else raw_break[at + len("affects:"):]
+        words = head.split()
+        fix = words[0] if words else ""
+        affects = [x.strip() for x in tail.split(",") if x.strip()]
+        if fix and fix not in ("—", "-"):
+            contract_break = {"fix": fix, "affects": affects}
+    raw_outside = payload.get("outside_owns")
+    if isinstance(raw_outside, str):
+        raw_outside = raw_outside.split("\n")
+    outside: List[str] = []
+    for item in raw_outside if isinstance(raw_outside, list) else []:
+        text = str(item).strip()
+        if text.startswith("- "):
+            text = text[2:].strip()
+        if text.lower() not in _EMPTY_REPORT_VALUES:
+            outside.append(text)
+    return contract_break, outside
 
 REVIEWER_RESULT_SCHEMA: Dict[str, Any] = {
     "type": "object",
@@ -1030,7 +1069,7 @@ def _build_worker_prompt(
         "## run_workflow Execution Contract",
         f"- Task file path: `{folder_for_worker}/{task_file_rel}`.",
         "- The orchestrator already claimed the task (`Status: in-progress`) and seeded an initial `## Log` session entry; update it with your work before closing or stopping.",
-        "- You MUST return your final structured report using the `finish` tool matching the JSON schema (`result`, `task`, `done`, `autopilot_decisions`, `surprises`, `commits`, `branch`, `subtasks`, `cancelled`, `waiting_on_owner`, `next_step`).",
+        "- You MUST return your final structured report using the `finish` tool matching the JSON schema (`result`, `task`, `done`, `autopilot_decisions`, `surprises`, `commits`, `branch`, `subtasks`, `cancelled`, `contract_break` (`<fix ID> — affects: <IDs>` or `—`), `outside_owns` (one `<path> — <what needs to change>` per item, or an empty list), `waiting_on_owner`, `next_step`).",
     ]
     if workspace_mode == "share":
         extra_lines.append(
@@ -2575,6 +2614,7 @@ async def main() -> Dict[str, Any]:
             if waiting_txt == "—":
                 waiting_txt = ""
             branch_name = str(payload.get("branch") or "").strip()
+            contract_break, outside_owns = _read_contract_fields(payload)
             commit_shas: List[str] = []
             review_note = "—"
 
@@ -2918,6 +2958,10 @@ async def main() -> Dict[str, Any]:
                 "commits": commit_shas,
                 "branch": branch_name,
             }
+            if contract_break:
+                record_item["contract_break"] = contract_break
+            if outside_owns:
+                record_item["outside_owns"] = outside_owns
             if visual_items:
                 record_item["visual_verification"] = {
                     "items": visual_items,

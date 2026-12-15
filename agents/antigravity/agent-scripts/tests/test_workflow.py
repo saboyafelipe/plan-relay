@@ -212,6 +212,31 @@ class WorkflowUnitTest(unittest.TestCase):
                         f"Found PEP 604 `|` union in annotation of {fn.name}",
                     )
 
+    def test_read_contract_fields_of_the_worker_report(self):
+        read = self.ns["_read_contract_fields"]
+        self.assertEqual(
+            read({"contract_break": "F1-03.1 — affects: F1-04, F1-05", "outside_owns": "—"}),
+            ({"fix": "F1-03.1", "affects": ["F1-04", "F1-05"]}, []),
+        )
+        self.assertEqual(read({"contract_break": "F1-03.1 - affects: F1-04,F1-05"})[0]["affects"], ["F1-04", "F1-05"])
+        self.assertEqual(read({"contract_break": "—", "outside_owns": []}), (None, []))
+        self.assertEqual(read({}), (None, []))
+        self.assertEqual(read({"contract_break": "F2-01.1"}), ({"fix": "F2-01.1", "affects": []}, []))
+        self.assertEqual(
+            read({"outside_owns": ["src/a.ts — add x", " ", "—", "src/b.css — add y"]})[1],
+            ["src/a.ts — add x", "src/b.css — add y"],
+        )
+        schema = self.ns["WORKER_RESULT_SCHEMA"]["properties"]
+        self.assertEqual(schema["contract_break"]["type"], "string")
+        self.assertEqual(schema["outside_owns"]["type"], "array")
+        prompt = self.ns["_build_worker_prompt"](
+            "Worker {{ID}}", plan_name="demo", folder_for_worker="agent_plans/demo", plugin_root="/p",
+            task_id="F1-01", task_file_rel="phase-1/F1-01-a.md", decision_mode="prepare",
+            workspace_mode="inherit", resume=False, lang="en",
+        )
+        self.assertIn("`contract_break`", prompt)
+        self.assertIn("`outside_owns`", prompt)
+
     def test_resolve_review_mode_and_rounds(self):
         resolve_mode = self.ns["_resolve_review_mode"]
         resolve_rounds = self.ns["_resolve_max_review_rounds"]
@@ -509,6 +534,41 @@ class WorkflowOrchestrationTest(unittest.TestCase):
                 self.assertEqual(rev_full[0]["role"], "Reviewer phase-1-core")
                 self.assertEqual(len(res_full["reviews"]), 1)
                 self.assertTrue(res_full["reviews"][0]["approved"])
+
+        asyncio.run(run())
+
+    def test_worker_report_contract_break_and_outside_owns_are_read(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws")
+                plan, ph = make_plan(ws, profile="lean")
+                write_task(ph, "F1-01", "a", tier="junior")
+                write_task(ph, "F1-02", "b", tier="junior")
+
+                async def handler(ag):
+                    tid = re.search(r"(F\d+-\d+)", ag.role).group(1)
+                    if tid == "F1-01":
+                        mark_done_and_close(plan, tid)
+                        return {
+                            "result": "COMPLETED", "task": tid, "done": "done", "next_step": "—",
+                            "contract_break": "F1-01.1 — affects: F1-04, F1-05",
+                            "outside_owns": ["src/routes.ts — register the new route", "—"],
+                        }
+                    mark_done_and_close(plan, tid)
+                    return {
+                        "result": "COMPLETED", "task": tid, "done": "done", "next_step": "—",
+                        "contract_break": "—", "outside_owns": [],
+                    }
+
+                g, _, _, _ = make_runtime_primitives(ws, handler)
+                g["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir}
+                res = await load_workflow_module(g)["main"]()
+                by_id = {r["id"]: r for r in res["launched"]}
+                self.assertEqual(by_id["F1-01"]["contract_break"], {"fix": "F1-01.1", "affects": ["F1-04", "F1-05"]})
+                self.assertEqual(by_id["F1-01"]["outside_owns"], ["src/routes.ts — register the new route"])
+                self.assertNotIn("contract_break", by_id["F1-02"])
+                self.assertNotIn("outside_owns", by_id["F1-02"])
 
         asyncio.run(run())
 

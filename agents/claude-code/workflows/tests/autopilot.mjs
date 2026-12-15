@@ -80,6 +80,7 @@ const PURE = [
   'buildRebasePrompt',
   'renderNote',
   'PRECONDITION_SCHEMA',
+  'REPORT_SCHEMA',
 ];
 
 function loadPure() {
@@ -142,6 +143,8 @@ function report(id, result, extra = {}) {
     commits: result === 'COMPLETED' ? [`repo abc${id} — Do ${id}`] : [],
     subtasks: [],
     cancelled: [],
+    contractBreak: '—',
+    outsideOwns: [],
     waitingOnOwner: '—',
     nextStep: '—',
     refusedCommands: [],
@@ -157,6 +160,8 @@ function report(id, result, extra = {}) {
       `COMMITS: ${Array.isArray(r.commits) && r.commits.length ? r.commits.join('\n') : '—'}`,
       'SUBTASKS: —',
       'CANCELLED: —',
+      `CONTRACT-BREAK: ${r.contractBreak}`,
+      `OUTSIDE-OWNS: ${Array.isArray(r.outsideOwns) && r.outsideOwns.length ? r.outsideOwns.join('\n') : '—'}`,
       `WAITING-ON-OWNER: ${r.waitingOnOwner}`,
       `NEXT-STEP: ${r.nextStep}`,
     ].join('\n');
@@ -451,12 +456,37 @@ check(
   'reportText with the labels in bold, bullets and a fence → fine',
   P.checkReport(
     report('F1-01', 'INTERRUPTED', {
-      reportText: '```\n**RESULT:** INTERRUPTED\n- TASK: F1-01\nDONE: x\nAUTOPILOT-DECISIONS:\nSURPRISES: —\nCOMMITS: —\nSUBTASKS: —\nCANCELLED: —\nWAITING-ON-OWNER: —\nNEXT-STEP: y\n```',
+      reportText: '```\n**RESULT:** INTERRUPTED\n- TASK: F1-01\nDONE: x\nAUTOPILOT-DECISIONS:\nSURPRISES: —\nCOMMITS: —\nSUBTASKS: —\nCANCELLED: —\nCONTRACT-BREAK: —\nOUTSIDE-OWNS: —\nWAITING-ON-OWNER: —\nNEXT-STEP: y\n```',
     }),
     ctx,
   ),
   [],
 );
+{
+  const lacks = (label) => {
+    const r = report('F1-01', 'INTERRUPTED');
+    r.reportText = r.reportText.split('\n').filter((l) => !l.startsWith(`${label}:`)).join('\n');
+    return P.checkReport(r, ctx);
+  };
+  check('reportText without CONTRACT-BREAK: → problem naming it', lacks('CONTRACT-BREAK').some((p) => p.includes('CONTRACT-BREAK:')), true);
+  check('reportText without OUTSIDE-OWNS: → problem naming it', lacks('OUTSIDE-OWNS').some((p) => p.includes('OUTSIDE-OWNS:')), true);
+  const { contractBreak, ...noBreak } = report('F1-01', 'INTERRUPTED');
+  check('no contractBreak field → problem', P.checkReport(noBreak, ctx), ['contractBreak is not text']);
+  const { outsideOwns, ...noOutside } = report('F1-01', 'INTERRUPTED');
+  check('no outsideOwns field → problem', P.checkReport(noOutside, ctx), ['outsideOwns is not a list']);
+  check(
+    'a contract break with the affected tasks and nothing outside Owns → fine',
+    P.checkReport(report('F1-02', 'INTERRUPTED', { contractBreak: 'F1-03.1 — affects: F1-04, F1-05', outsideOwns: [] }), { ...ctx, id: 'F1-02' }),
+    [],
+  );
+  check(
+    'requests outside Owns, one per item → fine',
+    P.checkReport(report('F1-01', 'COMPLETED', { outsideOwns: ['src/routes.ts — register the new route'] }), ctx),
+    [],
+  );
+  check('REPORT_SCHEMA requires contractBreak and outsideOwns', ['contractBreak', 'outsideOwns'].every((k) => P.REPORT_SCHEMA.required.includes(k)), true);
+  check('REPORT_SCHEMA types: contractBreak text, outsideOwns a list', [P.REPORT_SCHEMA.properties.contractBreak?.type, P.REPORT_SCHEMA.properties.outsideOwns?.type], ['string', 'array']);
+}
 
 console.log('deciding after a report (escalation)');
 const d = (rep, tier, relaunched) => {
@@ -497,6 +527,7 @@ console.log('prompts');
   check('worker prompt says the project commit rule prevails over the attribution reminder', first.includes('attribution reminder'), true);
   check('worker prompt names the plugin path in full', first.includes('/home/dev/plugin/COMMANDS.md'), true);
   check('worker prompt asks for reportText', first.includes('reportText'), true);
+  check('worker prompt asks for contractBreak and outsideOwns', ['contractBreak', 'outsideOwns'].every((f) => first.includes(f)), true);
   const again = P.buildWorkerPrompt(cfg, task, { resume: true, reason: 'INTERRUPTED: context' });
   check('relaunch prompt has the resume sentence', again.includes('## Log'), true);
   check('relaunch prompt has the reason of the previous run', again.includes('INTERRUPTED: context'), true);

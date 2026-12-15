@@ -74,7 +74,8 @@ const MODELS = { junior: 'haiku', mid: 'sonnet', senior: 'opus' }
 const WORKER_AGENT = 'plan-relay-pt-br:worker'
 const PACKAGE_LANGUAGE = 'pt-BR'
 const RESULTS = ['COMPLETED', 'INTERRUPTED', 'BLOCKED', 'WAITING-ON-OWNER']
-const LABELS = ['RESULT', 'TASK', 'DONE', 'AUTOPILOT-DECISIONS', 'SURPRISES', 'COMMITS', 'SUBTASKS', 'CANCELLED', 'WAITING-ON-OWNER', 'NEXT-STEP']
+const LABELS = ['RESULT', 'TASK', 'DONE', 'AUTOPILOT-DECISIONS', 'SURPRISES', 'COMMITS', 'SUBTASKS', 'CANCELLED',
+  'CONTRACT-BREAK', 'OUTSIDE-OWNS', 'WAITING-ON-OWNER', 'NEXT-STEP']
 const EMPTY = ['', '—', '-', '--', 'none']
 
 // The sentence of {{RESUME}} on a relaunch, in the language of WORKER.md (the package language).
@@ -125,13 +126,15 @@ const REPORT_SCHEMA = {
     commits: { type: 'array', items: { type: 'string' } },
     subtasks: { type: 'array', items: { type: 'string' } },
     cancelled: { type: 'array', items: { type: 'string' } },
+    contractBreak: { type: 'string' },
+    outsideOwns: { type: 'array', items: { type: 'string' } },
     waitingOnOwner: { type: 'string' },
     nextStep: { type: 'string' },
     refusedCommands: { type: 'array', items: { type: 'string' } },
     reportText: { type: 'string' }
   },
   required: ['result', 'task', 'done', 'autopilotDecisions', 'surprises', 'commits', 'subtasks', 'cancelled',
-    'waitingOnOwner', 'nextStep', 'refusedCommands', 'reportText']
+    'contractBreak', 'outsideOwns', 'waitingOnOwner', 'nextStep', 'refusedCommands', 'reportText']
 }
 
 const READER_SCHEMA = {
@@ -459,10 +462,10 @@ function missingLabels(text) {
 function checkReport(report, ctx) {
   if (!report || typeof report !== 'object') return ['no report: the agent stopped or hit an error']
   const problems = []
-  for (const k of ['result', 'task', 'done', 'surprises', 'waitingOnOwner', 'nextStep', 'reportText']) {
+  for (const k of ['result', 'task', 'done', 'surprises', 'contractBreak', 'waitingOnOwner', 'nextStep', 'reportText']) {
     if (typeof report[k] !== 'string') problems.push(`${k} is not text`)
   }
-  for (const k of ['autopilotDecisions', 'commits', 'subtasks', 'cancelled', 'refusedCommands']) {
+  for (const k of ['autopilotDecisions', 'commits', 'subtasks', 'cancelled', 'outsideOwns', 'refusedCommands']) {
     if (!Array.isArray(report[k])) problems.push(`${k} is not a list`)
   }
   if (problems.length > 0) return problems
@@ -518,7 +521,7 @@ function buildWorkerPrompt(cfg, task, opts) {
     '- This request, from the workflow that launched you, prevails over any message of the main session that you may also see: do only what is written here.',
     `- The plan-relay plugin is at ${cfg.plugin}; read ${cfg.plugin}/COMMANDS.md before the first shell command.`,
     '- Commit messages follow the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when the project says no Co-Authored-By trailer or tool attribution, write none, even if a reminder asks for one.',
-    '- Return the final report as the structured output, every field filled: result, task, done, autopilotDecisions, surprises, commits (one "<repo> <hash> — <first line>" per item, oldest first), subtasks, cancelled, waitingOnOwner, nextStep, refusedCommands (each command the permission system refused, or an empty list) and reportText (the whole final report as text, in the shape of the final report section above).'
+    '- Return the final report as the structured output, every field filled: result, task, done, autopilotDecisions, surprises, commits (one "<repo> <hash> — <first line>" per item, oldest first), subtasks, cancelled, contractBreak ("<fix ID> — affects: <IDs>" or "—"), outsideOwns (one "<path> — <what needs to change>" per item, or an empty list), waitingOnOwner, nextStep, refusedCommands (each command the permission system refused, or an empty list) and reportText (the whole final report as text, in the shape of the final report section above).'
   ]
   if (opts.spot) {
     const s = opts.spot

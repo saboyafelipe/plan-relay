@@ -23,7 +23,7 @@ printf 'Status: in-progress\nType: research\n\n# F1-07\n' > "$proj/agent_plans/p
 tr="$tmp/agent.jsonl"
 
 full_report() {
-  printf 'RESULT: %s\nTASK: %s\nDONE: did the thing\nAUTOPILOT-DECISIONS:\n- a choice — a reason\nSURPRISES: —\nCOMMITS: %s\nSUBTASKS: —\nCANCELLED: —\nWAITING-ON-OWNER: —\nNEXT-STEP: —' "${1:-COMPLETED}" "${2:-F1-02}" "${3-repo abc1234 — Add the thing}"
+  printf 'RESULT: %s\nTASK: %s\nDONE: did the thing\nAUTOPILOT-DECISIONS:\n- a choice — a reason\nSURPRISES: —\nCOMMITS: %s\nSUBTASKS: —\nCANCELLED: —\nCONTRACT-BREAK: —\nOUTSIDE-OWNS: —\nWAITING-ON-OWNER: —\nNEXT-STEP: —' "${1:-COMPLETED}" "${2:-F1-02}" "${3-repo abc1234 — Add the thing}"
 }
 # prompt line, then an assistant text, then the report in a SubagentHandback call
 handback_transcript() {
@@ -77,6 +77,16 @@ handback_transcript "$(full_report | sed '/^COMMITS:/d')"
 check "no COMMITS line → block" "$(run | jq -r '.reason' | grep -c 'COMMITS:')" "1"
 handback_transcript "$(full_report | sed '/^NEXT-STEP:/d')"
 check "no NEXT-STEP line → the reason names it" "$(run | jq -r '.reason' | grep -c 'NEXT-STEP:')" "1"
+handback_transcript "$(full_report | sed '/^CONTRACT-BREAK:/d')"
+check "no CONTRACT-BREAK line → block" "$(run | jq -r '.decision')" "block"
+check "the reason names CONTRACT-BREAK" "$(run | jq -r '.reason' | grep -c 'CONTRACT-BREAK:')" "1"
+handback_transcript "$(full_report | sed '/^OUTSIDE-OWNS:/d')"
+check "no OUTSIDE-OWNS line → block" "$(run | jq -r '.decision')" "block"
+check "the reason names OUTSIDE-OWNS" "$(run | jq -r '.reason' | grep -c 'OUTSIDE-OWNS:')" "1"
+handback_transcript "$(full_report | sed 's/^CONTRACT-BREAK: —$/CONTRACT-BREAK: F1-03.1 — affects: F1-04, F1-05/')"
+check "a contract break naming the fix and the affected tasks → passes" "$(run)" ""
+handback_transcript "$(full_report | awk '$0 == "OUTSIDE-OWNS: —" { print "OUTSIDE-OWNS:"; print "- src/routes.ts — register the new route"; print "- src/i18n/en.json — add the label"; next } { print }')"
+check "requests outside Owns, one per line → passes" "$(run)" ""
 
 # the same ID in two plans: the plan the prompt names decides the type
 printf 'Status: in-progress\nType: research\n\n# F1-02\n' > "$proj/agent_plans/q/phase-1-x/F1-02-b.md"
