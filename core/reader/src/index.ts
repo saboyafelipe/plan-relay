@@ -23,6 +23,7 @@ export {
   type DiscoveredIdea,
 } from './ideas';
 export { readStatus, readHeader, readStamp } from './status';
+export { globCheck, globsOverlap, listsOverlap, ownsOverlap, validOwns, type GlobReason } from './owns';
 export {
   environmentOf,
   findOnPath,

@@ -22,7 +22,7 @@ function withoutStamp(x: unknown): unknown {
 // The version of the scripts that the reader tracks: a case with a since file above it is left out,
 // as in run.sh with a status.sh of a lower stamp. It rises with what the case asks for (9 since
 // abandoned and the cancel and giveUp keys; 22 since CRLF, a space in a file name and a duplicated id).
-const READER_VERSION = 22;
+const READER_VERSION = 26;
 
 function since(caseName: string): number {
   try {
