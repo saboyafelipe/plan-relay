@@ -135,7 +135,7 @@ status.available	AVAILABLE FOR A SESSION ({0})
 status.reposUnblocks	repos {0} · unblocks {1}
 status.owner	AVAILABLE, NEED THE OWNER ({0})  — decision or human
 status.unblocks	unblocks {0}
-status.parallel	SUGGESTED PARALLEL SESSIONS — no repos in common with each other or with those in progress
+status.parallel	SUGGESTED PARALLEL SESSIONS — no repos or `Owns:` in common with each other or with those in progress
 status.session	session {0}: {1}
 status.later	then:     {0}  (busy repos: {1})
 status.waiting	WAITING ON BLOCKERS ({0})

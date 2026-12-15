@@ -572,7 +572,7 @@
   "selftest.usage": "x-test:selftest.usage",
   "selftest.fail": "x-test:selftest.fail",
   "selftest.statusValid": "x-test:selftest.statusValid",
-  "selftest.mapNoCycle": "x-test:selftest.mapNoCycle",
+  "selftest.mapRefusesNothing": "x-test:selftest.mapRefusesNothing",
   "selftest.mapOverlap": "x-test:selftest.mapOverlap",
   "selftest.jsonNoJq": "x-test:selftest.jsonNoJq",
   "selftest.jsonValid": "x-test:selftest.jsonValid",

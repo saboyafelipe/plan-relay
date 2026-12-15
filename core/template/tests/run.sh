@@ -827,8 +827,26 @@ check "selftest: full plan without spec/ passes (full does not require the folde
 cyc=$(ls "$st"/agent_plans/site-de-receitas/phase-1-*/F1-01-*.md)
 cp "$cyc" "$tmp/cycle-orig.md"
 sed 's/^Blocked by: .*/&, F1-03/' "$tmp/cycle-orig.md" > "$cyc"
-if sh "$template/selftest.sh" "$st/agent_plans/site-de-receitas" >/dev/null 2>&1; then ko "selftest: a blocker cycle fails"; else ok "selftest: a blocker cycle fails"; fi
+if out_cyc=$(sh "$template/selftest.sh" "$st/agent_plans/site-de-receitas" 2>&1); then ko "selftest: a blocker cycle fails"; else ok "selftest: a blocker cycle fails"; fi
+check "selftest: the cycle comes under the map step in the package language" "$(printf '%s\n' "$out_cyc" | grep -A1 '^  FAIL  map.sh refuses nothing (cycle, Owns:, Role:)$' | grep -c '^        \*\*Blocker cycle\*\* through:')" "1"
 cp "$tmp/cycle-orig.md" "$cyc"
+# a wide plan whose map.sh refuses fails the map step, named by what it checks, with each reason
+# in the package language (English in the source, pt-BR in a pt-BR package), never as a raw test-language key
+wd="$st/agent_plans/wide-refused"
+cp -R "$st/agent_plans/lean-plan" "$wd" || exit 1
+sed 's/"profile"/"shape": "wide", "profile"/' "$here/fixture/agent_plans/lean-plan/plan.json" > "$wd/plan.json"
+out_wd=$(sh "$template/selftest.sh" "$wd" 2>&1)
+check "selftest wide: a Role: missing fails the map step, named by what it checks" "$(printf '%s\n' "$out_wd" | grep -c '^  FAIL  map.sh refuses nothing (cycle, Owns:, Role:)$')" "1"
+# shellcheck disable=SC2016 # the backtick is map.sh text, not an expansion
+check "selftest wide: the reason in the package language, under the step" "$(printf '%s\n' "$out_wd" | grep -c '^        F1-02: no `Role:` (contract, leaf, assembly or verify)$')" "1"
+check "selftest wide: no raw test-language key" "$(printf '%s\n' "$out_wd" | grep -c 'x-test:')" "0"
+check "selftest wide: the real plan.json keeps its language" "$(jq -r .language "$wd/plan.json")" "pt-BR"
+mkdir -p "$tmp/ptm"
+sed "s/^language='{{PACKAGE_LANGUAGE}}'\$/language='pt-BR'/" "$template/selftest.sh" > "$tmp/ptm/selftest.sh"
+out_wdp=$(sh "$tmp/ptm/selftest.sh" "$wd" 2>&1)
+# shellcheck disable=SC2016 # the backtick is map.sh text, not an expansion
+check "selftest wide in pt-BR: the step and the reason in pt-BR" "$(printf '%s\n' "$out_wdp" | grep -c -e '^  FALHA map.sh sem recusa (ciclo, Owns:, Role:)$' -e '^        F1-02: sem `Role:` (contract, leaf, assembly ou verify)$')" "2"
+rm -rf "$wd"
 # selftest.sh, copy.sh and profile.sh speak the package language, which the build
 # writes in place of the placeholder. A copy with the placeholder replaced by x-test proves nothing is hard-coded.
 xm="$tmp/xm"
@@ -914,6 +932,11 @@ txt_en=$(sh "$li/en/test-plan/status.sh" --all)
 check "en: status.sh without pt-BR text" "$(with_ptbr_en status "$txt_en")" ""
 check "en: status.sh without accents, « or »" "$(printf '%s\n' "$txt_en" | grep -v -E '^ {2}F[0-9]|^ {12}' | grep -c -E 'á|à|â|ã|é|ê|í|ó|ô|õ|ú|ç|Á|É|Í|Ó|Ú|Ç|«|»')" "0"
 check "en: status.sh with the English headings" "$(printf '%s\n' "$txt_en" | grep -c -e '^PROGRESS: ' -e '^IN PROGRESS (' -e '^AVAILABLE FOR A SESSION (' -e '^DONE (')" "4"
+# the parallel sessions are kept apart by Owns: too, and the heading says so in both languages
+# shellcheck disable=SC2016 # the backtick is status.sh text, not an expansion
+check "en: the parallel sessions heading cites Owns:" "$(printf '%s\n' "$txt_en" | grep -c '^SUGGESTED PARALLEL SESSIONS .*repos.*`Owns:`')" "1"
+# shellcheck disable=SC2016 # the backtick is status.sh text, not an expansion
+check "languages: the parallel sessions heading cites Owns: in pt-BR" "$(printf '%s\n' "$txt_pt" | grep -c '^SESSÕES PARALELAS SUGERIDAS .*repos.*`Owns:`')" "1"
 check "en: without a plan, status.sh in en" "$(mkdir -p "$li/empty-en" && cp "$template/status.sh" "$li/en/test-plan/plan.json" "$li/empty-en/" && sh "$li/empty-en/status.sh")" "$(jq -r '.["status.noTasks"]' "$i18n/en.json" | sed 's/{0}/empty-en/')"
 check "en: --json equal to pt-BR, except language" "$(sh "$li/en/test-plan/status.sh" --json | jq -c 'del(.language)')" "$(sh "$li/pt/test-plan/status.sh" --json | jq -c 'del(.language)')"
 check "en: --json names the language" "$(sh "$li/en/test-plan/status.sh" --json | jq -r .language)" "en"
