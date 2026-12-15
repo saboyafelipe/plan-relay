@@ -344,6 +344,7 @@ done
 # has <file> <text>: yes when some line has the text
 has() { grep -c -F -e "$2" "$1" 2>/dev/null | sed 's/^[1-9][0-9]*$/yes/'; }
 check "the map scenario checks the Tier: of the ready tasks" "$(has "$here/scenario-map.md" 'Tier:')" "yes"
+check "the map scenario has a time run: shape wide, Role: and Owns:" "$(has "$here/scenario-map.md" 'shape: wide')$(has "$here/scenario-map.md" 'Role:')$(has "$here/scenario-map.md" 'Owns:')" "yesyesyes"
 # the tier → model map belongs to agent.conf
 for k in JUNIOR MID SENIOR; do
   check "agent.conf has AGENT_TIER_${k}" "$(grep -c "^AGENT_TIER_${k}=." "$adapter/agent.conf")" "1"
@@ -396,7 +397,7 @@ check_skills() {
   check "$l: no skill says cp from the plugin nor copying by hand from <plugin>/template/" "$(copy_from_plugin "$sk")" ""
   # copy.sh receives the language; profile.sh reads the text from the language folder.
   check "$l: map copies the template with sh <plugin>/template/copy.sh --lang" "$(grep -c "sh <plugin>/template/copy.sh --lang $ph agent_plans/$ph" "$m")" "1"
-  check "$l: map generates README.md and PHASE.md from the language's <template>" "$(grep -c "profile.sh $ph $ph/" "$m")" "2"
+  check "$l: map generates README.md and PHASE.md from the language's <template>" "$(grep -c "profile.sh $ph --shape $ph $ph/" "$m")" "2"
   # idea copies the idea template and leaves the count to the script, not to the template.
   check "$l: idea copies the template with sh <plugin>/template/copy.sh --lang … idea.md" "$(grep -c "sh <plugin>/template/copy.sh --lang $ph idea.md agent_plans/_ideas/<slug>.md" "$id")" "1"
   check "$l: idea counts with sh <plugin>/scripts/idea.sh sync" "$(grep -c 'sh <plugin>/scripts/idea.sh sync agent_plans/_ideas/<slug>.md' "$id")" "1"
@@ -510,6 +511,24 @@ check_skills() {
   check "$l: plan/SKILL.md branch 4: an overlap with the parent needs an edge or a narrower Owns:" "$(branch_of "$pl" 4 | grep -F '`Blocked by:`' | grep -c -F 'map.sh')" "1"
   check "$l: plan/SKILL.md: a manual session changes nothing outside Owns: and classifies a contract error" "$(has "$pl" "$w_out")$(has "$pl" "$w_doubt")" "yesyes"
   check "$l: handoff/SKILL.md case 2: a paused task's Next step waits on the fix" "$(grep '^2\. ' "$sk/handoff/SKILL.md" | grep -c -F "$w_hand")" "1"
+
+  printf '%s\n' "wide map $l (the time or cost question, structural phases, slots, the test pyramid)"
+  # The labels of the new design lines and the question can only be proven by the sentence.
+  case $l in
+    en) w_q='«time or cost»'; w_slots='- **Slots'; w_pyr='- **Test pyramid' ;;
+    *) w_q='«tempo ou custo»'; w_slots='- **Encaixes'; w_pyr='- **Pirâmide de testes' ;;
+  esac
+  map_step() { sed -n "/^## $1\. /,/^## /p" "$m"; }
+  check "$l: map step 2: the shape line proposes wide or narrow by the question" "$(map_step 2 | grep -F '`shape`' | grep -F '`wide`' | grep -F '`narrow`' | grep -c -F "$w_q")" "1"
+  check "$l: map step 2: Role: with the four values on every task of a wide plan" "$(map_step 2 | grep -F '`Role:`' | grep -F '`contract`' | grep -F '`leaf`' | grep -F '`assembly`' | grep -c -F '`verify`' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: map step 2: Owns: without overlap unless there is an edge" "$(map_step 2 | grep -F '`Owns:`' | grep -c -F '`Blocked by:`' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: map step 2: the slots line (3 leaves; piece in the foundation or the assembly owns it)" "$(map_step 2 | grep -F -e "$w_slots" | grep -c -F '3')" "1"
+  check "$l: map step 2: the test pyramid line discovers the levels (package.json)" "$(map_step 2 | grep -F -e "$w_pyr" | grep -c -F '`package.json`')" "1"
+  check "$l: map step 3: the card asks time or cost next to the profile" "$(map_step 3 | grep -F '`AskUserQuestion`' | grep -c -F "$w_q" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: map step 4: _template.md, README.md and PHASE.md through profile.sh --shape" "$(grep -c "profile.sh $ph --shape $ph agent_plans/$ph/_template.md agent_plans/$ph/_template.md" "$m"):$(grep -c "profile.sh $ph --shape $ph $ph/" "$m")" "1:2"
+  check "$l: map step 4: the four test pyramid markers are filled" "$(for k in CONTRACT UNIT INTEGRATION LOAD; do has "$m" "{{TEST_$k}}"; done | tr '\n' ' ')" "yes yes yes yes "
+  check "$l: map step 4: plan.json always has shape" "$(grep -c '^ *"shape": "' "$m")" "1"
+  check "$l: map step 4: ready when map.sh finds no Owns: overlap nor a missing Role:" "$(map_step 4 | grep -F '`map.sh`' | grep -F '`Owns:`' | grep -c -F '`Role:`')" "1"
 
   printf '%s\n' "model per tier and escalation $l (the tier → model map belongs to agent.conf)"
   check "$l: step 3 launches with model through the three markers" "$(step "$ru" 3 | grep -o '{{AGENT_TIER_[A-Z]*}}' | sort -u | tr '\n' ' ')" "{{AGENT_TIER_JUNIOR}} {{AGENT_TIER_MID}} {{AGENT_TIER_SENIOR}} "

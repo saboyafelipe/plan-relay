@@ -736,6 +736,23 @@ for l in pt-BR en; do
   check "$l: handoff skill case 2: a paused task's Next step waits on the fix" "$(grep '^2\. ' "$d/handoff/SKILL.md" | grep -c -F "$w_hand")" "1"
 done
 
+# Wide map: the time or cost question, structural phases with Role: and Owns:, slots, the test
+# pyramid, profile.sh with the shape and shape always in plan.json.
+for l in pt-BR en; do
+  case $l in
+    en) m_="$adapter/en/skills/map/SKILL.md"; w_q='«time or cost»'; w_slots='- **Slots'; w_pyr='- **Test pyramid' ;;
+    *) m_="$adapter/skills/map/SKILL.md"; w_q='«tempo ou custo»'; w_slots='- **Encaixes'; w_pyr='- **Pirâmide de testes' ;;
+  esac
+  map_step() { sed -n "/^## $1\. /,/^## /p" "$m_"; }
+  check "$l: map skill step 2: the shape line proposes wide or narrow by the question" "$(map_step 2 | grep -F '`shape`' | grep -F '`wide`' | grep -F '`narrow`' | grep -c -F "$w_q")" "1"
+  check "$l: map skill step 2: Role: with the four values, Owns: with an edge on overlap" "$(map_step 2 | grep -F '`Role:`' | grep -F '`contract`' | grep -F '`leaf`' | grep -F '`assembly`' | grep -c -F '`verify`' | sed 's/^[1-9][0-9]*$/yes/'):$(map_step 2 | grep -F '`Owns:`' | grep -c -F '`Blocked by:`' | sed 's/^[1-9][0-9]*$/yes/')" "yes:yes"
+  check "$l: map skill step 2: the slots line and the test pyramid line" "$(map_step 2 | grep -F -e "$w_slots" | grep -c -F '3'):$(map_step 2 | grep -F -e "$w_pyr" | grep -c -F '`package.json`')" "1:1"
+  check "$l: map skill step 3: the question time or cost" "$(map_step 3 | grep -c -F "$w_q" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: map skill step 4: profile.sh --shape for _template.md, README.md and PHASE.md" "$(grep -c 'profile.sh <[^>]*> --shape <[^>]*> agent_plans/<[^>]*>/_template.md agent_plans/<[^>]*>/_template.md' "$m_"):$(grep -c 'profile.sh <[^>]*> --shape <[^>]*> <[^>]*>/' "$m_")" "1:2"
+  check "$l: map skill step 4: the test pyramid markers and shape in plan.json" "$(has_match "$m_" '{{TEST_CONTRACT}}'):$(has_match "$m_" '{{TEST_LOAD}}'):$(grep -c '^ *"shape": "' "$m_")" "yes:yes:1"
+  check "$l: map skill step 4: map.sh without an Owns: overlap nor a missing Role:" "$(map_step 4 | grep -F 'map.sh' | grep -F '`Owns:`' | grep -c -F '`Role:`')" "1"
+done
+
 sched_pt="$adapter/skills/schedule/SKILL.md"
 sched_en="$adapter/en/skills/schedule/SKILL.md"
 check "schedule pt-BR and en skills document scheduled sidecar schema, CRON_TZ, and dashboard link" \
