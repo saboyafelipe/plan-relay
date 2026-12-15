@@ -39,10 +39,7 @@ function detailBody(p: PlanView, t: TaskView, x: Strings): string {
   else if (t.group === 'abandoned' && t.ownerGiveUp) output = `<div class="box">${escapeHtml(x.t('panel.ownerGiveUp'))}</div>`;
   const paused = t.paused && t.pausedOn?.length ? `<div class="box">${escapeHtml(x.t('now.paused', t.pausedOn.join(', ')))}</div>` : '';
   // Owns and Role only on a task whose header has them: a plan without them draws as before.
-  const extra = [
-    ...(t.owns?.length ? [field('detail.owns', t.owns.join(', '))] : []),
-    ...(t.role ? [field('detail.role', t.role)] : []),
-  ];
+  const extra = [...(t.owns?.length ? [field('detail.owns', t.owns.join(', '))] : []), ...(t.role ? [field('detail.role', t.role)] : [])];
   const fields = [
     field('detail.phase', p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase),
     field('detail.type', t.type),

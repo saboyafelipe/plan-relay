@@ -229,7 +229,12 @@ describe('planView', () => {
         tasks: [
           task('F0-01', 'done'),
           task('F0-02', 'in-progress'),
-          task('F0-03', 'in-progress', { paused: true, blocked_by: ['F0-01', 'F0-02', 'F9-99'], owns: ['core/**', 'docs/x.md'], role: 'fix' }),
+          task('F0-03', 'in-progress', {
+            paused: true,
+            blocked_by: ['F0-01', 'F0-02', 'F9-99'],
+            owns: ['core/**', 'docs/x.md'],
+            role: 'fix',
+          }),
           task('F0-04', 'in-progress', { blocked_by: ['F0-01'] }),
         ],
         parallel: [],
