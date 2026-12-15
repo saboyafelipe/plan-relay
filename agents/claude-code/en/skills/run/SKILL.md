@@ -90,7 +90,7 @@ In Workflow mode, this cycle runs in the script: follow "The call" and "The resu
    - `sh <plugin>/scripts/window.sh --read <threshold>`: `status=stop` → launch nothing more (go to step 4 when no workers are running); `no-data` or `timeout` → launch and record the warning in the journal once; `unknown-format`, `off` or `no-subscription` → launch, record it in the journal once and do not call `window.sh` again in this run. With the window turned off in the preflight, this gate does not run.
    - A context warning from the hook above the limit → the "Baton" section.
    - The owner said "stop" → launch nothing more.
-2. **Choose.** Run `sh <plugin>/scripts/summary.sh <folder>` and take, from `parallel`, the first IDs until the slots are full (parallelism minus the workers running). That list already avoids repositories in common among themselves and with those in progress. In `prepare` mode as in `decide`, add the `owner` tasks of `type` `decision`: they touch no repositories.
+2. **Choose.** First, the end of the open pauses (step 6). Run `sh <plugin>/scripts/summary.sh <folder>` and take, from `parallel`, the first IDs until the slots are full (parallelism minus the workers running). That list already avoids repositories in common among themselves and with those in progress. In `prepare` mode as in `decide`, add the `owner` tasks of `type` `decision`: they touch no repositories.
 3. **Claim and launch**, one by one:
    - `sh <folder>/task.sh claim <ID>`; if it refuses, note the reason in the journal and move to the next.
    - Then, `Agent` with:
@@ -120,15 +120,31 @@ In Workflow mode, this cycle runs in the script: follow "The call" and "The resu
    - `CANCELLED:` other than `—`: each line is a task the worker cancelled by replacement. Check that its header has `Status: cancelled` and `Replaced by:` with the replacement, and carry the line to the journal ("Cancelled:"). A cancelled task without a replacement, or an `abandoned` task that was not so at launch, is a surprise: the worker only cancels by replacement and never gives up, and neither does the conductor. It goes in the journal and in the closing's "For the owner".
    - `sh <folder>/map.sh`.
    - An entry in the journal (shape in `JOURNAL.md`). In a relaunched run, the "Tier:" line stays `<tier> (<model>)`, with the model of the relaunch. The "Tokens:" line copies the `subagent_tokens` of the `<usage>` block of the worker's `<task-notification>`.
-   - `RESULT: INTERRUPTED` or a worker that died without a report: relaunch once with the resume sentence in `{{RESUME}}`.
+   - `CONTRACT-BREAK:` or `OUTSIDE-OWNS:` other than `—`, or a paused task that ended: step 6, before the next report.
+   - `RESULT: INTERRUPTED` or a worker that died without a report, outside a pause: relaunch once with the resume sentence in `{{RESUME}}`.
      - A `senior` task: on the same model.
      - A task below `senior`: straight to `model: {{AGENT_TIER_SENIOR}}` (the escalation).
      - A task below `senior` that returned `BLOCKED` without an action on the `WAITING-ON-OWNER:` line: the escalation too. A `BLOCKED` with an action is the owner's boundary, and more capability does not solve it.
      - A second failure → `BLOCKED`, with the reason.
      - `WAITING-ON-OWNER` does not escalate.
    - `BLOCKED` and `WAITING-ON-OWNER` that are not relaunched stay `in-progress` and leave this run; the `Next step: Waiting on owner:` of the `## Log` says the action.
+6. **Pause.** A contract error pauses the tasks that depend on it until the fix closes, while the other workers keep running. The conductor writes the plan files with the editing tools, never by redirection, by the "Header" and "Subtasks" sections of the plan's `README.md`.
+   - **`CONTRACT-BREAK: <fix> — affects: <IDs>`**, as soon as the report arrives, because the hook only warns the workers still running:
+     1. The affected are the IDs of the list joined with the dependents of the task the fix belongs to (the mother: the fix ID without its last `.n`; a fix that is not a subtask adds nobody). `grep -l "^Blocked by:.*<mother>" <folder>/phase-*/*.md`, keeping only the files whose `Blocked by:` lists the mother as a whole item. The fix and the mother stay out.
+     2. For each affected task, by the `Status:` of its file: `in-progress` → the fix goes into its `Blocked by:` line (that line only; `—` or empty becomes `<fix>`), and the task is paused; `done` → the subtask `<ID>.n` (the next free n), `Type: review`, `Status: ready`, `Blocked by: <fix>`, title «reverify <ID> against the fix <fix>» and what to check again; `ready`, `draft` or blocked → the fix goes into its `Blocked by:`; `cancelled`, `abandoned` or no file → nothing.
+     3. With any paused task, the line `<fix> <paused IDs, by comma, no spaces> -` goes into `<folder>/.pause`: `Read` the file (it may not exist), drop the line that starts with `<fix> `, add the new one and `Write`. The plugin hook turns the line into a pause warning for every worker, and the worker of a listed task stops at its `Next step:`.
+     4. The entry of the worker that found it gets, in "Surprises:", the fix, the paused tasks and the reverify subtasks. The `map.sh` of step 5 runs after.
+   - **`OUTSIDE-OWNS: <path> — <what needs to change>`**, one line per request. The owner is the task, other than the worker's and not `cancelled` or `abandoned`, with an `Owns:` glob that covers the path (`grep -H "^Owns:" <folder>/phase-*/*.md`); without one, the `Role: assembly` task (`grep -l "^Role: assembly" <folder>/phase-*/*.md`). That task gets the subtask `<owner>.n`, `Type: code`, `Status: ready`, with the change asked as its goal and `Done when`, `Owns:` the path and `Blocked by:` the owner task when it is not `done`. A worker that did not complete waits for it: the subtask goes into the `Blocked by:` of its task, without a line in `.pause`. With neither an owner task nor an assembly one, the request goes to the owner, in the closing's **Tasks waiting**.
+   - **A paused task that ends** (the task is on a line of `.pause` or waits for an `OUTSIDE-OWNS:` subtask) without `COMPLETED` is not relaunched and does not count as a failure: its entry has "Waiting on owner: —" and, in "Surprises:", `paused until <fix> closes`. One that returns `COMPLETED` counts as done, with the surprise `not checked against the fix`.
+   - **End of the pause**, in step 2, for each open pause: `grep -m 1 "^Status:" <fix file>`. With `done`:
+     1. The commits are the hashes on the `Commits:` lines of the fix's `## Log`; the files, what `git show --name-only --format= <hash>` prints for each one.
+     2. Without a worktree there is no rebase: in this mode the workers share the checkout.
+     3. `Read` `<folder>/.pause`, drop the lines whose first word is the fix and `Write` the rest; with no line left, `rm <folder>/.pause`. An `OUTSIDE-OWNS:` pause has no line.
+     4. Relaunch each paused task this run launched, without `claim` (it stays `in-progress`), on the model of its tier, with `{{RESUME}}` = the resume sentence followed by «The contract changed in commit <hashes> (fix <ID>): reread <files> before following the `Next step:`.» For an `OUTSIDE-OWNS:` one, «The change asked outside your `Owns:` landed in commit <hashes> (<subtask>): reread <files> before following the `Next step:`.» The relaunch takes a slot and does not spend the escalation to senior: the task keeps its right to it. A paused task of another session is not relaunched; a note goes in the journal.
 
-**Stop:** no slots that can be filled and no workers running — because only owner tasks, blocked ones or waiting ones are left; because the owner said "stop"; or by handoff. The 5-hour window is never a stop: it is a wait.
+     In a resumed run, the lines of `<folder>/.pause` are the open pauses.
+
+**Stop:** no slots that can be filled and no workers running — because only owner tasks, blocked ones or waiting ones are left; because the owner said "stop"; or by handoff. The 5-hour window is never a stop: it is a wait. A pause still open at the stop keeps its line in `.pause` and goes in the closing's **Tasks waiting**, with the action: close the fix, drop its line from `<folder>/.pause` and resume the paused tasks. The conductor does not remove the line nor relaunch them itself.
 
 ## 3. Closing
 

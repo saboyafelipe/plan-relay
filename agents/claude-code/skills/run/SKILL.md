@@ -90,7 +90,7 @@ No modo Workflow, este ciclo roda no script: seguir «A chamada» e «O resultad
    - `sh <plugin>/scripts/window.sh --read <limiar>`: `status=stop` → não lançar mais (ir ao passo 4 quando não houver trabalhadores rodando); `no-data` ou `timeout` → lançar e registrar o aviso no diário uma vez; `unknown-format`, `off` ou `no-subscription` → lançar, registrar no diário uma vez e não chamar mais o `window.sh` nesta corrida. Com a janela desligada no pré-voo, este portão não roda.
    - Aviso de contexto do hook acima do limite → seção «Bastão».
    - O dono disse «para» → não lançar mais.
-2. **Escolher.** Rodar `sh <plugin>/scripts/summary.sh <pasta>` e tomar, de `parallel`, os primeiros IDs até encher as vagas (paralelo menos os trabalhadores rodando). Essa lista já evita repositórios em comum entre si e com as em andamento. No modo `prepare` como no `decide`, juntar as tasks `owner` de `type` `decision`: não tocam repositórios.
+2. **Escolher.** Antes, o fim das pausas abertas (passo 6). Rodar `sh <plugin>/scripts/summary.sh <pasta>` e tomar, de `parallel`, os primeiros IDs até encher as vagas (paralelo menos os trabalhadores rodando). Essa lista já evita repositórios em comum entre si e com as em andamento. No modo `prepare` como no `decide`, juntar as tasks `owner` de `type` `decision`: não tocam repositórios.
 3. **Reclamar e lançar**, uma a uma:
    - `sh <pasta>/task.sh claim <ID>`; se recusar, anotar a razão no diário e passar à seguinte.
    - Depois, `Agent` com:
@@ -120,15 +120,31 @@ No modo Workflow, este ciclo roda no script: seguir «A chamada» e «O resultad
    - `CANCELLED:` diferente de `—`: cada linha é uma task que o trabalhador cancelou por substituição. Conferir que o cabeçalho dela tem `Status: cancelled` e `Replaced by:` com a substituta, e levar a linha ao diário («Canceladas:»). Uma cancelada sem substituta, ou uma task `abandoned` que não estava assim no lançamento, é imprevisto: o trabalhador só cancela por substituição e nunca desiste, e a condutora também não. Fica no diário e no «Para o dono» do fecho.
    - `sh <pasta>/map.sh`.
    - Entrada no diário (forma no `JOURNAL.md`). Numa execução relançada, a linha «Nível:» continua `<nível> (<modelo>)`, com o modelo do relançamento. A linha «Tokens:» copia o `subagent_tokens` do bloco `<usage>` da `<task-notification>` do trabalhador.
-   - `RESULT: INTERRUPTED` ou trabalhador que morreu sem relatório: relançar uma vez com a frase de retomada em `{{RESUME}}`.
+   - `CONTRACT-BREAK:` ou `OUTSIDE-OWNS:` diferente de `—`, ou uma task pausada que acabou: o passo 6, antes do relatório seguinte.
+   - `RESULT: INTERRUPTED` ou trabalhador que morreu sem relatório, fora de uma pausa: relançar uma vez com a frase de retomada em `{{RESUME}}`.
      - Task `senior`: no mesmo modelo.
      - Task abaixo de `senior`: direto em `model: {{AGENT_TIER_SENIOR}}` (a escalada).
      - Task abaixo de `senior` que devolveu `BLOCKED` sem ação na linha `WAITING-ON-OWNER:`: também a escalada. Um `BLOCKED` com a ação é a fronteira do dono, e mais capacidade não a resolve.
      - Segunda falha → `BLOCKED`, com a razão.
      - `WAITING-ON-OWNER` não escala.
    - `BLOCKED` e `WAITING-ON-OWNER` que não se relançam ficam `in-progress` e saem desta corrida; o `Next step: Waiting on owner:` do `## Log` diz a ação.
+6. **Pausa.** Um erro de contrato pausa as tasks que dependem dele até o fix fechar, enquanto os outros trabalhadores seguem rodando. A condutora escreve os arquivos do plano com as ferramentas de edição, nunca por redirecionamento, pelas seções «Cabeçalho» e «Subtasks» do `README.md` do plano.
+   - **`CONTRACT-BREAK: <fix> — affects: <IDs>`**, logo que o relatório chega, porque o hook só avisa os trabalhadores que ainda rodam:
+     1. As afetadas são os IDs da lista unidos às dependentes da task a que o fix pertence (a mãe: o ID do fix sem o último `.n`; um fix que não é subtask não acrescenta ninguém). `grep -l "^Blocked by:.*<mãe>" <pasta>/phase-*/*.md`, ficando só os arquivos cujo `Blocked by:` cita a mãe como item inteiro. O fix e a mãe ficam de fora.
+     2. Para cada afetada, pelo `Status:` do arquivo: `in-progress` → o fix entra na linha `Blocked by:` (só essa linha; `—` ou vazio vira `<fix>`), e a task fica pausada; `done` → a subtask `<ID>.n` (o próximo n livre), `Type: review`, `Status: ready`, `Blocked by: <fix>`, título «reverificar <ID> contra o fix <fix>» e o que conferir de novo; `ready`, `draft` ou bloqueada → o fix entra no `Blocked by:`; `cancelled`, `abandoned` ou sem arquivo → nada.
+     3. Com alguma pausada, a linha `<fix> <IDs pausados, por vírgula, sem espaços> -` vai para `<pasta>/.pause`: `Read` do arquivo (pode não existir), tirar a linha que começa por `<fix> `, acrescentar a nova e `Write`. O hook do plugin transforma a linha num aviso de pausa para todo trabalhador, e o de uma task listada para no seu `Next step:`.
+     4. A entrada do trabalhador que achou ganha, em «Imprevistos:», o fix, as pausadas e as subtasks de reverificação. O `map.sh` do passo 5 roda depois.
+   - **`OUTSIDE-OWNS: <caminho> — <o que precisa mudar>`**, uma linha por pedido. A dona é a task, que não a do trabalhador nem `cancelled` ou `abandoned`, com um glob do `Owns:` que cobre o caminho (`grep -H "^Owns:" <pasta>/phase-*/*.md`); sem ela, a de `Role: assembly` (`grep -l "^Role: assembly" <pasta>/phase-*/*.md`). A dona ganha a subtask `<dona>.n`, `Type: code`, `Status: ready`, com a mudança pedida como objetivo e `Done when`, `Owns:` o caminho e `Blocked by:` a dona quando ela não está `done`. Um trabalhador que não completou espera por ela: a subtask entra no `Blocked by:` da task dele, sem linha no `.pause`. Sem dona nem montagem, o pedido vai ao dono, em **Tasks à espera** do fecho.
+   - **Uma pausada que acaba** (a task está numa linha do `.pause` ou espera uma subtask de `OUTSIDE-OWNS:`) sem `COMPLETED` não é relançada nem conta como falha: a entrada tem «Espera do dono: —» e, em «Imprevistos:», `paused until <fix> closes`. Uma que devolve `COMPLETED` conta como feita, com o imprevisto `not checked against the fix`.
+   - **Fim da pausa**, no passo 2, para cada pausa aberta: `grep -m 1 "^Status:" <arquivo do fix>`. Com `done`:
+     1. Os commits são os hashes das linhas `Commits:` do `## Log` do fix; os arquivos, o que `git show --name-only --format= <hash>` mostra para cada um.
+     2. Sem worktree não há rebase: neste modo os trabalhadores partilham o checkout.
+     3. `Read` de `<pasta>/.pause`, tirar as linhas cuja primeira palavra é o fix e `Write` do resto; sem linha restante, `rm <pasta>/.pause`. Uma pausa de `OUTSIDE-OWNS:` não tem linha.
+     4. Relançar cada pausada que esta corrida lançou, sem `claim` (ela continua `in-progress`), no modelo do nível dela, com `{{RESUME}}` = a frase de retomada seguida de «O contrato mudou no commit <hashes> (fix <ID>): releia <arquivos> antes de seguir o `Next step:`.» Na de `OUTSIDE-OWNS:`, «A mudança pedida fora do seu `Owns:` entrou no commit <hashes> (<subtask>): releia <arquivos> antes de seguir o `Next step:`.» O relançamento ocupa uma vaga e não gasta a escalada para sênior: a task segue com direito a ela. Uma pausada de outra sessão não se relança; fica uma nota no diário.
 
-**Parada:** sem vagas que se possam encher e sem trabalhadores rodando — porque só sobram tasks do dono, bloqueadas ou à espera; porque o dono disse «para»; ou por bastão. A janela de 5 h nunca é parada: é espera.
+     Numa corrida retomada, as linhas do `<pasta>/.pause` são as pausas abertas.
+
+**Parada:** sem vagas que se possam encher e sem trabalhadores rodando — porque só sobram tasks do dono, bloqueadas ou à espera; porque o dono disse «para»; ou por bastão. A janela de 5 h nunca é parada: é espera. Uma pausa ainda aberta na parada mantém a linha no `.pause` e vai em **Tasks à espera** do fecho, com a ação: fechar o fix, tirar a linha dele de `<pasta>/.pause` e retomar as pausadas. A condutora não remove a linha nem relança por conta própria.
 
 ## 3. Fecho
 
