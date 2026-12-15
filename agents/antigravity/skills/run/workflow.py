@@ -1296,11 +1296,13 @@ def _subtask_header(source: Dict[str, str], *, sub_type: str, role: str, owns: s
     return header
 
 
-def _pause_for_break(plan_dir: str, reporter: str, brk: Dict[str, Any]) -> Dict[str, Any]:
+def _pause_for_break(plan_dir: str, reporter: str, brk: Dict[str, Any], *, stopped: bool = False) -> Dict[str, Any]:
     """The conductor's side of `CONTRACT-BREAK:`. The affected are the IDs the worker named united
     with the dependents of the mother of the fix (the edges). An affected task in progress gets the
     fix in its `Blocked by:` and goes into the line of `.pause`; ready or draft gets the fix in its
-    `Blocked by:`; a done one is returned for its reverify subtask."""
+    `Blocked by:`; a done one is returned for its reverify subtask. A reporter that stopped without
+    completing waits for the fix too: the fix goes into its `Blocked by:`, with no line in `.pause`
+    because its worker already stopped."""
     fix = str(brk.get("fix") or "").strip()
     mother = _mother_of(fix)
     fix_path = _find_task_file(plan_dir, fix)
@@ -1328,12 +1330,20 @@ def _pause_for_break(plan_dir: str, reporter: str, brk: Dict[str, Any]) -> Dict[
             paused.append(tid)
     if paused:
         _write_pause_line(plan_dir, fix, paused)
+    waiting: List[str] = []
+    if stopped and reporter and reporter != fix and reporter not in paused:
+        reporter_path = _find_task_file(plan_dir, reporter)
+        if reporter_path and _read_task_header(reporter_path).get("Status", "") == "in-progress":
+            if _add_blocked_by(reporter_path, fix) and reporter_path not in touched:
+                touched.append(reporter_path)
+            waiting.append(reporter)
     return {
         "fix": fix,
         "fix_file": os.path.relpath(fix_path, plan_dir).replace(os.sep, "/") if fix_path else "",
         "reporter": reporter,
         "affected": affected,
         "paused": paused,
+        "waiting": waiting,
         "done": done,
         "touched": touched,
         "marker": bool(paused),
@@ -2749,14 +2759,15 @@ async def main() -> Dict[str, Any]:
             pending_resumes.pop(tid, None)
         return p
 
-    def apply_break(reporter: str, brk: Dict[str, Any]) -> Dict[str, Any]:
+    def apply_break(reporter: str, brk: Dict[str, Any], stopped: bool) -> Dict[str, Any]:
         """Runs as soon as the worker that found the break ends, while the others still run: the
-        hook reads `.pause` on their next step."""
-        res = _pause_for_break(plan_dir, reporter, brk)
+        hook reads `.pause` on their next step. A reporter that did not complete is paused by its
+        fix: not relaunched as a failure, it comes back when the fix closes."""
+        res = _pause_for_break(plan_dir, reporter, brk, stopped=stopped)
         if workspace_mode == "share" and res["touched"]:
             _commit_plan_files(repo_root, res["touched"], f"{plan_name}: pause for {res['fix']}")
         register_pause(
-            fix=res["fix"], fix_file=res["fix_file"], kind="contract", ids=res["paused"],
+            fix=res["fix"], fix_file=res["fix_file"], kind="contract", ids=res["paused"] + res["waiting"],
             reporter=reporter, reverify=[], marker=res["marker"],
         )
         return res
@@ -2770,11 +2781,12 @@ async def main() -> Dict[str, Any]:
         if p is not None:
             p["reverify"] = list(dict.fromkeys(p["reverify"] + created))
         s_p = JOURNAL_STRINGS[lang]
-        others = [tid for tid in res["paused"] if tid not in launched_ids]
+        paused_ids = res["paused"] + res.get("waiting", [])
+        others = [tid for tid in paused_ids if tid not in launched_ids]
         hhmm = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M")
         lines = [
             s_p["pause_heading"].format(hhmm=hhmm, fix=res["fix"]),
-            f"- {s_p['paused']}: {', '.join(res['paused']) or '—'}",
+            f"- {s_p['paused']}: {', '.join(paused_ids) or '—'}",
             f"- {s_p['reverify']}: {', '.join(created) or '—'}",
         ]
         if others:
@@ -3183,7 +3195,8 @@ async def main() -> Dict[str, Any]:
                 pause_res = None
                 if brk:
                     try:
-                        pause_res = apply_break(tid_val, brk)
+                        stopped = str(payload.get("result") or "").strip() != "COMPLETED"
+                        pause_res = apply_break(tid_val, brk, stopped)
                     except Exception as pause_exc:  # the worker's result stands; the owner applies the pause
                         log(f"pause for {brk['fix']} not applied: {pause_exc}")
                         waiting_on_owner.append({

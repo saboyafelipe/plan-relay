@@ -746,6 +746,51 @@ class WorkflowOrchestrationTest(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_reporter_that_stops_on_its_own_break_waits_for_the_fix_without_escalation(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws")
+                plan, ph = make_plan(ws, lang="en", profile="lean")
+                write_task(ph, "F1-05", "page", tier="mid")
+                calls: Dict[str, int] = {}
+
+                async def handler(ag):
+                    tid = (ag.role or "").split(" ")[0]
+                    calls[tid] = calls.get(tid, 0) + 1
+                    if tid == "F1-05" and calls[tid] == 1:
+                        # The worker creates its fix and stops; it does not edit its own Blocked by.
+                        write_task(ph, "F1-05.1", "fix", tier="mid")
+                        return {
+                            "result": "INTERRUPTED", "task": tid, "done": "half", "next_step": "resume after the fix",
+                            "contract_break": "F1-05.1 — affects: F1-05",
+                        }
+                    mark_done_and_close(plan, tid)
+                    return {"result": "COMPLETED", "task": tid, "done": f"done {tid}", "next_step": "—"}
+
+                g, w_calls, _, _ = make_runtime_primitives(ws, handler)
+                g["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir, "parallel_limit": 2}
+                mod = load_workflow_module(g)
+                res = await mod["main"]()
+
+                order = [(c["role"] or "").split(" ")[0] for c in w_calls]
+                self.assertEqual(order, ["F1-05", "F1-05.1", "F1-05"])
+                mid = mod["_tier_model"]("mid")
+                self.assertEqual([c["model"] for c in w_calls], [mid, mid, mid])
+                self.assertIn("(fix F1-05.1)", w_calls[2]["prompt"])
+                self.assertIn("continue from its last `Next step:`", w_calls[2]["prompt"])
+                hdr = mod["_read_task_header"](os.path.join(ph, "F1-05-page.md"))
+                self.assertEqual((hdr["Status"], hdr["Blocked by"]), ("done", "F1-05.1"))
+                self.assertFalse(os.path.exists(os.path.join(plan, ".pause")))
+                p = res["pauses"][0]
+                self.assertEqual((p["fix"], p["reporter"], p["paused"], p["state"]), ("F1-05.1", "F1-05", ["F1-05"], "resumed"))
+                self.assertEqual(res["waiting_on_owner"], [])
+                journal = read_text(os.path.join(plan, res["journal"]))
+                self.assertIn("paused until F1-05.1 closes", journal)
+                self.assertNotIn("escalated from", journal)
+
+        asyncio.run(run())
+
     def test_outside_owns_gives_a_subtask_to_the_owner_and_the_asker_waits_for_it(self):
         async def run():
             with tempfile.TemporaryDirectory() as td:

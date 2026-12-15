@@ -1257,6 +1257,9 @@ function buildPausePrompt(cfg, b) {
     `   - \`done\`: create its subtask \`<ID>.<n>\` (the next free n) by the «Subtasks» section: \`Type: review\`, \`Status: ready\`, \`Blocked by: ${b.fix}\` (and the ID itself when the plan needs an edge with the mother), the \`Tier:\` by «Tiers», the \`Role: verify\` when the plan has \`Role:\` headers, title «reverify <ID> against the fix ${b.fix}» («reverificar <ID> contra o fix ${b.fix}» in a pt-BR plan), and a body that says what of the task to check again against the fix. action: reverify; subtask: the new ID.`,
     `   - \`ready\`, \`draft\` or blocked: add ${b.fix} to its \`Blocked by:\` line, unless it is there. action: none.`,
     '   - anything else (cancelled, abandoned, no file): nothing. action: none.',
+    ...(b.stopped
+      ? [`   The worker of ${b.reporter} stopped to wait for the fix. When ${b.reporter} is not among the affected above, add ${b.fix} to the \`Blocked by:\` line of its file (\`grep -l "^Status:" ${f}/phase-*/${b.reporter}-*.md\`), unless it is there; it gets no item in affected and no place in the line of .pause, because its worker already stopped.`]
+      : []),
     `5. When at least one task is paused: the line \`${b.fix} <the paused IDs, joined by commas, no spaces> -\` goes into ${f}/.pause. Read the file (missing is fine), drop any line that starts with \`${b.fix} \`, add this one, and Write the file. pauseLine is the line written (empty when no task was paused).`,
     `6. When you created a subtask: \`sh ${f}/map.sh\`. If it refuses, fix what its message names in the subtasks you created, and run it again.`,
     '',
@@ -1825,9 +1828,12 @@ function registerPause(p) {
     (others.length > 0 ? `; ${others.join(', ')} not launched by this run: resumed by their own session` : ''))
 }
 
-async function pauseFor(r, brk) {
+// A reporter that did not complete waits for its fix like a paused task (no line in .pause: its
+// worker already stopped), so it is neither relaunched as a failure nor escalated.
+async function pauseFor(r, brk, report) {
+  const stopped = report.result.trim() !== 'COMPLETED' && r.task.id !== brk.fix
   phase('Pause')
-  const a = await agent(buildPausePrompt(cfg, { reporter: r.task.id, fix: brk.fix, mother: motherOf(brk.fix), affects: brk.affects }), {
+  const a = await agent(buildPausePrompt(cfg, { reporter: r.task.id, fix: brk.fix, mother: motherOf(brk.fix), affects: brk.affects, stopped }), {
     label: `pause ${brk.fix} (${r.task.id})`,
     phase: 'Pause',
     agentType: WORKER_AGENT,
@@ -1838,15 +1844,19 @@ async function pauseFor(r, brk) {
   if (!a || !Array.isArray(a.affected)) {
     notes.push(`the pause of ${brk.fix} (reported by ${r.task.id}) was not applied: no answer from the pause agent`)
     waitingOnOwner.push({ id: brk.fix, action: `apply the pause of ${brk.fix} by hand: add it to the Blocked by of the tasks in progress among ${brk.affects.join(', ') || 'its dependents'}, and write the line "${brk.fix} <IDs> -" in ${cfg.folder}/.pause` })
+    // Even without the agent, the reporter that stopped still waits for its fix in this run.
+    if (stopped) registerPause({ fix: brk.fix, fixFile: '', kind: 'contract', marker: false, ids: [r.task.id], reporter: r.task.id, reverify: [] })
     return
   }
   const rows = a.affected.filter((x) => x && isText(x.id))
+  const paused = rows.filter((x) => x.action === 'paused').map((x) => x.id.trim())
+  if (stopped && !paused.includes(r.task.id)) paused.push(r.task.id)
   registerPause({
     fix: brk.fix,
     fixFile: oneLine(a.fixFile),
     kind: 'contract',
     marker: isText(a.pauseLine),
-    ids: rows.filter((x) => x.action === 'paused').map((x) => x.id.trim()),
+    ids: paused,
     reporter: r.task.id,
     reverify: rows.filter((x) => x.action === 'reverify' && hasValue(x.subtask)).map((x) => x.subtask.trim())
   })
@@ -1884,7 +1894,7 @@ async function outsideFor(r, report, asks) {
 async function react(r, report) {
   if (!report || checkReport(report, { id: r.task.id, type: r.task.type, git: cfg.git }).length > 0) return
   const brk = readContractBreak(report.contractBreak)
-  if (brk) await pauseFor(r, brk)
+  if (brk) await pauseFor(r, brk, report)
   const asks = report.outsideOwns.map(oneLine).filter(hasValue)
   if (asks.length > 0) await outsideFor(r, report, asks)
 }

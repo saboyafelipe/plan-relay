@@ -1735,6 +1735,48 @@ const CONTRACT_SENTENCE = 'The contract changed in commit fff1234 (fix F1-03.1):
 }
 
 {
+  // The reporter stops on its own break: it waits for its fix like a paused task. No relaunch as a
+  // failure, no escalation; it comes back on its tier model, with the commit of the fix.
+  const plan = makePlan('en', [{ id: 'F1-05', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, {
+    'F1-05': [
+      () => {
+        plan.tasks.push({ id: 'F1-05.1', type: 'code', tier: 'mid', status: 'ready', blockedBy: [], phase: 'phase-1-a' });
+        return report('F1-05', 'INTERRUPTED', { contractBreak: 'F1-05.1 — affects: F1-05', nextStep: 'resume after F1-05.1' });
+      },
+      report('F1-05', 'COMPLETED'),
+    ],
+    'F1-05.1': [report('F1-05.1', 'COMPLETED')],
+  }, {}, {
+    pause: (prompt) => {
+      if (prompt.includes('The worker of F1-05 stopped to wait for the fix')) plan.byId('F1-05').blockedBy.push('F1-05.1');
+      return { fixFile: 'phase-1-a/F1-05.1-x.md', affected: [], pauseLine: '', refusedCommands: [] };
+    },
+  });
+  const w = f.workers();
+  check('a reporter that stops waits for its fix: no relaunch before it, no escalation', w.map((c) => `${c.label} ${c.model}`), ['F1-05 worker {{AGENT_TIER_MID}}', 'F1-05.1 worker {{AGENT_TIER_MID}}', 'F1-05 worker (relaunch) {{AGENT_TIER_MID}}']);
+  check('… it resumes with the commit of the fix', w[2].prompt.includes('The contract changed in commit fff1234 (fix F1-05.1)'), true);
+  check('… the pause agent puts the fix in the Blocked by of the reporter, with no line in .pause', [f.by('pause')[0].prompt.includes('add F1-05.1 to the `Blocked by:` line of its file'), plan.byId('F1-05').blockedBy], [true, ['F1-05.1']]);
+  check('… the unpause has no line of .pause to remove', f.by('unpause')[0].prompt.includes('.pause'), false);
+  check('… its entry waits for nobody, says why and does not escalate', [result.entries[0].waiting, result.entries[0].surprises.includes('paused until F1-05.1 closes'), result.entries.map((e) => e.escalation)], ['—', true, ['—', '—', '—']]);
+  check('… the pause names it', result.pauses, [{ fix: 'F1-05.1', kind: 'contract', reporter: 'F1-05', ids: ['F1-05'], reverify: [], state: 'resumed' }]);
+  check('… and the run ends idle with nothing for the owner', [result.stop, result.waitingOnOwner, plan.byId('F1-05').status], ['idle', [], 'done']);
+}
+
+{
+  // A reporter that completes is not paused by its fix.
+  const plan = makePlan('en', [{ id: 'F1-05', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, {
+    'F1-05': [() => {
+      plan.tasks.push({ id: 'F1-05.1', type: 'code', tier: 'mid', status: 'ready', blockedBy: [], phase: 'phase-1-a' });
+      return report('F1-05', 'COMPLETED', { contractBreak: 'F1-05.1 — affects: F1-06' });
+    }],
+    'F1-05.1': [report('F1-05.1', 'COMPLETED')],
+  });
+  check('a reporter that completes: no pause of its own, not told to wait', [f.by('pause')[0].prompt.includes('stopped to wait for the fix'), result.pauses.map((p) => p.ids), f.by('unpause').length], [false, [[]], 0]);
+}
+
+{
   // share: the fix is integrated (and closed) before the pause ends; the worktree of F1-05 does
   // not rebase onto it, and the senior rebase worker joins the two sides.
   const plan = breakPlan();
