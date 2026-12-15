@@ -720,6 +720,7 @@ done
 # Wide plan in a manual session: the paused task in the briefing, no resume before the fix, the
 # resume sentence of the run, Role: and Owns: in a new task, the files of the task, the handoff.
 branch_of() { sed -n "/^## [^ ]* $2 /,/^## /p" "$1"; }
+# shellcheck disable=SC2016 # the backticks are skill text, not an expansion
 for l in pt-BR en; do
   case $l in
     en) d="$adapter/en/skills"; w_paused='paused: waiting on'; w_wait='is not resumed while'; w_out="outside the task's \`Owns:\`"; w_doubt='When in doubt, it breaks.'; w_hand='waits on the fix'
@@ -738,6 +739,7 @@ done
 
 # Wide map: the time or cost question, structural phases with Role: and Owns:, slots, the test
 # pyramid, profile.sh with the shape and shape always in plan.json.
+# shellcheck disable=SC2016 # the backticks are skill text, not an expansion
 for l in pt-BR en; do
   case $l in
     en) m_="$adapter/en/skills/map/SKILL.md"; w_q='«time or cost»'; w_slots='- **Slots'; w_pyr='- **Test pyramid' ;;

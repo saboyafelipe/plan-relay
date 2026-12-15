@@ -687,6 +687,7 @@ for md in README.md PHASE.md _template.md; do
 done
 # what each shape says: Owns:, Role:, the test pyramid, the verification that absorbs the review
 for profile in full lean; do
+  # shellcheck disable=SC2016 # the backticks are README text, not an expansion
   for x in '- **Owns:**' '- **Role:**' '`contract`' '`leaf`' '`assembly`' '`verify`' 'dependência real' 'captura de tela'; do
     if [ "$(count_of "$tmp/$profile-wide-README.md" "$x")" -gt 0 ] 2>/dev/null; then ok "$profile wide: README mentions \"${x}\""; else ko "$profile wide: README mentions \"${x}\""; fi
     check "$profile narrow: README without \"${x}\"" "$(count_of "$tmp/$profile-narrow-README.md" "$x")" "0"
@@ -707,6 +708,7 @@ check "full wide: README without the narrow end-of-phase review rule" "$(count_o
 # both shapes: the form of a Done when item that close runs, and the .pause in «Estrutura»
 for f in full-narrow full-wide lean-narrow lean-wide; do
   check "$f: README with .pause in «Estrutura»" "$(sed -n '/^## Estrutura$/,/^## /p' "$tmp/$f-README.md" 2>/dev/null | grep -c -F '.pause')" "1"
+  # shellcheck disable=SC2016 # the backtick is README text, not an expansion
   check "$f: README says close runs a Done when item that is only a command" "$(count_of "$tmp/$f-README.md" 'o `task.sh close` roda')" "1"
   check "$f: en README with .pause in «Layout»" "$(sed -n '/^## Layout$/,/^## /p' "$tmp/$f-enREADME.md" 2>/dev/null | grep -c -F '.pause')" "1"
 done
