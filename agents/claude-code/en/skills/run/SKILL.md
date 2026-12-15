@@ -28,7 +28,7 @@ The plan's state comes from `sh <plugin>/scripts/summary.sh <folder>`: the `stat
 - **Progress:** `progress` (`done`, `total`, `pct`, `in_progress`, `draft`) and `phases[]`. Written as "`done` of `total` (`pct` %)".
 - **In progress:** `tasks[]` with `group` `in-progress` — `id`, `title`, `started`, `next_step`.
 - **Available:** `group` `available` (for a worker) and `owner` (`decision` or `human`: the owner's, or a worker's when it is a `decision`, in `prepare` mode as in `decide`).
-- **Parallel sessions:** `parallel`, the `available` IDs that can run together with no repos in common among themselves or with those in progress.
+- **Parallel sessions:** `parallel`, the `available` IDs that can run together with no repos or `Owns:` in common among themselves or with those in progress.
 - **Widest layer:** `widest_layer`, the only key `summary.sh` adds to `status.sh --json`: among the tasks that are not `done`, `cancelled` or `abandoned`, how many fit together, with no collision on `Owns:`/`Repos:`, at the widest depth of `Blocked by:`. It gives the preflight's parallelism suggestion.
 - **Journal:** `run` — `null` without a journal; otherwise `log` (the path of the most recent journal) and `open` (`true` while it has no `## Closing`).
 - **Invalid:** `group` `invalid` — header outside the contract; they go into the briefing and into the journal as a surprise.
@@ -94,7 +94,7 @@ In Workflow mode, this cycle runs in the script: follow "The call" and "The resu
    - `sh <plugin>/scripts/window.sh --read <threshold>`: `status=stop` → launch nothing more (go to step 4 when no workers are running); `no-data` or `timeout` → launch and record the warning in the journal once; `unknown-format`, `off` or `no-subscription` → launch, record it in the journal once and do not call `window.sh` again in this run. With the window turned off in the preflight, this gate does not run.
    - A context warning from the hook above the limit → the "Baton" section.
    - The owner said "stop" → launch nothing more.
-2. **Choose.** First, the end of the open pauses (step 6). Run `sh <plugin>/scripts/summary.sh <folder>` and take, from `parallel`, the first IDs until the slots are full (parallelism minus the workers running). That list already avoids repositories in common among themselves and with those in progress. In `prepare` mode as in `decide`, add the `owner` tasks of `type` `decision`: they touch no repositories.
+2. **Choose.** First, the end of the open pauses (step 6). Run `sh <plugin>/scripts/summary.sh <folder>` and take, from `parallel`, the first IDs until the slots are full (parallelism minus the workers running). That list already avoids repositories and `Owns:` in common among themselves and with those in progress. In `prepare` mode as in `decide`, add the `owner` tasks of `type` `decision`: they touch no repositories.
 3. **Claim and launch**, one by one:
    - `sh <folder>/task.sh claim <ID>`; if it refuses, note the reason in the journal and move to the next.
    - Then, `Agent` with:

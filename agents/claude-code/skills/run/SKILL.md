@@ -28,7 +28,7 @@ O estado do plano vem de `sh <plugin>/scripts/summary.sh <pasta>`: o objeto do `
 - **Progresso:** `progress` (`done`, `total`, `pct`, `in_progress`, `draft`) e `phases[]`. Escreve-se como «`done` de `total` (`pct` %)».
 - **Em andamento:** `tasks[]` com `group` `in-progress` — `id`, `title`, `started`, `next_step`.
 - **Livres:** `group` `available` (para um trabalhador) e `owner` (`decision` ou `human`: do dono, ou de um trabalhador quando é `decision`, no modo `prepare` como no `decide`).
-- **Sessões paralelas:** `parallel`, os IDs `available` que podem rodar juntos sem repos em comum entre si nem com as em andamento.
+- **Sessões paralelas:** `parallel`, os IDs `available` que podem rodar juntos sem repos nem `Owns:` em comum entre si nem com as em andamento.
 - **Camada mais larga:** `widest_layer`, a única chave que o `summary.sh` acrescenta ao `status.sh --json`: entre as tasks que não estão `done`, `cancelled` nem `abandoned`, quantas cabem juntas, sem colidir no `Owns:`/`Repos:`, na profundidade de `Blocked by:` mais larga. Dá a sugestão de paralelo do pré-voo.
 - **Diário:** `run` — `null` sem diário; senão `log` (o caminho do diário mais recente) e `open` (`true` enquanto ele não tem `## Closing`).
 - **Inválidas:** `group` `invalid` — cabeçalho fora do contrato; entram no briefing e no diário como imprevisto.
@@ -94,7 +94,7 @@ No modo Workflow, este ciclo roda no script: seguir «A chamada» e «O resultad
    - `sh <plugin>/scripts/window.sh --read <limiar>`: `status=stop` → não lançar mais (ir ao passo 4 quando não houver trabalhadores rodando); `no-data` ou `timeout` → lançar e registrar o aviso no diário uma vez; `unknown-format`, `off` ou `no-subscription` → lançar, registrar no diário uma vez e não chamar mais o `window.sh` nesta corrida. Com a janela desligada no pré-voo, este portão não roda.
    - Aviso de contexto do hook acima do limite → seção «Bastão».
    - O dono disse «para» → não lançar mais.
-2. **Escolher.** Antes, o fim das pausas abertas (passo 6). Rodar `sh <plugin>/scripts/summary.sh <pasta>` e tomar, de `parallel`, os primeiros IDs até encher as vagas (paralelo menos os trabalhadores rodando). Essa lista já evita repositórios em comum entre si e com as em andamento. No modo `prepare` como no `decide`, juntar as tasks `owner` de `type` `decision`: não tocam repositórios.
+2. **Escolher.** Antes, o fim das pausas abertas (passo 6). Rodar `sh <plugin>/scripts/summary.sh <pasta>` e tomar, de `parallel`, os primeiros IDs até encher as vagas (paralelo menos os trabalhadores rodando). Essa lista já evita repositórios e `Owns:` em comum entre si e com as em andamento. No modo `prepare` como no `decide`, juntar as tasks `owner` de `type` `decision`: não tocam repositórios.
 3. **Reclamar e lançar**, uma a uma:
    - `sh <pasta>/task.sh claim <ID>`; se recusar, anotar a razão no diário e passar à seguinte.
    - Depois, `Agent` com:
