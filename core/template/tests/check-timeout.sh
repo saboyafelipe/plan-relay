@@ -26,6 +26,7 @@ check() { # <name> <result of a test: 0 is ok>
 # $code is the exit code that task.sh reports for the command (0 when it closed), $secs the time spent,
 # $out the output after the first line of the refusal.
 run_close() {
+  # shellcheck disable=SC2016 # the backticks are the markdown of the Done when item, not a command
   printf 'Status: in-progress\nType: code\n\n# F1-01 - T\n\n## Done when\n\n- [x] `%s`\n\n## Log\n' "$2" > "$tmp/agent_plans/t/phase-1-a/F1-01-t.md"
   start=$(date +%s)
   (cd "$tmp/work" && TASK_TEST_LIMIT=$1 "$SH" "$tmp/agent_plans/t/task.sh" close F1-01 > "$tmp/stdout" 2> "$tmp/stderr")
@@ -37,42 +38,42 @@ run_close() {
 
 # 1. the limit is hit: about 2 s, code 124
 run_close 2 'sleep 10'
-[ "$code" = 124 ] && [ "$secs" -ge 1 ] && [ "$secs" -le 5 ]; check "sleep 10 under 2 s: code $code, ${secs}s" $?
+if [ "$code" = 124 ] && [ "$secs" -ge 1 ] && [ "$secs" -le 5 ]; then r=0; else r=1; fi; check "sleep 10 under 2 s: code $code, ${secs}s" "$r"
 
 # 2. finishes in time: closes, with no waiting for the limit
 run_close 5 'true'
-[ "$code" = 0 ] && [ "$secs" -le 2 ]; check "true under 5 s: code $code, ${secs}s" $?
+if [ "$code" = 0 ] && [ "$secs" -le 2 ]; then r=0; else r=1; fi; check "true under 5 s: code $code, ${secs}s" "$r"
 
 # 3. the command's own exit code is kept
 run_close 5 'exit 7'
-[ "$code" = 7 ]; check "exit 7 kept: code $code" $?
+if [ "$code" = 7 ]; then r=0; else r=1; fi; check "exit 7 kept: code $code" "$r"
 
 # 4. stdout and stderr are shown, in the order written
 run_close 5 'echo out; echo err >&2; exit 1'
-[ "$out" = "out
-err" ]; check "output kept: $(echo "$out" | tr '\n' ' ')" $?
+if [ "$out" = "out
+err" ]; then r=0; else r=1; fi; check "output kept: $(echo "$out" | tr '\n' ' ')" "$r"
 
 # 5. output written before the limit survives the kill
 run_close 1 'echo before; sleep 10; echo after'
-[ "$code" = 124 ] && [ "$out" = "before" ]; check "output before the kill kept: $out" $?
+if [ "$code" = 124 ] && [ "$out" = "before" ]; then r=0; else r=1; fi; check "output before the kill kept: $out" "$r"
 
 # 6. grandchildren die with the command, no orphan sleep
 run_close 1 'sleep 37 & sleep 37; wait'
 sleep 1
 n=$(ps -A -o args= | grep -c '[s]leep 37')
-[ "$n" = 0 ]; check "no grandchild left: $n" $?
+if [ "$n" = 0 ]; then r=0; else r=1; fi; check "no grandchild left: $n" "$r"
 
 # 7. the watcher does not outlive a fast command
 run_close 41 'true'
 sleep 1
 n=$(ps -A -o args= | grep -c '[s]leep 41')
-[ "$n" = 0 ]; check "no watcher left: $n" $?
+if [ "$n" = 0 ]; then r=0; else r=1; fi; check "no watcher left: $n" "$r"
 
 # 8. a command that ignores TERM is killed after the grace period
 run_close 1 'trap "" TERM; sleep 10'
-[ "$code" = 124 ] && [ "$secs" -le 6 ]; check "TERM ignored, KILL after grace: code $code, ${secs}s" $?
+if [ "$code" = 124 ] && [ "$secs" -le 6 ]; then r=0; else r=1; fi; check "TERM ignored, KILL after grace: code $code, ${secs}s" "$r"
 sleep 1
 n=$(ps -A -o args= | grep -c '[s]leep 10')
-[ "$n" = 0 ]; check "nothing left after KILL: $n" $?
+if [ "$n" = 0 ]; then r=0; else r=1; fi; check "nothing left after KILL: $n" "$r"
 
 exit "$fail"

@@ -239,7 +239,7 @@ check "shape: passed through at the top" "$(sh "$ow/status.sh" --json | jq -r .s
 check "owns: a wide plan with a task in progress keeps out the invalid and the unowned" "$(par)" "F1-03 F1-06"
 task F1-01 in-progress
 check "owns: a wide in-progress task without Owns: holds everything" "$(par)" ""
-task F1-01 done
+task F1-01 'done'
 for t in F1-02 F1-04 F1-05 F1-06; do rm "$ow/phase-1-work/$t-x.md"; done
 check "owns: a wide plan lets a task without Owns: join alone" "$(par)" "F1-03"
 task F1-03 ready
@@ -256,7 +256,7 @@ rm "$ow/plan.json"
 
 # paused: in progress with a blocker that is not done
 for t in F1-03 F1-07; do rm "$ow/phase-1-work/$t-x.md"; done
-task F1-01 done
+task F1-01 'done'
 task F1-02 in-progress 'Blocked by: F1-01' 'Owns: core/**'
 task F1-03 in-progress 'Blocked by: F1-04, F1-09'
 task F1-04 ready
