@@ -149,6 +149,9 @@ function summary(x: Strings, t: TaskView): string {
   if (t.track !== '') parts.push(`${x.t('detail.track')} ${t.track}`);
   parts.push(`${x.t('detail.tier')} ${t.tier}`);
   if (t.pendingUnblocks > 0) parts.push(x.t('now.unblocks', String(t.pendingUnblocks)));
+  if (t.paused && t.pausedOn?.length) parts.push(x.t('now.paused', t.pausedOn.join(', ')));
+  if (t.owns?.length) parts.push(`${x.t('detail.owns')} ${t.owns.join(', ')}`);
+  if (t.role) parts.push(`${x.t('detail.role')} ${t.role}`);
   return parts.join(SEPARATOR);
 }
 

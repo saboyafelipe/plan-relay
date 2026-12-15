@@ -29,6 +29,8 @@ function nowSub(p: PlanView, t: TaskView, x: Strings): string[] {
   if (t.group === 'in-progress') {
     if (t.duration !== null) sub.push(escapeHtml(minutesText(t.duration, x)));
     if (t.nextStep) sub.push(escapeHtml(t.nextStep));
+    // A paused task stays in progress, marked with the fix it waits on.
+    if (t.paused && t.pausedOn?.length) sub.push(escapeHtml(x.t('now.paused', t.pausedOn.join(', '))));
   }
   // The «Now» tasks come from different phases: the subline says which.
   const phase = p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase;

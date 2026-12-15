@@ -158,7 +158,11 @@ export function nowBody(
 
   const runningRows = running.map((r) => {
     const t = r.item.task;
-    return line(c, r, right(r, t.duration === null ? [] : [shortDuration(t.duration, x)], several), t.nextStep ?? undefined);
+    const parts = [
+      ...(t.duration === null ? [] : [shortDuration(t.duration, x)]),
+      ...(t.paused && t.pausedOn?.length ? [x.t('now.paused', t.pausedOn.join(', '))] : []),
+    ];
+    return line(c, r, right(r, parts, several), t.nextStep ?? undefined);
   });
   const nextRows = [
     ...free.map((r) => {

@@ -184,6 +184,8 @@ function detailPlan(): PlanView {
     duration: durations[i] ?? null,
     // The replaced cancelled task, the give-up root and the one that fell with it.
     ...(group === 'cancelled' ? { replacement: 'T1' } : {}),
+    // A paused task with its fix, and the Owns/Role of a task of a wide plan.
+    ...(i === 1 ? { paused: true as const, pausedOn: ['T3'], owns: ['Kx'], role: 'Kx' } : {}),
     ...(i === 8 ? { ownerGiveUp: true as const } : {}),
     ...(i === 9 ? { giveUpRoot: 'T9' } : {}),
   }));
@@ -387,6 +389,8 @@ const SAME_IN_BOTH = [
   'd',
   'Tier',
   'Repos',
+  'Owns',
+  'Role',
 ];
 const PT_EN_PIECES = PT_PIECES.filter((p) => !SAME_IN_BOTH.includes(p));
 

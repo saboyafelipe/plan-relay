@@ -99,6 +99,15 @@ describe('the cards', () => {
     expect(rightOf(one, ALPHA, 'A1')).not.toContain('alpha');
   });
 
+  it('a paused task stays in progress and says at the right what it waits on', () => {
+    const tree = setUp([
+      plan(ALPHA, 'alpha', [task('P1', 'in-progress', { duration: 72, paused: true, pausedOn: ['P2', 'P3'] }), task('P4', 'in-progress')]),
+    ]).draw();
+    expect(rightOf(tree, ALPHA, 'P1')).toContain(`${shortDuration(72, x)} · ${x.t('now.paused', 'P2, P3')}`);
+    expect(ids(tree, 'now-card:in-progress').sort()).toEqual(['P1', 'P4']);
+    expect(rightOf(tree, ALPHA, 'P4')).not.toContain(x.t('now.paused', ''));
+  });
+
   it('a running task with no duration has nothing at the right', () => {
     const tree = setUp([plan(ALPHA, 'alpha', [task('P1', 'in-progress')])]).draw();
     expect(rightOf(tree, ALPHA, 'P1')).toBe(`${TASK_GLYPHS['in-progress']} P1 Title of P1`);

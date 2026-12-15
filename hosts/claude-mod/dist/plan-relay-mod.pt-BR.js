@@ -41,6 +41,7 @@ var pt_BR_default = {
   "now.owner": "Esperando voc\xEA",
   "now.next": "Destravam a seguir",
   "now.parallel": "pode rodar em outra sess\xE3o",
+  "now.paused": "pausada, espera {0}",
   "now.unblocks": "destrava {0}",
   "now.freeTag": "livre",
   "now.nothingFree": "Nada livre agora; o que destrava a seguir est\xE1 abaixo.",
@@ -60,6 +61,8 @@ var pt_BR_default = {
   "detail.track": "Trilha",
   "detail.tier": "Tier",
   "detail.repos": "Repos",
+  "detail.owns": "Owns",
+  "detail.role": "Role",
   "detail.started": "Come\xE7ou",
   "detail.finished": "Terminou",
   "detail.duration": "Dura\xE7\xE3o",
@@ -800,6 +803,7 @@ var en_default = {
   "now.owner": "Waiting on you",
   "now.next": "Unblock next",
   "now.parallel": "can run in another session",
+  "now.paused": "paused, waits {0}",
   "now.unblocks": "unblocks {0}",
   "now.freeTag": "free",
   "now.nothingFree": "Nothing free right now; what unblocks next is below.",
@@ -819,6 +823,8 @@ var en_default = {
   "detail.track": "Track",
   "detail.tier": "Tier",
   "detail.repos": "Repos",
+  "detail.owns": "Owns",
+  "detail.role": "Role",
   "detail.started": "Started",
   "detail.finished": "Finished",
   "detail.duration": "Duration",
@@ -1727,6 +1733,7 @@ function viewTasks(tasks2, now) {
       else unblocks.set(b, [t.id]);
     }
   }
+  const done = new Set(tasks2.filter((t) => t.group === "done").map((t) => t.id));
   return tasks2.map((t) => ({
     id: t.id,
     title: t.title,
@@ -1748,7 +1755,10 @@ function viewTasks(tasks2, now) {
     duration: t.finished !== null ? minutesBetween(t.started, t.finished) : t.group === "in-progress" ? minutesBetween(t.started, now) : null,
     ...t.replaced_by ? { replacement: t.replaced_by } : {},
     ...t.given_up_with ? { giveUpRoot: t.given_up_with } : {},
-    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {}
+    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {},
+    ...t.paused ? { paused: true, pausedOn: t.blocked_by.filter((b) => !done.has(b)) } : {},
+    ...t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {},
+    ...t.role ? { role: t.role } : {}
   }));
 }
 function countOf(tasks2) {
@@ -6326,6 +6336,9 @@ function summary(x, t) {
   if (t.track !== "") parts.push(`${x.t("detail.track")} ${t.track}`);
   parts.push(`${x.t("detail.tier")} ${t.tier}`);
   if (t.pendingUnblocks > 0) parts.push(x.t("now.unblocks", String(t.pendingUnblocks)));
+  if (t.paused && t.pausedOn?.length) parts.push(x.t("now.paused", t.pausedOn.join(", ")));
+  if (t.owns?.length) parts.push(`${x.t("detail.owns")} ${t.owns.join(", ")}`);
+  if (t.role) parts.push(`${x.t("detail.role")} ${t.role}`);
   return parts.join(SEPARATOR);
 }
 function outcome(x, t) {
@@ -6443,7 +6456,11 @@ function nowBody(el, s, x, act, agent, details = new OpenTasks()) {
   const waiting = flat((r) => r.next);
   const runningRows = running.map((r) => {
     const t = r.item.task;
-    return line(c, r, right(r, t.duration === null ? [] : [shortDuration(t.duration, x)], several), t.nextStep ?? void 0);
+    const parts = [
+      ...t.duration === null ? [] : [shortDuration(t.duration, x)],
+      ...t.paused && t.pausedOn?.length ? [x.t("now.paused", t.pausedOn.join(", "))] : []
+    ];
+    return line(c, r, right(r, parts, several), t.nextStep ?? void 0);
   });
   const nextRows = [
     ...free.map((r) => {

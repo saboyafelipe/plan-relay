@@ -88,6 +88,24 @@ const text = (tree: UiNode, key: string) => textOf(byKey(tree, key) ?? '');
 const childKeys = (tree: UiNode, key: string) =>
   (byKey(tree, key)?.children ?? []).map((c) => (typeof c === 'string' ? c : c.props.key)).filter((k) => k !== undefined);
 
+describe('the detail of a task with Owns, Role or a pause', () => {
+  it('the summary carries Owns, Role and the pause, only when the task has them', () => {
+    const paused = task('P1', 'in-progress', { paused: true, pausedOn: ['P2'], owns: ['core/**', 'docs/a.md'], role: 'fix' });
+    const s = setUp([planOf(ALPHA, [paused, task('P3', 'in-progress')])]);
+    press(s.draw(), row('P1'));
+    press(s.draw(), row('P3'));
+    const tree = s.draw();
+    const summary = text(tree, `detail-summary:${ALPHA}:P1`);
+    expect(summary).toContain(`${x.t('detail.owns')} core/**, docs/a.md`);
+    expect(summary).toContain(`${x.t('detail.role')} fix`);
+    expect(summary).toContain(x.t('now.paused', 'P2'));
+    const plain = text(tree, `detail-summary:${ALPHA}:P3`);
+    expect(plain).not.toContain(x.t('detail.owns'));
+    expect(plain).not.toContain(x.t('detail.role'));
+    expect(plain).not.toContain(x.t('now.paused', ''));
+  });
+});
+
 describe('the detail below its line', () => {
   it('a press opens the detail right below the line, inside the same phase, and a second press closes it', () => {
     const s = setUp();

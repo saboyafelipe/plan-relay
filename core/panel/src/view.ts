@@ -39,6 +39,12 @@ export interface TaskView {
   giveUpRoot?: string;
   /** The root of an owner give-up (`Given up by: owner`). */
   ownerGiveUp?: true;
+  /** An in-progress task that waits on a fix: true, with `pausedOn` the `Blocked by:` IDs that are not done. */
+  paused?: true;
+  pausedOn?: string[];
+  /** `Owns:` (the globs as written) and `Role:`, only when the header has them. */
+  owns?: string[];
+  role?: string;
 }
 
 /** How many tasks there are in each group (only the groups present). */
@@ -136,6 +142,7 @@ function viewTasks(tasks: readonly TaskInput[], now: Date): TaskView[] {
       else unblocks.set(b, [t.id]);
     }
   }
+  const done = new Set(tasks.filter((t) => t.group === 'done').map((t) => t.id));
   return tasks.map((t) => ({
     id: t.id,
     title: t.title,
@@ -159,6 +166,9 @@ function viewTasks(tasks: readonly TaskInput[], now: Date): TaskView[] {
     ...(t.replaced_by ? { replacement: t.replaced_by } : {}),
     ...(t.given_up_with ? { giveUpRoot: t.given_up_with } : {}),
     ...(t.given_up_by === 'owner' ? { ownerGiveUp: true as const } : {}),
+    ...(t.paused ? { paused: true as const, pausedOn: t.blocked_by.filter((b) => !done.has(b)) } : {}),
+    ...(t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {}),
+    ...(t.role ? { role: t.role } : {}),
   }));
 }
 

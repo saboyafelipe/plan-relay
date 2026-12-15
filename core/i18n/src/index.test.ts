@@ -143,6 +143,8 @@ describe('core/i18n', () => {
       'panel.nTasks',
       'detail.tier',
       'detail.repos',
+      'detail.owns',
+      'detail.role',
       'duration.shortMin',
       'duration.shortH',
       'duration.shortHMin',

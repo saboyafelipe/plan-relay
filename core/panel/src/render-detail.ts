@@ -37,12 +37,19 @@ function detailBody(p: PlanView, t: TaskView, x: Strings): string {
   else if (t.group === 'abandoned' && t.giveUpRoot)
     output = `${label(x.t('detail.abandonedWith'))}${dependencyList(p, [t.giveUpRoot], [], x)}`;
   else if (t.group === 'abandoned' && t.ownerGiveUp) output = `<div class="box">${escapeHtml(x.t('panel.ownerGiveUp'))}</div>`;
+  const paused = t.paused && t.pausedOn?.length ? `<div class="box">${escapeHtml(x.t('now.paused', t.pausedOn.join(', ')))}</div>` : '';
+  // Owns and Role only on a task whose header has them: a plan without them draws as before.
+  const extra = [
+    ...(t.owns?.length ? [field('detail.owns', t.owns.join(', '))] : []),
+    ...(t.role ? [field('detail.role', t.role)] : []),
+  ];
   const fields = [
     field('detail.phase', p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase),
     field('detail.type', t.type),
     field('detail.track', t.track),
     field('detail.tier', t.tier),
     field('detail.repos', t.repos.join(', ')),
+    ...extra,
     field('detail.started', readableDate(t.started)),
     field('detail.finished', readableDate(t.finished)),
     field('detail.duration', t.duration === null ? '' : shortDuration(t.duration, x)),
@@ -51,7 +58,7 @@ function detailBody(p: PlanView, t: TaskView, x: Strings): string {
   const missing = t.waitingOn.length ? x.t('detail.countMissing', t.waitingOn.length) : '';
   const dependsOn = `${label(`${x.t('detail.dependsOn', t.blockedBy.length)}${missing}`)}${dependencyList(p, t.blockedBy, t.waitingOn, x)}`;
   const unblocks = `${label(x.t('detail.unblocks', t.unblocks.length))}${dependencyList(p, t.unblocks, [], x)}`;
-  return `<div class="db">${step}${output}<dl class="grid">${fields.join('')}</dl>${dependsOn}${unblocks}</div>`;
+  return `<div class="db">${step}${paused}${output}<dl class="grid">${fields.join('')}</dl>${dependsOn}${unblocks}</div>`;
 }
 
 /** The footer actions: run or resume, open the file, copy the command, give up and reopen, as the task allows. */
