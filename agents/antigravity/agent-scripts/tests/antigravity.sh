@@ -517,7 +517,9 @@ run_ctx() {
   rc=$?
 }
 ctx_sys() { printf '%s' "$1" | "$jq" -r '.injectSteps[0].systemMessage.systemMessage // ""' 2>/dev/null; }
-ctx_md() { printf '%s' "$1" | "$jq" -r '.injectSteps[0].systemMessage.metadata.user_markdown // ""' 2>/dev/null; }
+# Antigravity panics on a systemMessage with a string-valued metadata map ("type mismatch: cannot
+# convert string to message") and drops the whole injection, so the step must carry no metadata.
+ctx_meta() { printf '%s' "$1" | "$jq" -r '.injectSteps[0].systemMessage | has("metadata")' 2>/dev/null; }
 
 out=$(jq_preinv "conv-nojq" "$ctx_tr_big" 45 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$nojq_guard" PLUGIN_DATA="$tmp/ctx-d-nojq" sh "$ctx_sh" 2>"$tmp/ctx.err")
 rc=$?
@@ -536,16 +538,16 @@ run_ctx "$(jq_preinv "conv-below" "$ctx_tr_small" 10 "$ctx_ws" "$ctx_ws")" "$tmp
 check "context-hook below thresholds (small transcript and inv 10) -> {}" "$rc:$out:$(cat "$tmp/ctx.err")" "0:{}:"
 
 run_ctx "$(jq_preinv "conv-size" "$ctx_tr_big" 3 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d2" ""
-check "context-hook transcript >= 600 KB -> injects systemMessage and user_markdown" \
-  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(printf '%s' "$(ctx_md "$out")" | grep -c 'handoff')" "0:1:1"
+check "context-hook transcript >= 600 KB -> injects systemMessage without metadata" \
+  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(ctx_meta "$out")" "0:1:false"
 check "context-hook size trigger: nothing on stderr" "$(cat "$tmp/ctx.err")" ""
 
 run_ctx "$(jq_preinv "conv-size" "$ctx_tr_big" 4 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d2" ""
 check "context-hook cooldown on consecutive turn (inv 4 after 3) -> {}" "$rc:$out" "0:{}"
 
 run_ctx "$(jq_preinv "conv-inv" "$ctx_tr_small" 40 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d3" ""
-check "context-hook invocationNum >= 40 -> injects systemMessage and user_markdown" \
-  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(printf '%s' "$(ctx_md "$out")" | grep -c 'handoff')" "0:1:1"
+check "context-hook invocationNum >= 40 -> injects systemMessage without metadata" \
+  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(ctx_meta "$out")" "0:1:false"
 
 run_ctx "$(jq_preinv "conv-inv" "$ctx_tr_small" 41 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d3" ""
 check "context-hook cooldown at inv 41 -> {}" "$rc:$out" "0:{}"
@@ -584,17 +586,17 @@ sed -e "s/^language='{{PACKAGE_LANGUAGE}}'\$/language='pt-BR'/" -e 's|{{AGENT_PL
 check "context-hook.sh has PACKAGE_LANGUAGE marker" "$(grep -cx "language='x-test'" "$tmp/ctx-x/context-hook.sh")" "1"
 
 out=$(jq_preinv "conv-x" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/ctx-dx" sh "$tmp/ctx-x/context-hook.sh")
-check "x-test: systemMessage and user_markdown come from i18n table" \
-  "$(ctx_sys "$out" | cut -d' ' -f1):$(ctx_md "$out" | cut -d' ' -f1)" \
-  "x-test:contextHook.system:x-test:contextHook.userMarkdown"
+check "x-test: systemMessage comes from i18n table, without metadata" \
+  "$(ctx_sys "$out" | cut -d' ' -f1):$(ctx_meta "$out")" \
+  "x-test:contextHook.system:false"
 
 out=$(jq_preinv "conv-en" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/ctx-den" sh "$tmp/ctx-en/context-hook.sh")
-check "en: systemMessage and user_markdown use /plan-relay:handoff" \
-  "$(ctx_sys "$out" | grep -c '/plan-relay:handoff'):$(ctx_md "$out" | grep -c '/plan-relay:handoff')" "1:1"
+check "en: systemMessage uses /plan-relay:handoff, without metadata" \
+  "$(ctx_sys "$out" | grep -c '/plan-relay:handoff'):$(ctx_meta "$out")" "1:false"
 
 out=$(jq_preinv "conv-pt" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/ctx-dpt" sh "$tmp/ctx-pt/context-hook.sh")
-check "pt-BR: systemMessage and user_markdown use pt-BR text and /plan-relay:handoff" \
-  "$(ctx_sys "$out" | grep -c 'Limiar de contexto'):$(ctx_md "$out" | grep -c '/plan-relay:handoff')" "1:1"
+check "pt-BR: systemMessage uses pt-BR text and /plan-relay:handoff, without metadata" \
+  "$(ctx_sys "$out" | grep -c 'Limiar de contexto'):$(ctx_sys "$out" | grep -c '/plan-relay:handoff'):$(ctx_meta "$out")" "1:1:false"
 
 # Cleanup of context-* marks older than 7 days
 ctx_clean="$tmp/ctx-clean"; mkdir -p "$ctx_clean" || exit 2

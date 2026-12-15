@@ -16,13 +16,10 @@ esac
 # shellcheck disable=SC2016,SC2089 # backticks and quotes in the strings are text, not expansion
 case "$msg_language" in
   x-test) MSG_TABLE='contextHook.system	x-test:contextHook.system {0} {1} {2} {3}
-contextHook.userMarkdown	x-test:contextHook.userMarkdown {0} {1} {2} {3}
 ' ;;
   pt-BR) MSG_TABLE='contextHook.system	Limiar de contexto atingido ({0} KB / {1} KB no transcript, {2} / {3} invocações). Passe o bastão agora: termine o passo em curso, registre o «Next step:» e siga {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. Trabalhador do {{AGENT_PLUGIN_SKILL_PREFIX}}run: devolva RESULT: INTERRUPTED. Condutora: grave ## Handoff no diário e pare.
-contextHook.userMarkdown	**Plan Relay — Limiar de contexto atingido** ({0} KB / {1} KB no transcript, {2} / {3} invocações). Rode `{{AGENT_PLUGIN_SKILL_PREFIX}}handoff` para continuar em uma nova sessão.
 ' ;;
   *) MSG_TABLE='contextHook.system	Context threshold reached ({0} KB / {1} KB transcript, {2} / {3} invocations). Hand off the baton now: finish the current step, record the Next step: line, and follow {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker: return RESULT: INTERRUPTED. Conductor: write ## Handoff in the journal and stop.
-contextHook.userMarkdown	**Plan Relay — Context limit reached** ({0} KB / {1} KB transcript, {2} / {3} invocations). Run `{{AGENT_PLUGIN_SKILL_PREFIX}}handoff` to continue cleanly in a new session.
 ' ;;
 esac
 # shellcheck disable=SC2090 # a table read by awk from the environment, never split by the shell
@@ -239,7 +236,8 @@ find "$data" -type f -name 'context-*' -mtime +6 -exec rm -f {} + 2>/dev/null
 size_kb=$((size_bytes / 1024))
 limit_kb=$(((size_limit_bytes + 1023) / 1024))
 sys_msg=$(msg contextHook.system "$size_kb" "$limit_kb" "$inv_num" "$inv_limit")
-user_md=$(msg contextHook.userMarkdown "$size_kb" "$limit_kb" "$inv_num" "$inv_limit")
 
-jq -nc --arg sys "$sys_msg" --arg md "$user_md" \
-  '{injectSteps:[{systemMessage:{systemMessage:$sys,metadata:{user_markdown:$md}}}]}' 2>/dev/null || silent
+# No metadata on the step: Antigravity panics on a string-valued metadata map ("type mismatch:
+# cannot convert string to message") and drops the whole injection.
+jq -nc --arg sys "$sys_msg" \
+  '{injectSteps:[{systemMessage:{systemMessage:$sys}}]}' 2>/dev/null || silent
