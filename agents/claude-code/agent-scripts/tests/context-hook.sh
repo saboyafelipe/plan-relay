@@ -196,6 +196,19 @@ d16="$tmp/d16"
 input | CLAUDE_PLUGIN_DATA="$d16" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh" >/dev/null
 check "only agent_id without its own transcript → its own mark anyway" "$(only_id z9 | CLAUDE_PLUGIN_DATA="$d16" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh" | grep -c additionalContext)" "1"
 
+# a Workflow worker's transcript is <transcript without .jsonl>/subagents/workflows/<wf_id>/agent-<agent_id>.jsonl:
+# the hook measures that one, not the conductor's
+d19="$tmp/d19"
+mkdir -p "$tmp/transcript/subagents/workflows/wf_abc-123"
+printf '{"type":"assistant","message":{"usage":{"input_tokens":300,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":5}}}\n' > "$tmp/transcript/subagents/workflows/wf_abc-123/agent-w1x2.jsonl"
+printf '{"type":"assistant","message":{"usage":{"input_tokens":1200,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":5}}}\n' > "$tmp/transcript/subagents/workflows/wf_abc-123/agent-w3y4.jsonl"
+transcript 3000
+check "workflow worker small, conductor above the limit → silence" "$(only_id w1x2 | CLAUDE_PLUGIN_DATA="$d19" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")" ""
+check "workflow worker small: no mark written" "$(exists "$d19")" "no"
+s=$(only_id w3y4 | CLAUDE_PLUGIN_DATA="$d19" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")
+check "workflow worker above the limit → warning with its own number" "$(printf '%s\n' "$s" | jq -r '.hookSpecificOutput.additionalContext' | grep -c 'Context at 1k tokens')" "1"
+check "workflow worker: mark with the agent_id key" "$(exists "$d19/context-$session-w3y4-over-0")" "yes"
+
 # cleanup: when it writes a mark, it deletes the context-* ones older than 7 days, and only those:
 # other files of the data folder stay, whatever their age
 d11="$tmp/d11"; mkdir -p "$d11"

@@ -109,10 +109,17 @@ fi
 # conductor keeps context-<session>-<level>.
 # The hooks documentation guarantees agent_id in a subagent's PostToolUse, but
 # agent_transcript_path only in SubagentStop; without it, the subagent's transcript is
-# <transcript without .jsonl>/subagents/agent-<agent_id>.jsonl.
+# <transcript without .jsonl>/subagents/agent-<agent_id>.jsonl, or, for a Workflow worker,
+# <transcript without .jsonl>/subagents/workflows/<wf_id>/agent-<agent_id>.jsonl.
 agent_id=$(printf '%s' "$agent_id" | tr -cd 'A-Za-z0-9_-')
-if [ -z "$agent" ] && [ -n "$agent_id" ] && [ -f "${transcript%.jsonl}/subagents/agent-$agent_id.jsonl" ]; then
-  agent=${transcript%.jsonl}/subagents/agent-$agent_id.jsonl
+if [ -z "$agent" ] && [ -n "$agent_id" ]; then
+  if [ -f "${transcript%.jsonl}/subagents/agent-$agent_id.jsonl" ]; then
+    agent=${transcript%.jsonl}/subagents/agent-$agent_id.jsonl
+  else
+    for candidate in "${transcript%.jsonl}"/subagents/workflows/*/agent-"$agent_id".jsonl; do
+      [ -f "$candidate" ] && { agent=$candidate; break; }
+    done
+  fi
 fi
 key=$agent_id
 if [ -n "$agent" ]; then
