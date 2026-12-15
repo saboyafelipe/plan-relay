@@ -112,6 +112,17 @@ The build writes `out/index.json`, which maps each ingredient to the recipes tha
 
 `Status:` changes only through the plan's `task.sh` (`claim`, `close`…), and `close` refuses while a `- [ ]` is left under `## Done when`. A session that stops writes its `Next step:` in the `## Log`, and the next one, days later and without memory of this one, resumes from there. The whole file is [fixtures/task-example.md](fixtures/task-example.md); every key is in the [plan contract](core/contract/contract.md).
 
+## Wide plans
+
+When you map a plan, the `map` skill asks «time or cost», next to the profile. With «cost» the plan is cut as before, one delivery after another. With «time» it is cut wide, for many agents at once, and `plan.json` records `"shape": "wide"`. Each phase then has a foundation (the contracts: types, interfaces, stubs and the tests of the contract, red), leaves that run in parallel, an assembly and a verification.
+
+A wide plan adds two header keys to each task:
+
+- **`Owns:`**, the globs of the files the task changes, separated by commas (`Owns: core/parser/**, core/parser.test.ts`). Two tasks with no `Blocked by:` path between them cannot own overlapping files; `map.sh` refuses the pair, and `status.sh` suggests running together only the tasks that do not collide.
+- **`Role:`**, one of `contract`, `leaf`, `assembly` or `verify`. Every task of a wide plan has one.
+
+`close` also runs again the commands that prove the task: an item of `## Done when` that is only a command between backticks (``- [x] `npm test` ``) runs with a limit of 300 seconds, and a failure refuses the close and shows the end of its output. Other items are not run. A task whose `Blocked by:` has a fix that is not done yet is shown as paused. How the autopilot runs a wide plan and pauses it is in [docs/autopilot.md](docs/autopilot.md).
+
 ## Support levels by agent
 
 | Level | What the agent needs | What it delivers | Who is there |

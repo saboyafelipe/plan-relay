@@ -22,9 +22,20 @@ Claude Code plugin.
 - New hooks: a guard that refuses writing a task's `Status:` outside `task.sh`, a stop check that asks for the `Next step:` of a task in progress, a `PreCompact` handoff, a check of each worker's report and a `FileChanged` signal that makes the pane refresh when a plan file changes.
 - `/plan-relay:check` tests each native feature (the scripts see `node` and a turned-off Workflow, the agent sees the session's tools) and says which one is missing and what falls back. The README has a section on it.
 
+- The wide plan shape (scripts version 26): `/plan-relay:map` asks «time or cost», and «time» cuts the plan for many agents at once, with `"shape": "wide"` in `plan.json`, the header keys `Owns:` and `Role:` on every task, and a foundation, leaves, an assembly and a verification in each phase. `map.sh` refuses two tasks whose `Owns:` overlap with no `Blocked by:` path between them, and `status.sh` suggests tasks to run together by their files, not only by `Repos:`.
+- A paused task (scripts version 26): an `in-progress` task whose `Blocked by:` has a fix that is not done is shown as paused, in `status.sh`, the panel and the pane.
+- `task.sh close` runs the command of each `## Done when` item that is a single command between backticks, with a limit of 300 seconds, and refuses to close when it fails (scripts version 26). `--cwd` says where it runs.
+- A contract error pauses the tasks it affects on autopilot: the worker reports `CONTRACT-BREAK` and `OUTSIDE-OWNS`, the conductor writes a `.pause` marker, a hook warns each worker of the run, and the paused tasks are relaunched after the fix. Documented in `docs/autopilot.md`.
+- The `run` preflight suggests the parallelism from the widest layer of the plan, up to 16, and warns when `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` is not set.
+
 ### Changed
 
 - Counts agree with their number in English and in Portuguese («1 task run», «2 tasks run») in the pane, the MCP screens and the panels, instead of writing «task(s)». The "Last run" section counts a relaunched task once. The give-up, reopen and selftest messages of the plan scripts put the count after a label (scripts version 25).
+
+### Fixed
+
+- The context warning now reaches a worker of a Workflow run: the hook measures the worker by its own transcript, not the conductor's.
+- The Antigravity context warning now reaches the agent: its `PreInvocation` step no longer carries a `metadata` string, which made Antigravity drop the whole injection.
 
 ## [claude-code-v0.1.0] - 2026-11-16
 

@@ -112,6 +112,17 @@ O build escreve `saida/indice.json`, que liga cada ingrediente às receitas que 
 
 O `Status:` muda só pelo `task.sh` do plano (`claim`, `close`…), e o `close` recusa enquanto restar um `- [ ]` em `## Done when`. Uma sessão que para escreve o `Next step:` no `## Log`, e a seguinte, dias depois e sem memória desta, retoma dali. As chaves e os marcadores do contrato ficam em inglês; o resto segue a língua do plano. O arquivo inteiro está em [fixtures/task-example.pt-BR.md](fixtures/task-example.pt-BR.md); cada chave está no [contrato do plano](core/contract/contract.md) (em inglês).
 
+## Planos largos
+
+Ao mapear um plano, a skill `map` pergunta «tempo ou custo», ao lado do perfil. Com «custo», o plano é cortado como antes, uma entrega depois da outra. Com «tempo», é cortado largo, para muitos agentes ao mesmo tempo, e o `plan.json` registra `"shape": "wide"`. Cada fase passa a ter uma fundação (os contratos: tipos, interfaces, stubs e os testes de contrato, em red), folhas que rodam em paralelo, uma montagem e uma verificação.
+
+Um plano largo acrescenta duas chaves de cabeçalho a cada task:
+
+- **`Owns:`**, os globs dos arquivos que a task altera, separados por vírgula (`Owns: core/parser/**, core/parser.test.ts`). Duas tasks sem caminho de `Blocked by:` entre elas não podem ser donas de arquivos que se sobrepõem; o `map.sh` recusa o par, e o `status.sh` sugere rodar juntas só as tasks que não colidem.
+- **`Role:`**, um entre `contract`, `leaf`, `assembly` ou `verify`. Toda task de um plano largo tem um.
+
+O `close` também roda de novo os comandos que provam a task: um item do `## Done when` que seja só um comando entre crases (``- [x] `npm test` ``) roda com limite de 300 segundos, e uma falha recusa o fechamento e mostra o fim da saída. Os outros itens não rodam. Uma task cujo `Blocked by:` tem um fix ainda não concluído aparece como pausada. Como o piloto automático conduz e pausa um plano largo está em [docs/autopilot.pt-BR.md](docs/autopilot.pt-BR.md).
+
 ## Níveis de suporte por agente
 
 | Nível | O que o agente precisa | O que entrega | Quem está aí |

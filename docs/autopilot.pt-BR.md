@@ -12,6 +12,16 @@
 4. Para parar, diga «para». A condutora deixa de lançar, espera os agentes em curso e fecha o diário.
 5. Para retomar (outro dia, depois de um bastão, depois de decidir o que ficou à espera), rode `/plan-relay-pt-br:run <plano>` outra vez. O pré-voo encontra o diário aberto e o continua.
 
+## Planos largos: paralelismo e pausa
+
+Um plano mapeado para tempo (`"shape": "wide"`, veja [o README](../README.pt-BR.md)) é cortado para que muitas tasks rodem ao mesmo tempo.
+
+- **Quantos ao mesmo tempo.** O pré-voo sugere o menor entre a camada mais larga do plano e 16. A camada mais larga é a profundidade, contada pelo `Blocked by:`, com mais tasks que não colidem no `Owns:` nem no `Repos:`. 16 é o teto padrão do Workflow do Claude Code, que nenhum script lê: acima dele, o excedente espera na fila, e o pré-voo avisa disso quando `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` não está definida. O Antigravity usa o mesmo 16. Você pode baixar ou subir o número; passe de 3 só quando o `Owns:` garante que as tasks não se tocam.
+- **Um erro de contrato pausa as tasks que ele afeta.** O worker classifica o erro: local (corrige na própria task), no contrato mas só acrescenta (subtask de fix, sem pausar) ou no contrato e quebra forma, nome, tipo ou semântica do que as folhas já usam (pausa); na dúvida, é quebra. Ele cria a subtask de fix e devolve `CONTRACT-BREAK: <ID do fix> — affects: <IDs>`. Uma mudança de que precisa fora do próprio `Owns:` vai no relatório como `OUTSIDE-OWNS: <caminho> — <o que precisa mudar>`.
+- **Como a pausa viaja.** A condutora põe o fix no `Blocked by:` das tasks afetadas e escreve uma linha por fix em `agent_plans/<plano>/.pause` (o fix, os IDs afetados, o commit do fix ou `-`). O arquivo fica fora do git, pelo `.gitignore` que o modelo do plano põe na pasta dele. Enquanto ele existe, um hook avisa cada worker da corrida, uma vez, de que houve um pedido de pausa; o worker só para se a própria task está na lista: fecha o passo em andamento, escreve o `Next step:` e devolve `INTERRUPTED`. Uma task pausada aparece como `in-progress` com «pausada: espera <IDs>».
+- **Relançamento.** Quando o fix fecha (e, no `share`, é integrado), a condutora remove a linha do `.pause` e relança cada task pausada a partir do `Next step:`, dizendo em que commit o contrato mudou. O relançamento por pausa não gasta a escalada única para um modelo mais forte. Uma task já `done` em cima do contrato errado ganha uma subtask de review para reverificar contra o fix.
+- **Um limite conhecido.** Uma pausa feita à mão, fora da corrida (editando o `Blocked by:` e o `## Log` numa sessão manual), não chega a um worker que uma corrida aberta está executando: só o arquivo `.pause` dispara o aviso. Com uma corrida aberta, pause pela condutora.
+
 ## O que você recebe no fim
 
 O `## Closing` do diário lista o que precisa de você: as decisões que o piloto tomou sozinho, para revisar; as tasks à sua espera, cada uma com a ação concreta; os commits por fazer push (o piloto nunca faz push); e os imprevistos. Quando a pasta do plano está no `.gitignore`, o diário não vai para commit, e o fecho diz isso.
