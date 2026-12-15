@@ -257,6 +257,72 @@ check "pt-BR: the warning cites the «Bastão» section" "$(printf '%s\n' "$msg"
 msg=$(language_msg "$tmp/dd1" "$hook_sh")
 check "source (no package language): the warning falls back to English" "$(printf '%s\n' "$msg" | grep -c 'Baton section')" "1"
 
+# pause marker: agent_plans/<plan>/.pause, one line per pause, "<fix> <IDs by comma> <commit or ->".
+# Every worker (a subagent, with agent_id) gets "Pause requested by <fix> for <IDs>" once per pause,
+# with the mark pause-<session>-<agent_id>-<fix>; the conductor (no agent_id) gets nothing.
+pp="$tmp/pause-proj"; mkdir -p "$pp/agent_plans/pl" "$pp/agent_plans/other"
+ptr="$tmp/pause-main.jsonl"
+printf '{"type":"assistant","message":{"usage":{"input_tokens":10,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":5}}}\n' > "$ptr"
+# pworker <agent_id> [session]: a worker's input in the pause project, small context
+pworker() { printf '{"session_id":"%s","transcript_path":"%s","agent_id":"%s","agent_type":"workflow-subagent","cwd":"%s"}\n' "${2:-$session}" "$ptr" "$1" "$pp"; }
+pmain() { printf '{"session_id":"%s","transcript_path":"%s","cwd":"%s"}\n' "$session" "$ptr" "$pp"; }
+pctx() { printf '%s\n' "$1" | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null; }
+dp="$tmp/dp"
+check "no .pause, worker below the limit → silence" "$(pworker p1 | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh" 2>&1)" ""
+check "no .pause → no data folder created" "$(exists "$dp")" "no"
+printf 'F1-03.1 F1-04,F1-05 abc1234\n' > "$pp/agent_plans/pl/.pause"
+s=$(pworker p1 | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh" 2>"$tmp/err-pause")
+check "one pause line → valid PostToolUse JSON" "$(printf '%s\n' "$s" | jq -r '.hookSpecificOutput.hookEventName' 2>/dev/null)" "PostToolUse"
+check "one pause line → the worker gets the fix and the affected IDs" "$(pctx "$s" | grep -c 'Pause requested by F1-03.1 for F1-04, F1-05')" "1"
+check "pause warning cites the INTERRUPTED result" "$(pctx "$s" | grep -c 'INTERRUPTED')" "1"
+check "pause warning: nothing on stderr" "$(cat "$tmp/err-pause")" ""
+check "pause: mark pause-<session>-<agent_id>-<fix>" "$(ls "$dp")" "pause-$session-p1-F1-03.1"
+check "the same worker again → silence" "$(pworker p1 | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")" ""
+check "another worker → gets the pause too" "$(pctx "$(pworker p2 | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")" | grep -c 'Pause requested by F1-03.1')" "1"
+check "the same worker in another session → gets the pause" "$(pctx "$(pworker p1 s-other | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")" | grep -c 'Pause requested by F1-03.1')" "1"
+check "the conductor (no agent_id) → silence" "$(pmain | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")" ""
+printf 'F2-01.1 F2-02 -\n' > "$pp/agent_plans/other/.pause"
+s=$(pworker p1 | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")
+check "a new pause in another plan → only the new one for a worker that had the first" "$(pctx "$s" | grep -c 'Pause requested by')$(pctx "$s" | grep -c 'F2-01.1 for F2-02')" "11"
+rm -f "$pp/agent_plans/other/.pause"
+printf 'F1-03.1 F1-04,F1-05 abc1234\nF1-06.1 F1-07 -\n' > "$pp/agent_plans/pl/.pause"
+s=$(pworker p3 | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")
+check "two pause lines → one additionalContext" "$(printf '%s\n' "$s" | grep -c additionalContext)" "1"
+check "two pause lines → both warnings" "$(pctx "$s" | grep -c 'Pause requested by')" "2"
+check "two pause lines → two marks" "$(exists "$dp/pause-$session-p3-F1-03.1")$(exists "$dp/pause-$session-p3-F1-06.1")" "yesyes"
+# pause and context warning in the same call: both in one additionalContext
+transcript 1200
+s=$(only_id p4 | CLAUDE_PROJECT_DIR="$pp" CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh")
+check "pause and above the limit → one additionalContext" "$(printf '%s\n' "$s" | grep -c additionalContext)" "1"
+check "pause and above the limit → both warnings" "$(pctx "$s" | grep -c 'Pause requested by')$(pctx "$s" | grep -c 'above the')" "21"
+check "pause and above the limit → both marks" "$(exists "$dp/pause-$session-p4-F1-03.1")$(exists "$dp/context-$session-p4-over-0")" "yesyes"
+# with no transcript, the pause still reaches the worker
+s=$(printf '{"session_id":"%s","transcript_path":"%s/nothing.jsonl","agent_id":"p5","cwd":"%s"}\n' "$session" "$tmp" "$pp" | CLAUDE_PLUGIN_DATA="$dp" sh "$hook_sh")
+check "no transcript → the pause still arrives" "$(pctx "$s" | grep -c 'Pause requested by')" "2"
+# no working jq: the sed fallback reads agent_id, and the output is still valid JSON
+s=$(pworker p6 | PATH="$tmp/fakejq:$PATH" CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh" 2>"$tmp/err-pause")
+check "no jq → the pause arrives as valid JSON" "$(pctx "$s" | grep -c 'Pause requested by')" "2"
+check "no jq → nothing on stderr" "$(cat "$tmp/err-pause")" ""
+# empty or malformed .pause: the hook does not break
+: > "$pp/agent_plans/pl/.pause"
+s=$(pworker p7 | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh" 2>&1; printf 'rc=%s' $?)
+check "empty .pause → silence, exit code 0" "$s" "rc=0"
+printf 'lonely\n../../x F1-01 -\nF1/2 F1-01 -\nF1-08 F1-01;rm -\n\nF1-09.1 F1-10 -\r\n' > "$pp/agent_plans/pl/.pause"
+s=$(pworker p8 | CLAUDE_PLUGIN_DATA="$dp" PLAN_RELAY_CONTEXT_LIMIT=1000 sh "$hook_sh" 2>"$tmp/err-pause")
+check "malformed lines → skipped, the valid one (CRLF) arrives" "$(pctx "$s" | grep -c 'Pause requested by')$(pctx "$s" | grep -c 'F1-09.1 for F1-10\.')" "11"
+check "malformed lines → nothing on stderr" "$(cat "$tmp/err-pause")" ""
+check "malformed lines → only the valid mark" "$(find "$dp" -name "pause-$session-p8-*" | wc -l | tr -d ' ')" "1"
+# x-test package: the pause warning comes from the table
+printf 'F1-03.1 F1-04,F1-05 -\n' > "$pp/agent_plans/pl/.pause"
+check "x-test: the pause warning comes from the table" "$(pctx "$(pworker p9 | CLAUDE_PLUGIN_DATA="$dp" sh "$tmp/package-x/context-hook.sh")")" "x-test:contextHook.pause F1-03.1 F1-04, F1-05"
+check "pt-BR: the pause warning in Portuguese" "$(pctx "$(pworker p9 | CLAUDE_PLUGIN_DATA="$tmp/dpp" sh "$tmp/package-pt/context-hook.sh")" | grep -c 'Pausa pedida por F1-03.1 para F1-04, F1-05')" "1"
+# cleanup: old pause-* marks go with the old context-* ones when a mark is written
+: > "$dp/pause-old-x-F0-01"; touch -t 202001010000 "$dp/pause-old-x-F0-01"
+pworker p10 | CLAUDE_PLUGIN_DATA="$dp" sh "$hook_sh" >/dev/null
+check "pause mark older than 7 days → removed" "$(exists "$dp/pause-old-x-F0-01")" "no"
+rm -f "$pp/agent_plans/pl/.pause"
+transcript 1200
+
 # inputs that do not serve
 check "empty stdin → silence" "$(printf '' | CLAUDE_PLUGIN_DATA="$d4" sh "$hook_sh")" ""
 check "missing transcript → silence" "$(printf '{"session_id":"x","transcript_path":"%s/nothing","cwd":"%s"}\n' "$tmp" "$proj" | CLAUDE_PLUGIN_DATA="$d4" sh "$hook_sh")" ""

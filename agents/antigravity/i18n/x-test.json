@@ -4,5 +4,6 @@
   "agentcheck.mcpAppReady": "x-test:agentcheck.mcpAppReady",
   "agentcheck.runtimeActive": "x-test:agentcheck.runtimeActive {0}",
   "agentcheck.runtimeLocal": "x-test:agentcheck.runtimeLocal",
+  "contextHook.pause": "x-test:contextHook.pause {0} {1}",
   "contextHook.system": "x-test:contextHook.system {0} {1} {2} {3}"
 }

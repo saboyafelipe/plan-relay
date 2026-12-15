@@ -33,6 +33,7 @@
   "agentcheck.readPluginAsk": "x-test:agentcheck.readPluginAsk {0} {1} {2}",
   "contextHook.near": "x-test:contextHook.near {0} {1}",
   "contextHook.over": "x-test:contextHook.over {0} {1}",
+  "contextHook.pause": "x-test:contextHook.pause {0} {1}",
   "window.usage": "x-test:window.usage",
   "window.off": "x-test:window.off",
   "window.noSubscription": "x-test:window.noSubscription",

@@ -598,6 +598,59 @@ out=$(jq_preinv "conv-pt" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$t
 check "pt-BR: systemMessage uses pt-BR text and /plan-relay:handoff, without metadata" \
   "$(ctx_sys "$out" | grep -c 'Limiar de contexto'):$(ctx_sys "$out" | grep -c '/plan-relay:handoff'):$(ctx_meta "$out")" "1:1:false"
 
+# Pause marker: agent_plans/<plan>/.pause, one line per pause. Every worker (a conversation whose
+# rootConversationId differs from its conversationId) gets "Pause requested by <fix> for <IDs>"
+# once per pause, mark pause-<root>-<conversation>-<fix>, through injectSteps without metadata.
+pz_ws="$tmp/pz-ws"; mkdir -p "$pz_ws/agent_plans/pl" || exit 2
+pz_d="$tmp/pz-d"
+# pz_inv <conversation> <root or empty> [transcript] [invocationNum]
+pz_inv() {
+  # shellcheck disable=SC2016 # jq variables, not shell expansion
+  "$jq" -nc --arg c "$1" --arg r "$2" --arg t "${3:-$ctx_tr_small}" --argjson n "${4:-2}" --arg ws "$pz_ws" \
+    '{conversationId:$c,transcriptPath:$t,invocationNum:$n,workspacePaths:[$ws],cwd:$ws,hookEventName:"PreInvocation"} + (if $r == "" then {} else {rootConversationId:$r} end)'
+}
+pz_steps() { printf '%s' "$1" | "$jq" -r '.injectSteps | length' 2>/dev/null; }
+run_ctx "$(pz_inv w1 root1)" "$pz_d" ""
+check "pause: no .pause, worker below thresholds -> {} and no data dir" "$rc:$out:$(cat "$tmp/ctx.err"):$([ -d "$pz_d" ] && printf yes || printf no)" "0:{}::no"
+printf 'F1-03.1 F1-04,F1-05 abc1234\n' > "$pz_ws/agent_plans/pl/.pause"
+run_ctx "$(pz_inv w1 root1)" "$pz_d" ""
+check "pause: one line -> the worker gets fix and IDs in one step without metadata" \
+  "$rc:$(ctx_sys "$out" | grep -c 'Pause requested by F1-03.1 for F1-04, F1-05'):$(pz_steps "$out"):$(ctx_meta "$out"):$(cat "$tmp/ctx.err")" "0:1:1:false:"
+check "pause: the warning cites INTERRUPTED" "$(ctx_sys "$out" | grep -c 'INTERRUPTED')" "1"
+check "pause: mark pause-<root>-<conversation>-<fix>" "$(ls "$pz_d")" "pause-root1-w1-F1-03.1"
+run_ctx "$(pz_inv w1 root1)" "$pz_d" ""
+check "pause: the same worker again -> {}" "$rc:$out" "0:{}"
+run_ctx "$(pz_inv w2 root1)" "$pz_d" ""
+check "pause: another worker -> gets the pause too" "$(ctx_sys "$out" | grep -c 'Pause requested by F1-03.1')" "1"
+run_ctx "$(pz_inv root1 root1)" "$pz_d" ""
+check "pause: the main conversation (root = itself) -> {}" "$rc:$out" "0:{}"
+run_ctx "$(pz_inv w3 "")" "$pz_d" ""
+check "pause: no rootConversationId (older app) -> gets the pause, mark keyed by the conversation" \
+  "$(ctx_sys "$out" | grep -c 'Pause requested by F1-03.1'):$([ -e "$pz_d/pause-w3-w3-F1-03.1" ] && printf yes || printf no)" "1:yes"
+printf 'F1-03.1 F1-04,F1-05 abc1234\nF1-06.1 F1-07 -\n' > "$pz_ws/agent_plans/pl/.pause"
+run_ctx "$(pz_inv w4 root1)" "$pz_d" ""
+check "pause: two lines -> both warnings in one step" "$(ctx_sys "$out" | grep -c 'Pause requested by'):$(pz_steps "$out")" "2:1"
+run_ctx "$(pz_inv w5 root1 "$ctx_tr_big" 3)" "$pz_d" ""
+check "pause and context threshold -> both in one step without metadata" \
+  "$(ctx_sys "$out" | grep -c 'Pause requested by'):$(ctx_sys "$out" | grep -c 'handoff'):$(pz_steps "$out"):$(ctx_meta "$out")" "2:1:1:false"
+: > "$pz_ws/agent_plans/pl/.pause"
+run_ctx "$(pz_inv w6 root1)" "$pz_d" ""
+check "pause: empty .pause -> {}, exit 0, nothing on stderr" "$rc:$out:$(cat "$tmp/ctx.err")" "0:{}:"
+printf 'lonely\n../../x F1-01 -\nF1/2 F1-01 -\nF1-08 F1-01;rm -\n\nF1-09.1 F1-10 -\r\n' > "$pz_ws/agent_plans/pl/.pause"
+run_ctx "$(pz_inv w7 root1)" "$pz_d" ""
+check "pause: malformed lines skipped, the valid one (CRLF) arrives" \
+  "$(ctx_sys "$out" | grep -c 'Pause requested by'):$(ctx_sys "$out" | grep -c 'F1-09.1 for F1-10\.'):$(cat "$tmp/ctx.err")" "1:1:"
+check "pause: malformed lines -> only the valid mark" "$(find "$pz_d" -name 'pause-root1-w7-*' | wc -l | tr -d ' ')" "1"
+printf 'F1-03.1 F1-04,F1-05 -\n' > "$pz_ws/agent_plans/pl/.pause"
+out=$(pz_inv w8 root1 | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$pz_d" sh "$tmp/ctx-x/context-hook.sh")
+check "x-test: the pause warning comes from the table" "$(ctx_sys "$out")" "x-test:contextHook.pause F1-03.1 F1-04, F1-05"
+out=$(pz_inv w8 root1 | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/pz-dpt" sh "$tmp/ctx-pt/context-hook.sh")
+check "pt-BR: the pause warning in Portuguese" "$(ctx_sys "$out" | grep -c 'Pausa pedida por F1-03.1 para F1-04, F1-05')" "1"
+: > "$pz_d/pause-old-x-F0-01"; touch -t 202001010000 "$pz_d/pause-old-x-F0-01"
+run_ctx "$(pz_inv w9 root1)" "$pz_d" ""
+check "pause: an old pause-* mark is removed when a mark is written" "$([ -e "$pz_d/pause-old-x-F0-01" ] && printf yes || printf no)" "no"
+rm -f "$pz_ws/agent_plans/pl/.pause"
+
 # Cleanup of context-* marks older than 7 days
 ctx_clean="$tmp/ctx-clean"; mkdir -p "$ctx_clean" || exit 2
 : > "$ctx_clean/context-old-conv"; touch -t 202001010000 "$ctx_clean/context-old-conv"

@@ -2,6 +2,9 @@
 # Antigravity PreInvocation hook: warns the session when the hybrid context threshold is
 # reached (transcript.jsonl >= 600 KB or invocationNum >= 40, configurable via
 # PLAN_RELAY_CONTEXT_LIMIT) so it hands off cleanly instead of degrading.
+# It also passes on the pauses of the run conductor: with an agent_plans/<plan>/.pause file, every
+# worker conversation gets each pause line once (mark pause-<root>-<conversation>-<fix>), in the
+# same systemMessage as the context warning when both fall on the same invocation.
 # Exits 0 silently with {} when jq is missing, stdin is empty/invalid, or no workspace has agent_plans/.
 
 language='{{PACKAGE_LANGUAGE}}'
@@ -15,11 +18,14 @@ case "$language" in
 esac
 # shellcheck disable=SC2016,SC2089 # backticks and quotes in the strings are text, not expansion
 case "$msg_language" in
-  x-test) MSG_TABLE='contextHook.system	x-test:contextHook.system {0} {1} {2} {3}
+  x-test) MSG_TABLE='contextHook.pause	x-test:contextHook.pause {0} {1}
+contextHook.system	x-test:contextHook.system {0} {1} {2} {3}
 ' ;;
-  pt-BR) MSG_TABLE='contextHook.system	Limiar de contexto atingido ({0} KB / {1} KB no transcript, {2} / {3} invocações). Passe o bastão agora: termine o passo em curso, registre o «Next step:» e siga {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. Trabalhador do {{AGENT_PLUGIN_SKILL_PREFIX}}run: devolva RESULT: INTERRUPTED. Condutora: grave ## Handoff no diário e pare.
+  pt-BR) MSG_TABLE='contextHook.pause	Pausa pedida por {0} para {1}. Trabalhador do {{AGENT_PLUGIN_SKILL_PREFIX}}run cuja task está na lista: termine o passo em curso, registre o «Next step:» e devolva RESULT: INTERRUPTED, com {0} em SURPRISES:. Uma task fora da lista segue.
+contextHook.system	Limiar de contexto atingido ({0} KB / {1} KB no transcript, {2} / {3} invocações). Passe o bastão agora: termine o passo em curso, registre o «Next step:» e siga {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. Trabalhador do {{AGENT_PLUGIN_SKILL_PREFIX}}run: devolva RESULT: INTERRUPTED. Condutora: grave ## Handoff no diário e pare.
 ' ;;
-  *) MSG_TABLE='contextHook.system	Context threshold reached ({0} KB / {1} KB transcript, {2} / {3} invocations). Hand off the baton now: finish the current step, record the Next step: line, and follow {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker: return RESULT: INTERRUPTED. Conductor: write ## Handoff in the journal and stop.
+  *) MSG_TABLE='contextHook.pause	Pause requested by {0} for {1}. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker whose task is on that list: finish the current step, record the Next step: line and return RESULT: INTERRUPTED, with {0} in SURPRISES:. A task not on the list goes on.
+contextHook.system	Context threshold reached ({0} KB / {1} KB transcript, {2} / {3} invocations). Hand off the baton now: finish the current step, record the Next step: line, and follow {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker: return RESULT: INTERRUPTED. Conductor: write ## Handoff in the journal and stop.
 ' ;;
 esac
 # shellcheck disable=SC2090 # a table read by awk from the environment, never split by the shell
@@ -116,12 +122,72 @@ load_context_strings
 fields=$(printf '%s\n' "$payload" | jq -r '
   (if (.transcriptPath | type) == "string" then (.transcriptPath | gsub("[\r\n]"; "")) else "" end),
   ((.invocationNum? // 0) | tonumber? // 0 | floor),
-  (if (.conversationId | type) == "string" then (.conversationId | gsub("[\r\n]"; "")) else "" end)
+  (if (.conversationId | type) == "string" then (.conversationId | gsub("[\r\n]"; "")) else "" end),
+  (if (.rootConversationId | type) == "string" then (.rootConversationId | gsub("[\r\n]"; "")) else "" end)
 ' 2>/dev/null) || silent
 
-{ IFS= read -r transcript; IFS= read -r inv_num; IFS= read -r conv_id; } <<EOF
+{ IFS= read -r transcript; IFS= read -r inv_num; IFS= read -r conv_id; IFS= read -r root_id; } <<EOF
 $fields
 EOF
+
+[ -n "$data" ] || data=${PLUGIN_DATA:-${XDG_STATE_HOME:-$HOME/.local/state}/plan-relay}
+
+# What the hook says goes out in one systemMessage: the pause warnings, then the context one.
+# emit prints it (or {} when both are empty) and ends the hook; every exit below the pause
+# reading goes through it, so a pause reaches the worker whatever the context says.
+pause=''; sys_msg=''; wrote=''
+emit() {
+  [ -z "$wrote" ] || find "$data" -type f \( -name 'context-*' -o -name 'pause-*' \) -mtime +6 -exec rm -f {} + 2>/dev/null
+  text=$pause
+  [ -n "$sys_msg" ] && text="$text${text:+
+
+}$sys_msg"
+  [ -n "$text" ] || silent
+  # No metadata on the step: Antigravity panics on a string-valued metadata map ("type mismatch:
+  # cannot convert string to message") and drops the whole injection.
+  jq -nc --arg sys "$text" \
+    '{injectSteps:[{systemMessage:{systemMessage:$sys}}]}' 2>/dev/null || silent
+  exit 0
+}
+
+# Pause: agent_plans/<plan>/.pause, one line per pause, "<fix> <affected IDs by comma> <commit
+# or ->", written by the run conductor. Every worker gets "Pause requested by <fix> for <IDs>"
+# once per pause, with the mark pause-<root>-<conversation>-<fix>; the worker checks whether its
+# own task is on the list. The payload has no agent id: a worker (subagent or run_workflow
+# agent) is a conversation whose rootConversationId differs from its conversationId, and the
+# main conversation, whose root is itself, gets nothing. Without rootConversationId (sent since
+# App v2.38.0 / CLI v1.5.22) every conversation counts as a worker, keyed by itself. Without a
+# .pause file this costs one glob, no process. A line whose fix or IDs have characters outside
+# an ID's is skipped.
+conv_part=$(printf '%s' "$conv_id" | tr -cd 'A-Za-z0-9_-')
+root_part=$(printf '%s' "$root_id" | tr -cd 'A-Za-z0-9_-')
+[ -n "$root_part" ] || root_part=$conv_part
+if [ -n "$conv_part" ] && { [ -z "$root_id" ] || [ "$root_id" != "$conv_id" ]; }; then
+  found=''
+  for pause_file in "$plan_ws"/agent_plans/*/.pause; do
+    [ -f "$pause_file" ] && { found=yes; break; }
+  done
+  if [ -n "$found" ]; then
+    pause_lines=$(awk '{ sub(/\r$/, "") }
+      NF >= 2 && $1 ~ /^[A-Za-z0-9][A-Za-z0-9._-]*$/ && $2 ~ /^[A-Za-z0-9][A-Za-z0-9._,-]*$/ {
+        ids = $2; gsub(/,/, ", ", ids); print $1 " " ids
+      }' "$plan_ws"/agent_plans/*/.pause 2>/dev/null)
+    while read -r fix ids; do
+      [ -n "$fix" ] || continue
+      pause_mark="$data/pause-$root_part-$conv_part-$fix"
+      [ -e "$pause_mark" ] && continue
+      mkdir -p "$data" 2>/dev/null
+      : > "$pause_mark" 2>/dev/null || continue
+      wrote=yes
+      line=$(msg contextHook.pause "$fix" "$ids")
+      pause="$pause${pause:+
+
+}$line"
+    done <<EOF
+$pause_lines
+EOF
+  fi
+fi
 
 case "$inv_num" in
   ''|*[!0-9]*) inv_num=0 ;;
@@ -206,16 +272,15 @@ if [ -n "$transcript" ] && [ -f "$transcript" ]; then
 fi
 
 if [ "$size_bytes" -lt "$size_limit_bytes" ] && [ "$inv_num" -lt "$inv_limit" ]; then
-  silent
+  emit
 fi
 
-conv_key=$(printf '%s' "$conv_id" | tr -cd 'A-Za-z0-9_-')
+conv_key=$conv_part
 if [ -z "$conv_key" ] && [ -n "$transcript" ]; then
   conv_key=$(basename "$transcript" .jsonl | tr -cd 'A-Za-z0-9_-')
 fi
 [ -n "$conv_key" ] || conv_key="default"
 
-[ -n "$data" ] || data=${PLUGIN_DATA:-${XDG_STATE_HOME:-$HOME/.local/state}/plan-relay}
 mark="$data/context-$conv_key"
 cooldown=10
 
@@ -225,19 +290,15 @@ if [ -f "$mark" ]; then
     ''|*[!0-9]*) last_inv=0 ;;
   esac
   if [ "$inv_num" -lt $((last_inv + cooldown)) ]; then
-    silent
+    emit
   fi
 fi
 
 mkdir -p "$data" 2>/dev/null
-printf '%s\n' "$inv_num" > "$mark" 2>/dev/null || silent
-find "$data" -type f -name 'context-*' -mtime +6 -exec rm -f {} + 2>/dev/null
+printf '%s\n' "$inv_num" > "$mark" 2>/dev/null || emit
+wrote=yes
 
 size_kb=$((size_bytes / 1024))
 limit_kb=$(((size_limit_bytes + 1023) / 1024))
 sys_msg=$(msg contextHook.system "$size_kb" "$limit_kb" "$inv_num" "$inv_limit")
-
-# No metadata on the step: Antigravity panics on a string-valued metadata map ("type mismatch:
-# cannot convert string to message") and drops the whole injection.
-jq -nc --arg sys "$sys_msg" \
-  '{injectSteps:[{systemMessage:{systemMessage:$sys}}]}' 2>/dev/null || silent
+emit

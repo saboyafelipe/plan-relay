@@ -4,5 +4,6 @@
   "agentcheck.mcpAppReady": "MCP App pronto (server.mjs + panel.html)",
   "agentcheck.runtimeActive": "Antigravity ativo ({0})",
   "agentcheck.runtimeLocal": "Antigravity (sessão local)",
+  "contextHook.pause": "Pausa pedida por {0} para {1}. Trabalhador do {{AGENT_PLUGIN_SKILL_PREFIX}}run cuja task está na lista: termine o passo em curso, registre o «Next step:» e devolva RESULT: INTERRUPTED, com {0} em SURPRISES:. Uma task fora da lista segue.",
   "contextHook.system": "Limiar de contexto atingido ({0} KB / {1} KB no transcript, {2} / {3} invocações). Passe o bastão agora: termine o passo em curso, registre o «Next step:» e siga {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. Trabalhador do {{AGENT_PLUGIN_SKILL_PREFIX}}run: devolva RESULT: INTERRUPTED. Condutora: grave ## Handoff no diário e pare."
 }

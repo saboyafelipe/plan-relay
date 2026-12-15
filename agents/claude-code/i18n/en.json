@@ -33,6 +33,7 @@
   "agentcheck.readPluginAsk": "the plugin folder {0} is outside the working directories: in manual permission mode, Claude Code asks before the first read there (\"Read outside the working directories\"), and a background worker has nobody to approve it, so its read is refused. Auto mode reads without asking. To never be asked, add {1} to \"permissions.allow\" in {2}",
   "contextHook.near": "Context at {0}k tokens, near the {1}k limit. Finish the current step without starting another big one.",
   "contextHook.over": "Context at {0}k tokens, above the {1}k limit. Hand off the baton now: finish the current step, record the Next step: line and follow {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker: return RESULT: INTERRUPTED. Conductor: follow the Baton section of the skill.",
+  "contextHook.pause": "Pause requested by {0} for {1}. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker whose task is on that list: finish the current step, record the Next step: line and return RESULT: INTERRUPTED, with {0} in SURPRISES:. A task not on the list goes on.",
   "window.usage": "Usage: sh window.sh --read [threshold] | --wait [--data <dir>]",
   "window.off": "5-hour window probe off (turn it on with PLAN_RELAY_WINDOW=on): nothing to wait for",
   "window.noSubscription": "no subscription (ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN or ANTHROPIC_API_KEY): nothing to wait for",
