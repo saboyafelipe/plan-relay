@@ -717,6 +717,25 @@ for s in plan run; do
   check "$s en skill documents show_run_summary and show_plan_graph" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'show_run_summary'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'show_plan_graph')" "yes:yes"
 done
 
+# Wide plan in a manual session: the paused task in the briefing, no resume before the fix, the
+# resume sentence of the run, Role: and Owns: in a new task, the files of the task, the handoff.
+branch_of() { sed -n "/^## [^ ]* $2 /,/^## /p" "$1"; }
+for l in pt-BR en; do
+  case $l in
+    en) d="$adapter/en/skills"; w_paused='paused: waiting on'; w_wait='is not resumed while'; w_out="outside the task's \`Owns:\`"; w_doubt='When in doubt, it breaks.'; w_hand='waits on the fix'
+        w_sentence='The contract changed in commit <hashes> (fix <ID>): reread <files> before following the `Next step:`.' ;;
+    *) d="$adapter/skills"; w_paused='pausada: espera'; w_wait='não se retoma enquanto'; w_out='fora do `Owns:` da task'; w_doubt='Na dúvida, quebra.'; w_hand='espera o fix'
+       w_sentence='O contrato mudou no commit <hashes> (fix <ID>): releia <arquivos> antes de seguir o `Next step:`.' ;;
+  esac
+  p_="$d/plan/SKILL.md"
+  check "$l: plan skill reads shape, paused, owns and role" "$(has_match "$p_" '`shape`'):$(has_match "$p_" '`paused`'):$(has_match "$p_" '`owns`'):$(has_match "$p_" '`role`')" "yes:yes:yes:yes"
+  check "$l: plan skill branch 1: a paused task stays in progress, with its label" "$(branch_of "$p_" 1 | grep -F '`paused`' | grep -c -F "$w_paused")" "1"
+  check "$l: plan skill branch 2: no resume before the fix, then the sentence of the run" "$(branch_of "$p_" 2 | grep -c -F "$w_wait"):$(branch_of "$p_" 2 | grep -c -F "$w_sentence")" "1:1"
+  check "$l: plan skill branch 4: Role: and Owns: in a wide plan, an edge or a narrower Owns:" "$(branch_of "$p_" 4 | grep -F '`Role:`' | grep -F '`Owns:`' | grep -c -F '`wide`'):$(branch_of "$p_" 4 | grep -F '`Blocked by:`' | grep -c -F 'map.sh')" "1:1"
+  check "$l: plan skill: a manual session changes nothing outside Owns: and classifies a contract error" "$(has_match "$p_" "$w_out"):$(has_match "$p_" "$w_doubt")" "yes:yes"
+  check "$l: handoff skill case 2: a paused task's Next step waits on the fix" "$(grep '^2\. ' "$d/handoff/SKILL.md" | grep -c -F "$w_hand")" "1"
+done
+
 sched_pt="$adapter/skills/schedule/SKILL.md"
 sched_en="$adapter/en/skills/schedule/SKILL.md"
 check "schedule pt-BR and en skills document scheduled sidecar schema, CRON_TZ, and dashboard link" \

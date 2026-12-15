@@ -31,7 +31,7 @@ Pick the first case that applies:
 
 1. **Conductor of a plan** (`{{AGENT_PLUGIN_SKILL_PREFIX}}run <folder>`): in the open run journal, `<folder>/notes/run-<YYYY-MM-DD>.md` (the `run.log` of `sh <folder>/status.sh --json` when `run.open` is `true`), in a `## Handoff` section at the end. If the journal already has `## Handoff`, replace it: only the latest handoff counts. Include the workers in progress and the preflight answers.
    - Resume: `{{AGENT_PLUGIN_SKILL_PREFIX}}run <folder>`.
-2. **Work session on a task of a plan** (`agent_plans/<name>/`): in this session's entry in the task's own `## Log`, in the format of the plan's `README.md`, ending in `- Next step: …`. `Status:` stays `in-progress`; do not run `task.sh close` or `release`.
+2. **Work session on a task of a plan** (`agent_plans/<name>/`): in this session's entry in the task's own `## Log`, in the format of the plan's `README.md`, ending in `- Next step: …`. `Status:` stays `in-progress`; do not run `task.sh close` or `release`. A paused task (`paused` in `sh agent_plans/<name>/status.sh --json`: an ID of its `Blocked by:` is not `done`): the `Next step:` says it waits on the fix, by ID, and where to continue once the fix closes ("Waits on the fix <fix>; after it closes, reread its commits and <action>").
    - Resume: `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <name> <ID>`.
 3. **Conversation about an idea** (`agent_plans/_ideas/`): in a `## Handoff` section at the end of the idea's own file (replacing if one already exists).
    - Resume: open a new session and ask "continue the idea `agent_plans/_ideas/<file>.md` from the Handoff section".

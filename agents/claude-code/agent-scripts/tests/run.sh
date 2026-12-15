@@ -492,6 +492,25 @@ check_skills() {
   esac
   check "$l: plan/SKILL.md branch 1 step 3: header, question and labels in the language of the conversation" "$(sed -n '/^## [^ ]* 1 /,/^## /p' "$pl" | sed -n '/^3\. /,/^4\. /p' | grep -c -F "$lang_rule")" "1"
 
+  printf '%s\n' "wide plan $l (the paused task, Owns: and Role: in a new task, the files of a manual session)"
+  # A paused task is in-progress with paused: true; the manual session follows the same rules
+  # as the run worker: no change outside Owns:, and the same three classes of contract error.
+  case $l in
+    en) w_paused='paused: waiting on'; w_wait='is not resumed while'; w_out="outside the task's \`Owns:\`"; w_doubt='When in doubt, it breaks.'; w_hand='waits on the fix'
+        w_sentence='The contract changed in commit <hashes> (fix <ID>): reread <files> before following the `Next step:`.' ;;
+    *) w_paused='pausada: espera'; w_wait='não se retoma enquanto'; w_out='fora do `Owns:` da task'; w_doubt='Na dúvida, quebra.'; w_hand='espera o fix'
+       w_sentence='O contrato mudou no commit <hashes> (fix <ID>): releia <arquivos> antes de seguir o `Next step:`.' ;;
+  esac
+  branch_of() { sed -n "/^## [^ ]* $2 /,/^## /p" "$1"; }
+  check "$l: plan/SKILL.md: the state reads shape, paused, owns and role" "$(for k in shape paused owns role; do has "$pl" "\`$k\`"; done | tr '\n' ' ')" "yes yes yes yes "
+  check "$l: plan/SKILL.md branch 1: a paused task stays in progress, with its label" "$(branch_of "$pl" 1 | grep -F '`paused`' | grep -c -F "$w_paused")" "1"
+  check "$l: plan/SKILL.md branch 2: a paused task is not resumed before its fix" "$(branch_of "$pl" 2 | grep -c -F "$w_wait")" "1"
+  check "$l: plan/SKILL.md branch 2: the resume after the fix uses the sentence of the run" "$(branch_of "$pl" 2 | grep -c -F "$w_sentence"):$(grep -c -F "$w_sentence" "$ru")" "1:1"
+  check "$l: plan/SKILL.md branch 4: a new task in a wide plan gets Role: and Owns:" "$(branch_of "$pl" 4 | grep -F '`Role:`' | grep -F '`Owns:`' | grep -c -F '`wide`')" "1"
+  check "$l: plan/SKILL.md branch 4: an overlap with the parent needs an edge or a narrower Owns:" "$(branch_of "$pl" 4 | grep -F '`Blocked by:`' | grep -c -F 'map.sh')" "1"
+  check "$l: plan/SKILL.md: a manual session changes nothing outside Owns: and classifies a contract error" "$(has "$pl" "$w_out")$(has "$pl" "$w_doubt")" "yesyes"
+  check "$l: handoff/SKILL.md case 2: a paused task's Next step waits on the fix" "$(grep '^2\. ' "$sk/handoff/SKILL.md" | grep -c -F "$w_hand")" "1"
+
   printf '%s\n' "model per tier and escalation $l (the tier → model map belongs to agent.conf)"
   check "$l: step 3 launches with model through the three markers" "$(step "$ru" 3 | grep -o '{{AGENT_TIER_[A-Z]*}}' | sort -u | tr '\n' ' ')" "{{AGENT_TIER_JUNIOR}} {{AGENT_TIER_MID}} {{AGENT_TIER_SENIOR}} "
   check "$l: step 3: without the tier key, senior" "$(step "$ru" 3 | grep -c '{{AGENT_TIER_SENIOR}}`; [^;]*`tier`[^;]*`senior`[);]')" "1"

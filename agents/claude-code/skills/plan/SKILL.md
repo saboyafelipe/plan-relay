@@ -36,8 +36,9 @@ Um pedido de conduzir o plano sozinho, em piloto automático, não é desta skil
 O estado é o que os scripts do plano dizem, nunca o que a memória ou a conversa dizem:
 - `sh agent_plans/<plano>/status.sh --json` — o estado inteiro num objeto JSON, lido pelas chaves (a saída em texto, sem `--json`, é para pessoas e não se interpreta):
   - `progress` — `done`, `total`, `pct`, `in_progress`, `draft`; `phases[]` com `dir`, `title`, `done`, `total` e, só na fase que ficou abandonada, `abandoned: true`.
-  - `tasks[]` — `id`, `title`, `status`, `type`, `group`, `unblocks`, `started`, `next_step`, `waiting_on`, `file`; só quando o cabeçalho tem a chave, `replaced_by`, `given_up_by` e `given_up_with`. O `group` diz o que fazer com a task: `in-progress`, `available` (livre para uma sessão), `owner` (livre, mas `decision` ou `human`: precisa de você), `blocked`, `draft`, `done`, `cancelled` (trocada por outra), `abandoned` (o dono desistiu), `invalid`.
-  - `parallel` — os IDs que podem rodar em sessões ao mesmo tempo, sem repos em comum entre si nem com as em andamento.
+  - `shape` — `wide` ou `narrow` (ausente, ou outro valor, é `narrow`). Um plano largo dá a cada task os arquivos que ela altera (`Owns:`) e o papel dela (`Role:`).
+  - `tasks[]` — `id`, `title`, `status`, `type`, `group`, `unblocks`, `started`, `next_step`, `waiting_on`, `file`; só quando o cabeçalho tem a chave, `replaced_by`, `given_up_by`, `given_up_with`, `owns` e `role`; só quando verdadeiro, `paused`: a task está `in-progress` e um ID do `Blocked by:` dela não está `done`, então ela espera um fix. O `group` diz o que fazer com a task: `in-progress`, `available` (livre para uma sessão), `owner` (livre, mas `decision` ou `human`: precisa de você), `blocked`, `draft`, `done`, `cancelled` (trocada por outra), `abandoned` (o dono desistiu), `invalid`.
+  - `parallel` — os IDs que podem rodar em sessões ao mesmo tempo, sem repos nem `Owns:` em comum entre si nem com as em andamento, pausadas incluídas.
 - `sh agent_plans/<plano>/task.sh claim <ID>`, `close <ID>`, `release <ID>`, `cancel <ID>`, `giveup <ID>` ou `reopen <ID>` — a única forma de mudar `Status:`.
 - `sh agent_plans/<plano>/map.sh` — reescreve o `MAP.md` depois de criar ou renomear tasks.
 
@@ -52,7 +53,7 @@ Com um pedido de cancelar uma task, ramo 5; de desistir dela ou abandoná-la, ra
 1. Rodar `sh agent_plans/<plano>/status.sh --json`.
 2. Escrever o briefing, curto, como texto da resposta, antes do cartão. O cartão não o substitui: há onde ele mostre só a pergunta e o rótulo de cada opção, sem a descrição nem «Other» (a Agents window do VS Code).
    - **Progresso:** `done` de `total` (`pct` %), e uma linha por fase com `done`/`total`.
-   - **Em andamento:** cada task `in-progress`, há quanto tempo (desde `started`) e o `next_step`. Uma sem `started` ou com `next_step` nulo é um aviso.
+   - **Em andamento:** cada task `in-progress`, há quanto tempo (desde `started`) e o `next_step`. Uma sem `started` ou com `next_step` nulo é um aviso. Uma com `paused` fica nesta lista, com «pausada: espera <ids>»: os IDs do `Blocked by:` dela (`grep -m 1 "^Blocked by:" <arquivo>`) cujo `status` não é `done`.
    - **Em paralelo:** os IDs de `parallel`, com os prompts `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plano> <ID>` para outras sessões.
    - **Precisa de você:** cada task `owner`, com a ação concreta tirada do objetivo dela.
    - **Atenção:** cada task `invalid` (cabeçalho fora do contrato) e cada ID em `waiting_on` marcado `(?)`, que não existe como arquivo.
@@ -96,9 +97,9 @@ Onde o app tem ferramentas de sessão (a aba Code do Claude Desktop), uma task e
 ## Ramo 2 — task nomeada: executar ou retomar
 
 1. Ler `agent_plans/<plano>/README.md` inteiro e a task.
-2. `ready`: `sh agent_plans/<plano>/task.sh claim <ID>`; se recusar, mostrar a razão e voltar ao ramo 1. `in-progress`: retomar do `Next step:`; se o `## Log` não é desta linha de trabalho, perguntar antes de continuar. `cancelled`: dizer que foi cancelada e, com `Replaced by:`, oferecer a substituta. `abandoned`: dizer que o dono desistiu dela e que reabrir é o ramo 7, só se ele pedir.
+2. `ready`: `sh agent_plans/<plano>/task.sh claim <ID>`; se recusar, mostrar a razão e voltar ao ramo 1. `in-progress`: retomar do `Next step:`; se o `## Log` não é desta linha de trabalho, perguntar antes de continuar. Uma task pausada (`paused` no `sh agent_plans/<plano>/status.sh --json`) não se retoma enquanto um ID do `Blocked by:` dela não estiver `done`: dizer qual fix ela espera e, se o fix está `available`, oferecê-lo (ramo 2 com o ID do fix, aqui ou noutra sessão com `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plano> <fix>`); senão, dizer o que segura o fix, e parar. Uma task cujo `Next step:` espera um fix que agora está `done` retoma depois de ler o que o fix mudou: os commits são os hashes das linhas `Commits:` do `## Log` do fix, os arquivos o que `git show --name-only --format= <hash>` mostra para cada um, e a sessão parte de «O contrato mudou no commit <hashes> (fix <ID>): releia <arquivos> antes de seguir o `Next step:`.» `cancelled`: dizer que foi cancelada e, com `Replaced by:`, oferecer a substituta. `abandoned`: dizer que o dono desistiu dela e que reabrir é o ramo 7, só se ele pedir.
 3. Abrir a entrada da sessão no `## Log` da task, como manda o passo «Reclamar» da «Sessão de trabalho» do README, antes de qualquer outra edição.
-4. Seguir a «Sessão de trabalho» do README, de «Ler» a «Autocrítica»; com uma resposta do dono depois do ID, também a seção seguinte.
+4. Seguir a «Sessão de trabalho» do README, de «Ler» a «Autocrítica»; num plano largo, com as regras da seção «Plano largo: os arquivos da task e um erro no contrato»; com uma resposta do dono depois do ID, também a seção «Resposta do dono no argumento».
 5. «Fechar»: completar a entrada do `## Log` e rodar `sh agent_plans/<plano>/task.sh close <ID>`. Sessão interrompida: `Next step:` no `## Log`, `Status:` como está.
 6. Rodar `sh agent_plans/<plano>/status.sh --json` e dizer o que ficou livre por causa desta task.
 
@@ -128,13 +129,30 @@ A caixa do dono do painel do agente responde a uma task `decision` ou `human` ch
 - **`human`:** conferir o que der sem ver segredos e sem efeito fora da máquina (um arquivo, a saída de um comando); marcar `[x]` em cada item do `## Done when`, pela palavra do dono, e escrever no `## Log` «Feito: o dono deu a task por feita no painel», com o que se conferiu. Um item que a conferência desmente fica `[ ]`, e o `## Log` diz por quê.
 - **Fechar** pelo passo 5 do ramo 2. Se o `task.sh close` recusar (sobrou `- [ ]`), `Next step:` com o que falta, e dizer isso ao dono.
 
+## Plano largo: os arquivos da task e um erro no contrato
+
+Num plano largo (`shape` `wide`), a sessão que trabalha uma task à mão segue as mesmas regras de um trabalhador do piloto automático.
+
+- **Os arquivos da task.** O `Owns:` da task lista, em globs separados por vírgula, os arquivos que ela pode alterar (caminhos a partir da raiz do repositório; `*` e `?` dentro de um segmento, `**` para qualquer número de segmentos, um glob sem `/` é da raiz). Não alterar nada fora do `Owns:` da task, nem uma linha; a pasta do plano (a task, o `## Log` dela, as subtasks) fica fora desta regra. O que precisa mudar fora vira subtask, pelo ramo 4, da task dona do arquivo: a que, não `cancelled` nem `abandoned`, tem um glob do `Owns:` que cobre o caminho (`grep -H "^Owns:" agent_plans/<plano>/phase-*/*.md`); sem ela, a de `Role: assembly` (`grep -l "^Role: assembly" agent_plans/<plano>/phase-*/*.md`). A subtask tem a mudança como objetivo e `Done when`, o caminho como `Owns:` e a dona no `Blocked by:` quando a dona não está `done`. Se a task ainda pode acabar sem a mudança, acabá-la; se não, a subtask entra no `Blocked by:` dela e o `Next step:` espera por ela. Sem dona nem task de montagem, perguntar ao dono.
+- **Um erro no contrato.** O contrato é o que outras tasks já usam: um tipo, esquema, interface, rota, fixture ou teste de contrato compartilhado. Antes de corrigir um erro achado ali, classificá-lo:
+  - **Local:** o erro está no código da própria task ou em algo que só ela usa. Corrigir na task.
+  - **Só acrescenta:** a correção acrescenta algo novo ao contrato (um campo, uma função, um parâmetro opcional, um caso de teste) e não muda nada que outras tasks já usam. Criar a subtask de fix pelo ramo 4 e seguir.
+  - **Quebra:** a correção muda forma, nome, tipo ou semântica de algo que outras tasks já usam. Na dúvida, quebra.
+- **Numa quebra, a pausa à mão:**
+  1. Criar a subtask de fix pelo ramo 4, com o conteúdo completo: o que está errado, o que muda, quais arquivos.
+  2. Achar as afetadas: `grep -l "^Blocked by:.*<ID da task que fez o contrato>" agent_plans/<plano>/phase-*/*.md`, e delas as que não estão `cancelled` nem `abandoned` e usam o que muda. `ready`, `draft` ou bloqueada: o fix entra na linha `Blocked by:` (só essa linha). `in-progress`: o mesmo, mais uma última linha no `## Log` dela, `- Next step: pausada pelo <fix>; depois que ele fechar, reler os commits dele e retomar do Next step anterior.`, e a task fica pausada. `done`: a subtask `<ID>.n`, `Type: review`, `Role: verify`, `Blocked by: <fix>`, para reverificar a task contra o fix.
+  3. Se a task desta sessão precisa do que quebra, ela também é afetada: o fix no `Blocked by:` dela, o `Next step:` que espera o fix, e parar com o `Status:` como está.
+  4. Registrar o fix e as pausadas no `## Log`, rodar o `map.sh` e avisar o dono.
+
+  A pausa à mão não escreve `.pause`: esse arquivo só avisa os trabalhadores de uma corrida do piloto, e a condutora dela é quem o mantém. A pausa é o `Blocked by:`, que o `status.sh` lê.
+
 ## Ramo 3 — "continua" sem ID
 
 Uma task `in-progress`: ramo 2 com ela. Várias: cartão com as `in-progress` (até quatro, rótulo com o ID e há quanto tempo; sem a ferramenta, «Sem cartão»). Nenhuma: ramo 1.
 
 ## Ramo 4 — criar uma task ou subtask
 
-Seguir «Subtasks» do README do plano; uma task nova que não é subtask entra na fase certa com o próximo número livre. A task nova, salvo `human`, leva `Tier:` pelos critérios da seção «Níveis» do README do plano (num plano `en`, «Tiers»; num plano mapeado antes dela, os de «Níveis» em `<plugin>/template/README.md` ou, num plano `en`, «Tiers» em `<plugin>/template/en/README.md`). Fechar com `map.sh` e com o `status.sh --json` sem task `invalid` nem ID marcado `(?)` em `waiting_on`.
+Seguir «Subtasks» do README do plano; uma task nova que não é subtask entra na fase certa com o próximo número livre. A task nova, salvo `human`, leva `Tier:` pelos critérios da seção «Níveis» do README do plano (num plano `en`, «Tiers»; num plano mapeado antes dela, os de «Níveis» em `<plugin>/template/README.md` ou, num plano `en`, «Tiers» em `<plugin>/template/en/README.md`). Num plano `wide`, a task nova leva também `Role:` (`contract`, `leaf`, `assembly` ou `verify`; uma subtask em geral o da mãe) e `Owns:` (os globs dos arquivos que ela altera, separados por vírgula). Se o `Owns:` dela sobrepõe o da mãe ou o de outra task sem caminho de `Blocked by:` entre as duas, em nenhum sentido, uma ganha a outra no `Blocked by:` (a subtask a mãe, ou a mãe a subtask) ou o `Owns:` se estreita até não sobrepor mais; o `map.sh` recusa a sobreposição e um glob fora do dialeto, com o motivo, e a task se corrige até ele aceitar. Fechar com `map.sh` e com o `status.sh --json` sem task `invalid` nem ID marcado `(?)` em `waiting_on`.
 
 ## Cancelar, desistir e reabrir
 
