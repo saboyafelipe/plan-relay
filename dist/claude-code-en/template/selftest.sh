@@ -18,6 +18,7 @@ case "$msg_language" in
 selftest.fail	x-test:selftest.fail
 selftest.statusValid	x-test:selftest.statusValid
 selftest.mapNoCycle	x-test:selftest.mapNoCycle
+selftest.mapOverlap	x-test:selftest.mapOverlap
 selftest.jsonNoJq	x-test:selftest.jsonNoJq
 selftest.jsonValid	x-test:selftest.jsonValid
 selftest.jsonConsistent	x-test:selftest.jsonConsistent {0}
@@ -44,6 +45,7 @@ selftest.failures	x-test:selftest.failures {0}
 selftest.fail	FALHA
 selftest.statusValid	status.sh sem (?), estado inválido nem ID repetido
 selftest.mapNoCycle	map.sh sem ciclo
+selftest.mapOverlap	map.sh recusa Owns: sobrepostos sem caminho de bloqueio e os aceita com um
 selftest.jsonNoJq	status.sh --json: jq ausente, não há como provar
 selftest.jsonValid	status.sh --json válido com contract 1
 selftest.jsonConsistent	status.sh --json válido e coerente com o texto ({0} tasks)
@@ -70,6 +72,7 @@ selftest.failures	Selftest com falhas: {0}
 selftest.fail	FAIL
 selftest.statusValid	status.sh without (?), an invalid state or a duplicated ID
 selftest.mapNoCycle	map.sh without a cycle
+selftest.mapOverlap	map.sh refuses Owns: that overlap without a blocker path and accepts them with one
 selftest.jsonNoJq	status.sh --json: jq missing, no way to prove it
 selftest.jsonValid	status.sh --json valid with contract 1
 selftest.jsonConsistent	status.sh --json valid and consistent with the text ({0} tasks)
@@ -159,6 +162,17 @@ ko() { printf '  %-5s %s\n' "$(msg selftest.fail)" "$1"; failures=$((failures + 
 out=$(sh status.sh)
 if echo "$out" | grep -q -e '(?)' -e 'x-test:status.invalidStatus' -e 'x-test:status.duplicateId'; then ko "$(msg selftest.statusValid)"; else ok "$(msg selftest.statusValid)"; fi
 if sh map.sh >/dev/null && ! grep -q 'x-test:map.cycle' MAP.md; then ok "$(msg selftest.mapNoCycle)"; else ko "$(msg selftest.mapNoCycle)"; fi
+
+# map.sh in a wide plan refuses two tasks whose Owns: overlap with no path of blockers between them, and
+# accepts them once one blocks the other (a throwaway plan of its own: the plan under test is not touched).
+mw="$tmp/mapwide"
+mkdir -p "$mw/phase-1-w" && cp map.sh "$mw/" || exit 1
+printf '%s\n' '{"contract": 1, "name": "mapwide", "source": null, "created": "2026-01-01T00:00Z", "language": "x-test", "shape": "wide"}' > "$mw/plan.json"
+printf 'Status: ready\nType: code\nTrack: t\nRole: leaf\nOwns: a/**\n\n# F1-01 - One\n' > "$mw/phase-1-w/F1-01-one.md"
+printf 'Status: ready\nType: code\nTrack: t\nRole: leaf\nOwns: a/b.txt\n\n# F1-02 - Two\n' > "$mw/phase-1-w/F1-02-two.md"
+refused=$(sh "$mw/map.sh" 2>&1 >/dev/null); refused_rc=$?
+printf 'Status: ready\nType: code\nTrack: t\nRole: leaf\nOwns: a/b.txt\nBlocked by: F1-01\n\n# F1-02 - Two\n' > "$mw/phase-1-w/F1-02-two.md"
+if [ "$refused_rc" -eq 1 ] && printf '%s\n' "$refused" | grep -q '^x-test:map.ownsOverlap F1-01 a/\*\* F1-02 a/b.txt$' && sh "$mw/map.sh" >/dev/null 2>&1; then ok "$(msg selftest.mapOverlap)"; else ko "$(msg selftest.mapOverlap)"; fi
 
 # --json valid and consistent with the text: progress, one entry per task, parallel sessions.
 if ! command -v jq >/dev/null; then ko "$(msg selftest.jsonNoJq)"

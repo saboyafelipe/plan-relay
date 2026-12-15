@@ -179,7 +179,7 @@ Test of the build (generated tree, `--check`, equal `# scripts_version:` stamps,
 sh tools/tests/build.sh
 ```
 
-The four end in `all good`. The contract conformance suite is `sh core/contract/conformance/run.sh core/template/status.sh` and the edit cases are `sh core/contract/conformance/edit.sh core/template/task.sh`; with `--self-test` in front of the script path, each one also proves it fails on copies broken on purpose, which is how CI runs them. Shellcheck over every `.sh` is `sh tools/tests/shellcheck.sh`, and the local links of every versioned `.md` are `sh tools/tests/links.sh` (offline: links to the web are not followed); both exit 2 when the tool is not installed. CI also lints the workflows with `actionlint` and `zizmor --offline .github/workflows`. CI takes shellcheck, actionlint, zizmor and lychee from `tools/ci-tools.sh`, at the versions written there; locally, the same versions avoid a finding that only one side sees.
+The four end in `all good`. The contract conformance suite is `sh core/contract/conformance/run.sh core/template/status.sh` the edit cases are `sh core/contract/conformance/edit.sh core/template/task.sh` and the map cases are `sh core/contract/conformance/maps.sh core/template/map.sh`; with `--self-test` in front of the script path, each one also proves it fails on copies broken on purpose, which is how CI runs them. Shellcheck over every `.sh` is `sh tools/tests/shellcheck.sh`, and the local links of every versioned `.md` are `sh tools/tests/links.sh` (offline: links to the web are not followed); both exit 2 when the tool is not installed. CI also lints the workflows with `actionlint` and `zizmor --offline .github/workflows`. CI takes shellcheck, actionlint, zizmor and lychee from `tools/ci-tools.sh`, at the versions written there; locally, the same versions avoid a finding that only one side sees.
 
 ### Preview the pane in a browser
 
@@ -291,6 +291,7 @@ sh tools/tests/no-pt-in-en.sh --self-test     # the English package gate fails o
 sh tools/tests/gates.sh --self-test     # this list and ci.yml agree
 sh core/contract/conformance/run.sh --self-test core/template/status.sh
 sh core/contract/conformance/edit.sh --self-test core/template/task.sh
+sh core/contract/conformance/maps.sh --self-test core/template/map.sh
 sh agents/antigravity/agent-scripts/tests/antigravity.sh
 sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh  # JSON Schema, after npm ci --ignore-scripts
 

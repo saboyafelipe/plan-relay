@@ -300,6 +300,85 @@ done
 check "map.sh: two at once both exit 0" "$map_race" "ok"
 check "map.sh: two at once leave a whole MAP.md and no temporary" "$(grep -c '^| \[F1-01\]' "$mp/MAP.md") $(find "$mp" -name 'MAP.md.*' | wc -l | tr -d ' ')" "1 0"
 
+# map.sh in a wide plan: Role: and Owns: are checked, in a narrow plan nothing is. wide_plan <name> <shape-json> makes
+# an empty x-test plan; wide_task <plan> <ID> <header lines…> writes one task of phase 1.
+wide_plan() {
+  wp="$tmp/wide/$1/agent_plans/$1"
+  mkdir -p "$wp/phase-1-w" && cp "$template/map.sh" "$wp/" || exit 1
+  printf '{"contract": 1, "name": "%s", "source": null, "created": "2026-12-15T09:00Z", "language": "x-test"%s}\n' "$1" "$2" > "$wp/plan.json"
+}
+wide_task() {
+  wt_plan=$1 wt_id=$2
+  shift 2
+  { printf 'Status: ready\nType: code\nTrack: t\n'; for h in "$@"; do printf '%s\n' "$h"; done; printf '\n# %s - Task\n' "$wt_id"; } > "$tmp/wide/$wt_plan/agent_plans/$wt_plan/phase-1-w/$wt_id-task.md"
+}
+map_run() { sh "$tmp/wide/$1/agent_plans/$1/map.sh" 2>"$tmp/wide/$1/err" >"$tmp/wide/$1/out"; map_rc=$?; map_err=$(cat "$tmp/wide/$1/err"); }
+
+wide_plan ov ', "shape": "wide"'
+wide_task ov F1-01 'Role: leaf' 'Owns: core/a/**'
+wide_task ov F1-02 'Role: leaf' 'Owns: core/a/b.ts'
+map_run ov
+check "map.sh wide: two tasks with overlapping Owns: and no edge exit 1" "$map_rc" "1"
+check "map.sh wide: the overlap is named with the pair of globs" "$map_err" "x-test:map.ownsOverlap F1-01 core/a/** F1-02 core/a/b.ts"
+check "map.sh wide: MAP.md is rewritten and lists the problem" "$(grep -c -e '^| \[F1-02\]' -e 'x-test:map.ownsOverlap F1-01 core/a/\*\* F1-02 core/a/b.ts' "$tmp/wide/ov/agent_plans/ov/MAP.md")" "2"
+wide_task ov F1-02 'Role: leaf' 'Owns: core/a/b.ts' 'Blocked by: F1-01'
+map_run ov
+check "map.sh wide: an edge between the two accepts them (exit 0, stderr empty)" "$map_rc|$map_err" "0|"
+check "map.sh wide: a clean map has no problems section" "$(grep -c 'x-test:map.problems' "$tmp/wide/ov/agent_plans/ov/MAP.md")" "0"
+
+wide_plan chain ', "shape": "wide"'
+wide_task chain F1-01 'Role: leaf' 'Owns: core/**'
+wide_task chain F1-02 'Role: leaf' 'Owns: docs/**' 'Blocked by: F1-01'
+wide_task chain F1-03 'Role: leaf' 'Owns: core/x.ts' 'Blocked by: F1-02'
+map_run chain
+check "map.sh wide: A, B, C with A and C overlapping is accepted (a path counts, not only a direct edge)" "$map_rc|$map_err" "0|"
+
+wide_plan sub ', "shape": "wide"'
+wide_task sub F1-01 'Role: leaf' 'Owns: core/a/**'
+wide_task sub F1-01.1 'Role: leaf' 'Owns: core/a/x.ts'
+map_run sub
+check "map.sh wide: a subtask that overlaps its parent with no edge is refused" "$map_rc $map_err" "1 x-test:map.ownsOverlap F1-01 core/a/** F1-01.1 core/a/x.ts"
+
+wide_plan gone ', "shape": "wide"'
+wide_task gone F1-01 'Role: leaf' 'Owns: core/a/**'
+wide_task gone F1-02 'Role: leaf' 'Owns: core/a/b.ts' 'Status: cancelled'
+wide_task gone F1-03 'Role: leaf' 'Owns: core/a/c.ts' 'Status: abandoned'
+map_run gone
+check "map.sh wide: a cancelled or abandoned task is left out of the overlap check" "$map_rc|$map_err" "0|"
+
+wide_plan inv ', "shape": "wide"'
+wide_task inv F1-01 'Role: leaf' 'Owns: core/[ab].ts, core/a/**'
+wide_task inv F1-02 'Role: leaf' 'Owns: core/a/b.ts'
+map_run inv
+check "map.sh wide: an invalid glob is refused with its reason, and the task is left out of the overlap check" "$map_rc $map_err" "1 x-test:map.ownsInvalid F1-01 core/[ab].ts unsupported-character"
+
+wide_plan role ', "shape": "wide"'
+wide_task role F1-01 'Owns: core/a.ts'
+wide_task role F1-02 'Role: Leaf'
+wide_task role F1-03 'Role: verify'
+map_run role
+check "map.sh wide: a missing Role: and one outside the set are refused" "$map_rc $map_err" "1 x-test:map.roleMissing F1-01
+x-test:map.roleInvalid F1-02 Leaf"
+
+wide_plan narrow ''
+wide_task narrow F1-01 'Role: anything' 'Owns: core/**'
+wide_task narrow F1-02 'Owns: core/[x'
+map_run narrow
+check "map.sh narrow: Role: and Owns: are not checked" "$map_rc|$map_err" "0|"
+
+wide_plan en ', "shape": "wide"'
+printf '{"contract": 1, "name": "en", "source": null, "created": "2026-12-15T09:00Z", "language": "en", "shape": "wide"}\n' > "$tmp/wide/en/agent_plans/en/plan.json"
+wide_task en F1-01 'Role: leaf' 'Owns: core/a/**'
+wide_task en F1-02 'Role: leaf' 'Owns: core/a/b.ts'
+map_run en
+check "map.sh wide: the problem is in the plan language (en)" "$(printf '%s' "$map_err" | grep -c 'F1-01.*F1-02')" "1"
+printf '{"contract": 1, "name": "en", "source": null, "created": "2026-12-15T09:00Z", "language": "pt-BR", "shape": "wide"}\n' > "$tmp/wide/en/agent_plans/en/plan.json"
+map_run en
+check "map.sh wide: the problem is in the plan language (pt-BR)" "$(printf '%s' "$map_err" | grep -c 'sem')" "1"
+
+# the contract cases of the map, the same way CI runs them
+check "map.sh: the contract map cases" "$(sh "$template/../contract/conformance/maps.sh" "$template/map.sh" 2>&1 | tail -1 | cut -c1-25)" "maps: 7 case(s), all good"
+
 # the header is read up to the title, whatever its length, and the run log by name, in a long folder name
 long="$tmp/long/agent_plans/a-plan-with-a-folder-name-a-good-deal-longer-than-the-usual-one"
 mkdir -p "$long/phase-1-c9" "$long/notes" && cp "$template/status.sh" "$template/task.sh" "$long/" || exit 1

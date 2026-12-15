@@ -17,7 +17,37 @@
 # Exits 0 when every case that ran matches (also when all were skipped), 1 when any diverges, 2 on
 # wrong usage.
 
-usage() { echo "Usage: sh maps.sh <map.sh> [case…]" >&2; exit 2; }
+usage() { echo "Usage: sh maps.sh <map.sh> [case…] | sh maps.sh --self-test <map.sh>" >&2; exit 2; }
+
+# Self-test: sh core/contract/conformance/maps.sh --self-test <map.sh>
+# proves the suite can fail: <map.sh> must pass, and copies of it broken on purpose (the checks of a wide
+# plan never run, the exit code of a map with problems lost, a path of blockers ignored) must each make
+# the suite exit 1. Exits 0 when all of that holds, 1 otherwise.
+if [ "${1-}" = "--self-test" ]; then
+  if [ $# -ne 2 ] || [ ! -f "$2" ]; then usage; fi
+  self="$(cd "$(dirname "$0")" && pwd)/maps.sh" || exit 2
+  real=$2
+  st=$(mktemp -d) || exit 2
+  trap 'rm -rf "$st"' EXIT
+  bad=0
+  if sh "$self" "$real" > "$st/out" 2>&1; then echo "  ok    self-test: $real passes"
+  else echo "  FAIL  self-test: $real should pass"; sed 's/^/        /' "$st/out"; bad=1; fi
+  sed 's/if (shape == "wide") check_wide()/if (shape == "never") check_wide()/' "$real" > "$st/shape.sh"
+  sed 's/exit (np > 0 ? 3 : 0)/exit 0/' "$real" > "$st/exit.sh"
+  sed 's/if (reaches(x, y) || reaches(y, x)) continue//' "$real" > "$st/path.sh"
+  for broken in "shape:the checks of a wide plan never run" "exit:a map with problems exits 0" "path:a path of blockers is ignored"; do
+    name=${broken%%:*}
+    what=${broken#*:}
+    if cmp -s "$real" "$st/$name.sh"; then echo "  FAIL  self-test: the break \"$what\" did not apply to $real"; bad=1; continue; fi
+    sh "$self" "$st/$name.sh" > "$st/out" 2>&1
+    rc=$?
+    if [ "$rc" -eq 1 ]; then echo "  ok    self-test: $what → exits 1"
+    else echo "  FAIL  self-test: $what → exited $rc, expected 1"; bad=1; fi
+  done
+  if [ "$bad" -eq 0 ]; then echo "maps self-test: all good"; exit 0; fi
+  echo "maps self-test: failed"
+  exit 1
+fi
 
 target=${1-}
 if [ -z "$target" ] || [ ! -f "$target" ]; then usage; fi

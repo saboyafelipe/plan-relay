@@ -523,6 +523,11 @@ var pt_BR_default = {
   "map.rewritten": "MAP.md reescrito ({0} tasks)",
   "map.unknownOption": "Op\xE7\xE3o desconhecida: {0}. O map.sh n\xE3o tem op\xE7\xF5es.",
   "map.usage": "Uso: sh {0}/map.sh (reescreve o MAP.md a partir dos cabe\xE7alhos das tasks; n\xE3o tem op\xE7\xF5es)",
+  "map.problems": "**Problemas nos cabe\xE7alhos** (plano largo):",
+  "map.roleMissing": "{0}: sem `Role:` (contract, leaf, assembly ou verify)",
+  "map.roleInvalid": "{0}: `Role: {1}` n\xE3o \xE9 contract, leaf, assembly nem verify",
+  "map.ownsInvalid": "{0}: glob inv\xE1lido `{1}` no `Owns:` ({2})",
+  "map.ownsOverlap": "{0} (`{1}`) e {2} (`{3}`) se sobrep\xF5em no `Owns:`, sem um bloqueio entre as duas: p\xF4r um `Blocked by:` entre elas ou estreitar o `Owns:`",
   "check.usage": "Uso: sh check.sh [--json]",
   "check.required": "obrigat\xF3rio",
   "check.optional": "opcional",
@@ -566,6 +571,7 @@ var pt_BR_default = {
   "selftest.fail": "FALHA",
   "selftest.statusValid": "status.sh sem (?), estado inv\xE1lido nem ID repetido",
   "selftest.mapNoCycle": "map.sh sem ciclo",
+  "selftest.mapOverlap": "map.sh recusa Owns: sobrepostos sem caminho de bloqueio e os aceita com um",
   "selftest.jsonNoJq": "status.sh --json: jq ausente, n\xE3o h\xE1 como provar",
   "selftest.jsonValid": "status.sh --json v\xE1lido com contract 1",
   "selftest.jsonConsistent": "status.sh --json v\xE1lido e coerente com o texto ({0} tasks)",
@@ -1275,6 +1281,11 @@ var en_default = {
   "map.rewritten": "MAP.md rewritten ({0} tasks)",
   "map.unknownOption": "Unknown option: {0}. map.sh takes no options.",
   "map.usage": "Usage: sh {0}/map.sh (rewrites MAP.md from the task headers; it takes no options)",
+  "map.problems": "**Problems in the headers** (wide plan):",
+  "map.roleMissing": "{0}: no `Role:` (contract, leaf, assembly or verify)",
+  "map.roleInvalid": "{0}: `Role: {1}` is not contract, leaf, assembly or verify",
+  "map.ownsInvalid": "{0}: invalid glob `{1}` in `Owns:` ({2})",
+  "map.ownsOverlap": "{0} (`{1}`) and {2} (`{3}`) overlap in `Owns:` and neither is blocked by the other: add a `Blocked by:` between them or narrow the `Owns:`",
   "check.usage": "Usage: sh check.sh [--json]",
   "check.required": "required",
   "check.optional": "optional",
@@ -1318,6 +1329,7 @@ var en_default = {
   "selftest.fail": "FAIL",
   "selftest.statusValid": "status.sh without (?), an invalid state or a duplicated ID",
   "selftest.mapNoCycle": "map.sh without a cycle",
+  "selftest.mapOverlap": "map.sh refuses Owns: that overlap without a blocker path and accepts them with one",
   "selftest.jsonNoJq": "status.sh --json: jq missing, no way to prove it",
   "selftest.jsonValid": "status.sh --json valid with contract 1",
   "selftest.jsonConsistent": "status.sh --json valid and consistent with the text ({0} tasks)",
@@ -2010,6 +2022,79 @@ async function discoverIdeas(files, folders) {
   return perFolder.flat();
 }
 
+// core/reader/src/owns.ts
+function globCheck(glob) {
+  if (glob.startsWith("/")) return "absolute";
+  for (const segment of glob.split("/")) {
+    if (segment === "") return "empty-segment";
+    if (segment === "." || segment === "..") return "dot-segment";
+    if (segment === "**") continue;
+    for (let k = 0; k < segment.length; k++) {
+      const c = segment[k];
+      if (c === "[" || c === "]" || c === "{" || c === "}" || c === "\\") return "unsupported-character";
+      if (c === "*" && segment[k + 1] === "*") return "double-star";
+    }
+  }
+  return void 0;
+}
+function validOwns(list) {
+  const items = list.filter((g) => g !== "");
+  return items.length > 0 && items.every((g) => globCheck(g) === void 0) ? items : [];
+}
+function segmentsMeet(a, b) {
+  const reached = /* @__PURE__ */ new Set();
+  const key = (i, j) => i * (b.length + 1) + j;
+  reached.add(key(0, 0));
+  for (let i = 0; i <= a.length; i++) {
+    for (let j = 0; j <= b.length; j++) {
+      if (!reached.has(key(i, j))) continue;
+      const ca = i < a.length ? a.charAt(i) : "";
+      const cb = j < b.length ? b.charAt(j) : "";
+      if (ca === "*") reached.add(key(i + 1, j));
+      if (cb === "*") reached.add(key(i, j + 1));
+      if (ca === "" || cb === "") continue;
+      if (ca === "*" && cb === "*") continue;
+      if (ca !== "*" && ca !== "?" && cb !== "*" && cb !== "?" && ca.toLowerCase() !== cb.toLowerCase()) continue;
+      reached.add(key(ca === "*" ? i : i + 1, cb === "*" ? j : j + 1));
+    }
+  }
+  return reached.has(key(a.length, b.length));
+}
+function globsOverlap(g, h) {
+  const A = g.split("/");
+  const B = h.split("/");
+  const reached = /* @__PURE__ */ new Set();
+  const key = (i, j) => i * (B.length + 1) + j;
+  reached.add(key(0, 0));
+  for (let i = 0; i <= A.length; i++) {
+    for (let j = 0; j <= B.length; j++) {
+      if (!reached.has(key(i, j))) continue;
+      const sa = i < A.length ? A[i] ?? "" : "";
+      const sb = j < B.length ? B[j] ?? "" : "";
+      if (sa === "**") reached.add(key(i + 1, j));
+      if (sb === "**") reached.add(key(i, j + 1));
+      if (sa === "" || sb === "") continue;
+      if (sa === "**" && sb === "**") continue;
+      if (sa === "**") {
+        reached.add(key(i, j + 1));
+        continue;
+      }
+      if (sb === "**") {
+        reached.add(key(i + 1, j));
+        continue;
+      }
+      if (segmentsMeet(sa, sb)) reached.add(key(i + 1, j + 1));
+    }
+  }
+  return reached.has(key(A.length, B.length));
+}
+function listsOverlap(left, right2) {
+  for (const g of left) {
+    for (const h of right2) if (g !== "" && h !== "" && globsOverlap(g, h)) return [g, h];
+  }
+  return void 0;
+}
+
 // core/reader/src/status.ts
 var ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*/;
 var TITLE_WITHOUT_ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*[ \t]*(—|-)[ \t]*/;
@@ -2026,6 +2111,8 @@ function readHeader(text3) {
     track: "",
     tier: "senior",
     repos: [],
+    owns: [],
+    role: "",
     blocked_by: [],
     started: "",
     finished: "",
@@ -2042,7 +2129,9 @@ function readHeader(text3) {
       if (NEXT_STEP.test(line2)) c.next_step = line2.replace(NEXT_STEP, "");
       continue;
     }
-    const m = /^(Status|Type|Track|Tier|Repos|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(line2);
+    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
+      line2
+    );
     if (m) {
       const v = line2.slice(m[0].length);
       switch (m[1]) {
@@ -2060,6 +2149,12 @@ function readHeader(text3) {
           break;
         case "Repos":
           c.repos = headerList(v);
+          break;
+        case "Owns":
+          c.owns = headerList(v);
+          break;
+        case "Role":
+          c.role = v;
           break;
         case "Started":
           c.started = v;
@@ -2238,9 +2333,16 @@ async function readStatus(files, folder, filter2) {
   const tasks2 = filtered.map((t) => {
     let group;
     let waiting_on = [];
+    let paused = false;
     const e = state(t);
-    if (["in-progress", "done", "cancelled", "abandoned", "draft"].includes(e)) group = e;
-    else if (e !== "ready") group = "invalid";
+    if (["in-progress", "done", "cancelled", "abandoned", "draft"].includes(e)) {
+      group = e;
+      if (e === "in-progress")
+        paused = t.blocked_by.some((b) => {
+          const blocker = byId.get(b);
+          return !blocker || state(blocker) !== "done";
+        });
+    } else if (e !== "ready") group = "invalid";
     else {
       waiting_on = t.blocked_by.flatMap((b) => {
         const blocker = byId.get(b);
@@ -2265,6 +2367,9 @@ async function readStatus(files, folder, filter2) {
       finished: t.finished === "" ? null : t.finished,
       next_step: t.next_step,
       file: t.file,
+      ...t.owns.length === 0 ? {} : { owns: t.owns },
+      ...t.role === "" ? {} : { role: t.role },
+      ...paused ? { paused: true } : {},
       ...t.replaced_by === "" ? {} : { replaced_by: t.replaced_by },
       ...t.given_up_by === "" ? {} : { given_up_by: t.given_up_by },
       ...t.given_up_with === "" ? {} : { given_up_with: t.given_up_with }
@@ -2285,20 +2390,38 @@ async function readStatus(files, folder, filter2) {
     if (ofPhase.every((t) => excluded(state(t))) && ofPhase.some((t) => state(t) === "abandoned")) f.abandoned = true;
   }
   await Promise.all(phases.map(async (f) => f.title = await phaseTitle(files, folder, f.dir)));
-  const busy = new Set(tasks2.filter((t) => t.group === "in-progress").flatMap((t) => t.repos));
+  const wide = planField(planJson, "shape", "") === "wide";
+  const taken = /* @__PURE__ */ new Set();
+  const globs = [];
+  let everything = false;
+  const occupy = (t) => {
+    for (const r of t.repos) taken.add(r);
+    const g = validOwns(t.owns ?? []);
+    if (g.length === 0 && wide) everything = true;
+    globs.push(...g);
+  };
+  const collides = (t) => {
+    if (everything || t.repos.some((r) => taken.has(r))) return true;
+    const g = validOwns(t.owns ?? []);
+    if (g.length === 0) return wide && taken.size + globs.length > 0;
+    return listsOverlap(g, globs) !== void 0;
+  };
+  for (const t of tasks2.filter((x) => x.group === "in-progress")) occupy(t);
   const parallel = [];
   for (const t of tasks2.filter((x) => x.group === "available").sort((a, b) => b.unblocks - a.unblocks)) {
-    if (t.repos.some((r) => busy.has(r))) continue;
-    for (const r of t.repos) busy.add(r);
+    if (collides(t)) continue;
+    occupy(t);
     parallel.push(t.id);
   }
   const done = tasks2.filter((t) => t.group === "done").length;
   const total = tasks2.filter((t) => !excluded(t.group)).length;
+  const shape = planField(planJson, "shape", "");
   return {
     contract: 1,
     name: folderName(folder),
     language: planField(planJson, "language", "pt-BR"),
     profile: planField(planJson, "profile", "full"),
+    ...shape === "" ? {} : { shape },
     scripts_version: readStamp(statusSh),
     progress: {
       done,

@@ -240,6 +240,9 @@ jobs:
       # with the same self-test on broken copies.
       - name: Contract edit cases
         run: sh core/contract/conformance/edit.sh --self-test core/template/task.sh
+      # The refusals of map.sh in a wide plan, with the same self-test on broken copies.
+      - name: Contract map cases
+        run: sh core/contract/conformance/maps.sh --self-test core/template/map.sh
       - run: sh agents/antigravity/agent-scripts/tests/antigravity.sh
       - name: JSON Schema (status.sh --json, check.sh --json, plan.json)
         run: sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh
