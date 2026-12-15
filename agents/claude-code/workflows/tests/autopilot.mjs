@@ -79,6 +79,12 @@ const PURE = [
   'buildRootFixPrompt',
   'buildRebasePrompt',
   'renderNote',
+  'readContractBreak',
+  'motherOf',
+  'resumeSentence',
+  'buildPausePrompt',
+  'buildUnpausePrompt',
+  'buildOutsidePrompt',
   'PRECONDITION_SCHEMA',
   'REPORT_SCHEMA',
 ];
@@ -196,6 +202,35 @@ function fakes(plan, script, opts = {}) {
       const answer = r || { result: 'FIXED', done: 'rebased', commits: [`repo ccc${id} — Do ${id}`], surprises: '—', refusedCommands: [] };
       if (answer.result === 'FIXED') rebased.add(id);
       return answer;
+    }
+    // pause: the cases script the plan changes the agents make; the defaults change nothing.
+    if (o.label.startsWith('unpause')) {
+      // "unpause <fix> (<where>)": the worktrees are the rebase lines of the prompt.
+      const fix = o.label.split(' ')[1];
+      const r = opts.unpause ? opts.unpause(prompt, fix) : undefined;
+      if (r !== undefined) return r;
+      const ids = [...prompt.matchAll(/^ {3}- (\S+): \//gm)].map((m) => m[1]);
+      return {
+        fixStatus: 'done',
+        hashes: ['fff1234'],
+        files: ['src/contract.ts'],
+        rebases: ids.map((id) => {
+          const conflict = (opts.pauseConflict || []).includes(id);
+          return { id, rebased: !conflict, conflictFiles: conflict ? ['src/contract.ts'] : [], output: conflict ? 'CONFLICT (content)' : 'Successfully rebased' };
+        }),
+        removed: true,
+        refusedCommands: [],
+      };
+    }
+    if (o.label.startsWith('pause')) {
+      const r = opts.pause ? opts.pause(prompt, o) : undefined;
+      if (r !== undefined) return r;
+      return { fixFile: '', affected: [], pauseLine: '', refusedCommands: [] };
+    }
+    if (o.label.startsWith('outside')) {
+      const r = opts.outside ? opts.outside(prompt, o) : undefined;
+      if (r !== undefined) return r;
+      return { requests: [], refusedCommands: [] };
     }
     if (o.label.startsWith('review')) {
       reviews += 1;
@@ -321,7 +356,7 @@ function fakes(plan, script, opts = {}) {
     phases,
     launches,
     integrations,
-    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate', 'review', 'fix', 'smoke', 'root checks', 'rebase'].some((w) => c.label.startsWith(w))),
+    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate', 'review', 'fix', 'smoke', 'root checks', 'rebase', 'pause', 'unpause', 'outside'].some((w) => c.label.startsWith(w))),
     by: (w) => calls.filter((c) => c.label.startsWith(w)),
   };
 }
@@ -356,9 +391,9 @@ const P = await loadPure();
 console.log('autopilot.js: loading and the meta literal');
 check('the script declares the workflow name autopilot', P.meta.name, 'autopilot');
 check(
-  'meta.phases are Prepare, Read, Claim, Worktree, Work, Review, Integrate, Smoke',
+  'meta.phases are Prepare, Read, Claim, Worktree, Work, Pause, Review, Integrate, Smoke',
   P.meta.phases.map((p) => p.title),
-  ['Prepare', 'Read', 'Claim', 'Worktree', 'Work', 'Review', 'Integrate', 'Smoke'],
+  ['Prepare', 'Read', 'Claim', 'Worktree', 'Work', 'Pause', 'Review', 'Integrate', 'Smoke'],
 );
 check('no clock nor dynamic module load in the script', ['Date.now', 'new Date()', 'import('].filter((w) => source.includes(w)), []);
 check('the worker agent comes from the package name', source.includes("'{{PLUGIN_NAME}}:worker'"), true);
@@ -1576,6 +1611,219 @@ console.log('smoke test: the loop with fake agents');
   const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'senior' }]);
   const { f } = await run(plan, { 'F1-01': [report('F1-01', 'BLOCKED', { waitingOnOwner: 'grant access' })] }, { ...SHARE, smokeCommand: 'npm test' });
   check('nothing integrated in the wave → no smoke', f.by('smoke').length, 0);
+}
+
+// ---------------------------------------------------------------------------------------------
+console.log('pause: a contract break, its fix and the requests outside Owns');
+
+check('contract break → the fix and the affected', P.readContractBreak('F1-03.1 — affects: F1-04, F1-05'), { fix: 'F1-03.1', affects: ['F1-04', 'F1-05'] });
+check('contract break "—" → none', P.readContractBreak('—'), null);
+check('contract break without affected → the fix alone', P.readContractBreak('F1-03.1 — affects: —'), { fix: 'F1-03.1', affects: [] });
+check('the fix is not among its own affected', P.readContractBreak('F1-03.1 — affects: F1-03.1, F1-04').affects, ['F1-04']);
+check('the mother of a fix subtask', [P.motherOf('F1-03.1'), P.motherOf('F1-03.1.2'), P.motherOf('F1-03')], ['F1-03', 'F1-03.1', '']);
+check(
+  'the relaunch sentence after a contract fix, in English',
+  P.resumeSentence('en', { kind: 'contract', fix: 'F1-03.1', hashes: ['abc1234'], files: ['src/a.ts', 'src/b.ts'] }),
+  'The contract changed in commit abc1234 (fix F1-03.1): reread src/a.ts, src/b.ts before following the `Next step:`.',
+);
+check(
+  '… and in Portuguese',
+  P.resumeSentence('pt-BR', { kind: 'contract', fix: 'F1-03.1', hashes: ['abc1234'], files: ['src/a.ts'] }),
+  'O contrato mudou no commit abc1234 (fix F1-03.1): releia src/a.ts antes de seguir o `Next step:`.',
+);
+check(
+  'the relaunch sentence after a request outside Owns',
+  P.resumeSentence('en', { kind: 'outside', fix: 'F1-02.1', hashes: ['abc1234'], files: ['src/shared.css'] }),
+  'The change asked outside your `Owns:` landed in commit abc1234 (F1-02.1): reread src/shared.css before following the `Next step:`.',
+);
+{
+  const cfg = P.checkArgs(baseArgs()).cfg;
+  const wp = P.buildWorkerPrompt(cfg, { id: 'F1-04' }, { resume: true, pause: { kind: 'contract', fix: 'F1-03.1', hashes: ['abc1234'], files: ['src/a.ts'] } });
+  check('a relaunch after a pause extends {{RESUME}} with the commit of the fix', wp.includes('continue from its last `Next step:`. The contract changed in commit abc1234 (fix F1-03.1)'), true);
+  check('a plain relaunch has no pause sentence', P.buildWorkerPrompt(cfg, { id: 'F1-04' }, { resume: true }).includes('contract changed'), false);
+  const pp = P.buildPausePrompt(cfg, { reporter: 'F1-04', fix: 'F1-03.1', mother: 'F1-03', affects: ['F1-05'] });
+  check(
+    'the pause agent: the edges of the mother, the Blocked by, the review subtask and the line of .pause',
+    [pp.includes('`grep -l "^Blocked by:.*F1-03" agent_plans/demo/phase-*/*.md`'), pp.includes('add F1-03.1 to its `Blocked by:` line'), pp.includes('`Type: review`'), pp.includes('`F1-03.1 <the paused IDs, joined by commas, no spaces> -` goes into agent_plans/demo/.pause'), pp.includes('`sh agent_plans/demo/map.sh`')],
+    [true, true, true, true, true],
+  );
+  check('a fix that is not a subtask: no edge search', P.buildPausePrompt(cfg, { reporter: 'F1-04', fix: 'F9', mother: '', affects: [] }).includes('grep -l "^Blocked by:'), false);
+  const share = P.checkArgs(baseArgs(SHARE)).cfg;
+  const up = P.buildUnpausePrompt(share, { fix: 'F1-03.1', fixFile: 'phase-1-a/F1-03.1-x.md', hashes: [], marker: true, spots: [P.shareSpot(share, 'F1-05')] });
+  check(
+    'the unpause agent: the status of the fix, its commits from the log, the rebase of the worktree, then the line of .pause',
+    [up.includes('`grep -m 1 "^Status:" agent_plans/demo/phase-1-a/F1-03.1-x.md`'), up.includes('`Commits:` lines'), up.includes('`git -C <path> rebase --autostash plan/demo`'), up.includes('   - F1-05: /home/dev/projeto-worktrees/demo/F1-05'), up.includes('`rm agent_plans/demo/.pause`'), up.indexOf('rebase --autostash') < up.indexOf('.pause and drop')],
+    [true, true, true, true, true, true],
+  );
+  const up2 = P.buildUnpausePrompt(cfg, { fix: 'F1-02.1', fixFile: 'phase-1-a/F1-02.1-x.md', hashes: ['abc1234'], marker: false, spots: [] });
+  check('without a marker nor worktrees: no .pause, no rebase, the hashes given', [up2.includes('.pause'), up2.includes('rebase --autostash'), up2.includes('hashes: abc1234.')], [false, false, true]);
+  const op = P.buildOutsidePrompt(cfg, { id: 'F1-01', file: 'phase-1-a/F1-01-x.md', asks: ['src/shared.css — add the .card class'], stopped: true });
+  check(
+    'the outside agent: the request, the Owns and the assembly task, and the Blocked by of the worker that waits',
+    [op.includes('- src/shared.css — add the .card class'), op.includes('`grep -H "^Owns:" agent_plans/demo/phase-*/*.md`'), op.includes('`Role: assembly`'), op.includes('to the `Blocked by:` line of agent_plans/demo/phase-1-a/F1-01-x.md')],
+    [true, true, true, true],
+  );
+  check('a worker that completed: its Blocked by does not change', P.buildOutsidePrompt(cfg, { id: 'F1-01', file: 'x.md', asks: ['a — b'], stopped: false }).includes('does not change'), true);
+}
+
+// The plan of a contract break: F1-03 is the contract, F1-04 and F1-05 build on it, F1-06 is done.
+function breakPlan() {
+  return makePlan('en', [
+    { id: 'F1-03', type: 'code', status: 'done' },
+    { id: 'F1-04', type: 'code', tier: 'mid', blockedBy: ['F1-03'] },
+    { id: 'F1-05', type: 'code', tier: 'mid', blockedBy: ['F1-03'] },
+    { id: 'F1-06', type: 'code', status: 'done', blockedBy: ['F1-03'] },
+  ]);
+}
+// What the pause agent does to the plan: the fix (here, as the worker created it), the Blocked by
+// of the two in progress and the review subtask of the done one.
+function pauseAgent(plan, withReverify = true) {
+  return () => {
+    plan.tasks.push({ id: 'F1-03.1', type: 'code', tier: 'mid', status: 'ready', blockedBy: ['F1-03'], phase: 'phase-1-a' });
+    plan.byId('F1-04').blockedBy.push('F1-03.1');
+    plan.byId('F1-05').blockedBy.push('F1-03.1');
+    const affected = [
+      { id: 'F1-04', status: 'in-progress', action: 'paused', subtask: '' },
+      { id: 'F1-05', status: 'in-progress', action: 'paused', subtask: '' },
+    ];
+    if (withReverify) {
+      plan.tasks.push({ id: 'F1-06.1', type: 'review', tier: 'junior', status: 'ready', blockedBy: ['F1-03.1'], phase: 'phase-1-a' });
+      affected.push({ id: 'F1-06', status: 'done', action: 'reverify', subtask: 'F1-06.1' });
+    }
+    return { fixFile: 'phase-1-a/F1-03.1-x.md', affected, pauseLine: 'F1-03.1 F1-04,F1-05 -', refusedCommands: [] };
+  };
+}
+const BREAK = { contractBreak: 'F1-03.1 — affects: F1-05, F1-06, F1-04', nextStep: 'wait for F1-03.1, then redo step 2' };
+const CONTRACT_SENTENCE = 'The contract changed in commit fff1234 (fix F1-03.1): reread src/contract.ts before following the `Next step:`.';
+
+{
+  const plan = breakPlan();
+  const { f, result } = await run(plan, {
+    'F1-04': [report('F1-04', 'INTERRUPTED', BREAK), report('F1-04', 'COMPLETED')],
+    'F1-05': [
+      async () => { await sleep(20); return report('F1-05', 'INTERRUPTED', { nextStep: 'resume at step 3' }); },
+      report('F1-05', 'INTERRUPTED', { surprises: 'context limit' }),
+      report('F1-05', 'COMPLETED'),
+    ],
+    'F1-03.1': [report('F1-03.1', 'COMPLETED')],
+    'F1-06.1': [report('F1-06.1', 'COMPLETED')],
+  }, {}, { pause: pauseAgent(plan) });
+  const w = f.workers();
+  const pa = f.by('pause');
+  check('break: one pause agent, at once, on the worker agent and the mid model', [pa.length, pa[0].agentType, pa[0].model, pa[0].label], [1, '{{PLUGIN_NAME}}:worker', '{{AGENT_TIER_MID}}', 'pause F1-03.1 (F1-04)']);
+  check('… it gets the break and the mother of the fix', [pa[0].prompt.includes('`CONTRACT-BREAK: F1-03.1 — affects: F1-05, F1-06, F1-04`'), pa[0].prompt.includes('Blocked by:.*F1-03"')], [true, true]);
+  check(
+    'the paused tasks wait for the fix, which runs alone; then they resume, and the reverify subtask runs',
+    w.map((c) => c.label),
+    ['F1-04 worker', 'F1-05 worker', 'F1-03.1 worker', 'F1-04 worker (relaunch)', 'F1-05 worker (relaunch)', 'F1-05 worker (relaunch)', 'F1-06.1 worker'],
+  );
+  check(
+    'the relaunch after the pause keeps the tier model; a failure after it still escalates once to senior',
+    w.map((c) => c.model),
+    ['{{AGENT_TIER_MID}}', '{{AGENT_TIER_MID}}', '{{AGENT_TIER_MID}}', '{{AGENT_TIER_MID}}', '{{AGENT_TIER_MID}}', '{{AGENT_TIER_SENIOR}}', '{{AGENT_TIER_JUNIOR}}'],
+  );
+  check('the relaunch after the pause says the commit and the files of the fix', [w[3].prompt.includes('This is a resume'), w[3].prompt.includes(CONTRACT_SENTENCE), w[4].prompt.includes(CONTRACT_SENTENCE)], [true, true, true]);
+  check('… the escalation relaunch does not repeat it', w[5].prompt.includes(CONTRACT_SENTENCE), false);
+  const un = f.by('unpause');
+  check('one unpause agent, after the fix closed, that removes the line of .pause', [un.length, un[0].label, un[0].prompt.includes('`rm agent_plans/demo/.pause`'), un[0].model], [1, 'unpause F1-03.1 (wave 3)', true, '{{AGENT_TIER_JUNIOR}}']);
+  const first = result.entries.slice(0, 2);
+  check('the paused entries wait for nobody and say why', first.map((e) => [e.waiting, e.surprises.includes('paused until F1-03.1 closes')]), [['—', true], ['—', true]]);
+  check('the pause in the result', result.pauses, [{ fix: 'F1-03.1', kind: 'contract', reporter: 'F1-04', ids: ['F1-04', 'F1-05'], reverify: ['F1-06.1'], state: 'resumed' }]);
+  check('… and a note for the journal', result.notes.some((n) => n.startsWith('pause: contract break, fix F1-03.1 (reported by F1-04); paused: F1-04, F1-05; to reverify: F1-06.1')), true);
+  check('the run ends idle with nothing for the owner', [result.stop, result.waitingOnOwner], ['idle', []]);
+  check('the pause escalation line is empty, the failure one names the tier', result.entries.filter((e) => e.id === 'F1-05').map((e) => e.escalation), ['—', '—', 'escalated from mid: INTERRUPTED: context limit']);
+}
+
+{
+  // share: the fix is integrated (and closed) before the pause ends; the worktree of F1-05 does
+  // not rebase onto it, and the senior rebase worker joins the two sides.
+  const plan = breakPlan();
+  const { f, result } = await run(plan, {
+    'F1-04': [report('F1-04', 'INTERRUPTED', BREAK), report('F1-04', 'COMPLETED')],
+    'F1-05': [async () => { await sleep(20); return report('F1-05', 'INTERRUPTED'); }, report('F1-05', 'COMPLETED')],
+    'F1-03.1': [report('F1-03.1', 'COMPLETED')],
+  }, SHARE, { pause: pauseAgent(plan, false), pauseConflict: ['F1-05'] });
+  const un = f.by('unpause');
+  check('share: the unpause agent rebases both worktrees onto the plan branch', [un[0].prompt.includes('rebase --autostash plan/demo'), un[0].prompt.includes('   - F1-04: /home/dev/projeto-worktrees/demo/F1-04'), un[0].prompt.includes('   - F1-05: /home/dev/projeto-worktrees/demo/F1-05')], [true, true, true]);
+  check('… the fix was integrated before', f.integrations.filter((x) => x.id === 'F1-03.1').length > 0 && f.calls.findIndex((c) => c.label.startsWith('unpause')) > f.calls.findIndex((c) => c.label.startsWith('integrate') && c.prompt.includes('### F1-03.1')), true);
+  const rb = f.by('rebase');
+  check('a rebase conflict goes to the senior rebase worker, for that task only', rb.map((c) => [c.label, c.model, c.agentType]), [['rebase F1-05 (resume F1-03.1, wave 3)', SENIOR_MODEL, '{{PLUGIN_NAME}}:worker']]);
+  check('… which knows it is a pause and keeps what the worker left uncommitted', [rb[0].prompt.includes('was paused until F1-03.1'), rb[0].prompt.includes('rebase --autostash plan/demo'), rb[0].prompt.includes('src/contract.ts')], [true, true, true]);
+  check('then both resume from their Next step', f.workers().map((c) => c.label), ['F1-04 worker', 'F1-05 worker', 'F1-03.1 worker', 'F1-04 worker (relaunch)', 'F1-05 worker (relaunch)']);
+  check('… and the run ends with both integrated', [result.stop, result.waitingOnOwner, plan.byId('F1-04').status, plan.byId('F1-05').status], ['idle', [], 'done', 'done']);
+}
+
+{
+  // share, the rebase worker gives up: the task stays paused in progress and waits for the owner.
+  const plan = breakPlan();
+  const { f, result } = await run(plan, {
+    'F1-04': [report('F1-04', 'INTERRUPTED', BREAK), report('F1-04', 'COMPLETED')],
+    'F1-05': [async () => { await sleep(20); return report('F1-05', 'INTERRUPTED'); }],
+    'F1-03.1': [report('F1-03.1', 'COMPLETED')],
+  }, SHARE, { pause: pauseAgent(plan, false), pauseConflict: ['F1-05'], rebase: () => ({ result: 'NOT-FIXED', done: '', commits: [], surprises: 'both sides rename the type', refusedCommands: [] }) });
+  check('rebase given up → F1-05 not relaunched', f.workers().filter((c) => c.label.startsWith('F1-05')).length, 1);
+  check('… and the owner gets the rebase to do', result.waitingOnOwner.map((x) => x.id), ['F1-05']);
+}
+
+{
+  // The fix stops for the owner: the paused tasks are still waiting at the stop.
+  const plan = breakPlan();
+  const { f, result } = await run(plan, {
+    'F1-04': [report('F1-04', 'INTERRUPTED', BREAK)],
+    'F1-05': [async () => { await sleep(20); return report('F1-05', 'INTERRUPTED'); }],
+    'F1-03.1': [report('F1-03.1', 'WAITING-ON-OWNER', { waitingOnOwner: 'choose the field name' })],
+  }, {}, { pause: pauseAgent(plan, false) });
+  check('a fix that does not close: no unpause, the paused not relaunched', [f.by('unpause').length, f.workers().length], [0, 3]);
+  check(
+    'the owner gets the fix and the resume of the paused',
+    result.waitingOnOwner.map((x) => x.action),
+    ['choose the field name', 'when F1-03.1 is done, remove its line from agent_plans/demo/.pause and relaunch F1-04, F1-05 from their Next step'],
+  );
+}
+
+{
+  // OUTSIDE-OWNS: F1-01 needs a change in a file F1-02 owns, and stops; the agent gives F1-02 a
+  // subtask and puts it in the Blocked by of F1-01, which resumes after it.
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid' },
+    { id: 'F1-02', type: 'code', status: 'done' },
+  ]);
+  const ask = 'src/shared.css — add the .card class';
+  const { f, result } = await run(plan, {
+    'F1-01': [report('F1-01', 'BLOCKED', { outsideOwns: [ask], nextStep: 'wait for the .card class' }), report('F1-01', 'COMPLETED')],
+    'F1-02.1': [report('F1-02.1', 'COMPLETED')],
+  }, {}, {
+    outside: () => {
+      plan.tasks.push({ id: 'F1-02.1', type: 'code', tier: 'junior', status: 'ready', blockedBy: [], phase: 'phase-1-a' });
+      plan.byId('F1-01').blockedBy.push('F1-02.1');
+      return { requests: [{ request: ask, owner: 'F1-02', subtask: 'F1-02.1', file: 'phase-1-a/F1-02.1-x.md', why: '' }], refusedCommands: [] };
+    },
+  });
+  const oa = f.by('outside');
+  check('outside owns: one agent, on the worker agent, with the request and the Blocked by step', [oa.length, oa[0].agentType, oa[0].prompt.includes(`- ${ask}`), oa[0].prompt.includes('waits for these changes')], [1, '{{PLUGIN_NAME}}:worker', true, true]);
+  const w = f.workers();
+  check('the BLOCKED worker is not relaunched on senior: it waits for the subtask, then resumes', w.map((c) => `${c.label} ${c.model}`), ['F1-01 worker {{AGENT_TIER_MID}}', 'F1-02.1 worker {{AGENT_TIER_JUNIOR}}', 'F1-01 worker (relaunch) {{AGENT_TIER_MID}}']);
+  check('… with the commit of the change', w[2].prompt.includes('The change asked outside your `Owns:` landed in commit fff1234 (F1-02.1): reread src/contract.ts'), true);
+  check('… the unpause has no line of .pause to remove', f.by('unpause')[0].prompt.includes('.pause'), false);
+  check('the request in the result', result.outsideOwns, [{ id: 'F1-01', request: ask, owner: 'F1-02', subtask: 'F1-02.1', why: '' }]);
+  check('nothing waits for the owner', [result.stop, result.waitingOnOwner], ['idle', []]);
+}
+
+{
+  // A completed worker with a request: the subtask only, no pause.
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED', { outsideOwns: ['README.md — link the new page'] })] }, {}, {
+    outside: () => ({ requests: [{ request: 'README.md — link the new page', owner: '', subtask: '', file: '', why: 'no task owns README.md and the plan has no assembly task' }], refusedCommands: [] }),
+  });
+  check('a request nobody owns → the owner gets it, no pause', [f.by('outside')[0].prompt.includes('does not change'), result.pauses, result.waitingOnOwner.map((x) => x.id)], [true, [], ['F1-01']]);
+}
+
+{
+  // Regression: without CONTRACT-BREAK nor OUTSIDE-OWNS, nothing of the pause runs.
+  const plan = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'mid' }, { id: 'F1-02', type: 'code', tier: 'mid' }]);
+  const { f, result } = await run(plan, { 'F1-01': [report('F1-01', 'COMPLETED')], 'F1-02': [report('F1-02', 'INTERRUPTED'), report('F1-02', 'COMPLETED')] });
+  check('no contract break → no pause, unpause or outside agent', [f.by('pause').length, f.by('unpause').length, f.by('outside').length, result.pauses, result.outsideOwns], [0, 0, 0, [], []]);
+  check('… and the failure relaunch still goes to senior', f.workers().map((c) => c.model), ['{{AGENT_TIER_MID}}', '{{AGENT_TIER_MID}}', '{{AGENT_TIER_SENIOR}}']);
 }
 
 if (failures > 0) {

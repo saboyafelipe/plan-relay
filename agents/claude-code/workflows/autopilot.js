@@ -7,6 +7,7 @@ export const meta = {
     { title: 'Claim', detail: 'an agent claims the tasks of the wave (task.sh claim)' },
     { title: 'Worktree', detail: 'share mode: an agent creates one worktree per task from the plan branch' },
     { title: 'Work', detail: 'one worker per task, in parallel' },
+    { title: 'Pause', detail: 'a contract break pauses the tasks in progress that depend on it (.pause) until its fix closes, then they resume from their Next step; a request outside Owns becomes a subtask of the owner' },
     { title: 'Review', detail: 'a senior reviewer per task or per finished phase; fix workers for its findings, within the round limit' },
     { title: 'Integrate', detail: 'share mode: an agent cherry-picks the commits back, in the order the workers ended, then closes each task; a conflict gets a rebase worker and a second integration; the checks a worker left for the root run there first' },
     { title: 'Smoke', detail: 'share mode: a cheap agent runs the smoke command after each integration; a fix worker on a regression' }
@@ -37,7 +38,7 @@ export const meta = {
 // integrate-failed | smoke-regression), the journal entries (objects), the journal (text in the
 // plan language: the entries and the review and smoke notes, in order), the launches, what waits
 // for the owner, the refused commands, the notes for the journal, the reviews, the smoke
-// regressions and the root checks, the workspace the run used and, in share, the worktrees with their state for the
+// regressions and the root checks, the pauses and the requests outside Owns, the workspace the run used and, in share, the worktrees with their state for the
 // cleanup by the conductor.
 //
 // review: a senior reviewer (the plugin worker agent, with a schema) reads what the workers
@@ -68,6 +69,17 @@ export const meta = {
 // that fails gets a fix worker in the root (same round limit); still failing, the task stays in
 // progress with its commits integrated, and the owner gets the command, never a cherry-pick.
 //
+// pause: a worker that reports CONTRACT-BREAK gets, as soon as it ends and while the others still
+// run, an agent that adds the fix to the Blocked by of the tasks in progress that depend on the
+// contract (by the edges and by the worker's list), writes the line of agent_plans/<plan>/.pause
+// (which the plugin hook turns into a pause warning for every worker) and creates a review
+// subtask for each done one. A paused task that ends is neither relaunched nor stopped. When the
+// fix leaves the summary (done, and in share integrated), an agent rebases the worktrees of the
+// paused tasks (share), removes the line and the tasks are relaunched with the commit of the fix;
+// this relaunch does not spend the escalation to senior. A request in OUTSIDE-OWNS becomes a
+// subtask of the task that owns the path (or of the assembly task); a worker that did not
+// complete waits for it the same way, without a line in .pause.
+//
 // Everything above the loop marker is pure (no agent call), so the tests run it alone.
 
 const MODELS = { junior: '{{AGENT_TIER_JUNIOR}}', mid: '{{AGENT_TIER_MID}}', senior: '{{AGENT_TIER_SENIOR}}' }
@@ -82,6 +94,20 @@ const EMPTY = ['', '—', '-', '--', 'none']
 const RESUME_TEXT = {
   'pt-BR': 'Esta é uma retomada: o `## Log` já tem sessões; continue pelo último `Next step:` dele.',
   en: 'This is a resume: the `## Log` already has sessions; continue from its last `Next step:`.'
+}
+
+// The sentence added to {{RESUME}} when a paused task is relaunched, in the package language:
+// contract, after the fix of a contract break; outside, after the subtask a request outside the
+// Owns of the task got. {hash}, {fix} and {files} are filled by resumeSentence.
+const PAUSE_TEXT = {
+  'pt-BR': {
+    contract: 'O contrato mudou no commit {hash} (fix {fix}): releia {files} antes de seguir o `Next step:`.',
+    outside: 'A mudança pedida fora do seu `Owns:` entrou no commit {hash} ({fix}): releia {files} antes de seguir o `Next step:`.'
+  },
+  en: {
+    contract: 'The contract changed in commit {hash} (fix {fix}): reread {files} before following the `Next step:`.',
+    outside: 'The change asked outside your `Owns:` landed in commit {hash} ({fix}): reread {files} before following the `Next step:`.'
+  }
 }
 
 // The journal lines of JOURNAL.md, in the language of the plan.
@@ -290,6 +316,74 @@ const SMOKE_SCHEMA = {
   type: 'object',
   properties: { passed: { type: 'boolean' }, output: { type: 'string' }, refusedCommands: { type: 'array', items: { type: 'string' } } },
   required: ['passed', 'output', 'refusedCommands']
+}
+
+// The pause agent: each task it looked at and what it did. action: paused (in progress, the fix
+// added to its Blocked by and to the line of .pause), reverify (done, a review subtask created),
+// none (anything else).
+const PAUSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    fixFile: { type: 'string' },
+    affected: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          status: { type: 'string' },
+          action: { type: 'string', enum: ['paused', 'reverify', 'none'] },
+          subtask: { type: 'string' }
+        },
+        required: ['id', 'status', 'action', 'subtask']
+      }
+    },
+    pauseLine: { type: 'string' },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['fixFile', 'affected', 'pauseLine', 'refusedCommands']
+}
+
+const UNPAUSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    fixStatus: { type: 'string' },
+    hashes: { type: 'array', items: { type: 'string' } },
+    files: { type: 'array', items: { type: 'string' } },
+    rebases: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'string' }, rebased: { type: 'boolean' }, conflictFiles: { type: 'array', items: { type: 'string' } }, output: { type: 'string' } },
+        required: ['id', 'rebased', 'conflictFiles', 'output']
+      }
+    },
+    removed: { type: 'boolean' },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['fixStatus', 'hashes', 'files', 'rebases', 'removed', 'refusedCommands']
+}
+
+const OUTSIDE_SCHEMA = {
+  type: 'object',
+  properties: {
+    requests: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          request: { type: 'string' },
+          owner: { type: 'string' },
+          subtask: { type: 'string' },
+          file: { type: 'string' },
+          why: { type: 'string' }
+        },
+        required: ['request', 'owner', 'subtask', 'file', 'why']
+      }
+    },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['requests', 'refusedCommands']
 }
 
 function isText(v) { return typeof v === 'string' && v.trim() !== '' }
@@ -504,15 +598,49 @@ function decideOutcome({ report, problems, tier, relaunched }) {
   return relaunched ? secondFailure(reason) : { action: 'relaunch', kind: 'failed', reason, waiting: '' }
 }
 
+// The contractBreak field of a report, "<fix ID> — affects: <IDs>": the fix and the IDs, or null
+// for "—" or text without a fix. Read by plain string steps, no pattern.
+function readContractBreak(text) {
+  const t = oneLine(text)
+  if (!hasValue(t)) return null
+  const at = t.toLowerCase().indexOf('affects:')
+  const head = (at >= 0 ? t.slice(0, at) : t).split('—').join(' ').trim()
+  const fix = head.split(' ')[0].trim()
+  if (!hasValue(fix)) return null
+  const affects = []
+  if (at >= 0) {
+    for (const raw of t.slice(at + 8).split(',')) {
+      const id = raw.trim().split(' ')[0]
+      if (hasValue(id) && id !== fix && !affects.includes(id)) affects.push(id)
+    }
+  }
+  return { fix, affects }
+}
+
+// The task a fix subtask belongs to (F1-03 for F1-03.1); a top-level ID has none.
+function motherOf(id) {
+  const at = String(id).lastIndexOf('.')
+  return at > 0 ? String(id).slice(0, at) : ''
+}
+
+// The sentence of a relaunch after a pause. p: kind (contract | outside), fix, hashes, files.
+function resumeSentence(lang, p) {
+  const t = (PAUSE_TEXT[lang] || PAUSE_TEXT.en)[p.kind === 'outside' ? 'outside' : 'contract']
+  const hashes = (Array.isArray(p.hashes) ? p.hashes : []).map(oneLine).filter(hasValue)
+  const files = (Array.isArray(p.files) ? p.files : []).map(oneLine).filter(hasValue)
+  return fill(t, { '{hash}': hashes.length > 0 ? hashes.join(', ') : '?', '{fix}': p.fix, '{files}': files.length > 0 ? files.join(', ') : p.fix })
+}
+
 function buildWorkerPrompt(cfg, task, opts) {
   const lang = PACKAGE_LANGUAGE.startsWith('pt') ? 'pt-BR' : 'en'
+  const resume = opts.resume ? [RESUME_TEXT[lang], opts.pause ? resumeSentence(lang, opts.pause) : ''].filter(isText).join(' ') : ''
   const body = fill(cfg.workerTemplate, {
     '{{PLAN}}': cfg.plan,
     '{{FOLDER}}': cfg.folder,
     '{{PLUGIN}}': cfg.plugin,
     '{{ID}}': task.id,
     '{{DECISION_MODE}}': cfg.decisionMode,
-    '{{RESUME}}': opts.resume ? RESUME_TEXT[lang] : ''
+    '{{RESUME}}': resume
   })
   const lines = [
     '',
@@ -1067,15 +1195,22 @@ function buildRootFixPrompt(cfg, s) {
 function buildRebasePrompt(cfg, r) {
   const w = r.spot.path
   const git = `git -C ${w}`
-  const what = r.conflictFiles.length > 0 ? r.conflictFiles.join(', ') : oneLine(r.error) || 'the cherry-pick failed'
+  const what = r.conflictFiles.length > 0 ? r.conflictFiles.join(', ') : oneLine(r.error) || (r.pause ? 'the rebase failed' : 'the cherry-pick failed')
+  // r.pause (the fix ID): the task was paused by a contract break and resumes after its fix.
+  const head = r.pause
+    ? `The task ${r.id} of the plan ${cfg.plan} (${cfg.folder}/${r.file}) was paused until ${r.pause} reached plan/${cfg.plan}, which is checked out in ${cfg.root}. Its branch ${r.spot.branch}, in the git worktree ${w}, did not rebase onto plan/${cfg.plan} cleanly: ${what}. You put the branch on top of plan/${cfg.plan} with the work of the task whole, round ${r.round} of ${r.max}; the workflow relaunches the task after you. No other worker runs on this worktree now. Nobody answers questions during the run.`
+    : `The commits of the task ${r.id} of the plan ${cfg.plan} (${cfg.folder}/${r.file}) are on the branch ${r.spot.branch}, in the git worktree ${w}. They did not apply on plan/${cfg.plan}, which is checked out in ${cfg.root} and already has the work of other tasks: ${what}. You put the branch on top of plan/${cfg.plan} with the work of the task whole, round ${r.round} of ${r.max}; the workflow integrates it again after you. No other worker runs now. Nobody answers questions during the run.`
+  const rebase = r.pause
+    ? `3. \`${git} rebase --autostash plan/${cfg.plan}\` (the paused worker may have left changes uncommitted: the autostash keeps them).`
+    : `3. \`${git} rebase plan/${cfg.plan}\`. When it refuses to start (uncommitted changes in the worktree), return NOT-FIXED saying so.`
   return [
-    `The commits of the task ${r.id} of the plan ${cfg.plan} (${cfg.folder}/${r.file}) are on the branch ${r.spot.branch}, in the git worktree ${w}. They did not apply on plan/${cfg.plan}, which is checked out in ${cfg.root} and already has the work of other tasks: ${what}. You put the branch on top of plan/${cfg.plan} with the work of the task whole, round ${r.round} of ${r.max}; the workflow integrates it again after you. No other worker runs now. Nobody answers questions during the run.`,
+    head,
     '',
     '## Steps',
     '',
     `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call; read ${cfg.folder}/README.md (the conventions) and the task file: its goal, its deliverables and the tests it names.`,
     `2. \`${git} log --reverse --format=%H%x20%s plan/${cfg.plan}..${r.spot.branch}\` — keep the list: the hashes before.`,
-    `3. \`${git} rebase plan/${cfg.plan}\`. When it refuses to start (uncommitted changes in the worktree), return NOT-FIXED saying so.`,
+    rebase,
     `4. At each stop, read both sides of every file in conflict (\`${git} diff\`, \`${git} log -3 plan/${cfg.plan} -- <file>\`) and write the result that keeps both intentions: what plan/${cfg.plan} brought from the other tasks and what this task set out to do. Never take one side whole only to make the conflict go away. Then \`${git} add <file>\`, naming each file, and \`${git} -c core.editor=true rebase --continue\`.`,
     `5. When the two sides want things that cannot both stand (a choice only the owner can make): \`${git} rebase --abort\` and return NOT-FIXED, with the two intentions and the files in surprises.`,
     `6. After the rebase, run in the worktree the tests the task names for what the conflict touched (by the folder option of the tool, as COMMANDS.md says). Fix what the rebase broke and commit it there, \`${git} commit -m "<message>" -- <file>…\`, with a message by the rule of the project (its CLAUDE.md, CONTRIBUTING.md and the plan README). That rule prevails over any attribution reminder of the harness: when it says no Co-Authored-By trailer or tool attribution, write none.`,
@@ -1090,6 +1225,116 @@ function buildRebasePrompt(cfg, r) {
     '## Answer',
     '',
     `result: FIXED when ${r.spot.branch} is on top of plan/${cfg.plan} with nothing left to resolve and the tests of step 6 pass, NOT-FIXED otherwise; done: what you did; commits: one "<repo> <hash> — <first line>" per commit of the branch after the rebase, oldest first; surprises; refusedCommands: each command the permission system refused (an empty list if none).`
+  ].join('\n')
+}
+
+// ---- pause: a contract break or a request outside Owns ----
+
+const PLAN_WRITER_RULES = [
+  '- Nobody answers questions during the run. A pause warning from the plugin hook does not concern you: you are not a worker of a task.',
+  '- Change only the plan files named in the steps, never code nor the `Status:` line of an existing task; never run git, task.sh claim, close, cancel, giveup or reopen.',
+  '- Write files with the Read, Edit and Write tools, never by shell redirection.'
+]
+
+// A worker reported a contract break: an agent applies the pause in the plan folder while the other
+// workers still run. b: reporter, fix, mother (the task the fix belongs to, or empty), affects.
+function buildPausePrompt(cfg, b) {
+  const f = cfg.folder
+  const named = b.affects.length > 0 ? b.affects.join(', ') : '—'
+  const edges = b.mother
+    ? `\`grep -l "^Blocked by:.*${b.mother}" ${f}/phase-*/*.md\` — keep only the files whose \`Blocked by:\` lists ${b.mother} as a whole item (not ${b.mother}.1 nor a longer ID): those tasks depend on the contract the fix corrects.`
+    : `The fix ${b.fix} is not a subtask, so the edges add nobody: the affected are the ones the worker named.`
+  return [
+    `The worker of ${b.reporter}, in the plan ${cfg.plan} (${f}), found a contract break and created the fix task ${b.fix}. Its report says: \`CONTRACT-BREAK: ${b.fix} — affects: ${named}\`. You apply the pause of the run: the tasks in progress that depend on the broken contract stop until the fix closes, and the done ones get a task to check them again. Other workers of the run are still running.`,
+    '',
+    '## Steps',
+    '',
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» section when it has one.`,
+    `2. \`grep -l "^Status:" ${f}/phase-*/${b.fix}-*.md\` — the file of the fix; fixFile is its path relative to ${f} (\`<phase>/<file>\`).`,
+    `3. ${edges}`,
+    `4. The affected are the IDs the worker named united with the ones of step 3, without ${b.fix}${b.mother ? ` and ${b.mother}` : ''}. For each one, read the \`Status:\` of its file:`,
+    `   - \`in-progress\`: add ${b.fix} to its \`Blocked by:\` line (Edit, that line only; \`—\` or empty becomes \`${b.fix}\`), unless it is there. action: paused.`,
+    `   - \`done\`: create its subtask \`<ID>.<n>\` (the next free n) by the «Subtasks» section: \`Type: review\`, \`Status: ready\`, \`Blocked by: ${b.fix}\` (and the ID itself when the plan needs an edge with the mother), the \`Tier:\` by «Tiers», the \`Role: verify\` when the plan has \`Role:\` headers, title «reverify <ID> against the fix ${b.fix}» («reverificar <ID> contra o fix ${b.fix}» in a pt-BR plan), and a body that says what of the task to check again against the fix. action: reverify; subtask: the new ID.`,
+    `   - \`ready\`, \`draft\` or blocked: add ${b.fix} to its \`Blocked by:\` line, unless it is there. action: none.`,
+    '   - anything else (cancelled, abandoned, no file): nothing. action: none.',
+    `5. When at least one task is paused: the line \`${b.fix} <the paused IDs, joined by commas, no spaces> -\` goes into ${f}/.pause. Read the file (missing is fine), drop any line that starts with \`${b.fix} \`, add this one, and Write the file. pauseLine is the line written (empty when no task was paused).`,
+    `6. When you created a subtask: \`sh ${f}/map.sh\`. If it refuses, fix what its message names in the subtasks you created, and run it again.`,
+    '',
+    '## Rules',
+    '',
+    ...PLAN_WRITER_RULES,
+    '',
+    '## Answer',
+    '',
+    'fixFile; affected, one item per affected task: id, status (as read), action (paused | reverify | none) and subtask (the ID created, or empty); pauseLine; refusedCommands, each command the permission system refused (an empty list if none).'
+  ].join('\n')
+}
+
+// The fix of a pause is no longer in the summary: an agent checks it is done, reads the files of
+// its commits, rebases the worktrees of the paused tasks (share) and removes the line of .pause.
+// u: fix, fixFile, hashes (known from the journal, maybe none), marker (a line in .pause), spots.
+function buildUnpausePrompt(cfg, u) {
+  const f = cfg.folder
+  const git = gitAt(cfg)
+  const lines = [
+    `The task ${u.fix} of the plan ${cfg.plan} (${f}/${u.fixFile}) held other tasks paused. You end that pause. Run only the commands written here, one per Bash call.`,
+    '',
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command. Then \`grep -m 1 "^Status:" ${f}/${u.fixFile}\` — fixStatus is the value after \`Status:\`. When it is not \`done\`, stop here and answer with empty lists and removed false.`,
+    u.hashes.length > 0
+      ? `2. hashes: ${u.hashes.join(', ')}.`
+      : `2. hashes: the commit hashes cited on the \`Commits:\` lines of the \`## Log\` of ${f}/${u.fixFile} (read it with Read), oldest first.`,
+    `3. For each hash: \`${git} show --name-only --format= <hash>\` — files are the paths it printed, each once, in order.`
+  ]
+  let n = 4
+  if (u.spots.length > 0) {
+    lines.push(`${n}. For each worktree below: \`git -C <path> rebase --autostash plan/${cfg.plan}\`. When it exits 0, rebased is true. When it fails: \`git -C <path> diff --name-only --diff-filter=U\` (its lines are conflictFiles), then \`git -C <path> rebase --abort\`, and rebased is false; output is what the rebase printed.`)
+    for (const s of u.spots) lines.push(`   - ${s.id}: ${s.path}`)
+    n += 1
+  }
+  if (u.marker) {
+    lines.push(`${n}. Read ${f}/.pause and drop the lines whose first word is \`${u.fix}\`. When other lines are left, Write the file with them; when none is left, \`rm ${f}/.pause\`. removed is true when no line of ${u.fix} is left.`)
+  } else {
+    lines.push(`${n}. No marker for this pause: removed is true.`)
+  }
+  lines.push(
+    '',
+    `Never change a file${u.marker ? ' other than the marker above' : ''}; never run task.sh nor a git command other than the ones above. A pause warning from the plugin hook does not concern you.`,
+    '',
+    `Answer: fixStatus; hashes; files; rebases, ${u.spots.length > 0 ? 'one item per worktree above (id, rebased, conflictFiles, output)' : 'an empty list'}; removed; refusedCommands, each command the permission system refused (an empty list if none).`
+  )
+  return lines.join('\n')
+}
+
+// A worker asked for changes outside its Owns: an agent gives each one to the task that owns the
+// path, or to the assembly task, as a subtask. o: id, file, asks, stopped (the worker did not
+// complete: it waits for the subtasks).
+function buildOutsidePrompt(cfg, o) {
+  const f = cfg.folder
+  return [
+    `The worker of ${o.id} (${f}/${o.file}), in the plan ${cfg.plan}, needs changes in files outside its \`Owns:\` and did not touch them. Its requests, one per line:`,
+    '',
+    ...o.asks.map((a) => `- ${a}`),
+    '',
+    'You give each request, as a subtask, to the task that owns the path.',
+    '',
+    '## Steps',
+    '',
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» section when it has one.`,
+    `2. \`grep -H "^Owns:" ${f}/phase-*/*.md\`, \`grep -H "^Status:" ${f}/phase-*/*.md\` and \`grep -l "^Role: assembly" ${f}/phase-*/*.md\`.`,
+    `3. For each request, the owner is the task other than ${o.id}, not cancelled nor abandoned, with a glob of its \`Owns:\` that matches the path (globs relative to the root, \`*\` and \`?\` inside one segment, \`**\` a whole segment, letters without case). With none, the task with \`Role: assembly\` (the one not done first). With neither, owner and subtask are empty and why says so.`,
+    `4. Create the subtask \`<owner>.<n>\` (the next free n) by the «Subtasks» section: \`Status: ready\`, \`Type: code\`, the change asked as its goal and its \`Done when\`, \`Owns:\` the path asked (narrower than the owner), \`Blocked by:\` the owner when it is not done, the \`Tier:\` by «Tiers», the \`Role:\` of the owner when the plan has \`Role:\` headers. file is its path relative to ${f}.`,
+    o.stopped
+      ? `5. ${o.id} did not complete and waits for these changes: add each subtask you created to the \`Blocked by:\` line of ${f}/${o.file} (Edit, that line only).`
+      : `5. ${o.id} completed: its \`Blocked by:\` does not change.`,
+    `6. When you created a subtask: \`sh ${f}/map.sh\`. If it refuses, fix what its message names in the subtasks you created, and run it again.`,
+    '',
+    '## Rules',
+    '',
+    ...PLAN_WRITER_RULES,
+    '',
+    '## Answer',
+    '',
+    'requests, one item per request in the same order: request (as written above), owner, subtask (the ID created, or empty), file, why (empty when created); refusedCommands, each command the permission system refused (an empty list if none).'
   ].join('\n')
 }
 
@@ -1146,6 +1391,14 @@ let workspace = cfg.workspace
 const spots = new Map()
 const held = new Map()
 let halt = null
+
+// pause: the open and ended pauses (fix ID → pause), the fixes each paused task of this run
+// waits for (task ID → Set), the tasks launched by this run (ID → summary row) and the requests
+// outside Owns.
+const pauses = new Map()
+const pausedBy = new Map()
+const taskOf = new Map()
+const outsides = []
 
 if (workspace === 'share') {
   phase('Prepare')
@@ -1549,6 +1802,178 @@ async function reviewTask(run, we) {
   return { approved, text: parts.join(' · '), action, fixCommits: r.fixes.flatMap((fx) => fx.commits) }
 }
 
+// ---- pause ----
+
+// p: fix, fixFile, kind (contract | outside), marker (a line in .pause), ids (the paused tasks),
+// reporter, reverify (the review subtasks). Only the tasks this run launched are relaunched.
+function registerPause(p) {
+  const old = pauses.get(p.fix)
+  const ids = old ? [...new Set([...old.ids, ...p.ids])] : p.ids
+  const ours = ids.filter((id) => taskOf.has(id))
+  const pause = { ...(old || {}), ...p, ids, ours, reverify: [...new Set([...(old ? old.reverify : []), ...p.reverify])], seen: old ? old.seen : false, state: ids.length > 0 ? 'open' : 'none' }
+  pause.marker = !!(p.marker || (old && old.marker))
+  pauses.set(p.fix, pause)
+  for (const id of ours) {
+    if (!pausedBy.has(id)) pausedBy.set(id, new Set())
+    pausedBy.get(id).add(p.fix)
+    relaunch.delete(id)
+  }
+  const others = ids.filter((id) => !taskOf.has(id))
+  const what = p.kind === 'outside' ? `${p.fix} (asked outside the Owns of ${p.reporter})` : `contract break, fix ${p.fix} (reported by ${p.reporter})`
+  notes.push(`pause: ${what}; paused: ${ids.length > 0 ? ids.join(', ') : 'none'}` +
+    (p.reverify.length > 0 ? `; to reverify: ${p.reverify.join(', ')}` : '') +
+    (others.length > 0 ? `; ${others.join(', ')} not launched by this run: resumed by their own session` : ''))
+}
+
+async function pauseFor(r, brk) {
+  phase('Pause')
+  const a = await agent(buildPausePrompt(cfg, { reporter: r.task.id, fix: brk.fix, mother: motherOf(brk.fix), affects: brk.affects }), {
+    label: `pause ${brk.fix} (${r.task.id})`,
+    phase: 'Pause',
+    agentType: WORKER_AGENT,
+    model: MODELS.mid,
+    schema: PAUSE_SCHEMA
+  })
+  if (a) refused(`pause ${brk.fix}`, a.refusedCommands)
+  if (!a || !Array.isArray(a.affected)) {
+    notes.push(`the pause of ${brk.fix} (reported by ${r.task.id}) was not applied: no answer from the pause agent`)
+    waitingOnOwner.push({ id: brk.fix, action: `apply the pause of ${brk.fix} by hand: add it to the Blocked by of the tasks in progress among ${brk.affects.join(', ') || 'its dependents'}, and write the line "${brk.fix} <IDs> -" in ${cfg.folder}/.pause` })
+    return
+  }
+  const rows = a.affected.filter((x) => x && isText(x.id))
+  registerPause({
+    fix: brk.fix,
+    fixFile: oneLine(a.fixFile),
+    kind: 'contract',
+    marker: isText(a.pauseLine),
+    ids: rows.filter((x) => x.action === 'paused').map((x) => x.id.trim()),
+    reporter: r.task.id,
+    reverify: rows.filter((x) => x.action === 'reverify' && hasValue(x.subtask)).map((x) => x.subtask.trim())
+  })
+}
+
+async function outsideFor(r, report, asks) {
+  const id = r.task.id
+  const stopped = report.result.trim() !== 'COMPLETED'
+  phase('Pause')
+  const a = await agent(buildOutsidePrompt(cfg, { id, file: r.task.file, asks, stopped }), {
+    label: `outside owns ${id}`,
+    phase: 'Pause',
+    agentType: WORKER_AGENT,
+    model: MODELS.mid,
+    schema: OUTSIDE_SCHEMA
+  })
+  if (a) refused(`outside owns ${id}`, a.refusedCommands)
+  if (!a || !Array.isArray(a.requests)) {
+    notes.push(`the requests outside the Owns of ${id} got no subtask: no answer from the agent`)
+    waitingOnOwner.push({ id, action: `create the subtasks for the requests outside the Owns of ${id}: ${asks.join('; ')}` })
+    return
+  }
+  for (const x of a.requests.filter((y) => y && typeof y === 'object')) {
+    const made = hasValue(x.subtask)
+    outsides.push({ id, request: oneLine(x.request), owner: oneLine(x.owner), subtask: made ? x.subtask.trim() : '', why: oneLine(x.why) })
+    if (!made) {
+      waitingOnOwner.push({ id, action: `give the request outside the Owns of ${id} to a task: ${oneLine(x.request)} (${oneLine(x.why) || 'no owner found'})` })
+      continue
+    }
+    if (stopped) registerPause({ fix: x.subtask.trim(), fixFile: oneLine(x.file), kind: 'outside', marker: false, ids: [id], reporter: id, reverify: [] })
+  }
+}
+
+// As soon as a worker ends, while the others still run: the pause must reach them by the hook.
+async function react(r, report) {
+  if (!report || checkReport(report, { id: r.task.id, type: r.task.type, git: cfg.git }).length > 0) return
+  const brk = readContractBreak(report.contractBreak)
+  if (brk) await pauseFor(r, brk)
+  const asks = report.outsideOwns.map(oneLine).filter(hasValue)
+  if (asks.length > 0) await outsideFor(r, report, asks)
+}
+
+// share: a paused worktree that did not rebase onto the fix gets one senior rebase worker (none
+// with maxReviewRounds 0); given up, the task stays in progress and waits for the owner.
+async function rebaseAfterPause(id, p, rb, where) {
+  const spot = spots.get(id)
+  const task = taskOf.get(id)
+  const conflictFiles = rb && Array.isArray(rb.conflictFiles) ? rb.conflictFiles.map(oneLine).filter(isText) : []
+  const error = rb ? oneLine(rb.output) : 'no answer for this worktree'
+  let why = 'no rebase round allowed (maxReviewRounds 0)'
+  if (cfg.maxReviewRounds > 0) {
+    const a = await agent(buildRebasePrompt(cfg, { id, file: task.file, spot, conflictFiles, error, round: 1, max: 1, pause: p.fix }), {
+      label: `rebase ${id} (resume ${p.fix}, ${where})`,
+      phase: 'Pause',
+      agentType: WORKER_AGENT,
+      model: MODELS.senior,
+      schema: FIX_SCHEMA
+    })
+    if (a) refused(`rebase ${id}`, a.refusedCommands)
+    if (a && a.result === 'FIXED') {
+      notes.push(`${id}: the worktree did not rebase cleanly onto ${p.fix} (${conflictFiles.join(', ') || error}); the rebase worker joined the two sides`)
+      return true
+    }
+    why = !a ? 'no answer from the rebase worker' : (hasValue(a.surprises) ? oneLine(a.surprises) : 'the rebase worker returned NOT-FIXED')
+  }
+  held.set(id, taskPhaseDir(task))
+  notes.push(`${id} not resumed after ${p.fix}: its worktree did not rebase (${conflictFiles.join(', ') || error}): ${why}`)
+  waitingOnOwner.push({ id, action: `rebase ${spot.branch} onto plan/${cfg.plan} in ${spot.path} (${conflictFiles.join(', ') || error}), then relaunch ${id} from its Next step` })
+  return false
+}
+
+async function unpause(p, where) {
+  const mine = [...p.ours]
+  const wts = workspace === 'share' ? mine.filter((id) => spots.has(id)).map((id) => spots.get(id)) : []
+  const fixEntry = entries.filter((e) => e.kind !== 'note' && e.id === p.fix && e.result === 'COMPLETED').pop()
+  const hashes = fixEntry ? hashesOf(fixEntry.commits) : []
+  phase('Pause')
+  const a = await agent(buildUnpausePrompt(cfg, { fix: p.fix, fixFile: p.fixFile, hashes, marker: p.marker, spots: wts }), {
+    label: `unpause ${p.fix} (${where})`,
+    phase: 'Pause',
+    model: MODELS.junior,
+    schema: UNPAUSE_SCHEMA
+  })
+  if (a) refused(`unpause ${p.fix}`, a.refusedCommands)
+  const status = a && typeof a.fixStatus === 'string' ? oneLine(a.fixStatus).toLowerCase() : ''
+  if (status !== 'done') {
+    p.state = 'stuck'
+    const why = a ? `${p.fix} is ${status || 'unreadable'}` : 'no answer from the unpause agent'
+    notes.push(`the pause of ${p.fix} did not end (${why}): ${p.ids.join(', ')} stay paused`)
+    waitingOnOwner.push({ id: p.fix, action: `finish ${p.fix} (or replace it)${p.marker ? `, remove its line from ${cfg.folder}/.pause` : ''} and relaunch ${p.ids.join(', ')} from their Next step (${why})` })
+    return
+  }
+  if (p.marker && a.removed !== true) notes.push(`the line of ${p.fix} may be left in ${cfg.folder}/.pause: remove it by hand, or the hook keeps pausing ${p.ids.join(', ')}`)
+  p.state = 'resumed'
+  const files = (Array.isArray(a.files) ? a.files : []).map(oneLine).filter(isText)
+  const info = {
+    kind: p.kind,
+    fix: p.fix,
+    hashes: (Array.isArray(a.hashes) && a.hashes.some(isText) ? a.hashes : hashes).map(oneLine).filter(isText),
+    files: files.length > 0 ? files : [isText(p.fixFile) ? `${cfg.folder}/${p.fixFile}` : p.fix]
+  }
+  for (const id of mine) {
+    const waits = pausedBy.get(id)
+    if (!waits) continue
+    waits.delete(p.fix)
+    if (waits.size > 0) continue
+    pausedBy.delete(id)
+    if (wts.some((s) => s.id === id)) {
+      const rb = (Array.isArray(a.rebases) ? a.rebases : []).find((x) => x && x.id === id)
+      if (!(rb && rb.rebased === true) && !(await rebaseAfterPause(id, p, rb, where))) continue
+    }
+    relaunch.set(id, { reason: '', pause: info })
+  }
+}
+
+// At the start of a wave: each open pause whose fix left the summary after being seen there (or
+// completed in this run) ends.
+async function resumePauses(summary, where) {
+  const live = new Set((Array.isArray(summary && summary.tasks) ? summary.tasks : []).filter((t) => t && t.id).map((t) => t.id))
+  for (const p of pauses.values()) {
+    if (halt || p.state !== 'open') continue
+    if (live.has(p.fix)) { p.seen = true; continue }
+    const ran = entries.some((e) => e.kind !== 'note' && e.id === p.fix && e.result === 'COMPLETED' && e.verified)
+    if (ran || p.seen) await unpause(p, where)
+  }
+}
+
 // The phases whose review is due: nothing left to run there (or nothing launched at all), and no
 // task of the phase held by a conflict.
 function phasesDue(summary, waveEmpty) {
@@ -1571,6 +1996,8 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
     if (!gate.launch) { stop = 'window'; notes.push(`5-hour window at stop at ${time}: ${oneLine(state.window)}`); break }
   }
 
+  // pause: a fix that closed lets its paused tasks resume in this wave.
+  if (wave <= cfg.maxWaves) await resumePauses(state.summary, `wave ${wave}`)
   let picked = selectWave(state.summary, { parallel: cfg.parallel, skipped, relaunch, held })
   // phase review: before the next wave, for every phase with nothing left to run; the state is
   // read again after it (a fix, a subtask or a held task changes what the wave can take).
@@ -1648,10 +2075,14 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
       const task = p.task
       const tier = tierOf(task)
       const info = p.relaunch ? relaunch.get(task.id) : null
-      if (p.relaunch) { relaunch.delete(task.id); relaunched.add(task.id) }
-      const model = p.relaunch ? MODELS.senior : modelFor(tier)
+      // A relaunch after a pause is not a failure: it keeps the model and the escalation.
+      const pause = info && info.pause ? info.pause : null
+      if (p.relaunch) { relaunch.delete(task.id); if (!pause) relaunched.add(task.id) }
+      const spent = relaunched.has(task.id)
+      const model = spent ? MODELS.senior : modelFor(tier)
+      taskOf.set(task.id, task)
       launches.push({ time, id: task.id, model, relaunch: p.relaunch })
-      return { task, tier, model, info, isRelaunch: p.relaunch, spot: workspace === 'share' ? spots.get(task.id) : null }
+      return { task, tier, model, info, pause, spent, isRelaunch: p.relaunch, spot: workspace === 'share' ? spots.get(task.id) : null }
     })
   if (runs.length === 0) continue
 
@@ -1660,7 +2091,7 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
   const finished = []
   const outcomes = await parallel(runs.map((r, i) => async () => {
     const answer = await agent(
-      buildWorkerPrompt(cfg, r.task, { resume: r.isRelaunch, reason: r.info ? r.info.reason : '', spot: r.spot }),
+      buildWorkerPrompt(cfg, r.task, { resume: r.isRelaunch, reason: r.info ? r.info.reason : '', spot: r.spot, pause: r.pause }),
       {
         label: r.isRelaunch ? `${r.task.id} worker (relaunch)` : `${r.task.id} worker`,
         phase: 'Work',
@@ -1670,6 +2101,7 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
       }
     )
     finished.push(i)
+    await react(r, answer)
     return answer
   }))
 
@@ -1677,11 +2109,16 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
   runs.forEach((r, i) => {
     const report = outcomes[i] || null
     const problems = checkReport(report, { id: r.task.id, type: r.task.type, git: cfg.git })
-    const out = decideOutcome({ report, problems, tier: r.tier, relaunched: r.isRelaunch })
     const valid = report && problems.length === 0
-    if (report) refused(r.task.id, report.refusedCommands)
     const result = report && RESULTS.includes(String(report.result).trim()) ? report.result.trim() : 'INTERRUPTED'
-    const escalation = r.isRelaunch && r.tier !== 'senior' && r.info
+    // A paused task that ends without completing waits for its fix: no relaunch, no stop.
+    const waits = pausedBy.get(r.task.id)
+    const paused = !!waits && !(valid && result === 'COMPLETED')
+    const out = paused
+      ? { action: 'pause', kind: 'paused', reason: '', waiting: '' }
+      : decideOutcome({ report, problems, tier: r.tier, relaunched: r.spent })
+    if (report) refused(r.task.id, report.refusedCommands)
+    const escalation = r.isRelaunch && !r.pause && r.tier !== 'senior' && r.info
       ? `${(JOURNAL[language] || JOURNAL.en).escalated} ${r.tier}: ${oneLine(r.info.reason)}`
       : '—'
     const entry = {
@@ -1692,7 +2129,7 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
       model: r.model,
       done: valid ? report.done : '—',
       decisions: valid ? report.autopilotDecisions : [],
-      waiting: out.waiting || (valid && result !== 'COMPLETED' ? report.nextStep : '—'),
+      waiting: out.waiting || (valid && result !== 'COMPLETED' && !paused ? report.nextStep : '—'),
       commits: report && Array.isArray(report.commits) ? report.commits : [],
       cancelled: valid ? report.cancelled : [],
       surprises: valid ? report.surprises : out.reason,
@@ -1703,6 +2140,12 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
     }
     // The reason of a valid report is its result and its own surprises, already in the entry.
     if (valid && out.action === 'relaunch') addSurprise(entry, `relaunched after ${result}`)
+    if (paused) addSurprise(entry, `paused until ${[...waits].join(', ')} closes`)
+    if (waits && !paused) {
+      // It completed on the contract before the fix: nothing relaunches it.
+      addSurprise(entry, `completed while paused by ${[...waits].join(', ')}: not checked against the fix`)
+      pausedBy.delete(r.task.id)
+    }
     if (valid && r.spot && oneLine(report.branch) !== r.spot.branch) {
       addSurprise(entry, `the worker reported the branch ${oneLine(report.branch) || '(none)'}, not ${r.spot.branch}`)
     }
@@ -1713,7 +2156,7 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
     waveEntries.push({ entry, integrate: out.action === 'done', reported: entry.commits.some(hasValue), rejected: '', rootChecks: checks })
     if (out.action === 'relaunch') {
       relaunch.set(r.task.id, { reason: out.reason })
-    } else {
+    } else if (out.action !== 'pause') {
       skipped.add(r.task.id)
       if (out.action === 'stop') waitingOnOwner.push({ id: r.task.id, action: out.waiting })
     }
@@ -1778,6 +2221,14 @@ for (const [dir, items] of pendingPhase) {
   notes.push(`phase review of ${dir} not run: ${why}; tasks completed there: ${items.map((it) => it.id).join(', ')}`)
 }
 
+// A pause still open when the run stops: the owner resumes its tasks after the fix.
+for (const p of pauses.values()) {
+  if (p.state !== 'open' || p.ours.every((id) => !pausedBy.has(id))) continue
+  const ids = p.ours.filter((id) => pausedBy.has(id))
+  notes.push(`the pause of ${p.fix} is still open at the stop (${stop}): ${ids.join(', ')} wait for it`)
+  waitingOnOwner.push({ id: p.fix, action: `when ${p.fix} is done${p.marker ? `, remove its line from ${cfg.folder}/.pause and` : ','} relaunch ${ids.join(', ')} from their Next step` })
+}
+
 return {
   stop,
   waves,
@@ -1794,6 +2245,8 @@ return {
   regressions,
   rootChecks,
   conflicts,
+  pauses: [...pauses.values()].map((p) => ({ fix: p.fix, kind: p.kind, reporter: p.reporter, ids: p.ids, reverify: p.reverify, state: p.state })),
+  outsideOwns: outsides,
   workspace,
   worktrees: [...spots.values()].map((w) => ({
     id: w.id, path: w.path, branch: w.branch, state: w.state, uncommitted: w.uncommitted, integrated: w.integrated, removable: w.removable
