@@ -69,7 +69,7 @@ flowchart LR
   - **`no-restricted-imports` per layer** in [eslint.config.mjs](eslint.config.mjs): `vscode` is forbidden in `core/`, `hosts/mcp-app/src/` and `hosts/antigravity/src/`; `hosts/antigravity` is forbidden in `hosts/mcp-app/src/`; `node:*` and `@plan-relay/reader/node` are forbidden in `core/panel`, `core/i18n`, `hosts/mcp-app/src/webview/` and `hosts/antigravity/src/webview/`, which run in the browser; in `core/reader`, `node:*` is allowed only in `src/node.ts` and in the test fixture.
   - **[architecture.test.ts](hosts/vscode/src/architecture.test.ts)** for what the lint rule does not see: `import('vscode')` and `require('vscode')`, as well as dynamic/relative violations across `core/` and `hosts/antigravity/src/webview/`.
 - `agents/` is imported by nobody in TypeScript: it reaches users through `tools/build.sh` (Claude Code) or `hosts/antigravity/install-plugin.mjs` (Antigravity). VS Code talks to Claude Code through a **provider** ([hosts/vscode/src/agents/provider.ts](hosts/vscode/src/agents/provider.ts)), whereas Antigravity runs as an MCP App server + browser view ([hosts/antigravity/README.md](hosts/antigravity/README.md)).
-- The shell scripts of `core/template/` depend on nothing but `sh`, `awk`, `sed` and `jq`: they are copied into each plan.
+- The shell scripts of `core/template/` depend on nothing but `sh`, `awk`, `sed`, `jq`, `ps` and `mktemp` (the last two only for the time limit of `task.sh close`): they are copied into each plan.
 
 ## End-to-end flow
 
