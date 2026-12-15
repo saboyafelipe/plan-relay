@@ -50,8 +50,10 @@ Manter a resposta no chat concisa apontando para o Artifact, destacando apenas p
 
 Com aprovação confirmada, marcar aprovação `done` e geração `in_progress` em `update_steps` e atualizar `update_focus` antes de gerar os arquivos. `<língua>` é `pt-BR` ou `en`; `<modelo>` é `<plugin>/template` (`pt-BR`) ou `<plugin>/template/en` (`en`).
 
-1. Copiar scripts e `_template.md`:
+1. Copiar scripts, `_template.md` e o `.gitignore` do plano (linha `.pause`: o marcador das pausas do piloto fica fora do git):
    `sh <plugin>/template/copy.sh --lang <língua> agent_plans/<nome>`
+   Depois, resolver os blocos do `_template.md` no próprio arquivo:
+   `sh <plugin>/template/profile.sh <perfil> agent_plans/<nome>/_template.md agent_plans/<nome>/_template.md`
 2. Gerar `README.md` com o perfil confirmado (`full` ou `lean`):
    `sh <plugin>/template/profile.sh <perfil> <modelo>/README.md agent_plans/<nome>/README.md`
    Substituir `{{PLAN_NAME}}`, `{{PLAN_PATH}}` e `{{CONVENTIONS}}` com `edit_file`.

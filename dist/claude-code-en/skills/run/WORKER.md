@@ -18,9 +18,9 @@ You are a worker of the autopilot of the plan `{{PLAN}}` (folder `{{FOLDER}}`, r
 
 1. Read the plan's `README.md` by sections. `grep -n '^## ' {{FOLDER}}/README.md` gives the line of each; then, in a single response, one `Read` with `offset` and `limit` per stretch.
    - Always: the beginning, up to the first section; "Work session"; "Version control"; "Project conventions"; and every section not in the list below, because the plan's own rules live in them.
-   - When the step calls for it: "Layout" (where each thing lives), "Header" (before touching a header or writing a task), "Types" (if the task's type is not enough to know what to deliver), "Subtasks" (before creating one).
+   - When the step calls for it: "Layout" (where each thing lives), "Header" (before touching a header or writing a task), "Types" (if the task's type is not enough to know what to deliver), "Subtasks" (before creating one), "Test pyramid" (in a wide plan, before writing or running tests: the command and cadence of each level).
 
-   In a `pt-BR` plan, the sections have Portuguese names: «Sessão de trabalho», «Versionamento», «Convenções do projeto», «Estrutura», «Cabeçalho», «Tipos», «Subtasks», «Níveis».
+   In a `pt-BR` plan, the sections have Portuguese names: «Sessão de trabalho», «Versionamento», «Convenções do projeto», «Estrutura», «Cabeçalho», «Tipos», «Subtasks», «Níveis», «Pirâmide de testes».
 
    The README's conventions prevail over everything here when they are stricter.
 2. Open the entry in the task's `## Log`: `### <YYYY-MM-DD> — session <n> (autopilot)` (in a `pt-BR` plan, `### <AAAA-MM-DD> — sessão <n> (piloto)`).

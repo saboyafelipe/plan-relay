@@ -4,7 +4,10 @@
 # It does not go into the plan and carries no version stamp.
 # Usage:
 #   sh <template>/copy.sh [--lang <language>] <plan folder>
-#       status.sh, task.sh and map.sh under the same name, and _template.md as _template.md
+#       status.sh, task.sh and map.sh under the same name, _template.md as _template.md (its
+#       shape blocks are resolved afterwards by profile.sh, in place) and plan.gitignore as
+#       .gitignore (keeps the plan's .pause marker out of git; a dotfile in the template would
+#       act on the template's own folder)
 #   sh <template>/copy.sh [--lang <language>] <template file> <destination>
 #       a single file, by its name in the template folder (no slash)
 # --lang: the file comes from <template>/<language>/ when that folder has it: the text
@@ -87,7 +90,7 @@ case $# in
   1)
     [ -n "$1" ] || usage
     folder=$1
-    set -- status.sh "$folder/status.sh" task.sh "$folder/task.sh" map.sh "$folder/map.sh" _template.md "$folder/_template.md"
+    set -- status.sh "$folder/status.sh" task.sh "$folder/task.sh" map.sh "$folder/map.sh" _template.md "$folder/_template.md" plan.gitignore "$folder/.gitignore"
     ;;
   2)
     if [ -z "$1" ] || [ -z "$2" ]; then usage; fi

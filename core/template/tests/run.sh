@@ -645,8 +645,8 @@ check "lean: «Níveis» without the end-of-phase review (only map and whoever c
 # shellcheck disable=SC2016 # the backtick is README text, not an expansion
 check "full: the end-of-phase review writes the Tier: of the draft it details" "$(grep -F 'Toda fase fecha com um `review`' "$tmp/full-README.md" 2>/dev/null | grep -c 'Tier:')" "1"
 check "full: _template.md equal to lean's (no blocks)" "$(cksum < "$tmp/full-_template.md" 2>/dev/null)" "$(cksum < "$tmp/lean-_template.md" 2>/dev/null)"
-check "full: README with the template lines outside the lean blocks" \
-  "$(sed '/^{{#lean}}$/,/^{{\/lean}}$/d; /^{{[#/]full}}$/d' "$template/README.md" | cksum)" "$(cksum < "$tmp/full-README.md" 2>/dev/null)"
+check "full: README with the template lines outside the lean and wide blocks" \
+  "$(sed '/^{{#lean}}$/,/^{{\/lean}}$/d; /^{{#wide}}$/,/^{{\/wide}}$/d; /^{{[#/]full}}$/d; /^{{[#/]narrow}}$/d' "$template/README.md" | cksum)" "$(cksum < "$tmp/full-README.md" 2>/dev/null)"
 check "full: PHASE.md with \"Fecha com\"" "$(count_of "$tmp/full-PHASE.md" 'Fecha com')" "1"
 check "lean: PHASE.md without \"Fecha com\"" "$(count_of "$tmp/lean-PHASE.md" 'Fecha com')" "0"
 if sh "$pf" medio "$template/README.md" "$tmp/x.md" 2>/dev/null || [ -f "$tmp/x.md" ]; then ko "profile.sh refuses an unknown profile without writing"; else ok "profile.sh refuses an unknown profile without writing"; fi
@@ -654,6 +654,80 @@ printf 'a\n{{#full}}\nb\n' > "$tmp/unclosed.md"
 if sh "$pf" lean "$tmp/unclosed.md" "$tmp/y.md" 2>/dev/null || [ -f "$tmp/y.md" ]; then ko "profile.sh refuses an unclosed block"; else ok "profile.sh refuses an unclosed block"; fi
 printf '{{#full}}\n{{#lean}}\nb\n{{/lean}}\n{{/full}}\n' > "$tmp/nested.md"
 if sh "$pf" full "$tmp/nested.md" "$tmp/z.md" 2>/dev/null || [ -f "$tmp/z.md" ]; then ko "profile.sh refuses a block inside a block"; else ok "profile.sh refuses a block inside a block"; fi
+
+# The shape is a second axis, orthogonal to the profile: --shape wide|narrow resolves the
+# {{#wide}}…{{/wide}} and {{#narrow}}…{{/narrow}} blocks, which may hold profile blocks or sit
+# inside one. Without --shape, narrow: the plans and skills of today do not change.
+printf 'a\n{{#wide}}\nb\n{{#full}}\nc\n{{/full}}\n{{#lean}}\nd\n{{/lean}}\n{{/wide}}\n{{#narrow}}\ne\n{{/narrow}}\n{{#lean}}\n{{#wide}}\nf\n{{/wide}}\n{{/lean}}\n' > "$tmp/shape.md"
+for c in "full wide:a b c" "lean wide:a b d f" "full narrow:a e" "lean narrow:a e"; do
+  args=${c%%:*} want=${c#*:}
+  sp=${args% *} ss=${args#* }
+  rm -f "$tmp/shape-out.md"
+  if sh "$pf" "$sp" --shape "$ss" "$tmp/shape.md" "$tmp/shape-out.md" 2>/dev/null; then
+    check "profile.sh $sp --shape $ss: kept lines" "$(tr '\n' ' ' < "$tmp/shape-out.md" | sed 's/ $//')" "$want"
+  else ko "profile.sh $sp --shape $ss writes the file"; fi
+done
+rm -f "$tmp/shape-out.md"
+sh "$pf" lean "$tmp/shape.md" "$tmp/shape-out.md" 2>/dev/null
+check "profile.sh without --shape is narrow" "$(tr '\n' ' ' < "$tmp/shape-out.md" 2>/dev/null | sed 's/ $//')" "a e"
+for md in README.md PHASE.md _template.md; do
+  for l in "" en/; do
+    for profile in full lean; do
+      rm -f "$tmp/def.md" "$tmp/nar.md" "$tmp/wid.md"
+      sh "$pf" "$profile" "$template/$l$md" "$tmp/def.md" 2>/dev/null
+      sh "$pf" "$profile" --shape narrow "$template/$l$md" "$tmp/nar.md" 2>/dev/null
+      check "$l$md $profile: no --shape equals --shape narrow" "$(cksum < "$tmp/def.md" 2>/dev/null)" "$(cksum < "$tmp/nar.md" 2>/dev/null)"
+      if sh "$pf" "$profile" --shape wide "$template/$l$md" "$tmp/wid.md" 2>/dev/null; then
+        check "$l$md $profile wide: no block marker left" "$(grep -c '{{[#/]' "$tmp/wid.md")" "0"
+      else ko "profile.sh $profile --shape wide $l$md writes the file"; fi
+      cp "$tmp/wid.md" "$tmp/$profile-wide-${l%/}$md" 2>/dev/null
+      cp "$tmp/nar.md" "$tmp/$profile-narrow-${l%/}$md" 2>/dev/null
+    done
+  done
+done
+# what each shape says: Owns:, Role:, the test pyramid, the verification that absorbs the review
+for profile in full lean; do
+  for x in '- **Owns:**' '- **Role:**' '`contract`' '`leaf`' '`assembly`' '`verify`' 'dependência real' 'captura de tela'; do
+    if [ "$(count_of "$tmp/$profile-wide-README.md" "$x")" -gt 0 ] 2>/dev/null; then ok "$profile wide: README mentions \"${x}\""; else ko "$profile wide: README mentions \"${x}\""; fi
+    check "$profile narrow: README without \"${x}\"" "$(count_of "$tmp/$profile-narrow-README.md" "$x")" "0"
+  done
+  check "$profile wide: README with the «Pirâmide de testes» section" "$(grep -c '^## Pirâmide de testes$' "$tmp/$profile-wide-README.md" 2>/dev/null)" "1"
+  check "$profile narrow: README without the «Pirâmide de testes» section" "$(grep -c '^## Pirâmide de testes$' "$tmp/$profile-narrow-README.md" 2>/dev/null)" "0"
+  check "$profile wide: en README with the «Test pyramid» section" "$(grep -c '^## Test pyramid$' "$tmp/$profile-wide-enREADME.md" 2>/dev/null)" "1"
+  check "$profile wide: _template.md with the Owns: line" "$(grep -c '^Owns:' "$tmp/$profile-wide-_template.md" 2>/dev/null)" "1"
+  check "$profile wide: _template.md with the Role: line" "$(grep -c '^Role:' "$tmp/$profile-wide-_template.md" 2>/dev/null)" "1"
+  check "$profile wide: en _template.md with Owns: and Role:" "$(grep -c -e '^Owns:' -e '^Role:' "$tmp/$profile-wide-en_template.md" 2>/dev/null)" "2"
+  check "$profile narrow: _template.md without Owns: nor Role:" "$(grep -c -e '^Owns:' -e '^Role:' "$tmp/$profile-narrow-_template.md" 2>/dev/null)" "0"
+  check "$profile wide: PHASE.md with the four roles" "$(grep -c -e 'Role: contract' -e 'Role: leaf' -e 'Role: assembly' -e 'Role: verify' "$tmp/$profile-wide-PHASE.md" 2>/dev/null)" "4"
+  check "$profile wide: en PHASE.md with the four roles" "$(grep -c -e 'Role: contract' -e 'Role: leaf' -e 'Role: assembly' -e 'Role: verify' "$tmp/$profile-wide-enPHASE.md" 2>/dev/null)" "4"
+  check "$profile narrow: PHASE.md without Role:" "$(grep -c 'Role:' "$tmp/$profile-narrow-PHASE.md" 2>/dev/null)" "0"
+done
+# shellcheck disable=SC2016 # the backtick is README text, not an expansion
+check "full wide: README without the narrow end-of-phase review rule" "$(count_of "$tmp/full-wide-README.md" 'Toda fase fecha com um `review`')" "0"
+# both shapes: the form of a Done when item that close runs, and the .pause in «Estrutura»
+for f in full-narrow full-wide lean-narrow lean-wide; do
+  check "$f: README with .pause in «Estrutura»" "$(sed -n '/^## Estrutura$/,/^## /p' "$tmp/$f-README.md" 2>/dev/null | grep -c -F '.pause')" "1"
+  check "$f: README says close runs a Done when item that is only a command" "$(count_of "$tmp/$f-README.md" 'o `task.sh close` roda')" "1"
+  check "$f: en README with .pause in «Layout»" "$(sed -n '/^## Layout$/,/^## /p' "$tmp/$f-enREADME.md" 2>/dev/null | grep -c -F '.pause')" "1"
+done
+# the shape errors: unknown shape, --shape without a value, a block inside one of the same axis,
+# blocks that cross, an unclosed shape block; none of them writes the destination
+if sh "$pf" full --shape tall "$template/README.md" "$tmp/s1.md" 2>/dev/null || [ -f "$tmp/s1.md" ]; then ko "profile.sh refuses an unknown shape without writing"; else ok "profile.sh refuses an unknown shape without writing"; fi
+check "profile.sh: unknown shape exits 2" "$(sh "$pf" full --shape tall "$template/README.md" "$tmp/s1.md" >/dev/null 2>&1; echo $?)" "2"
+check "profile.sh: --shape without a value exits 2" "$(sh "$pf" full --shape >/dev/null 2>&1; echo $?)" "2"
+check "profile.sh: --shape with a missing destination exits 2" "$(sh "$pf" full --shape wide "$template/README.md" >/dev/null 2>&1; echo $?)" "2"
+printf '{{#wide}}\n{{#narrow}}\nb\n{{/narrow}}\n{{/wide}}\n' > "$tmp/s-same.md"
+check "profile.sh refuses a shape block inside a shape block" "$(sh "$pf" full --shape wide "$tmp/s-same.md" "$tmp/s2.md" >/dev/null 2>&1; echo "$?"; test -f "$tmp/s2.md" && echo written)" "1"
+printf '{{#wide}}\n{{#full}}\nb\n{{/wide}}\n{{/full}}\n' > "$tmp/s-cross.md"
+check "profile.sh refuses blocks that cross" "$(sh "$pf" full --shape wide "$tmp/s-cross.md" "$tmp/s3.md" >/dev/null 2>&1; echo "$?"; test -f "$tmp/s3.md" && echo written)" "1"
+printf 'a\n{{#narrow}}\nb\n' > "$tmp/s-open.md"
+check "profile.sh refuses an unclosed shape block" "$(sh "$pf" lean "$tmp/s-open.md" "$tmp/s4.md" >/dev/null 2>&1; echo "$?"; test -f "$tmp/s4.md" && echo written)" "1"
+printf 'a\n{{/wide}}\n' > "$tmp/s-close.md"
+check "profile.sh refuses a shape close without an opening" "$(sh "$pf" lean "$tmp/s-close.md" "$tmp/s5.md" >/dev/null 2>&1; echo "$?"; test -f "$tmp/s5.md" && echo written)" "1"
+# in place, the way map resolves the _template.md that copy.sh put in the plan
+cp "$template/_template.md" "$tmp/inplace.md"
+sh "$pf" full --shape wide "$tmp/inplace.md" "$tmp/inplace.md" 2>/dev/null
+check "profile.sh resolves in place (source = destination)" "$(cksum < "$tmp/inplace.md")" "$(cksum < "$tmp/full-wide-_template.md" 2>/dev/null)"
 
 # copy.sh copies the template files into the plan byte for byte, called with sh,
 # because a cp from outside the project is refused by the agent's permissions.
@@ -666,7 +740,9 @@ for s in status.sh task.sh map.sh; do
   check "copy.sh: $s byte for byte" "$(cmp "$template/$s" "$cp_dest/$s" >/dev/null 2>&1 && echo same)" "same"
 done
 check "copy.sh: _template.md becomes _template.md" "$(cmp "$template/_template.md" "$cp_dest/_template.md" >/dev/null 2>&1 && echo same)" "same"
-check "copy.sh: only the four files" "$(find "$cp_dest" -mindepth 1 2>/dev/null | sed 's|.*/||' | sort | tr '\n' ' ')" "_template.md map.sh status.sh task.sh "
+check "copy.sh: plan.gitignore becomes .gitignore" "$(cmp "$template/plan.gitignore" "$cp_dest/.gitignore" >/dev/null 2>&1 && echo same)" "same"
+check "copy.sh: the plan's .gitignore keeps .pause out of git" "$(grep -c -x '.pause' "$cp_dest/.gitignore" 2>/dev/null)" "1"
+check "copy.sh: only the five files" "$(find "$cp_dest" -mindepth 1 2>/dev/null | sed 's|.*/||' | LC_ALL=C sort | tr '\n' ' ')" ".gitignore _template.md map.sh status.sh task.sh "
 printf 'mine\n' > "$cp_dest/task.sh"
 rm "$cp_dest/status.sh"
 if sh "$cs" "$cp_dest" >/dev/null 2>&1; then ko "copy.sh refuses to overwrite (exits 1)"; else ok "copy.sh refuses to overwrite (exits 1)"; fi
@@ -699,8 +775,10 @@ for profile in full lean; do
   sh "$pf" "$profile" "$template/en/README.md" "$pe/README.md" 2>/dev/null || ko "en $profile: profile.sh en/README.md"
   sh "$pf" "$profile" "$template/en/PHASE.md" "$pe/phase-1-all/PHASE.md" 2>/dev/null || ko "en $profile: profile.sh en/PHASE.md"
   cp "$here"/fixture/agent_plans/lean-plan/phase-1-all/F1-0*.md "$pe/phase-1-all/"
+  sh "$pf" "$profile" "$pe/_template.md" "$pe/_template.md" 2>/dev/null || ko "en $profile: profile.sh on the plan's _template.md"
   sed "s/\"language\": \"[^\"]*\"/\"language\": \"en\"/; s/\"lean\"/\"$profile\"/" "$here/fixture/agent_plans/lean-plan/plan.json" > "$pe/plan.json"
-  check "en $profile: _template.md is en/_template.md" "$(cmp "$template/en/_template.md" "$pe/_template.md" >/dev/null 2>&1 && echo same)" "same"
+  check "en $profile: _template.md is en/_template.md resolved" "$(cksum < "$pe/_template.md" 2>/dev/null)" "$(cksum < "$tmp/$profile-narrow-en_template.md" 2>/dev/null)"
+  check "en $profile: the plan's .gitignore" "$(cat "$pe/.gitignore" 2>/dev/null)" ".pause"
   for f in README.md phase-1-all/PHASE.md _template.md; do
     check "en $profile: $f without pt-BR text (accents, «»)" "$(accents "$pe/$f" 2>/dev/null)" "0"
     check "en $profile: $f without block markers" "$(grep -c '{{[#/]' "$pe/$f" 2>/dev/null)" "0"
@@ -773,6 +851,9 @@ printf '{{#full}}\nx\n' > "$tmp/xm-unclosed.md"
 check "x-test: profile.sh: unclosed block in the test language" "$(sh "$xm/profile.sh" full "$tmp/xm-unclosed.md" "$tmp/xm-out.md" 2>&1)" "x-test:profile.noClose $tmp/xm-unclosed.md full"
 printf '{{#full}}\n{{#lean}}\n' > "$tmp/xm-inside.md"
 check "x-test: profile.sh: block inside a block in the test language" "$(sh "$xm/profile.sh" full "$tmp/xm-inside.md" "$tmp/xm-out.md" 2>&1)" "x-test:profile.openInside $tmp/xm-inside.md 2 full"
+check "x-test: profile.sh: unknown shape in the test language" "$(sh "$xm/profile.sh" full --shape tall "$template/PHASE.md" "$tmp/xm-phase.md" 2>&1)" "x-test:profile.unknownShape tall"
+printf '{{#wide}}\n{{#full}}\n{{/wide}}\n' > "$tmp/xm-cross.md"
+check "x-test: profile.sh: crossing close in the test language" "$(sh "$xm/profile.sh" full --shape wide "$tmp/xm-cross.md" "$tmp/xm-out.md" 2>&1)" "x-test:profile.closeWithoutOpen $tmp/xm-cross.md 3 {{/wide}}"
 
 # the text output of status.sh and the messages of task.sh and map.sh (MAP.md included)
 # follow the plan.json language, with the strings from core/i18n; --json and --options

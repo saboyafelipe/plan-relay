@@ -598,6 +598,7 @@
   "copy.alreadyExists": "x-test:copy.alreadyExists {0}",
   "profile.usage": "x-test:profile.usage",
   "profile.unknown": "x-test:profile.unknown {0}",
+  "profile.unknownShape": "x-test:profile.unknownShape {0}",
   "profile.missing": "x-test:profile.missing {0}",
   "profile.openInside": "x-test:profile.openInside {0} {1} {2}",
   "profile.closeWithoutOpen": "x-test:profile.closeWithoutOpen {0} {1} {2}",

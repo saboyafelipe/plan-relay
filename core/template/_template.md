@@ -3,6 +3,10 @@ Type: code
 Track: <trilha>
 Tier: <junior, mid ou senior, pelos critérios da seção «Níveis» do README.md — apagar a linha nas tasks human>
 Repos: <repositórios alterados, separados por vírgula — apagar a linha se a task não alterar nenhum>
+{{#wide}}
+Role: <contract, leaf, assembly ou verify, pela seção «Papéis» do README.md — obrigatório em toda task>
+Owns: <globs dos arquivos que a task altera, separados por vírgula, pelo dialeto do README.md — sem sobreposição com uma task sem aresta com esta>
+{{/wide}}
 Blocked by: <IDs separados por vírgula — apagar a linha se não houver>
 
 # <ID> - <título>
@@ -33,7 +37,7 @@ Apagar a seção se não houver nenhum.>
 
 ## Done when
 
-- [ ] <verificação objetiva: comando + resultado esperado, ou artefato + propriedade conferível>
+- [ ] <verificação objetiva: só um comando entre crases, que o task.sh close roda de novo (ver o README.md); ou artefato + propriedade conferível>
 - [ ] `## Log` preenchido; subtasks criadas aparecem no `MAP.md` (`sh agent_plans/<plano>/map.sh`).
 
 ## Log

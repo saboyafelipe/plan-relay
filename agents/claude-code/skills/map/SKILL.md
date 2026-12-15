@@ -75,13 +75,13 @@ Apresentar: o nome da pasta (`agent_plans/<nome>/`), as fases com a entrega de c
 
 Tudo vive em `agent_plans/<nome>/`, salvo indicação em contrário. `{{PLAN_PATH}}` é `agent_plans/<nome>`. `<língua>` é a do desenho aprovado (`pt-BR` ou `en`), e `<modelo>` é a pasta do texto nessa língua: `<plugin>/template` num plano `pt-BR`, `<plugin>/template/en` num plano `en`.
 
-1. Os três scripts e o `_template.md`, byte a byte, numa chamada que também cria a pasta:
+1. Os três scripts, o `_template.md` e o `.gitignore`, byte a byte, numa chamada que também cria a pasta:
 
    ```
    sh <plugin>/template/copy.sh --lang <língua> agent_plans/<nome>
    ```
 
-   O `copy.sh` põe `status.sh`, `task.sh` e `map.sh` sem alterar e o `_template.md` da língua como `_template.md`. Nada de `cp` nem de reescrever esses arquivos com a ferramenta de escrita: o `<plugin>` fica fora do projeto, e a permissão recusa um `cp` de lá. Se ele sair com 1, um dos arquivos já existe: parar e dizer qual, sem sobrescrever.
+   O `copy.sh` põe `status.sh`, `task.sh` e `map.sh` sem alterar, o `_template.md` da língua como `_template.md` e o `.gitignore` do plano, com a linha `.pause` (o marcador das pausas do piloto fica fora do git). Nada de `cp` nem de reescrever esses arquivos com a ferramenta de escrita: o `<plugin>` fica fora do projeto, e a permissão recusa um `cp` de lá. Se ele sair com 1, um dos arquivos já existe: parar e dizer qual, sem sobrescrever. Depois, os blocos do `_template.md` resolvem-se no próprio arquivo, numa chamada: `sh <plugin>/template/profile.sh <perfil> agent_plans/<nome>/_template.md agent_plans/<nome>/_template.md`.
 2. `README.md` com os blocos do perfil confirmado já resolvidos, numa chamada (`<perfil>` é `full` ou `lean`):
 
    ```

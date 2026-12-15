@@ -18,9 +18,9 @@ Você é um trabalhador do piloto automático do plano `{{PLAN}}` (pasta `{{FOLD
 
 1. Ler o `README.md` do plano por seções. `grep -n '^## ' {{FOLDER}}/README.md` dá a linha de cada uma; depois, numa resposta só, um `Read` com `offset` e `limit` por trecho.
    - Sempre: o começo, até a primeira seção; «Sessão de trabalho»; «Versionamento»; «Convenções do projeto»; e toda seção que não esteja na lista de baixo, porque as regras próprias do plano moram nelas.
-   - Quando o passo pedir: «Estrutura» (onde fica cada coisa), «Cabeçalho» (antes de mexer num cabeçalho ou escrever uma task), «Tipos» (se o tipo da task não bastar para saber o que entregar), «Subtasks» (antes de criar uma).
+   - Quando o passo pedir: «Estrutura» (onde fica cada coisa), «Cabeçalho» (antes de mexer num cabeçalho ou escrever uma task), «Tipos» (se o tipo da task não bastar para saber o que entregar), «Subtasks» (antes de criar uma), «Pirâmide de testes» (num plano largo, antes de escrever ou rodar testes: o comando e a cadência de cada nível).
 
-   Num plano `en`, as seções têm os nomes em inglês: «Work session», «Version control», «Project conventions», «Layout», «Header», «Types», «Subtasks», «Tiers».
+   Num plano `en`, as seções têm os nomes em inglês: «Work session», «Version control», «Project conventions», «Layout», «Header», «Types», «Subtasks», «Tiers», «Test pyramid».
 
    As convenções do README valem acima de tudo o que está aqui quando forem mais estritas.
 2. Abrir a entrada no `## Log` da task: `### <AAAA-MM-DD> — sessão <n> (piloto)` (num plano `en`, `### <YYYY-MM-DD> — session <n> (autopilot)`).

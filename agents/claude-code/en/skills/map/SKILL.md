@@ -75,13 +75,13 @@ Present: the folder name (`agent_plans/<name>/`), the phases with the delivery o
 
 Everything lives in `agent_plans/<name>/`, unless stated otherwise. `{{PLAN_PATH}}` is `agent_plans/<name>`. `<language>` is that of the approved design (`pt-BR` or `en`), and `<template>` is the folder of the text in that language: `<plugin>/template` for a `pt-BR` plan, `<plugin>/template/en` for an `en` plan.
 
-1. The three scripts and `_template.md`, byte for byte, in one call that also creates the folder:
+1. The three scripts, `_template.md` and `.gitignore`, byte for byte, in one call that also creates the folder:
 
    ```
    sh <plugin>/template/copy.sh --lang <language> agent_plans/<name>
    ```
 
-   `copy.sh` puts `status.sh`, `task.sh` and `map.sh` unchanged and the language's `_template.md` as `_template.md`. No `cp` and no rewriting of these files with the write tool: `<plugin>` is outside the project, and the permission refuses a `cp` from there. If it exits with 1, one of the files already exists: stop and say which, without overwriting.
+   `copy.sh` puts `status.sh`, `task.sh` and `map.sh` unchanged, the language's `_template.md` as `_template.md` and the plan's `.gitignore`, with the line `.pause` (the autopilot's pause marker stays out of git). No `cp` and no rewriting of these files with the write tool: `<plugin>` is outside the project, and the permission refuses a `cp` from there. If it exits with 1, one of the files already exists: stop and say which, without overwriting. Then the blocks of `_template.md` are resolved in the file itself, in one call: `sh <plugin>/template/profile.sh <profile> agent_plans/<name>/_template.md agent_plans/<name>/_template.md`.
 2. `README.md` with the blocks of the confirmed profile already resolved, in one call (`<profile>` is `full` or `lean`):
 
    ```
