@@ -64,8 +64,12 @@ def make_plan(ws_dir: str, *, plan_name: str = "demo", lang: str = "pt-BR", prof
     return pdir, phdir
 
 
-def write_task(phdir: str, tid: str, slug: str, *, tier: str = "senior", blocked_by: str = "") -> None:
-    lines = ["Status: ready", "Type: code", "Track: core", f"Tier: {tier}"]
+def write_task(
+    phdir: str, tid: str, slug: str, *, tier: str = "senior", blocked_by: str = "",
+    status: str = "ready", extra: List[str] = None,
+) -> None:
+    lines = [f"Status: {status}", "Type: code", "Track: core", f"Tier: {tier}"]
+    lines.extend(extra or [])
     if blocked_by:
         lines.append(f"Blocked by: {blocked_by}")
     lines.extend(["", f"# {tid} - Task {tid}", "", "## Done when", f"- [ ] Verify {tid}", "", "## Log", ""])
@@ -236,6 +240,104 @@ class WorkflowUnitTest(unittest.TestCase):
         )
         self.assertIn("`contract_break`", prompt)
         self.assertIn("`outside_owns`", prompt)
+
+    def test_owns_glob_matches_by_segment(self):
+        match = self.ns["_owns_glob_matches"]
+        self.assertTrue(match("src/api/**", "src/api/routes.ts"))
+        self.assertTrue(match("src/api/**", "src/api/v1/routes.ts"))
+        self.assertTrue(match("src/**/routes.ts", "src/routes.ts"))
+        self.assertTrue(match("src/*.ts", "SRC/Main.TS"))
+        self.assertTrue(match("src/?.ts", "src/a.ts"))
+        self.assertTrue(match("README.md", "readme.md"))
+        self.assertFalse(match("src/*.ts", "src/api/main.ts"))
+        self.assertFalse(match("src/?.ts", "src/ab.ts"))
+        self.assertFalse(match("docs/**", "src/a.ts"))
+        self.assertFalse(match("", "src/a.ts"))
+
+    def test_pause_marker_lines_and_blocked_by_edit(self):
+        with tempfile.TemporaryDirectory() as td:
+            plan, ph = make_plan(td)
+            write_task(ph, "F1-02", "b", blocked_by="F1-00")
+            write_task(ph, "F1-03", "c")
+            write_task(ph, "F1-02.1", "sub")
+            path_b = os.path.join(ph, "F1-02-b.md")
+            path_c = os.path.join(ph, "F1-03-c.md")
+            self.assertEqual(self.ns["_find_task_file"](plan, "F1-02"), path_b)
+            self.assertIsNone(self.ns["_find_task_file"](plan, "F1-09"))
+            self.assertTrue(self.ns["_add_blocked_by"](path_b, "F1-01.1"))
+            self.assertFalse(self.ns["_add_blocked_by"](path_b, "F1-01.1"))
+            self.assertEqual(self.ns["_read_task_header"](path_b)["Blocked by"], "F1-00, F1-01.1")
+            self.assertTrue(self.ns["_add_blocked_by"](path_c, "F1-01.1"))
+            self.assertEqual(self.ns["_read_task_header"](path_c)["Blocked by"], "F1-01.1")
+            self.assertIn("# F1-03 - Task F1-03", read_text(path_c))
+            self.assertEqual(self.ns["_next_subtask_id"](plan, "F1-02"), "F1-02.2")
+            self.assertEqual(self.ns["_next_subtask_id"](plan, "F1-03"), "F1-03.1")
+            self.assertEqual(self.ns["_mother_of"]("F1-01.1"), "F1-01")
+            self.assertEqual(self.ns["_mother_of"]("F1-01"), "")
+            write_task(ph, "F1-04", "d", blocked_by="F1-02, F1-020")
+            self.assertEqual(self.ns["_dependents_of"](plan, "F1-02"), ["F1-04"])
+
+            marker = os.path.join(plan, ".pause")
+            self.ns["_write_pause_line"](plan, "F1-01.1", ["F1-02", "F1-03"])
+            self.ns["_write_pause_line"](plan, "F2-05.1", ["F2-06"])
+            self.ns["_write_pause_line"](plan, "F1-01.1", ["F1-02"])
+            self.assertEqual(read_text(marker), "F2-05.1 F2-06 -\nF1-01.1 F1-02 -\n")
+            self.assertTrue(self.ns["_remove_pause_line"](plan, "F1-01.1"))
+            self.assertEqual(read_text(marker), "F2-05.1 F2-06 -\n")
+            self.assertTrue(self.ns["_remove_pause_line"](plan, "F2-05.1"))
+            self.assertFalse(os.path.exists(marker))
+            self.assertFalse(self.ns["_remove_pause_line"](plan, "F2-05.1"))
+
+    def test_resume_text_names_the_commit_the_fix_and_the_files(self):
+        prompt = self.ns["_build_worker_prompt"](
+            "Worker {{ID}} {{RESUME}}", plan_name="demo", folder_for_worker="agent_plans/demo", plugin_root="/p",
+            task_id="F1-02", task_file_rel="phase-1/F1-02-b.md", decision_mode="prepare",
+            workspace_mode="inherit", resume=True, lang="en",
+            pause={"kind": "contract", "fix": "F1-01.1", "hashes": ["abc1234"], "files": ["src/a.ts"]},
+        )
+        self.assertIn(
+            "The contract changed in commit abc1234 (fix F1-01.1): reread src/a.ts before following the `Next step:`.",
+            prompt,
+        )
+        pt = self.ns["_build_worker_prompt"](
+            "Worker {{ID}} {{RESUME}}", plan_name="demo", folder_for_worker="agent_plans/demo", plugin_root="/p",
+            task_id="F1-02", task_file_rel="phase-1/F1-02-b.md", decision_mode="prepare",
+            workspace_mode="inherit", resume=True, lang="pt-BR",
+            pause={"kind": "outside", "fix": "F1-01.1", "hashes": [], "files": []},
+        )
+        self.assertIn("A mudança pedida fora do seu `Owns:` entrou no commit ? (F1-01.1): releia F1-01.1", pt)
+
+    def test_rebase_paused_worktree_onto_the_plan_branch(self):
+        with tempfile.TemporaryDirectory() as td:
+            ws = os.path.join(td, "ws")
+            os.makedirs(ws)
+            git_init_repo(ws)
+            wt = os.path.join(td, "wt")
+            subprocess.run(["git", "-C", ws, "worktree", "add", "-q", "-b", "wf-F1-02", wt, "HEAD"], check=True)
+            with open(os.path.join(wt, "b.txt"), "w", encoding="utf-8") as fh:
+                fh.write("b\n")
+            with open(os.path.join(ws, "fix.txt"), "w", encoding="utf-8") as fh:
+                fh.write("fix\n")
+            subprocess.run(["git", "-C", ws, "add", "fix.txt"], check=True)
+            subprocess.run(["git", "-C", ws, "commit", "-q", "-m", "fix"], check=True)
+            ok, detail = self.ns["_rebase_paused_worktree"](ws, "wf-F1-02")
+            self.assertTrue(ok, detail)
+            self.assertTrue(os.path.exists(os.path.join(wt, "fix.txt")))
+            self.assertTrue(os.path.exists(os.path.join(wt, "b.txt")))
+            # No worktree for the branch: nothing to rebase.
+            self.assertEqual(self.ns["_rebase_paused_worktree"](ws, "wf-none"), (True, ""))
+            # A conflict is aborted and reported.
+            with open(os.path.join(wt, "app.txt"), "w", encoding="utf-8") as fh:
+                fh.write("worker\n")
+            subprocess.run(["git", "-C", wt, "commit", "-q", "-am", "worker"], check=True)
+            with open(os.path.join(ws, "app.txt"), "w", encoding="utf-8") as fh:
+                fh.write("fix\n")
+            subprocess.run(["git", "-C", ws, "commit", "-q", "-am", "fix app"], check=True)
+            ok, detail = self.ns["_rebase_paused_worktree"](ws, "wf-F1-02")
+            self.assertFalse(ok)
+            self.assertIn("app.txt", detail)
+            st = subprocess.run(["git", "-C", wt, "status", "--porcelain"], capture_output=True, text=True).stdout
+            self.assertNotIn("UU", st)
 
     def test_resolve_review_mode_and_rounds(self):
         resolve_mode = self.ns["_resolve_review_mode"]
@@ -569,6 +671,150 @@ class WorkflowOrchestrationTest(unittest.TestCase):
                 self.assertEqual(by_id["F1-01"]["outside_owns"], ["src/routes.ts — register the new route"])
                 self.assertNotIn("contract_break", by_id["F1-02"])
                 self.assertNotIn("outside_owns", by_id["F1-02"])
+
+        asyncio.run(run())
+
+    def test_contract_break_pauses_resumes_after_the_fix_and_reverifies_the_done(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws")
+                plan, ph = make_plan(ws, lang="en", profile="lean")
+                write_task(ph, "F1-00", "old", tier="junior", status="done")
+                write_task(ph, "F1-01", "contract", tier="junior")
+                write_task(ph, "F1-02", "leaf", tier="junior")
+                write_task(ph, "F1-03", "later", tier="junior", blocked_by="F1-01")
+                marker = os.path.join(plan, ".pause")
+                seen_marker: List[str] = []
+                calls: Dict[str, int] = {}
+
+                async def handler(ag):
+                    tid = (ag.role or "").split(" ")[0]
+                    calls[tid] = calls.get(tid, 0) + 1
+                    if tid == "F1-01":
+                        write_task(ph, "F1-01.1", "fix", tier="junior")
+                        mark_done_and_close(plan, tid)
+                        return {
+                            "result": "COMPLETED", "task": tid, "done": "contract", "next_step": "—",
+                            "contract_break": "F1-01.1 — affects: F1-02, F1-00",
+                        }
+                    if tid == "F1-02" and calls[tid] == 1:
+                        # The hook reads the marker while this worker still runs.
+                        for _ in range(20):
+                            await asyncio.sleep(0.01)
+                            if os.path.exists(marker):
+                                break
+                        seen_marker.append(read_text(marker) if os.path.exists(marker) else "")
+                        return {"result": "INTERRUPTED", "task": tid, "done": "half", "next_step": "finish the leaf"}
+                    mark_done_and_close(plan, tid)
+                    return {"result": "COMPLETED", "task": tid, "done": f"done {tid}", "next_step": "—"}
+
+                g, w_calls, _, _ = make_runtime_primitives(ws, handler)
+                g["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir, "parallel_limit": 2}
+                res = await load_workflow_module(g)["main"]()
+
+                self.assertEqual(seen_marker, ["F1-01.1 F1-02 -\n"])
+                self.assertFalse(os.path.exists(marker))
+                hdr_b = load_workflow_module()["_read_task_header"](os.path.join(ph, "F1-02-leaf.md"))
+                self.assertEqual(hdr_b["Status"], "done")
+                self.assertEqual(hdr_b["Blocked by"], "F1-01.1")
+                hdr_c = load_workflow_module()["_read_task_header"](os.path.join(ph, "F1-03-later.md"))
+                self.assertEqual(hdr_c["Blocked by"], "F1-01, F1-01.1")
+                # The done task got its reverify subtask, blocked by the fix.
+                sub = os.path.join(ph, "F1-00.1-reverify-f1-01-1.md")
+                self.assertTrue(os.path.exists(sub), os.listdir(ph))
+                hdr_s = load_workflow_module()["_read_task_header"](sub)
+                self.assertEqual(hdr_s["Type"], "review")
+                self.assertEqual(hdr_s["Blocked by"], "F1-01.1")
+                self.assertIn("reverify F1-00 against the fix F1-01.1", read_text(sub))
+                # The paused task came back from its Next step, with the commit sentence, on its own tier.
+                leaf_calls = [c for c in w_calls if (c["role"] or "").startswith("F1-02 ")]
+                self.assertEqual(len(leaf_calls), 2)
+                self.assertEqual(leaf_calls[0]["model"], leaf_calls[1]["model"])
+                self.assertIn("(fix F1-01.1)", leaf_calls[1]["prompt"])
+                self.assertIn("continue from its last `Next step:`", leaf_calls[1]["prompt"])
+                order = [(c["role"] or "").split(" ")[0] for c in w_calls]
+                self.assertLess(order.index("F1-01.1"), order.index("F1-03"))
+                self.assertLess(order.index("F1-01.1"), len(order) - 1 - order[::-1].index("F1-02"))
+                self.assertEqual(res["progress"]["done"], res["progress"]["total"])
+                self.assertEqual(len(res["pauses"]), 1)
+                p = res["pauses"][0]
+                self.assertEqual((p["fix"], p["paused"], p["reverify"], p["state"]), ("F1-01.1", ["F1-02"], ["F1-00.1"], "resumed"))
+                self.assertEqual(res["waiting_on_owner"], [])
+                journal = read_text(os.path.join(plan, res["journal"]))
+                self.assertIn("paused until F1-01.1 closes", journal)
+
+        asyncio.run(run())
+
+    def test_outside_owns_gives_a_subtask_to_the_owner_and_the_asker_waits_for_it(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws")
+                plan, ph = make_plan(ws, lang="en", profile="lean")
+                write_task(ph, "F1-01", "api", tier="mid", status="done", extra=["Owns: src/api/**"])
+                write_task(ph, "F1-02", "page", tier="junior", extra=["Owns: src/page/**"])
+                calls: Dict[str, int] = {}
+
+                async def handler(ag):
+                    tid = (ag.role or "").split(" ")[0]
+                    calls[tid] = calls.get(tid, 0) + 1
+                    if tid == "F1-02" and calls[tid] == 1:
+                        return {
+                            "result": "BLOCKED", "task": tid, "done": "page without route", "next_step": "wait for the route",
+                            "outside_owns": ["src/api/routes.ts — register the page route", "docs/guide.md — mention the page"],
+                        }
+                    mark_done_and_close(plan, tid)
+                    return {"result": "COMPLETED", "task": tid, "done": f"done {tid}", "next_step": "—"}
+
+                g, w_calls, _, _ = make_runtime_primitives(ws, handler)
+                g["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir}
+                res = await load_workflow_module(g)["main"]()
+
+                sub = os.path.join(ph, "F1-01.1-outside-owns-f1-02.md")
+                self.assertTrue(os.path.exists(sub), os.listdir(ph))
+                hdr_s = load_workflow_module()["_read_task_header"](sub)
+                self.assertEqual((hdr_s["Owns"], hdr_s["Type"], hdr_s["Tier"]), ("src/api/routes.ts", "code", "mid"))
+                self.assertIn("register the page route", read_text(sub))
+                hdr_b = load_workflow_module()["_read_task_header"](os.path.join(ph, "F1-02-page.md"))
+                self.assertEqual((hdr_b["Status"], hdr_b["Blocked by"]), ("done", "F1-01.1"))
+                self.assertFalse(os.path.exists(os.path.join(plan, ".pause")))
+                order = [(c["role"] or "").split(" ")[0] for c in w_calls]
+                self.assertEqual(order, ["F1-02", "F1-01.1", "F1-02"])
+                self.assertEqual(w_calls[0]["model"], w_calls[2]["model"])
+                self.assertIn("The change asked outside your `Owns:` landed", w_calls[2]["prompt"])
+                outs = {o["request"]: o for o in res["outside_owns"]}
+                self.assertEqual(outs["src/api/routes.ts — register the page route"]["subtask"], "F1-01.1")
+                self.assertEqual(outs["docs/guide.md — mention the page"]["subtask"], "")
+                self.assertEqual([w["id"] for w in res["waiting_on_owner"]], ["F1-02"])
+                self.assertIn("docs/guide.md", res["waiting_on_owner"][0]["action"])
+
+        asyncio.run(run())
+
+    def test_without_contract_break_nothing_pauses(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws")
+                plan, ph = make_plan(ws, lang="en", profile="lean")
+                write_task(ph, "F1-01", "a", tier="junior")
+                write_task(ph, "F1-02", "b", tier="junior", blocked_by="F1-01")
+                before = sorted(os.listdir(ph))
+
+                async def handler(ag):
+                    tid = (ag.role or "").split(" ")[0]
+                    mark_done_and_close(plan, tid)
+                    return {"result": "COMPLETED", "task": tid, "done": "done", "next_step": "—", "contract_break": "—", "outside_owns": []}
+
+                g, w_calls, _, _ = make_runtime_primitives(ws, handler)
+                g["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir}
+                res = await load_workflow_module(g)["main"]()
+                self.assertEqual(sorted(os.listdir(ph)), before)
+                self.assertFalse(os.path.exists(os.path.join(plan, ".pause")))
+                self.assertEqual((res["pauses"], res["outside_owns"]), ([], []))
+                self.assertEqual(len(w_calls), 2)
+                hdr_b = load_workflow_module()["_read_task_header"](os.path.join(ph, "F1-02-b.md"))
+                self.assertEqual(hdr_b["Blocked by"], "F1-01")
 
         asyncio.run(run())
 

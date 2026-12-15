@@ -139,6 +139,13 @@ JOURNAL_STRINGS = {
             "Esta é uma retomada: o `## Log` já tem sessões; "
             "continue pelo último `Next step:` dele."
         ),
+        "pause_contract": "O contrato mudou no commit {hash} (fix {fix}): releia {files} antes de seguir o `Next step:`.",
+        "pause_outside": "A mudança pedida fora do seu `Owns:` entrou no commit {hash} ({fix}): releia {files} antes de seguir o `Next step:`.",
+        "pause_heading": "#### {hhmm} Pausa ({fix})",
+        "pause_end_heading": "#### {hhmm} Fim da pausa ({fix})",
+        "paused": "Pausadas",
+        "reverify": "Reverificar",
+        "outside_heading": "#### {hhmm} Pedidos fora do Owns ({tid})",
         "waiting_conflict": "resolver conflito e integrar {ref}",
         "waiting_regression": "investigar regressão após integrar {shas}",
         "waiting_review": "revisar pendências apontadas pelo revisor em {tid}: {issues}",
@@ -181,6 +188,13 @@ JOURNAL_STRINGS = {
             "This is a resume: the `## Log` already has sessions; "
             "continue from its last `Next step:`."
         ),
+        "pause_contract": "The contract changed in commit {hash} (fix {fix}): reread {files} before following the `Next step:`.",
+        "pause_outside": "The change asked outside your `Owns:` landed in commit {hash} ({fix}): reread {files} before following the `Next step:`.",
+        "pause_heading": "#### {hhmm} Pause ({fix})",
+        "pause_end_heading": "#### {hhmm} Pause ended ({fix})",
+        "paused": "Paused",
+        "reverify": "Reverify",
+        "outside_heading": "#### {hhmm} Requests outside Owns ({tid})",
         "waiting_conflict": "resolve conflict and integrate {ref}",
         "waiting_regression": "investigate regression after integrating {shas}",
         "waiting_review": "resolve reviewer findings on {tid}: {issues}",
@@ -1011,6 +1025,468 @@ def _append_waiting_on_owner(task_path: str, lang: str, reason: str) -> None:
         fh.write(updated)
 
 
+# ---- pause: a contract break or a request outside the Owns of a task ----
+
+PAUSE_MARKER = ".pause"
+_EMPTY_LIST_ITEMS = ("", "—", "-")
+
+
+def _mother_of(task_id: str) -> str:
+    """The task a subtask belongs to (F1-03 for F1-03.1); a top-level ID has none."""
+    at = task_id.rfind(".")
+    return task_id[:at] if at > 0 else ""
+
+
+def _phase_dirs(plan_dir: str) -> List[str]:
+    try:
+        names = sorted(os.listdir(plan_dir))
+    except OSError:
+        return []
+    return [os.path.join(plan_dir, n) for n in names if n.startswith("phase-") and os.path.isdir(os.path.join(plan_dir, n))]
+
+
+def _find_task_file(plan_dir: str, task_id: str) -> Optional[str]:
+    """The file `<ID>-<slug>.md` of a task, in any phase folder."""
+    prefix = f"{task_id}-"
+    for ph in _phase_dirs(plan_dir):
+        for name in sorted(os.listdir(ph)):
+            if name.startswith(prefix) and name.endswith(".md"):
+                return os.path.join(ph, name)
+    return None
+
+
+def _list_tasks(plan_dir: str) -> List[Tuple[str, str, Dict[str, str]]]:
+    """(ID, path, header) of every task file of the plan, the ID read from its title."""
+    found: List[Tuple[str, str, Dict[str, str]]] = []
+    for ph in _phase_dirs(plan_dir):
+        for name in sorted(os.listdir(ph)):
+            if not name.endswith(".md"):
+                continue
+            path = os.path.join(ph, name)
+            try:
+                with open(path, "r", encoding="utf-8") as fh:
+                    text = fh.read()
+            except OSError:
+                continue
+            header = _read_task_header_from_text(text)
+            if "Status" not in header:
+                continue
+            title = next((ln for ln in text.splitlines() if ln.startswith("# ")), "")
+            words = title[2:].split()
+            if words:
+                found.append((words[0], path, header))
+    return found
+
+
+def _split_list(value: str) -> List[str]:
+    return [x.strip() for x in str(value or "").split(",") if x.strip() not in _EMPTY_LIST_ITEMS]
+
+
+def _dependents_of(plan_dir: str, task_id: str) -> List[str]:
+    """The tasks whose `Blocked by:` lists task_id as a whole item."""
+    if not task_id:
+        return []
+    return [tid for tid, _, hdr in _list_tasks(plan_dir) if task_id in _split_list(hdr.get("Blocked by", ""))]
+
+
+def _add_blocked_by(task_path: str, task_id: str) -> bool:
+    """Adds task_id to the `Blocked by:` line of the header (the line is created when missing).
+    Returns whether the file changed."""
+    with open(task_path, "r", encoding="utf-8") as fh:
+        content = fh.read()
+    eol = "\r\n" if "\r\n" in content else "\n"
+    lines = content.split(eol)
+    title_idx = next((i for i, ln in enumerate(lines) if ln.startswith("# ")), len(lines))
+    at = next((i for i in range(title_idx) if lines[i].startswith("Blocked by:")), -1)
+    if at >= 0:
+        items = _split_list(lines[at][len("Blocked by:"):])
+        if task_id in items:
+            return False
+        lines[at] = "Blocked by: " + ", ".join(items + [task_id])
+    else:
+        last = title_idx
+        while last > 0 and not lines[last - 1].strip():
+            last -= 1
+        lines.insert(last, f"Blocked by: {task_id}")
+    with open(task_path, "w", encoding="utf-8") as fh:
+        fh.write(eol.join(lines))
+    return True
+
+
+def _next_subtask_id(plan_dir: str, task_id: str) -> str:
+    prefix = f"{task_id}."
+    top = 0
+    for ph in _phase_dirs(plan_dir):
+        for name in os.listdir(ph):
+            if not name.startswith(prefix):
+                continue
+            rest = name[len(prefix):]
+            digits = ""
+            for ch in rest:
+                if not ch.isdigit():
+                    break
+                digits += ch
+            if digits and rest[len(digits):len(digits) + 1] in ("-", "."):
+                top = max(top, int(digits))
+    return f"{task_id}.{top + 1}"
+
+
+def _read_pause_lines(plan_dir: str) -> List[str]:
+    try:
+        with open(os.path.join(plan_dir, PAUSE_MARKER), "r", encoding="utf-8") as fh:
+            return [ln.strip() for ln in fh.read().splitlines() if ln.strip()]
+    except OSError:
+        return []
+
+
+def _write_pause_line(plan_dir: str, fix: str, ids: List[str], commit: str = "-") -> None:
+    """One line per pause in `<plan>/.pause`: `<fix> <IDs by comma> <fix commit or ->`."""
+    lines = [ln for ln in _read_pause_lines(plan_dir) if ln.split()[0] != fix]
+    lines.append(f"{fix} {','.join(ids)} {commit or '-'}")
+    with open(os.path.join(plan_dir, PAUSE_MARKER), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+def _remove_pause_line(plan_dir: str, fix: str) -> bool:
+    """Drops the lines of fix; the file goes away when none is left. Returns whether one was dropped."""
+    old = _read_pause_lines(plan_dir)
+    lines = [ln for ln in old if ln.split()[0] != fix]
+    if len(lines) == len(old):
+        return False
+    path = os.path.join(plan_dir, PAUSE_MARKER)
+    if lines:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+    else:
+        os.remove(path)
+    return True
+
+
+def _segment_matches(pattern: str, text: str) -> bool:
+    """`*` and `?` inside one path segment, scanned from the start (no regex)."""
+    p = t = 0
+    star = -1
+    mark = 0
+    while t < len(text):
+        if p < len(pattern) and (pattern[p] == "?" or pattern[p] == text[t]):
+            p += 1
+            t += 1
+        elif p < len(pattern) and pattern[p] == "*":
+            star = p
+            mark = t
+            p += 1
+        elif star >= 0:
+            p = star + 1
+            mark += 1
+            t = mark
+        else:
+            return False
+    while p < len(pattern) and pattern[p] == "*":
+        p += 1
+    return p == len(pattern)
+
+
+def _owns_glob_matches(glob: str, path: str) -> bool:
+    """A glob of `Owns:` against a path, both relative to the root: segments by `/`, `**` a whole
+    segment (zero or more segments), letters without case."""
+    glob = glob.strip().lower()
+    path = path.strip().lower()
+    if not glob or not path:
+        return False
+    g = glob.split("/")
+    p = path.split("/")
+
+    def walk(i: int, j: int) -> bool:
+        if i == len(g):
+            return j == len(p)
+        if g[i] == "**":
+            return any(walk(i + 1, k) for k in range(j, len(p) + 1))
+        return j < len(p) and _segment_matches(g[i], p[j]) and walk(i + 1, j + 1)
+
+    return walk(0, 0)
+
+
+SUBTASK_TEXT = {
+    "pt-BR": {
+        "goal": "## Objetivo",
+        "read": "## Ler antes",
+        "done_when": "## Done when",
+        "log_comment": "<!-- A sessão que executa escreve aqui, uma entrada por sessão (formato no README.md do plano). -->",
+        "log_item": "- [ ] `## Log` preenchido; subtasks criadas aparecem no `MAP.md` (`sh {folder}/map.sh`).",
+        "reverify_title": "reverificar {id} contra o fix {fix}",
+        "reverify_goal": (
+            "{id} fechou em cima do contrato que o fix {fix} corrigiu (quebra de contrato relatada por {reporter}). "
+            "Conferir de novo o que {id} entregou contra o fix e dar a cada achado um destino: correção dentro do escopo ou subtask."
+        ),
+        "reverify_read_fix": "- `{fix_file}` — o fix e o `## Log` dele: o que mudou no contrato.",
+        "reverify_read_task": "- `{task_file}` — o que {id} entregou.",
+        "reverify_done": "- [ ] Cada entregável de {id} conferido contra o fix {fix}, com o resultado no `## Log`.",
+        "outside_title": "mudar {path} para {asker}",
+        "outside_goal": (
+            "{asker} precisa de uma mudança em `{path}`, fora do próprio `Owns:`: {what}. "
+            "O caminho é de {owner}, por isso a mudança se faz aqui."
+        ),
+        "outside_done": "- [ ] `{path}` tem a mudança pedida por {asker}: {what}.",
+    },
+    "en": {
+        "goal": "## Goal",
+        "read": "## Read first",
+        "done_when": "## Done when",
+        "log_comment": "<!-- The session that executes writes here, one entry per session (format in the plan's README.md). -->",
+        "log_item": "- [ ] `## Log` filled in; created subtasks show up in `MAP.md` (`sh {folder}/map.sh`).",
+        "reverify_title": "reverify {id} against the fix {fix}",
+        "reverify_goal": (
+            "{id} closed on top of the contract the fix {fix} corrected (contract break reported by {reporter}). "
+            "Check again what {id} delivered against the fix, and give each finding a destination: a correction within scope or a subtask."
+        ),
+        "reverify_read_fix": "- `{fix_file}` — the fix and its `## Log`: what changed in the contract.",
+        "reverify_read_task": "- `{task_file}` — what {id} delivered.",
+        "reverify_done": "- [ ] Each deliverable of {id} checked against the fix {fix}, with the result in the `## Log`.",
+        "outside_title": "change {path} for {asker}",
+        "outside_goal": (
+            "{asker} needs a change in `{path}`, outside its `Owns:`: {what}. "
+            "The path belongs to {owner}, so the change is made here."
+        ),
+        "outside_done": "- [ ] `{path}` has the change {asker} asked for: {what}.",
+    },
+}
+
+
+def _slug(text: str) -> str:
+    out = ""
+    for ch in text.lower():
+        out += ch if ch.isalnum() else "-"
+    while "--" in out:
+        out = out.replace("--", "-")
+    return out.strip("-")
+
+
+def _write_subtask(
+    path: str,
+    *,
+    header: List[str],
+    sub_id: str,
+    title: str,
+    lang: str,
+    folder: str,
+    goal: str,
+    read_first: List[str],
+    done_items: List[str],
+) -> None:
+    s = SUBTASK_TEXT.get(lang) or SUBTASK_TEXT["en"]
+    lines = list(header) + ["", f"# {sub_id} - {title}", "", s["goal"], "", goal, ""]
+    if read_first:
+        lines.extend([s["read"], ""] + read_first + [""])
+    lines.extend([s["done_when"], ""] + done_items + [s["log_item"].format(folder=folder), "", "## Log", "", s["log_comment"], ""])
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
+
+
+def _subtask_header(source: Dict[str, str], *, sub_type: str, role: str, owns: str, blocked_by: List[str]) -> List[str]:
+    header = ["Status: ready", f"Type: {sub_type}"]
+    if source.get("Track"):
+        header.append(f"Track: {source['Track']}")
+    header.append(f"Tier: {source.get('Tier') or 'senior'}")
+    if role:
+        header.append(f"Role: {role}")
+    if owns:
+        header.append(f"Owns: {owns}")
+    if blocked_by:
+        header.append(f"Blocked by: {', '.join(blocked_by)}")
+    return header
+
+
+def _pause_for_break(plan_dir: str, reporter: str, brk: Dict[str, Any]) -> Dict[str, Any]:
+    """The conductor's side of `CONTRACT-BREAK:`. The affected are the IDs the worker named united
+    with the dependents of the mother of the fix (the edges). An affected task in progress gets the
+    fix in its `Blocked by:` and goes into the line of `.pause`; ready or draft gets the fix in its
+    `Blocked by:`; a done one is returned for its reverify subtask."""
+    fix = str(brk.get("fix") or "").strip()
+    mother = _mother_of(fix)
+    fix_path = _find_task_file(plan_dir, fix)
+    affected: List[str] = []
+    for tid in list(brk.get("affects") or []) + _dependents_of(plan_dir, mother):
+        tid = str(tid).strip()
+        if tid and tid not in (fix, mother) and tid not in affected:
+            affected.append(tid)
+    paused: List[str] = []
+    done: List[str] = []
+    touched: List[str] = []
+    for tid in affected:
+        path = _find_task_file(plan_dir, tid)
+        if not path:
+            continue
+        status = _read_task_header(path).get("Status", "")
+        if status == "done":
+            done.append(tid)
+            continue
+        if status not in ("in-progress", "ready", "draft"):
+            continue
+        if _add_blocked_by(path, fix):
+            touched.append(path)
+        if status == "in-progress":
+            paused.append(tid)
+    if paused:
+        _write_pause_line(plan_dir, fix, paused)
+    return {
+        "fix": fix,
+        "fix_file": os.path.relpath(fix_path, plan_dir).replace(os.sep, "/") if fix_path else "",
+        "reporter": reporter,
+        "affected": affected,
+        "paused": paused,
+        "done": done,
+        "touched": touched,
+        "marker": bool(paused),
+    }
+
+
+def _create_reverify_subtasks(
+    plan_dir: str, pause: Dict[str, Any], *, lang: str, folder: str
+) -> Tuple[List[str], List[str]]:
+    """Each done task the break affects gets `<ID>.n`, type review, blocked by the fix."""
+    s = SUBTASK_TEXT.get(lang) or SUBTASK_TEXT["en"]
+    fix = pause["fix"]
+    fix_file = f"{folder}/{pause['fix_file']}" if pause.get("fix_file") else fix
+    created: List[str] = []
+    paths: List[str] = []
+    for tid in pause.get("done") or []:
+        path = _find_task_file(plan_dir, tid)
+        if not path:
+            continue
+        hdr = _read_task_header(path)
+        sub_id = _next_subtask_id(plan_dir, tid)
+        sub_path = os.path.join(os.path.dirname(path), f"{sub_id}-{_slug('reverify ' + fix)}.md")
+        _write_subtask(
+            sub_path,
+            header=_subtask_header(hdr, sub_type="review", role="verify" if hdr.get("Role") else "", owns="", blocked_by=[fix]),
+            sub_id=sub_id,
+            title=s["reverify_title"].format(id=tid, fix=fix),
+            lang=lang,
+            folder=folder,
+            goal=s["reverify_goal"].format(id=tid, fix=fix, reporter=pause.get("reporter") or "?"),
+            read_first=[
+                s["reverify_read_fix"].format(fix_file=fix_file),
+                s["reverify_read_task"].format(task_file=f"{folder}/{os.path.relpath(path, plan_dir).replace(os.sep, '/')}", id=tid),
+            ],
+            done_items=[s["reverify_done"].format(id=tid, fix=fix)],
+        )
+        created.append(sub_id)
+        paths.append(sub_path)
+    return created, paths
+
+
+def _give_outside_requests(
+    plan_dir: str, asker: str, asks: List[str], *, stopped: bool, lang: str, folder: str
+) -> Tuple[List[Dict[str, str]], List[str]]:
+    """Each request `<path> — <what>` becomes a subtask of the task whose `Owns:` matches the path,
+    or of the assembly task (`Role: assembly`, the first not done). When the asker did not
+    complete, each subtask goes into its `Blocked by:`. Returns the records and the files written."""
+    s = SUBTASK_TEXT.get(lang) or SUBTASK_TEXT["en"]
+    records: List[Dict[str, str]] = []
+    touched: List[str] = []
+    asker_path = _find_task_file(plan_dir, asker)
+    for ask in asks:
+        cut = ask.find(" — ")
+        path_asked = (ask[:cut] if cut >= 0 else ask).strip().strip("`")
+        what = ask[cut + 3:].strip() if cut >= 0 else ask.strip()
+        if " " in path_asked:
+            path_asked = path_asked.split()[0]
+        tasks = [t for t in _list_tasks(plan_dir) if t[0] != asker and t[2].get("Status") not in ("cancelled", "abandoned")]
+        owner = next(
+            (t for t in tasks if any(_owns_glob_matches(g, path_asked) for g in _split_list(t[2].get("Owns", "")))),
+            None,
+        )
+        if owner is None:
+            assembly = [t for t in tasks if t[2].get("Role") == "assembly"]
+            owner = next((t for t in assembly if t[2].get("Status") != "done"), assembly[0] if assembly else None)
+        if owner is None:
+            records.append({"id": asker, "request": ask, "owner": "", "subtask": "", "why": "no task owns the path and the plan has no assembly task"})
+            continue
+        owner_id, owner_path, owner_hdr = owner
+        sub_id = _next_subtask_id(plan_dir, owner_id)
+        sub_path = os.path.join(os.path.dirname(owner_path), f"{sub_id}-{_slug('outside owns ' + asker)}.md")
+        blocked = [owner_id] if owner_hdr.get("Status") != "done" else []
+        _write_subtask(
+            sub_path,
+            header=_subtask_header(owner_hdr, sub_type="code", role=owner_hdr.get("Role", ""), owns=path_asked, blocked_by=blocked),
+            sub_id=sub_id,
+            title=s["outside_title"].format(path=path_asked, asker=asker),
+            lang=lang,
+            folder=folder,
+            goal=s["outside_goal"].format(asker=asker, path=path_asked, what=what, owner=owner_id),
+            read_first=[],
+            done_items=[s["outside_done"].format(path=path_asked, asker=asker, what=what)],
+        )
+        touched.append(sub_path)
+        if stopped and asker_path and _add_blocked_by(asker_path, sub_id) and asker_path not in touched:
+            touched.append(asker_path)
+        records.append({
+            "id": asker,
+            "request": ask,
+            "owner": owner_id,
+            "subtask": sub_id,
+            "file": os.path.relpath(sub_path, plan_dir).replace(os.sep, "/"),
+            "why": "",
+        })
+    return records, touched
+
+
+def _rebase_paused_worktree(repo_root: str, branch: str) -> Tuple[bool, str]:
+    """share: the worktree a paused worker left on `branch` (if any) is rebased onto the plan
+    branch, which now has the fix. A conflict is aborted and named."""
+    if not branch:
+        return True, ""
+    rc_wt, out_wt, _ = _run_cmd(["git", "-C", repo_root, "worktree", "list", "--porcelain"])
+    if rc_wt != 0:
+        return True, ""
+    wt_path = ""
+    cur_wt = ""
+    for line in out_wt.splitlines() + [""]:
+        if line.startswith("worktree "):
+            cur_wt = line[len("worktree "):].strip()
+        elif line.strip() == f"branch refs/heads/{branch}" and os.path.realpath(cur_wt) != os.path.realpath(repo_root):
+            wt_path = cur_wt
+    if not wt_path:
+        return True, ""
+    _, head, _ = _run_cmd(["git", "-C", repo_root, "rev-parse", "HEAD"])
+    rc, out, err = _run_cmd(["git", "-C", wt_path, "rebase", "--autostash", head.strip()])
+    if rc == 0:
+        return True, ""
+    _, conf_out, _ = _run_cmd(["git", "-C", wt_path, "diff", "--name-only", "--diff-filter=U"])
+    conflicted = [ln.strip() for ln in conf_out.splitlines() if ln.strip()]
+    _run_cmd(["git", "-C", wt_path, "rebase", "--abort"])
+    return False, ", ".join(conflicted) or (err or out).strip() or f"rebase of {branch} failed"
+
+
+def _commit_plan_files(repo_root: str, paths: List[str], message: str) -> bool:
+    """share: the plan files the conductor wrote go into a commit of their own, by path."""
+    if not paths:
+        return True
+    rc_add, _, _ = _run_cmd(["git", "-C", repo_root, "add", "--", *paths])
+    if rc_add != 0:
+        return False
+    rc_cm, _, _ = _run_cmd(["git", "-C", repo_root, "commit", "-m", message, "--", *paths])
+    return rc_cm == 0
+
+
+def _fix_hashes_and_files(repo_root: str, known: List[str], fix_text: str) -> Tuple[List[str], List[str]]:
+    """The commits of a fix (known from this run, or cited on the `Commits:` lines of its `## Log`)
+    and the files they changed."""
+    shas = list(known)
+    if not shas and fix_text:
+        cited = [ln for ln in _extract_log_section(fix_text).splitlines() if "Commits:" in ln]
+        shas = _extract_commit_hashes(cited, "", repo_root, "")
+    files: List[str] = []
+    for sha in shas:
+        rc, out, _ = _run_cmd(["git", "-C", repo_root, "show", "--name-only", "--format=", sha])
+        if rc != 0:
+            continue
+        for ln in out.splitlines():
+            if ln.strip() and ln.strip() not in files:
+                files.append(ln.strip())
+    return [sha[:7] for sha in shas], files
+
+
 def _load_worker_template(plugin_root: str, lang: str = "en") -> str:
     candidates: List[str] = []
     if plugin_root:
@@ -1049,8 +1525,18 @@ def _build_worker_prompt(
     lang: str,
     failure_context: str = "",
     visual_items: Optional[List[Dict[str, str]]] = None,
+    pause: Optional[Dict[str, Any]] = None,
 ) -> str:
     resume_text = JOURNAL_STRINGS[lang]["resume_text"] if resume else ""
+    if resume and pause:
+        hashes = [str(h).strip() for h in (pause.get("hashes") or []) if str(h).strip()]
+        files = [str(f).strip() for f in (pause.get("files") or []) if str(f).strip()]
+        key = "pause_outside" if pause.get("kind") == "outside" else "pause_contract"
+        resume_text += " " + JOURNAL_STRINGS[lang][key].format(
+            hash=", ".join(hashes) if hashes else "?",
+            fix=pause.get("fix") or "?",
+            files=", ".join(files) if files else (pause.get("fix") or "?"),
+        )
     rendered = template
     replacements = {
         "{{PLAN}}": plan_name,
@@ -1771,6 +2257,7 @@ def _select_wave(
     decision_mode: str,
     skipped_ids: Set[str],
     pending_escalations: Dict[str, Dict[str, Any]],
+    pending_resumes: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> List[Tuple[Dict[str, Any], bool]]:
     tasks = summary.get("tasks", [])
     by_id = {t["id"]: t for t in tasks if isinstance(t, dict) and t.get("id")}
@@ -1782,6 +2269,19 @@ def _select_wave(
         if t.get("group") == "in-progress":
             for repo in t.get("repos") or []:
                 occupied_repos.add(repo)
+
+    # The tasks a pause held come first, back from their Next step once the fix closed.
+    resumes = pending_resumes if pending_resumes is not None else {}
+    for tid in list(resumes.keys()):
+        if len(selected) >= parallel_limit:
+            break
+        task = by_id.get(tid) or resumes[tid]["task"]
+        if task.get("status") != "in-progress" or task.get("paused"):
+            if task.get("status") != "in-progress":
+                resumes.pop(tid, None)
+            continue
+        selected.append((task, True))
+        seen_ids.add(tid)
 
     # First prioritize tasks scheduled for single escalation to model="pro".
     for tid in list(pending_escalations.keys()):
@@ -2213,6 +2713,151 @@ async def main() -> Dict[str, Any]:
     empty_waves = 0
     stop_status = "completed_reachable"
 
+    # pause: fix -> {fix, fix_file, kind, paused, ours, reverify, reporter, marker, state}
+    pauses: Dict[str, Dict[str, Any]] = {}
+    paused_by: Dict[str, Set[str]] = {}
+    pending_resumes: Dict[str, Dict[str, Any]] = {}
+    paused_branches: Dict[str, str] = {}
+    completed_commits: Dict[str, List[str]] = {}
+    launched_ids: Set[str] = set()
+    outside_records: List[Dict[str, str]] = []
+    wave_pause_info: Dict[str, Dict[str, Any]] = {}
+
+    def pause_note(lines: List[str]) -> None:
+        _append_journal_block(journal_path, lang, "\n".join([""] + lines))
+
+    def register_pause(
+        *, fix: str, fix_file: str, kind: str, ids: List[str], reporter: str, reverify: List[str], marker: bool
+    ) -> Dict[str, Any]:
+        """Only the tasks this run launched are relaunched; the others resume in their own session."""
+        old = pauses.get(fix) or {}
+        all_ids = list(dict.fromkeys(list(old.get("paused") or []) + ids))
+        p = {
+            "fix": fix,
+            "fix_file": fix_file or old.get("fix_file", ""),
+            "kind": old.get("kind") or kind,
+            "paused": all_ids,
+            "ours": [tid for tid in all_ids if tid in launched_ids],
+            "reverify": list(dict.fromkeys(list(old.get("reverify") or []) + reverify)),
+            "reporter": old.get("reporter") or reporter,
+            "marker": bool(marker or old.get("marker")),
+            "state": "open" if all_ids else "none",
+        }
+        pauses[fix] = p
+        for tid in p["ours"]:
+            paused_by.setdefault(tid, set()).add(fix)
+            pending_resumes.pop(tid, None)
+        return p
+
+    def apply_break(reporter: str, brk: Dict[str, Any]) -> Dict[str, Any]:
+        """Runs as soon as the worker that found the break ends, while the others still run: the
+        hook reads `.pause` on their next step."""
+        res = _pause_for_break(plan_dir, reporter, brk)
+        if workspace_mode == "share" and res["touched"]:
+            _commit_plan_files(repo_root, res["touched"], f"{plan_name}: pause for {res['fix']}")
+        register_pause(
+            fix=res["fix"], fix_file=res["fix_file"], kind="contract", ids=res["paused"],
+            reporter=reporter, reverify=[], marker=res["marker"],
+        )
+        return res
+
+    def finish_break(res: Dict[str, Any]) -> None:
+        """After the reporter's commits are integrated: the reverify subtasks of the done tasks."""
+        created, paths = _create_reverify_subtasks(plan_dir, res, lang=lang, folder=folder_for_worker)
+        if workspace_mode == "share" and paths:
+            _commit_plan_files(repo_root, paths, f"{plan_name}: reverify against {res['fix']}")
+        p = pauses.get(res["fix"])
+        if p is not None:
+            p["reverify"] = list(dict.fromkeys(p["reverify"] + created))
+        s_p = JOURNAL_STRINGS[lang]
+        others = [tid for tid in res["paused"] if tid not in launched_ids]
+        hhmm = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M")
+        lines = [
+            s_p["pause_heading"].format(hhmm=hhmm, fix=res["fix"]),
+            f"- {s_p['paused']}: {', '.join(res['paused']) or '—'}",
+            f"- {s_p['reverify']}: {', '.join(created) or '—'}",
+        ]
+        if others:
+            lines.append(f"- {s_p['surprises']}: {', '.join(others)} not launched by this run: resumed by their own session")
+        pause_note(lines)
+
+    def apply_outside(tid: str, asks: List[str], stopped: bool) -> None:
+        records, touched = _give_outside_requests(
+            plan_dir, tid, asks, stopped=stopped, lang=lang, folder=folder_for_worker
+        )
+        if workspace_mode == "share" and touched:
+            _commit_plan_files(repo_root, touched, f"{plan_name}: requests outside the Owns of {tid}")
+        s_o = JOURNAL_STRINGS[lang]
+        hhmm = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M")
+        lines = [s_o["outside_heading"].format(hhmm=hhmm, tid=tid)]
+        for rec in records:
+            outside_records.append(rec)
+            if rec["subtask"]:
+                lines.append(f"- {rec['request']} → {rec['subtask']} ({rec['owner']})")
+                if stopped:
+                    register_pause(
+                        fix=rec["subtask"], fix_file=rec.get("file", ""), kind="outside", ids=[tid],
+                        reporter=tid, reverify=[], marker=False,
+                    )
+            else:
+                action = f"give the request outside the Owns of {tid} to a task: {rec['request']} ({rec['why']})"
+                waiting_on_owner.append({"id": tid, "action": action})
+                lines.append(f"- {rec['request']} → {s_o['waiting']}: {rec['why']}")
+        pause_note(lines)
+
+    def resume_pauses() -> None:
+        """At the start of a wave: a pause whose fix is done ends; its paused tasks of this run come
+        back from their Next step (share: their leftover worktree rebased onto the fix first)."""
+        for p in pauses.values():
+            if p["state"] != "open":
+                continue
+            fix_path = _find_task_file(plan_dir, p["fix"])
+            if not fix_path or _read_task_header(fix_path).get("Status") != "done":
+                continue
+            with open(fix_path, "r", encoding="utf-8") as fh:
+                fix_text = fh.read()
+            hashes, files = _fix_hashes_and_files(repo_root, completed_commits.get(p["fix"], []), fix_text)
+            if p["marker"]:
+                _remove_pause_line(plan_dir, p["fix"])
+            p["state"] = "resumed"
+            info = {
+                "kind": p["kind"],
+                "fix": p["fix"],
+                "hashes": hashes,
+                "files": files or [f"{folder_for_worker}/{os.path.relpath(fix_path, plan_dir).replace(os.sep, '/')}"],
+            }
+            s_r = JOURNAL_STRINGS[lang]
+            hhmm = datetime.datetime.now(datetime.timezone.utc).strftime("%H:%M")
+            lines = [s_r["pause_end_heading"].format(hhmm=hhmm, fix=p["fix"])]
+            for tid in p["ours"]:
+                waits = paused_by.get(tid)
+                if waits is None:
+                    continue
+                waits.discard(p["fix"])
+                if waits:
+                    continue
+                paused_by.pop(tid, None)
+                if workspace_mode == "share":
+                    ok_rb, detail = _rebase_paused_worktree(repo_root, paused_branches.get(tid, ""))
+                    if not ok_rb:
+                        skipped_ids.add(tid)
+                        action = (
+                            f"rebase {paused_branches.get(tid)} onto the plan branch ({detail}), "
+                            f"then relaunch {tid} from its Next step"
+                        )
+                        task_path = _find_task_file(plan_dir, tid)
+                        if task_path:
+                            _append_waiting_on_owner(task_path, lang, action)
+                        waiting_on_owner.append({"id": tid, "action": action})
+                        lines.append(f"- {tid}: {s_r['waiting']}: {action}")
+                        continue
+                task_obj = task_by_id.get(tid) or {"id": tid, "status": "in-progress"}
+                pending_resumes[tid] = {"task": task_obj, "pause": info}
+                lines.append(f"- {tid}: {s_r['session_next'].format(tid=tid)}")
+            pause_note(lines)
+
+    task_by_id: Dict[str, Dict[str, Any]] = {}
+
     def read_task_snapshot(task_rel_path: str, shas: List[str]) -> str:
         if workspace_mode == "share" and shas:
             committed = _read_task_text_at_rev(repo_root, shas[-1], os.path.join(plan_rel, task_rel_path))
@@ -2412,6 +3057,13 @@ async def main() -> Dict[str, Any]:
 
     for wave_idx in range(1, max_waves + 1):
         summary = _read_summary(summary_script, plan_dir)
+        for t_sum in summary.get("tasks", []):
+            if isinstance(t_sum, dict) and t_sum.get("id"):
+                task_by_id[t_sum["id"]] = t_sum
+        # pause: a fix that closed lets its paused tasks resume in this wave.
+        if any(p["state"] == "open" for p in pauses.values()):
+            resume_pauses()
+            summary = _read_summary(summary_script, plan_dir)
         wave_items = _select_wave(
             summary,
             parallel_limit=parallel_limit,
@@ -2419,6 +3071,7 @@ async def main() -> Dict[str, Any]:
             decision_mode=decision_mode,
             skipped_ids=skipped_ids,
             pending_escalations=pending_escalations,
+            pending_resumes=pending_resumes,
         )
         if not wave_items:
             empty_waves += 1
@@ -2435,16 +3088,23 @@ async def main() -> Dict[str, Any]:
             task_rel = task["file"]
             task_abs = os.path.join(plan_dir, task_rel)
             orig_tier = task.get("tier") or "senior"
-            esc_info = pending_escalations.pop(tid, None) if is_resume else None
+            resume_info = pending_resumes.pop(tid, None) if is_resume else None
+            esc_info = pending_escalations.pop(tid, None) if is_resume and resume_info is None else None
+            wave_pause_info.pop(tid, None)
 
             if is_resume:
-                model = _tier_model("senior")
-                escalated_ids.add(tid)
+                if resume_info is not None:
+                    # A relaunch after a pause keeps the model it had: it does not spend the escalation.
+                    wave_pause_info[tid] = resume_info["pause"]
+                    model = _tier_model("senior" if tid in escalated_ids else orig_tier)
+                else:
+                    model = _tier_model("senior")
+                    escalated_ids.add(tid)
                 if workspace_mode == "share":
                     rc_st, out_st, _ = _run_cmd(["git", "-C", repo_root, "status", "--porcelain", "--", os.path.join(plan_rel, task_rel)])
                     if rc_st == 0 and out_st.strip():
                         _run_cmd(["git", "-C", repo_root, "add", "--", os.path.join(plan_rel, task_rel)])
-                        _run_cmd(["git", "-C", repo_root, "commit", "-m", f"{plan_name}: update next step {tid}"])
+                        _run_cmd(["git", "-C", repo_root, "commit", "-m", f"{plan_name}: update next step {tid}", "--", os.path.join(plan_rel, task_rel)])
             else:
                 rc_claim, _, err_claim = _run_cmd(["sh", task_sh, "claim", tid])
                 if rc_claim != 0:
@@ -2468,6 +3128,7 @@ async def main() -> Dict[str, Any]:
                         waiting_on_owner.append({"id": tid, "action": f"commit claim failure: {err_c}"})
                         break
                 model = _tier_model(orig_tier)
+                launched_ids.add(tid)
 
             escalation_note = esc_info["reason"] if esc_info else ""
             failure_ctx = esc_info.get("failure_context", "") if esc_info else ""
@@ -2505,6 +3166,7 @@ async def main() -> Dict[str, Any]:
                 lang=lang,
                 failure_context=failure_ctx_val,
                 visual_items=visual_items,
+                pause=wave_pause_info.get(tid_val),
             )
             try:
                 payload = await agent(
@@ -2515,6 +3177,19 @@ async def main() -> Dict[str, Any]:
                     workspace=workspace_mode,
                     model=model_name,
                 )
+                payload = payload if isinstance(payload, dict) else {}
+                # pause: applied here, while the other workers of the wave still run.
+                brk, _ = _read_contract_fields(payload)
+                pause_res = None
+                if brk:
+                    try:
+                        pause_res = apply_break(tid_val, brk)
+                    except Exception as pause_exc:  # the worker's result stands; the owner applies the pause
+                        log(f"pause for {brk['fix']} not applied: {pause_exc}")
+                        waiting_on_owner.append({
+                            "id": brk["fix"],
+                            "action": f"apply the pause of {brk['fix']} by hand: add it to the Blocked by of the tasks in progress among {', '.join(brk['affects']) or 'its dependents'}, and write the line \"{brk['fix']} <IDs> -\" in {folder_for_worker}/{PAUSE_MARKER}",
+                        })
                 return {
                     "task": task_obj,
                     "is_resume": is_resume_flag,
@@ -2523,7 +3198,8 @@ async def main() -> Dict[str, Any]:
                     "esc_reason": esc_reason,
                     "visual_items": visual_items,
                     "ok": True,
-                    "payload": payload if isinstance(payload, dict) else {},
+                    "payload": payload,
+                    "pause": pause_res,
                     "error": "",
                 }
             except Exception as exc:
@@ -2558,7 +3234,24 @@ async def main() -> Dict[str, Any]:
 
             if not outcome["ok"]:
                 err_txt = outcome["error"]
-                if tid not in escalated_ids and orig_tier != "senior":
+                if tid in paused_by:
+                    # A paused worker that ended badly still waits for its fix: no escalation.
+                    _append_journal_entry(
+                        journal_path,
+                        lang,
+                        task_id=tid,
+                        result_code="INTERRUPTED",
+                        tier=orig_tier,
+                        model=model_used,
+                        done="—",
+                        decisions=[],
+                        waiting="—",
+                        commits=[],
+                        cancelled=[],
+                        surprises=f"paused until {', '.join(sorted(paused_by[tid]))} closes; {err_txt}",
+                        escalation=escalation_log,
+                    )
+                elif tid not in escalated_ids and orig_tier != "senior":
                     failure_ctx, failure_note, _ = await mine_failure_context(runtime_error=err_txt)
                     esc_reason = failure_note or err_txt
                     pending_escalations[tid] = {
@@ -2804,6 +3497,27 @@ async def main() -> Dict[str, Any]:
                     f"{surprises_txt}; " if surprises_txt not in ("", "—") else ""
                 ) + f"worker returned COMPLETED but Status is {actual_status or 'unknown'}"
 
+            # pause: the reverify subtasks need the reporter's work integrated (share); a request
+            # outside the Owns becomes a subtask, and the asker that did not complete waits for it.
+            if outcome.get("pause"):
+                finish_break(outcome["pause"])
+            if outside_owns:
+                apply_outside(tid, outside_owns, stopped=res_code != "COMPLETED")
+            paused_now = False
+            if res_code == "COMPLETED":
+                completed_commits[tid] = commit_shas or _extract_commit_hashes(payload.get("commits"), "", repo_root, "")
+                if tid in paused_by:
+                    surprises_txt = (
+                        f"{surprises_txt}; " if surprises_txt not in ("", "—") else ""
+                    ) + f"completed while paused: not checked against {', '.join(sorted(paused_by[tid]))}"
+                    paused_by.pop(tid, None)
+            elif tid in paused_by:
+                paused_now = True
+                paused_branches[tid] = branch_name
+                surprises_txt = (
+                    f"{surprises_txt}; " if surprises_txt not in ("", "—") else ""
+                ) + f"paused until {', '.join(sorted(paused_by[tid]))} closes"
+
             if workspace_mode == "inherit" and res_code == "COMPLETED" and review_mode == "task":
                 rev_outcome = await run_task_review_cycle(
                     task_obj=task_obj,
@@ -2907,6 +3621,9 @@ async def main() -> Dict[str, Any]:
                             "visual_checklist": visual_checklist,
                         }
                     )
+            elif paused_now:
+                # Waits for its fix, not for the owner; relaunched from its Next step when the fix closes.
+                waiting_txt = ""
             elif res_code in ("WAITING-ON-OWNER", "BLOCKED") and (waiting_txt or tid in escalated_ids or orig_tier == "senior"):
                 skipped_ids.add(tid)
                 action = waiting_txt or str(payload.get("next_step") or "").strip() or f"review blocked task {tid}"
@@ -2943,7 +3660,7 @@ async def main() -> Dict[str, Any]:
                 model=model_used,
                 done=done_txt,
                 decisions=decisions_list,
-                waiting=waiting_txt or ("—" if res_code == "COMPLETED" else str(payload.get("next_step") or "—")),
+                waiting=waiting_txt or ("—" if res_code == "COMPLETED" or paused_now else str(payload.get("next_step") or "—")),
                 commits=commit_shas,
                 cancelled=cancelled_list,
                 surprises=surprises_txt,
@@ -3048,6 +3765,16 @@ async def main() -> Dict[str, Any]:
     for ph_dir in list(phase_reviewers.keys()):
         close_phase_reviewer(ph_dir)
 
+    # A pause still open at the stop goes to the owner.
+    for p in pauses.values():
+        if p["state"] != "open":
+            continue
+        marker_txt = f", remove its line from {folder_for_worker}/{PAUSE_MARKER}" if p["marker"] else ""
+        waiting_on_owner.append({
+            "id": p["fix"],
+            "action": f"finish {p['fix']} (or replace it){marker_txt} and relaunch {', '.join(p['paused'])} from their Next step",
+        })
+
     final_summary = _read_summary(summary_script, plan_dir)
     owner_free = [
         {"id": t["id"], "type": t.get("type"), "title": t.get("title")}
@@ -3068,6 +3795,12 @@ async def main() -> Dict[str, Any]:
         "regressions": regressions,
         "reviews": review_records,
         "visual_verifications": visual_verifications,
+        "pauses": [
+            {k: p[k] for k in ("fix", "kind", "reporter", "paused", "reverify", "state")}
+            for p in pauses.values()
+            if p["kind"] == "contract"
+        ],
+        "outside_owns": outside_records,
         "waiting_on_owner": waiting_on_owner,
         "owner_boundary": owner_free,
     }
