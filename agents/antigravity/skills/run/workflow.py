@@ -1206,6 +1206,112 @@ def _owns_glob_matches(glob: str, path: str) -> bool:
     return walk(0, 0)
 
 
+def _glob_valid(glob: str) -> bool:
+    """The validity of an `Owns:` glob by the contract: relative, no empty or dot segment, no
+    `[`, `]`, `{`, `}` or backslash, and `**` only as a whole segment."""
+    if not glob or glob.startswith("/"):
+        return False
+    for seg in glob.split("/"):
+        if seg in ("", ".", ".."):
+            return False
+        if seg == "**":
+            continue
+        for k, c in enumerate(seg):
+            if c in "[]{}\\" or (c == "*" and seg[k + 1:k + 2] == "*"):
+                return False
+    return True
+
+
+def _segments_meet(a: str, b: str) -> bool:
+    """Some single segment matches both segment patterns (neither is `**`): a table of reachable
+    states over the characters, as the overlap rule of the contract."""
+    reached = {(0, 0)}
+    for i in range(len(a) + 1):
+        for j in range(len(b) + 1):
+            if (i, j) not in reached:
+                continue
+            ca = a[i] if i < len(a) else ""
+            cb = b[j] if j < len(b) else ""
+            if ca == "*":
+                reached.add((i + 1, j))
+            if cb == "*":
+                reached.add((i, j + 1))
+            if not ca or not cb or (ca == "*" and cb == "*"):
+                continue
+            if ca not in "*?" and cb not in "*?" and ca.lower() != cb.lower():
+                continue
+            reached.add((i if ca == "*" else i + 1, j if cb == "*" else j + 1))
+    return (len(a), len(b)) in reached
+
+
+def _globs_overlap(g: str, h: str) -> bool:
+    """Some path matches both valid globs (the «Overlap» rule of the contract)."""
+    A = g.split("/")
+    B = h.split("/")
+    reached = {(0, 0)}
+    for i in range(len(A) + 1):
+        for j in range(len(B) + 1):
+            if (i, j) not in reached:
+                continue
+            sa = A[i] if i < len(A) else ""
+            sb = B[j] if j < len(B) else ""
+            if sa == "**":
+                reached.add((i + 1, j))
+            if sb == "**":
+                reached.add((i, j + 1))
+            if not sa or not sb or (sa == "**" and sb == "**"):
+                continue
+            if sa == "**":
+                reached.add((i, j + 1))
+            elif sb == "**":
+                reached.add((i + 1, j))
+            elif _segments_meet(sa, sb):
+                reached.add((i + 1, j + 1))
+    return (len(A), len(B)) in reached
+
+
+def _valid_owns(value: str) -> List[str]:
+    """The globs of an `Owns:` line when every one is valid; none otherwise, as map.sh reads it."""
+    items = _split_list(value)
+    return items if items and all(_glob_valid(g) for g in items) else []
+
+
+def _fit_reverify_owns(
+    plan_dir: str, tid: str, owns: List[str], blocked_by: List[str]
+) -> Tuple[List[str], List[str]]:
+    """The reverify subtask of tid takes its `Owns:`; map.sh refuses two overlapping tasks with no
+    path of `Blocked by:` between them. Another task that overlaps with no path from the new
+    subtask joins its `Blocked by:` when it is done (it waits for nothing); otherwise the globs that
+    overlap it leave the subtask's `Owns:`. Returns (owns, blocked_by)."""
+    owns = list(owns)
+    blocked = list(blocked_by)
+    tasks = [t for t in _list_tasks(plan_dir) if t[2].get("Status") not in ("cancelled", "abandoned")]
+    edges = {t[0]: _split_list(t[2].get("Blocked by", "")) for t in tasks}
+
+    def reach() -> Set[str]:
+        seen: Set[str] = set()
+        todo = list(blocked)
+        while todo:
+            x = todo.pop()
+            if x in seen:
+                continue
+            seen.add(x)
+            todo.extend(edges.get(x, []))
+        return seen
+
+    for other_id, _, other_hdr in tasks:
+        if other_id == tid or not owns:
+            continue
+        theirs = _valid_owns(other_hdr.get("Owns", ""))
+        if not any(_globs_overlap(g, h) for g in owns for h in theirs) or other_id in reach():
+            continue
+        if other_hdr.get("Status") == "done":
+            blocked.append(other_id)
+        else:
+            owns = [g for g in owns if not any(_globs_overlap(g, h) for h in theirs)]
+    return owns, blocked
+
+
 SUBTASK_TEXT = {
     "pt-BR": {
         "goal": "## Objetivo",
@@ -1353,7 +1459,10 @@ def _pause_for_break(plan_dir: str, reporter: str, brk: Dict[str, Any], *, stopp
 def _create_reverify_subtasks(
     plan_dir: str, pause: Dict[str, Any], *, lang: str, folder: str
 ) -> Tuple[List[str], List[str]]:
-    """Each done task the break affects gets `<ID>.n`, type review, blocked by the fix."""
+    """Each done task the break affects gets `<ID>.n`, type review, blocked by the fix and by the
+    task itself, with the task's `Owns:`: the reverify may fix what it finds, never collides with a
+    task that is done, and the `Blocked by:` edge lets map.sh accept the shared globs. The `Owns:`
+    is fitted to the other tasks that overlap it (`_fit_reverify_owns`)."""
     s = SUBTASK_TEXT.get(lang) or SUBTASK_TEXT["en"]
     fix = pause["fix"]
     fix_file = f"{folder}/{pause['fix_file']}" if pause.get("fix_file") else fix
@@ -1366,9 +1475,12 @@ def _create_reverify_subtasks(
         hdr = _read_task_header(path)
         sub_id = _next_subtask_id(plan_dir, tid)
         sub_path = os.path.join(os.path.dirname(path), f"{sub_id}-{_slug('reverify ' + fix)}.md")
+        owns, blocked = _fit_reverify_owns(plan_dir, tid, _valid_owns(hdr.get("Owns", "")), [fix, tid])
         _write_subtask(
             sub_path,
-            header=_subtask_header(hdr, sub_type="review", role="verify" if hdr.get("Role") else "", owns="", blocked_by=[fix]),
+            header=_subtask_header(
+                hdr, sub_type="review", role="verify" if hdr.get("Role") else "", owns=", ".join(owns), blocked_by=blocked
+            ),
             sub_id=sub_id,
             title=s["reverify_title"].format(id=tid, fix=fix),
             lang=lang,
@@ -2793,6 +2905,31 @@ async def main() -> Dict[str, Any]:
             lines.append(f"- {s_p['surprises']}: {', '.join(others)} not launched by this run: resumed by their own session")
         pause_note(lines)
 
+    def reverify_completed(tid: str) -> str:
+        """A paused task that completed on the contract before the fix gets the reverify subtask a
+        done task gets. Returns the text for its surprises."""
+        made: List[str] = []
+        unchecked: List[str] = []
+        for fix in sorted(paused_by.get(tid) or []):
+            p = pauses.get(fix) or {}
+            if p.get("kind") != "contract":
+                continue
+            created, paths = _create_reverify_subtasks(
+                plan_dir, {"fix": fix, "fix_file": p.get("fix_file", ""), "reporter": p.get("reporter", ""), "done": [tid]},
+                lang=lang, folder=folder_for_worker,
+            )
+            if workspace_mode == "share" and paths:
+                _commit_plan_files(repo_root, paths, f"{plan_name}: reverify against {fix}")
+            if created:
+                p["reverify"] = list(dict.fromkeys(list(p.get("reverify") or []) + created))
+                made.append(f"{fix}: reverify {', '.join(created)}")
+            else:
+                unchecked.append(fix)
+        parts = [f"completed while paused by {m}" for m in made]
+        if unchecked:
+            parts.append(f"completed while paused: not checked against {', '.join(unchecked)}")
+        return "; ".join(parts) or f"completed while paused: not checked against {', '.join(sorted(paused_by.get(tid) or []))}"
+
     def apply_outside(tid: str, asks: List[str], stopped: bool) -> None:
         records, touched = _give_outside_requests(
             plan_dir, tid, asks, stopped=stopped, lang=lang, folder=folder_for_worker
@@ -3522,7 +3659,7 @@ async def main() -> Dict[str, Any]:
                 if tid in paused_by:
                     surprises_txt = (
                         f"{surprises_txt}; " if surprises_txt not in ("", "—") else ""
-                    ) + f"completed while paused: not checked against {', '.join(sorted(paused_by[tid]))}"
+                    ) + reverify_completed(tid)
                     paused_by.pop(tid, None)
             elif tid in paused_by:
                 paused_now = True

@@ -680,7 +680,7 @@ class WorkflowOrchestrationTest(unittest.TestCase):
                 plugin_dir = make_plugin_dir(td)
                 ws = os.path.join(td, "ws")
                 plan, ph = make_plan(ws, lang="en", profile="lean")
-                write_task(ph, "F1-00", "old", tier="junior", status="done")
+                write_task(ph, "F1-00", "old", tier="junior", status="done", extra=["Owns: src/old/**, tests/old.test.js"])
                 write_task(ph, "F1-01", "contract", tier="junior")
                 write_task(ph, "F1-02", "leaf", tier="junior")
                 write_task(ph, "F1-03", "later", tier="junior", blocked_by="F1-01")
@@ -720,12 +720,14 @@ class WorkflowOrchestrationTest(unittest.TestCase):
                 self.assertEqual(hdr_b["Blocked by"], "F1-01.1")
                 hdr_c = load_workflow_module()["_read_task_header"](os.path.join(ph, "F1-03-later.md"))
                 self.assertEqual(hdr_c["Blocked by"], "F1-01, F1-01.1")
-                # The done task got its reverify subtask, blocked by the fix.
+                # The done task got its reverify subtask, blocked by the fix and by the task itself
+                # (the path that lets map.sh accept the same Owns), with the Owns of the task.
                 sub = os.path.join(ph, "F1-00.1-reverify-f1-01-1.md")
                 self.assertTrue(os.path.exists(sub), os.listdir(ph))
                 hdr_s = load_workflow_module()["_read_task_header"](sub)
                 self.assertEqual(hdr_s["Type"], "review")
-                self.assertEqual(hdr_s["Blocked by"], "F1-01.1")
+                self.assertEqual(hdr_s["Blocked by"], "F1-01.1, F1-00")
+                self.assertEqual(hdr_s["Owns"], "src/old/**, tests/old.test.js")
                 self.assertIn("reverify F1-00 against the fix F1-01.1", read_text(sub))
                 # The paused task came back from its Next step, with the commit sentence, on its own tier.
                 leaf_calls = [c for c in w_calls if (c["role"] or "").startswith("F1-02 ")]
@@ -743,6 +745,79 @@ class WorkflowOrchestrationTest(unittest.TestCase):
                 self.assertEqual(res["waiting_on_owner"], [])
                 journal = read_text(os.path.join(plan, res["journal"]))
                 self.assertIn("paused until F1-01.1 closes", journal)
+
+        asyncio.run(run())
+
+    def test_reverify_owns_fits_the_other_tasks_so_map_sh_accepts_it(self):
+        with tempfile.TemporaryDirectory() as td:
+            plan, ph = make_plan(os.path.join(td, "ws"), lang="en", profile="lean")
+            with open(os.path.join(plan, "plan.json"), "w", encoding="utf-8") as fh:
+                json.dump({"contract": 1, "name": "demo", "language": "en", "profile": "lean", "shape": "wide"}, fh)
+            write_task(ph, "F1-01", "contract", status="done", extra=["Role: contract", "Owns: src/contract.ts"])
+            write_task(ph, "F1-02", "leaf", status="done", blocked_by="F1-01", extra=["Role: leaf", "Owns: src/a/**, docs/a.md"])
+            # Built on F1-02 and owning its files: done, then still to run.
+            write_task(ph, "F1-03", "page", status="done", blocked_by="F1-02", extra=["Role: leaf", "Owns: src/a/page.ts"])
+            write_task(ph, "F1-04", "assembly", blocked_by="F1-02", extra=["Role: assembly", "Owns: src/a/index.ts"])
+            write_task(ph, "F1-05", "other", blocked_by="F1-01", extra=["Role: leaf", "Owns: src/b/**"])
+            write_task(ph, "F1-01.1", "fix", blocked_by="F1-01", extra=["Role: contract", "Owns: src/contract.ts, tests/contract/**"])
+            mod = load_workflow_module()
+            pause = {"fix": "F1-01.1", "fix_file": "phase-1-core/F1-01.1-fix.md", "reporter": "F1-05", "done": ["F1-02"]}
+            created, _ = mod["_create_reverify_subtasks"](plan, pause, lang="en", folder="agent_plans/demo")
+            self.assertEqual(created, ["F1-02.1"])
+            hdr = mod["_read_task_header"](os.path.join(ph, "F1-02.1-reverify-f1-01-1.md"))
+            # The done F1-03 joins the Blocked by; src/a/** overlaps F1-04, still to run, and leaves.
+            self.assertEqual((hdr["Blocked by"], hdr["Owns"], hdr["Role"]), ("F1-01.1, F1-02, F1-03", "docs/a.md", "verify"))
+            res = subprocess.run(["sh", os.path.join(plan, "map.sh")], capture_output=True, text=True)
+            self.assertEqual((res.returncode, res.stderr), (0, ""))
+            self.assertTrue(mod["_globs_overlap"]("**/*.test.ts", "core/reader/**"))
+            self.assertTrue(mod["_globs_overlap"]("core/reader/**", "core/reader"))
+            self.assertFalse(mod["_globs_overlap"]("src/a/*.ts", "src/a/b/c.ts"))
+
+    def test_paused_task_that_completes_gets_its_reverify_subtask(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+                ws = os.path.join(td, "ws")
+                plan, ph = make_plan(ws, lang="en", profile="lean")
+                write_task(ph, "F1-01", "contract", tier="junior")
+                write_task(ph, "F1-02", "leaf", tier="junior", extra=["Owns: src/leaf/**"])
+                marker = os.path.join(plan, ".pause")
+
+                async def handler(ag):
+                    tid = (ag.role or "").split(" ")[0]
+                    if tid == "F1-01":
+                        write_task(ph, "F1-01.1", "fix", tier="junior")
+                        mark_done_and_close(plan, tid)
+                        return {
+                            "result": "COMPLETED", "task": tid, "done": "contract", "next_step": "—",
+                            "contract_break": "F1-01.1 — affects: F1-02",
+                        }
+                    if tid == "F1-02":
+                        # Paused while it runs, it still closes on the old contract.
+                        for _ in range(20):
+                            await asyncio.sleep(0.01)
+                            if os.path.exists(marker):
+                                break
+                    mark_done_and_close(plan, tid)
+                    return {"result": "COMPLETED", "task": tid, "done": f"done {tid}", "next_step": "—"}
+
+                g, w_calls, _, _ = make_runtime_primitives(ws, handler)
+                g["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir, "parallel_limit": 2}
+                mod = load_workflow_module(g)
+                res = await mod["main"]()
+
+                sub = os.path.join(ph, "F1-02.1-reverify-f1-01-1.md")
+                self.assertTrue(os.path.exists(sub), os.listdir(ph))
+                hdr_s = mod["_read_task_header"](sub)
+                self.assertEqual((hdr_s["Type"], hdr_s["Blocked by"], hdr_s["Owns"]), ("review", "F1-01.1, F1-02", "src/leaf/**"))
+                self.assertIn("reverify F1-02 against the fix F1-01.1", read_text(sub))
+                order = [(c["role"] or "").split(" ")[0] for c in w_calls]
+                self.assertEqual(order.count("F1-02"), 1)
+                self.assertIn("F1-02.1", order)
+                p = res["pauses"][0]
+                self.assertEqual((p["fix"], p["reverify"]), ("F1-01.1", ["F1-02.1"]))
+                journal = read_text(os.path.join(plan, res["journal"]))
+                self.assertIn("completed while paused by F1-01.1: reverify F1-02.1", journal)
 
         asyncio.run(run())
 

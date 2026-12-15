@@ -83,6 +83,7 @@ const PURE = [
   'motherOf',
   'resumeSentence',
   'buildPausePrompt',
+  'buildReverifyPrompt',
   'buildUnpausePrompt',
   'buildOutsidePrompt',
   'PRECONDITION_SCHEMA',
@@ -226,6 +227,11 @@ function fakes(plan, script, opts = {}) {
       const r = opts.pause ? opts.pause(prompt, o) : undefined;
       if (r !== undefined) return r;
       return { fixFile: '', affected: [], pauseLine: '', refusedCommands: [] };
+    }
+    if (o.label.startsWith('reverify')) {
+      const r = opts.reverify ? opts.reverify(prompt, o) : undefined;
+      if (r !== undefined) return r;
+      return { subtask: '', refusedCommands: [] };
     }
     if (o.label.startsWith('outside')) {
       const r = opts.outside ? opts.outside(prompt, o) : undefined;
@@ -1647,7 +1653,23 @@ check(
     [pp.includes('`grep -l "^Blocked by:.*F1-03" agent_plans/demo/phase-*/*.md`'), pp.includes('add F1-03.1 to its `Blocked by:` line'), pp.includes('`Type: review`'), pp.includes('`F1-03.1 <the paused IDs, joined by commas, no spaces> -` goes into agent_plans/demo/.pause'), pp.includes('`sh agent_plans/demo/map.sh`')],
     [true, true, true, true, true],
   );
-  check('a fix that is not a subtask: no edge search', P.buildPausePrompt(cfg, { reporter: 'F1-04', fix: 'F9', mother: '', affects: [] }).includes('grep -l "^Blocked by:'), false);
+  check(
+    'the review subtask of a done task: blocked by the fix and by the task, with the Owns of the task',
+    [pp.includes('`Blocked by: F1-03.1, <ID>`'), pp.includes('the `Owns:` line of <ID> copied as it is'), pp.includes('when the plan needs an edge')],
+    [true, true, false],
+  );
+  check(
+    'an overlap map.sh refuses: a done task joins the Blocked by, another one narrows the Owns',
+    [pp.includes('if that task is `done`, add it to the `Blocked by:` of the subtask; otherwise remove from the `Owns:` of the subtask the globs that overlap that task')],
+    [true],
+  );
+  const rp = P.buildReverifyPrompt(cfg, { id: 'F1-05', fix: 'F1-03.1' });
+  check(
+    'the reverify agent of a paused task that completed: its file, the same subtask, map.sh',
+    [rp.includes('`grep -l "^Status:" agent_plans/demo/phase-*/F1-05-*.md`'), rp.includes('`Blocked by: F1-03.1, F1-05`'), rp.includes('the `Owns:` line of F1-05 copied as it is'), rp.includes('«reverify F1-05 against the fix F1-03.1»'), rp.includes('`sh agent_plans/demo/map.sh`'), rp.includes('if that task is `done`, add it to the `Blocked by:`')],
+    [true, true, true, true, true, true],
+  );
+  check('a fix that is not a subtask: no edge search',P.buildPausePrompt(cfg, { reporter: 'F1-04', fix: 'F9', mother: '', affects: [] }).includes('grep -l "^Blocked by:'), false);
   const share = P.checkArgs(baseArgs(SHARE)).cfg;
   const up = P.buildUnpausePrompt(share, { fix: 'F1-03.1', fixFile: 'phase-1-a/F1-03.1-x.md', hashes: [], marker: true, spots: [P.shareSpot(share, 'F1-05')] });
   check(
@@ -1761,6 +1783,41 @@ const CONTRACT_SENTENCE = 'The contract changed in commit fff1234 (fix F1-03.1):
   check('… its entry waits for nobody, says why and does not escalate', [result.entries[0].waiting, result.entries[0].surprises.includes('paused until F1-05.1 closes'), result.entries.map((e) => e.escalation)], ['—', true, ['—', '—', '—']]);
   check('… the pause names it', result.pauses, [{ fix: 'F1-05.1', kind: 'contract', reporter: 'F1-05', ids: ['F1-05'], reverify: [], state: 'resumed' }]);
   check('… and the run ends idle with nothing for the owner', [result.stop, result.waitingOnOwner, plan.byId('F1-05').status], ['idle', [], 'done']);
+}
+
+{
+  // A paused task whose worker completes on the old contract gets its reverify subtask, as a done
+  // task reached by the pause does.
+  const plan = breakPlan();
+  const { f, result } = await run(plan, {
+    'F1-04': [report('F1-04', 'INTERRUPTED', BREAK), report('F1-04', 'COMPLETED')],
+    'F1-05': [async () => { await sleep(20); return report('F1-05', 'COMPLETED'); }],
+    'F1-03.1': [report('F1-03.1', 'COMPLETED')],
+    'F1-05.1': [report('F1-05.1', 'COMPLETED')],
+  }, {}, {
+    pause: pauseAgent(plan, false),
+    reverify: (prompt) => {
+      plan.tasks.push({ id: 'F1-05.1', type: 'review', tier: 'mid', status: 'ready', blockedBy: ['F1-03.1', 'F1-05'], phase: 'phase-1-a' });
+      return { subtask: 'F1-05.1', refusedCommands: [] };
+    },
+  });
+  const rv = f.by('reverify');
+  check('a paused task that completes: one reverify agent, on the worker agent and the mid model', rv.map((c) => [c.label, c.agentType, c.model]), [['reverify F1-05 (F1-03.1)', '{{PLUGIN_NAME}}:worker', '{{AGENT_TIER_MID}}']]);
+  check('… at once, before the fix; its subtask runs after the fix, and the completed task is not relaunched', f.workers().map((c) => c.label), ['F1-04 worker', 'F1-05 worker', 'reverify F1-05 (F1-03.1)', 'F1-03.1 worker', 'F1-04 worker (relaunch)', 'F1-05.1 worker']);
+  check('… the entry names the subtask', result.entries.find((e) => e.id === 'F1-05').surprises.includes('completed while paused by F1-03.1: reverify F1-05.1'), true);
+  check('… and the pause lists it', result.pauses.map((p) => p.reverify), [['F1-05.1']]);
+  check('… nothing for the owner', [result.stop, result.waitingOnOwner], ['idle', []]);
+}
+
+{
+  // A paused task that completes and gets no subtask: the owner creates it.
+  const plan = breakPlan();
+  const { result } = await run(plan, {
+    'F1-04': [report('F1-04', 'INTERRUPTED', BREAK), report('F1-04', 'COMPLETED')],
+    'F1-05': [async () => { await sleep(20); return report('F1-05', 'COMPLETED'); }],
+    'F1-03.1': [report('F1-03.1', 'COMPLETED')],
+  }, {}, { pause: pauseAgent(plan, false) });
+  check('no reverify subtask → not checked, and the owner gets it', [result.entries.find((e) => e.id === 'F1-05').surprises.includes('completed while paused by F1-03.1: not checked against the fix'), result.waitingOnOwner.map((x) => x.id)], [true, ['F1-05']]);
 }
 
 {

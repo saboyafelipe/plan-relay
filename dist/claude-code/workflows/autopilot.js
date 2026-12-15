@@ -344,6 +344,15 @@ const PAUSE_SCHEMA = {
   required: ['fixFile', 'affected', 'pauseLine', 'refusedCommands']
 }
 
+const REVERIFY_SCHEMA = {
+  type: 'object',
+  properties: {
+    subtask: { type: 'string' },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['subtask', 'refusedCommands']
+}
+
 const UNPAUSE_SCHEMA = {
   type: 'object',
   properties: {
@@ -1236,6 +1245,18 @@ const PLAN_WRITER_RULES = [
   '- Write files with the Read, Edit and Write tools, never by shell redirection.'
 ]
 
+// The review subtask of a task the fix reaches after it is done. It is blocked by the task too, which
+// gives map.sh the path it asks for between two tasks that share globs, and takes the Owns of the
+// task: a done task holds no file, so the subtask collides with nothing and may fix what it finds.
+// id: the task ID, or the placeholder <ID> in a list of steps.
+function reverifySpec(id, fix) {
+  return `create its subtask \`${id}.<n>\` (the next free n) by the «Subtasks» section: \`Type: review\`, \`Status: ready\`, \`Blocked by: ${fix}, ${id}\`, the \`Owns:\` line of ${id} copied as it is when it has one, the \`Tier:\` by «Tiers», the \`Role: verify\` when the plan has \`Role:\` headers, title «reverify ${id} against the fix ${fix}» («reverificar ${id} contra o fix ${fix}» in a pt-BR plan), and a body that says what of the task to check again against the fix.`
+}
+
+// map.sh refuses two tasks whose Owns overlap with no path of Blocked by between them: a later task
+// built on the reverified one (blocked by it) and owning some of its files has none to the subtask.
+const REVERIFY_MAP_FIX = 'When it refuses an overlap of `Owns:` between a reverify subtask you created and another task: if that task is `done`, add it to the `Blocked by:` of the subtask; otherwise remove from the `Owns:` of the subtask the globs that overlap that task (and the line, when none is left).'
+
 // A worker reported a contract break: an agent applies the pause in the plan folder while the other
 // workers still run. b: reporter, fix, mother (the task the fix belongs to, or empty), affects.
 function buildPausePrompt(cfg, b) {
@@ -1254,14 +1275,14 @@ function buildPausePrompt(cfg, b) {
     `3. ${edges}`,
     `4. The affected are the IDs the worker named united with the ones of step 3, without ${b.fix}${b.mother ? ` and ${b.mother}` : ''}. For each one, read the \`Status:\` of its file:`,
     `   - \`in-progress\`: add ${b.fix} to its \`Blocked by:\` line (Edit, that line only; \`—\` or empty becomes \`${b.fix}\`), unless it is there. action: paused.`,
-    `   - \`done\`: create its subtask \`<ID>.<n>\` (the next free n) by the «Subtasks» section: \`Type: review\`, \`Status: ready\`, \`Blocked by: ${b.fix}\` (and the ID itself when the plan needs an edge with the mother), the \`Tier:\` by «Tiers», the \`Role: verify\` when the plan has \`Role:\` headers, title «reverify <ID> against the fix ${b.fix}» («reverificar <ID> contra o fix ${b.fix}» in a pt-BR plan), and a body that says what of the task to check again against the fix. action: reverify; subtask: the new ID.`,
+    `   - \`done\`: ${reverifySpec('<ID>', b.fix)} action: reverify; subtask: the new ID.`,
     `   - \`ready\`, \`draft\` or blocked: add ${b.fix} to its \`Blocked by:\` line, unless it is there. action: none.`,
     '   - anything else (cancelled, abandoned, no file): nothing. action: none.',
     ...(b.stopped
       ? [`   The worker of ${b.reporter} stopped to wait for the fix. When ${b.reporter} is not among the affected above, add ${b.fix} to the \`Blocked by:\` line of its file (\`grep -l "^Status:" ${f}/phase-*/${b.reporter}-*.md\`), unless it is there; it gets no item in affected and no place in the line of .pause, because its worker already stopped.`]
       : []),
     `5. When at least one task is paused: the line \`${b.fix} <the paused IDs, joined by commas, no spaces> -\` goes into ${f}/.pause. Read the file (missing is fine), drop any line that starts with \`${b.fix} \`, add this one, and Write the file. pauseLine is the line written (empty when no task was paused).`,
-    `6. When you created a subtask: \`sh ${f}/map.sh\`. If it refuses, fix what its message names in the subtasks you created, and run it again.`,
+    `6. When you created a subtask: \`sh ${f}/map.sh\`. If it refuses, fix what its message names in the subtasks you created, and run it again. ${REVERIFY_MAP_FIX}`,
     '',
     '## Rules',
     '',
@@ -1270,6 +1291,30 @@ function buildPausePrompt(cfg, b) {
     '## Answer',
     '',
     'fixFile; affected, one item per affected task: id, status (as read), action (paused | reverify | none) and subtask (the ID created, or empty); pauseLine; refusedCommands, each command the permission system refused (an empty list if none).'
+  ].join('\n')
+}
+
+// A paused task whose worker completed before the fix closed: an agent gives it the review subtask
+// a done task gets from the pause. r: id, fix.
+function buildReverifyPrompt(cfg, r) {
+  const f = cfg.folder
+  return [
+    `The task ${r.id} of the plan ${cfg.plan} (${f}) was paused by the fix ${r.fix} of a contract break, and its worker completed it on the contract before the fix. You give it the task that checks it again against the fix, as the pause does for a done task. Other workers of the run are still running.`,
+    '',
+    '## Steps',
+    '',
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» section when it has one.`,
+    `2. \`grep -l "^Status:" ${f}/phase-*/${r.id}-*.md\` — the file of ${r.id}; read its header (its \`Status:\` may still be \`in-progress\` when the run closes it at the integration).`,
+    `3. For ${r.id}: ${reverifySpec(r.id, r.fix)}`,
+    `4. \`sh ${f}/map.sh\`. If it refuses, fix what its message names in the subtask you created, and run it again. ${REVERIFY_MAP_FIX}`,
+    '',
+    '## Rules',
+    '',
+    ...PLAN_WRITER_RULES,
+    '',
+    '## Answer',
+    '',
+    'subtask: the ID created (empty when none); refusedCommands, each command the permission system refused (an empty list if none).'
   ].join('\n')
 }
 
@@ -1890,6 +1935,35 @@ async function outsideFor(r, report, asks) {
   }
 }
 
+// A paused task that completed before its fix closed gets, for each contract fix that paused it,
+// the review subtask a done task gets from the pause. c: entry, id, fixes.
+async function reverifyCompleted(c) {
+  for (const fix of c.fixes) {
+    const p = pauses.get(fix)
+    if (!p || p.kind !== 'contract') {
+      addSurprise(c.entry, `completed while paused by ${fix}: not checked against the fix`)
+      continue
+    }
+    phase('Pause')
+    const a = await agent(buildReverifyPrompt(cfg, { id: c.id, fix }), {
+      label: `reverify ${c.id} (${fix})`,
+      phase: 'Pause',
+      agentType: WORKER_AGENT,
+      model: MODELS.mid,
+      schema: REVERIFY_SCHEMA
+    })
+    if (a) refused(`reverify ${c.id}`, a.refusedCommands)
+    if (a && hasValue(a.subtask)) {
+      const sub = a.subtask.trim()
+      p.reverify = [...new Set([...p.reverify, sub])]
+      addSurprise(c.entry, `completed while paused by ${fix}: reverify ${sub}`)
+      continue
+    }
+    addSurprise(c.entry, `completed while paused by ${fix}: not checked against the fix`)
+    waitingOnOwner.push({ id: c.id, action: `create the review subtask of ${c.id} that checks it again against the fix ${fix} (it completed while paused)` })
+  }
+}
+
 // As soon as a worker ends, while the others still run: the pause must reach them by the hook.
 async function react(r, report) {
   if (!report || checkReport(report, { id: r.task.id, type: r.task.type, git: cfg.git }).length > 0) return
@@ -2116,6 +2190,7 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
   }))
 
   const waveEntries = []
+  const completedPaused = []
   runs.forEach((r, i) => {
     const report = outcomes[i] || null
     const problems = checkReport(report, { id: r.task.id, type: r.task.type, git: cfg.git })
@@ -2152,8 +2227,8 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
     if (valid && out.action === 'relaunch') addSurprise(entry, `relaunched after ${result}`)
     if (paused) addSurprise(entry, `paused until ${[...waits].join(', ')} closes`)
     if (waits && !paused) {
-      // It completed on the contract before the fix: nothing relaunches it.
-      addSurprise(entry, `completed while paused by ${[...waits].join(', ')}: not checked against the fix`)
+      // It completed on the contract before the fix: nothing relaunches it; it gets its reverify.
+      completedPaused.push({ entry, id: r.task.id, fixes: [...waits] })
       pausedBy.delete(r.task.id)
     }
     if (valid && r.spot && oneLine(report.branch) !== r.spot.branch) {
@@ -2171,6 +2246,7 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
       if (out.action === 'stop') waitingOnOwner.push({ id: r.task.id, action: out.waiting })
     }
   })
+  for (const c of completedPaused) await reverifyCompleted(c)
 
   // task review: each completed task, before its cherry-pick. Left open, the task is not
   // integrated, waits for the owner and holds its dependents.
