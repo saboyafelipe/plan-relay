@@ -617,7 +617,7 @@ function readContractBreak(text) {
   return { fix, affects }
 }
 
-// The task a fix subtask belongs to (F1-03 for F1-03.1); a top-level ID has none.
+// The task a fix subtask belongs to: its ID without the last `.<n>`; a top-level ID has none.
 function motherOf(id) {
   const at = String(id).lastIndexOf('.')
   return at > 0 ? String(id).slice(0, at) : ''
