@@ -11,6 +11,8 @@ old=$1
 # shellcheck source=tools/tests/lib.sh
 . "$here/../../../tools/tests/lib.sh"
 suite_start core/template/tests/run.sh 300 jq
+# task.sh runs without the session of whoever runs the suite: claim, close and release write it.
+unset CLAUDE_CODE_SESSION_ID
 
 # new_plan: a fresh copy of the fixture plan with the template scripts; prints its path.
 new_plan() {
@@ -1050,7 +1052,11 @@ x-test:task.helpRelease
 x-test:task.helpCancel
 x-test:task.helpGiveup
 x-test:task.helpReopen
-x-test:task.helpTrash"
+x-test:task.helpSession
+x-test:task.helpTokens
+x-test:task.helpTimeline
+x-test:task.helpTrash
+x-test:task.helpArchive"
 check "task.sh -h: the same usage" "$(sh "$rr/task.sh" -h 2>&1)" "$out_rr"
 check "task.sh with no arguments: still the usage on stderr, exit 1" "$(sh "$rr/task.sh" 2>&1 >/dev/null; echo "rc=$?")" "x-test:task.usage agent_plans/rr
 rc=1"
@@ -1222,6 +1228,10 @@ check "checked close: an open box refuses before any command runs" \
 if sh "$here/check-timeout.sh" /bin/sh > "$tmp/check-timeout.out" 2>&1; then ok "checked close: the time limit under /bin/sh"
 else ko "checked close: the time limit under /bin/sh"; sed 's/^/        /' "$tmp/check-timeout.out"; fi
 }
+
+# The verbs of the plan history (archive, tokens, session, timeline) have a suite of their own.
+if sh "$here/history.sh" > "$tmp/history.out" 2>&1; then ok "history verbs (history.sh)"
+else ko "history verbs (history.sh)"; sed 's/^/        /' "$tmp/history.out"; fi
 
 # text and --options equal to the old status.sh's
 if [ -n "$old" ]; then
