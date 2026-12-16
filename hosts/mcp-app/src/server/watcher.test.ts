@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import type { FSWatcher, WatchEventType } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -107,6 +108,71 @@ describe('createPlanWatcher', () => {
     } finally {
       await watcher.close();
     }
+  });
+
+  // On macOS, fs.watch returns before its FSEvents stream delivers anything, and a write made in that
+  // window raises no event at all. A watcher whose handles stay silent stands in for that window.
+  describe('a change made before the watch delivers events', () => {
+    const silentWatch: WatchFn = () => {
+      const handle = new EventEmitter() as EventEmitter & { close: () => void };
+      handle.close = () => {
+        handle.emit('close');
+      };
+      return handle as unknown as FSWatcher;
+    };
+
+    it('is still seen by the startup check', async () => {
+      const ws = join(tempRoot, 'ws-silent-write');
+      const phaseDir = join(ws, 'agent_plans', 'demo', 'phase-0');
+      await mkdir(phaseDir, { recursive: true });
+      await writeFile(join(phaseDir, 'F0-01.md'), 'Status: ready\n', 'utf8');
+
+      const watcher = createPlanWatcher({ debounceMs: 20, startupCheckMs: 100, watchImpl: silentWatch });
+      try {
+        watcher.syncWorkspaces([ws]);
+        const rev0 = watcher.revision;
+        await writeFile(join(phaseDir, 'F0-01.md'), 'Status: in-progress\n', 'utf8');
+        await waitFor(() => watcher.revision > rev0);
+        await new Promise((r) => setTimeout(r, 200));
+        expect(watcher.revision).toBe(rev0 + 1);
+      } finally {
+        await watcher.close();
+      }
+    });
+
+    it('bumps nothing when nothing changed, nor for files the plans do not read', async () => {
+      const ws = join(tempRoot, 'ws-silent-quiet');
+      await mkdir(join(ws, 'agent_plans', 'demo'), { recursive: true });
+
+      const watcher = createPlanWatcher({ debounceMs: 20, startupCheckMs: 100, watchImpl: silentWatch });
+      try {
+        watcher.syncWorkspaces([ws]);
+        const rev0 = watcher.revision;
+        await writeFile(join(ws, 'agent_plans', 'demo', 'scratch.txt'), 'ignored', 'utf8');
+        await writeFile(join(ws, 'agent_plans', '.DS_Store'), 'x', 'utf8');
+        await new Promise((r) => setTimeout(r, 300));
+        expect(watcher.revision).toBe(rev0);
+      } finally {
+        await watcher.close();
+      }
+    });
+
+    it('sees an agent_plans/ created while the workspace watch was starting', async () => {
+      const ws = join(tempRoot, 'ws-silent-late');
+      await mkdir(ws, { recursive: true });
+
+      const watcher = createPlanWatcher({ debounceMs: 20, startupCheckMs: 100, watchImpl: silentWatch });
+      try {
+        watcher.syncWorkspaces([ws]);
+        const rev0 = watcher.revision;
+        await mkdir(join(ws, 'agent_plans', 'late', 'phase-1'), { recursive: true });
+        await writeFile(join(ws, 'agent_plans', 'late', 'plan.json'), '{"name":"late"}\n', 'utf8');
+        await waitFor(() => watcher.revision > rev0);
+        expect(watcher.needsCheck).toBe(false);
+      } finally {
+        await watcher.close();
+      }
+    });
   });
 
   it('invalidates immediately for matching or symlinked workspaces and ignores unrelated workspaces', async () => {

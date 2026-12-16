@@ -26,6 +26,8 @@ export interface PlanChangeEvent {
 
 export interface PlanWatcherOptions {
   debounceMs?: number;
+  /** Delay of the one check that catches a change made before a new watch delivers events; 0 turns it off. */
+  startupCheckMs?: number;
   onChange?: (event: PlanChangeEvent) => void;
   watchImpl?: WatchFn;
 }
@@ -51,6 +53,9 @@ interface WatchedWorkspace {
   nonRecursiveMode: boolean;
   mtimeFallback: boolean;
   lastFingerprint?: string;
+  startupTimer?: ReturnType<typeof setTimeout> | undefined;
+  startupFingerprint?: string | undefined;
+  eventsSinceStartup: number;
 }
 
 function canonicalizeDir(dir: string): string {
@@ -176,11 +181,51 @@ async function computeAgentPlansFingerprint(agentPlansDir: string): Promise<stri
 }
 
 /**
+ * What the plans read under `agent_plans/`, taken at once when a watch starts: directory names and,
+ * for `.md` and `plan.json`, mtime and size. Directory mtimes stay out, so a file the plans do not
+ * read changes nothing.
+ */
+function planFilesFingerprintSync(agentPlansDir: string): string {
+  if (!isDirectorySync(agentPlansDir)) return 'missing';
+  const records: string[] = [];
+  const queue: Array<{ dir: string; prefix: string }> = [{ dir: agentPlansDir, prefix: '' }];
+
+  while (queue.length > 0) {
+    const { dir, prefix } = queue.shift()!;
+    let names: string[];
+    try {
+      names = readdirSync(dir).sort();
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      if (name.startsWith('.') || name === 'node_modules') continue;
+      const full = join(dir, name);
+      const rel = prefix ? `${prefix}/${name}` : name;
+      try {
+        const st = lstatSync(full);
+        if (st.isDirectory()) {
+          records.push(`d:${rel}`);
+          queue.push({ dir: full, prefix: rel });
+        } else if (name.endsWith('.md') || name === 'plan.json') {
+          records.push(`f:${rel}:${st.mtimeMs}:${st.size}`);
+        }
+      } catch {
+        // Ignore files removed mid-scan.
+      }
+    }
+  }
+
+  return records.join('|');
+}
+
+/**
  * Watches active workspace `agent_plans/` directories with debounced recursive `fs.watch`,
  * non-recursive / mtime fallbacks, late `agent_plans/` creation recovery, and immediate IPC invalidation.
  */
 export function createPlanWatcher(options: PlanWatcherOptions = {}): PlanWatcher {
   const debounceMs = options.debounceMs ?? 150;
+  const startupCheckMs = options.startupCheckMs ?? 500;
   const watchImpl: WatchFn =
     options.watchImpl ??
     ((target, opts, listener) =>
@@ -214,7 +259,30 @@ export function createPlanWatcher(options: PlanWatcherOptions = {}): PlanWatcher
     debounceTimer.unref?.();
   };
 
+  // On macOS, fs.watch returns before its FSEvents stream delivers anything, and a change made in that
+  // window raises no event. So each new watch takes the plan files' fingerprint and looks once more a
+  // little later: a change with no event in between is bumped then.
+  const armStartupCheck = (entry: WatchedWorkspace): void => {
+    if (closed || startupCheckMs <= 0) return;
+    if (entry.startupTimer) clearTimeout(entry.startupTimer);
+    entry.startupFingerprint = planFilesFingerprintSync(entry.agentPlansDir);
+    entry.eventsSinceStartup = 0;
+    entry.startupTimer = setTimeout(() => {
+      entry.startupTimer = undefined;
+      const before = entry.startupFingerprint;
+      entry.startupFingerprint = undefined;
+      if (closed || entries.get(entry.workspaceDir) !== entry || entry.eventsSinceStartup > 0) return;
+      if (planFilesFingerprintSync(entry.agentPlansDir) === before) return;
+      const watchingPlans = Boolean(entry.agentPlansWatcher || entry.subdirWatchers.size > 0);
+      if (!watchingPlans && isDirectorySync(entry.agentPlansDir)) attachAgentPlansWatcher(entry);
+      scheduleBump('watch-startup');
+    }, startupCheckMs);
+    entry.startupTimer.unref?.();
+  };
+
   const closeEntryWatchers = (entry: WatchedWorkspace): void => {
+    if (entry.startupTimer) clearTimeout(entry.startupTimer);
+    entry.startupTimer = undefined;
     closeWatcherHandle(entry.parentWatcher);
     entry.parentWatcher = undefined;
     closeAgentPlansWatchers(entry);
@@ -242,6 +310,7 @@ export function createPlanWatcher(options: PlanWatcherOptions = {}): PlanWatcher
       if (entry.subdirWatchers.has(dir)) continue;
       try {
         const handle = watchImpl(dir, { persistent: false }, (eventType, rawName) => {
+          entry.eventsSinceStartup += 1;
           const filename = normalizeWatchFilename(rawName);
           syncNonRecursiveSubdirs(entry);
           if (isRelevantPlanChange(filename)) {
@@ -270,6 +339,7 @@ export function createPlanWatcher(options: PlanWatcherOptions = {}): PlanWatcher
 
     try {
       const handle = watchImpl(entry.agentPlansDir, { recursive: true, persistent: false }, (eventType, rawName) => {
+        entry.eventsSinceStartup += 1;
         const filename = normalizeWatchFilename(rawName);
         if (isRelevantPlanChange(filename)) {
           scheduleBump(filename ?? eventType);
@@ -281,6 +351,7 @@ export function createPlanWatcher(options: PlanWatcherOptions = {}): PlanWatcher
       });
       entry.agentPlansWatcher = handle;
       entry.mtimeFallback = false;
+      armStartupCheck(entry);
       return;
     } catch {
       // Fall back to non-recursive per-directory watchers when recursive watch is unsupported.
@@ -291,7 +362,9 @@ export function createPlanWatcher(options: PlanWatcherOptions = {}): PlanWatcher
     if (entry.subdirWatchers.size === 0) {
       entry.nonRecursiveMode = false;
       entry.mtimeFallback = true;
+      return;
     }
+    armStartupCheck(entry);
   };
 
   const attachParentWatcher = (entry: WatchedWorkspace): void => {
@@ -328,6 +401,7 @@ export function createPlanWatcher(options: PlanWatcherOptions = {}): PlanWatcher
       subdirWatchers: new Map(),
       nonRecursiveMode: false,
       mtimeFallback: false,
+      eventsSinceStartup: 0,
     };
     if (!isDirectorySync(resolved)) {
       entry.mtimeFallback = true;
@@ -335,6 +409,8 @@ export function createPlanWatcher(options: PlanWatcherOptions = {}): PlanWatcher
     }
     attachParentWatcher(entry);
     attachAgentPlansWatcher(entry);
+    // Without agent_plans/ yet, the check still catches one created before the workspace watch delivers.
+    if (entry.parentWatcher && !entry.startupTimer) armStartupCheck(entry);
     return entry;
   };
 
