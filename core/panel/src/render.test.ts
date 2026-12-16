@@ -2,6 +2,7 @@
 import type { PhaseView, TaskView, PlanView } from './view';
 import { within } from '@testing-library/dom';
 import { attributeOf, elementOf, hasElement, parseHtml, textOf } from './testing/panel-dom';
+import { detailDialog, type DialogHead } from './render-shared';
 import { pathToTask, pageKey, nowKey, taskDetail, escapeHtml, openPhasesByDefault, render as renderIn } from './render';
 import type { RenderInput } from './render';
 import ptBR from '@plan-relay/i18n/pt-BR.json';
@@ -990,6 +991,14 @@ describe('task detail', () => {
     expect(html).toContain('<dt>Duração</dt><dd>2 h 5 min</dd>');
     expect(html).toContain('<dt>Arquivo</dt><dd class="file">phase-0/F1-01.md</dd>');
     expect(html).toContain('<div class="box">rodar os testes</div>');
+  });
+
+  it('the dialog escapes the status color of its header, which comes from the status read from the plan', () => {
+    const color = 'status-x"><img src=x onerror=alert(1)>' as DialogHead['color'];
+    const head = { icon: '', id: 'F1-01', color, status: 's', title: 't' };
+    const html = detailDialog(head, '', [], stringsFor('pt-BR'));
+    expect(html).not.toContain('<img');
+    expect(html).toContain('<i class="status-x&quot;&gt;&lt;img src=x onerror=alert(1)&gt;"></i>');
   });
 
   it('what is empty becomes «—» and the next step «—» or absent does not appear', () => {

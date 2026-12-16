@@ -90,7 +90,8 @@ export interface DialogHead {
  */
 export function detailDialog(h: DialogHead, body: string, buttons: readonly string[], x: Strings): string {
   const close = escapeHtml(x.t('detail.close'));
-  const pill = `<span class="pill"><i class="${h.color}"></i>${escapeHtml(h.status)}</span>`;
+  // The color class comes from the status read from the plan file: typed as one of the known classes, escaped all the same.
+  const pill = `<span class="pill"><i class="${escapeHtml(h.color)}"></i>${escapeHtml(h.status)}</span>`;
   const text = `<div class="dh-body"><span class="id">${escapeHtml(h.id)}</span> ${pill}<h2 id="dlg-title">${escapeHtml(h.title)}</h2></div>`;
   const head = `<div class="dh">${h.icon}${text}${button(`class="ib" data-action="close" ${labelled(close)}`, icon('close'))}</div>`;
   return `<dialog class="dlg" aria-modal="true" aria-labelledby="dlg-title">${head}${body}<div class="df">${buttons.join('')}</div></dialog>`;
