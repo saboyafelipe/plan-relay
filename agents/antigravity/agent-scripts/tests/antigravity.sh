@@ -735,6 +735,15 @@ for l in pt-BR en; do
   check "$l: plan skill branch 4: Role: and Owns: in a wide plan, an edge or a narrower Owns:" "$(branch_of "$p_" 4 | grep -F '`Role:`' | grep -F '`Owns:`' | grep -c -F '`wide`'):$(branch_of "$p_" 4 | grep -F '`Blocked by:`' | grep -c -F 'map.sh')" "1:1"
   check "$l: plan skill: a manual session changes nothing outside Owns: and classifies a contract error" "$(has_match "$p_" "$w_out"):$(has_match "$p_" "$w_doubt")" "yes:yes"
   check "$l: handoff skill case 2: a paused task's Next step waits on the fix" "$(grep '^2\. ' "$d/handoff/SKILL.md" | grep -c -F "$w_hand")" "1"
+  # The run worker sorts a contract error into the same three classes, and the preflight of a
+  # wide plan suggests the widest layer up to 16.
+  case $l in
+    en) w_adds='- **Only adds:**'; w_breaks='- **Breaks:**'; w_wdoubt='**In doubt, it breaks.**'; w_sugg='the suggestion is the smaller of `widest_layer`' ;;
+    *) w_adds='- **Só acrescenta:**'; w_breaks='- **Quebra:**'; w_wdoubt='**Na dúvida, quebra.**'; w_sugg='a sugestão é o menor entre `widest_layer`' ;;
+  esac
+  wk="$d/run/WORKER.md"
+  check "$l: run worker: three classes of contract error, and a doubt breaks" "$(has_match "$wk" '- **Local:**'):$(has_match "$wk" "$w_adds"):$(has_match "$wk" "$w_breaks"):$(has_match "$wk" "$w_wdoubt")" "yes:yes:yes:yes"
+  check "$l: run skill preflight: a wide plan suggests the widest layer, capped at 16" "$(grep -F "$w_sugg" "$d/run/SKILL.md" | grep -c -F ' 16')" "1"
 done
 
 # Wide map: the time or cost question, structural phases with Role: and Owns:, slots, the test

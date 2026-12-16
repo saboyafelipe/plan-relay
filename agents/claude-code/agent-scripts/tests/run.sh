@@ -511,6 +511,16 @@ check_skills() {
   check "$l: plan/SKILL.md branch 4: an overlap with the parent needs an edge or a narrower Owns:" "$(branch_of "$pl" 4 | grep -F '`Blocked by:`' | grep -c -F 'map.sh')" "1"
   check "$l: plan/SKILL.md: a manual session changes nothing outside Owns: and classifies a contract error" "$(has "$pl" "$w_out")$(has "$pl" "$w_doubt")" "yesyes"
   check "$l: handoff/SKILL.md case 2: a paused task's Next step waits on the fix" "$(grep '^2\. ' "$sk/handoff/SKILL.md" | grep -c -F "$w_hand")" "1"
+  # The run worker sorts a contract error into the same three classes, and the preflight of a
+  # wide plan suggests the widest layer up to the Workflow's ceiling of 16.
+  case $l in
+    en) w_adds='- **Only adds:**'; w_breaks='- **Breaks:**'; w_wdoubt='**In doubt, it breaks.**'; w_sugg='The suggestion is the smaller of `widest_layer`' ;;
+    *) w_adds='- **Só acrescenta:**'; w_breaks='- **Quebra:**'; w_wdoubt='**Na dúvida, quebra.**'; w_sugg='A sugestão é o menor entre `widest_layer`' ;;
+  esac
+  wk="$sk/run/WORKER.md"
+  check "$l: run/WORKER.md: three classes of contract error, and a doubt breaks" "$(has "$wk" '- **Local:**')$(has "$wk" "$w_adds")$(has "$wk" "$w_breaks")$(has "$wk" "$w_wdoubt")" "yesyesyesyes"
+  check "$l: run/SKILL.md preflight: a wide plan suggests the widest layer, capped at 16" "$(grep -F "$w_sugg" "$ru" | grep -c -F ' 16')" "1"
+  check "$l: run/SKILL.md preflight: above 16, the queue warning reads the Workflow variable" "$(has "$ru" 'printenv CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS')" "yes"
 
   printf '%s\n' "wide map $l (the time or cost question, structural phases, slots, the test pyramid)"
   # The labels of the new design lines and the question can only be proven by the sentence.
