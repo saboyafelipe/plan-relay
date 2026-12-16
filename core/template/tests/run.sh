@@ -30,7 +30,7 @@ check "contract == 1" "$(q .contract)" "1"
 check "name" "$(q .name)" "test-plan"
 # only the contract vocabulary keys, at any level
 check "--json keys" "$(q '[.. | objects | keys[]] | unique | join(",")')" \
-  "blocked_by,contract,dir,done,draft,file,finished,group,handoff,id,in_progress,language,log,name,next_step,open,parallel,pct,phases,profile,progress,repos,run,scripts_version,started,status,tasks,tier,title,total,track,type,unblocks,waiting_on"
+  "blocked_by,contract,dir,done,draft,file,finished,group,handoff,id,in_progress,language,log,name,next_step,open,parallel,pct,phases,plan_state,profile,progress,repos,run,scripts_version,started,status,tasks,tier,title,total,track,type,unblocks,waiting_on"
 
 # language, profile and scripts_version at the top of --json.
 # The scripts version is the "# scripts_version: N" stamp, the same in the three template scripts;
@@ -131,6 +131,12 @@ printf '# Diário\n' > "$p/notes/run-2026-11-14.md"
 check "run: the next day comes after the suffixes" "$(sh "$p/status.sh" --json | jq -r .run.log)" "notes/run-2026-11-14.md"
 rm -rf "$p/notes"
 check "run null without a log" "$(sh "$p/status.sh" --json | jq -r '.run == null')" "true"
+
+# plan_state: a plan under agent_plans/_archive/ is archived; the same plan outside it is active
+check "plan_state: active for the fixture plan with open tasks" "$(sh "$p/status.sh" --json | jq -r .plan_state)" "active"
+ap=$(new_plan) || exit 2
+mkdir "$(dirname "$ap")/_archive" && mv "$ap" "$(dirname "$ap")/_archive/test-plan" || exit 2
+check "plan_state: archived for a plan in agent_plans/_archive/<plan>/" "$(sh "$(dirname "$ap")/_archive/test-plan/status.sh" --json | jq -r .plan_state)" "archived"
 
 # Each block below starts from a fresh copy of the fixture: no case depends on what an earlier block left.
 # the filter applies to --json as to the text
