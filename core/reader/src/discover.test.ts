@@ -35,6 +35,16 @@ describe('discover', () => {
     expect(r.every((p) => !('error' in p))).toBe(true);
   });
 
+  it('the archive is listed apart: _archive/<name>, with the -2 and -3 suffixes, and not among the active plans', async () => {
+    for (const n of ['alfa', 'alfa-2', 'beta']) createPlan(ws1, `_archive/${n}`);
+    mkdirSync(join(ws1, 'agent_plans', '_archive', 'loose'), { recursive: true });
+    expect((await discoverPlans([ws1])).map((p) => p.name)).toEqual(['alfa', 'zeta']);
+    const r = await discover(nodeFiles, [ws1, ws2], { archive: true });
+    expect(r.map((p) => p.name)).toEqual(['alfa', 'alfa-2', 'beta']);
+    expect(r[1]?.folder).toBe(join(ws1, 'agent_plans', '_archive', 'alfa-2'));
+    expect(r[1]).toMatchObject({ workspaceFolder: ws1, plan: { contract: 1 } });
+  });
+
   it('a folder without agent_plans/ gives nothing', async () => {
     expect(await discoverPlans([ws2])).toEqual([]);
   });
