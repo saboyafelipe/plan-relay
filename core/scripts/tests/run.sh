@@ -135,6 +135,10 @@ printf '%s\n' "idea.sh"
 if sh "$here/idea.sh" >"$tmp/idea.out" 2>&1; then ok "idea.sh suite (tests/idea.sh)"
 else ko "idea.sh suite (tests/idea.sh):"; sed -n '/FAIL/p' "$tmp/idea.out"; fi
 
+printf '%s\n' "plan-summary.sh"
+if sh "$here/plan-summary.sh" >"$tmp/plan-summary.out" 2>&1; then ok "plan-summary.sh suite (tests/plan-summary.sh)"
+else ko "plan-summary.sh suite (tests/plan-summary.sh):"; sed -n '/FAIL/p' "$tmp/plan-summary.out"; fi
+
 printf '%s\n' "check.sh"
 if sh "$here/check.sh" >"$tmp/check.out" 2>&1; then ok "check.sh suite (tests/check.sh)"
 else ko "check.sh suite (tests/check.sh):"; sed -n '/FAIL/p' "$tmp/check.out"; fi
