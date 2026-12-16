@@ -38,6 +38,24 @@ async function css() {
   return texts.join('').replace(/<\/style>/gi, '<\\/style>');
 }
 
+/**
+ * zod 4 speeds up object parsing by generating code: its `Doc` class builds the parser source and compiles it with
+ * `new Function`. The screens get zod through the MCP Apps SDK, run in a sandboxed iframe whose CSP may forbid eval,
+ * and parse only a few small messages, so they keep zod off that path: the banner turns on `jitless` before zod
+ * reads its config (zod takes it from `globalThis.__zod_globalConfig`, which also skips its eval probe), and this
+ * plugin swaps `Doc` for a stub, so no code-generating source reaches the screens.
+ */
+const zodWithoutCodegen = {
+  name: 'zod-without-codegen',
+  setup(build) {
+    build.onLoad({ filter: /[\\/]zod[\\/]v4[\\/]core[\\/]doc\.js$/ }, () => ({
+      contents: 'export class Doc { compile() { throw new Error("plan-relay screens run zod jitless"); } }\n',
+      loader: 'js',
+    }));
+  },
+};
+const zodJitless = '(globalThis.__zod_globalConfig ??= {}).jitless = true;';
+
 /** A screen without a host file opener: the entry is a two-line stdin module, so src/ needs no file per host. */
 async function screen({ module, boot, title, loading, styles }) {
   const result = await esbuild.build({
@@ -51,6 +69,8 @@ async function screen({ module, boot, title, loading, styles }) {
     platform: 'browser',
     format: 'iife',
     target: 'es2022',
+    banner: { js: zodJitless },
+    plugins: [zodWithoutCodegen],
   });
   const js = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
   // `data-look="pane"` switches on pane-look.css; the Antigravity build embeds the same screens without it.
