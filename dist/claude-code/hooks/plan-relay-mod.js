@@ -3025,10 +3025,11 @@ function conflictPiece(surprises) {
   const start = /(?:merge\s+conflict\s+in|conflito\s+em)\s/i.exec(surprises);
   if (!start) return void 0;
   const rest = surprises.slice(start.index);
-  const pending2 = /\(pending:[^)]*\)/i.exec(rest);
+  const open = rest.toLowerCase().indexOf("(pending:");
+  const close = open < 0 ? -1 : rest.indexOf(")", open);
   const semicolon = rest.indexOf(";");
   let end2 = rest.length;
-  if (pending2 && (semicolon < 0 || semicolon > pending2.index)) end2 = pending2.index + pending2[0].length;
+  if (close >= 0 && (semicolon < 0 || semicolon > open)) end2 = close + 1;
   else if (semicolon >= 0) end2 = semicolon;
   return rest.slice(0, end2).trim();
 }

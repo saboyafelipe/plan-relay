@@ -559,6 +559,15 @@ describe('parseRunJournal', () => {
     expect(parsed.conflicts[0]?.files).toEqual(['notes.txt']);
   });
 
+  it('cuts the conflict piece fast when «(pending:» repeats with no closing parenthesis', () => {
+    const surprises = `merge conflict in notes.txt ${'(pending:'.repeat(20_000)}`;
+    const journal = ['## Tasks', '### 11:18 F1-04 - BLOCKED', `- Surprises: ${surprises}`, ''].join('\n');
+    const start = Date.now();
+    const parsed = parseRunJournal(journal, 'notes/run-2026-12-04.md');
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(parsed.conflicts[0]?.detail).toBe(surprises);
+  });
+
   it('keeps the review and smoke notes of the workflow script out of the task entries', () => {
     // The notes as workflows/autopilot.js renders them: a #### heading, never a task entry.
     const journal = [

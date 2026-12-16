@@ -829,10 +829,12 @@ function conflictPiece(surprises: string | null | undefined): string | undefined
   const start = /(?:merge\s+conflict\s+in|conflito\s+em)\s/i.exec(surprises);
   if (!start) return undefined;
   const rest = surprises.slice(start.index);
-  const pending = /\(pending:[^)]*\)/i.exec(rest);
+  // indexOf, not /\(pending:[^)]*\)/: without a closing «)» that regex rescans from every «(pending:».
+  const open = rest.toLowerCase().indexOf('(pending:');
+  const close = open < 0 ? -1 : rest.indexOf(')', open);
   const semicolon = rest.indexOf(';');
   let end = rest.length;
-  if (pending && (semicolon < 0 || semicolon > pending.index)) end = pending.index + pending[0].length;
+  if (close >= 0 && (semicolon < 0 || semicolon > open)) end = close + 1;
   else if (semicolon >= 0) end = semicolon;
   return rest.slice(0, end).trim();
 }
