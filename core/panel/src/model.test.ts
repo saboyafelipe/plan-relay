@@ -158,6 +158,19 @@ describe('panel model entry point', () => {
       'skillPrefix',
       'skillPrompt',
       'skillCommand',
+      'languagePrompt',
+      'openPlanPrompt',
+      'SCREEN_TOOLS',
+      'screenPrompt',
+      'screenMarkDonePrompt',
+      'inboxAnswerCommand',
+      'inboxAnswerPrompt',
+      // inbox.ts
+      'ownerInboxView',
+      'inboxSummaryText',
+      'checklistProgressLabel',
+      // run-view.ts
+      'runJournalReviewView',
     ];
     expect(runtime.filter((name) => model[name] === undefined)).toEqual([]);
     expect(

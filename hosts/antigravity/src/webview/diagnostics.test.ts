@@ -7,8 +7,8 @@ import {
   openDiagnosticsModal,
   type DiagnosticsData,
 } from './diagnostics.ts';
-import barEn from './i18n/en.json';
-import barPtBR from './i18n/pt-BR.json';
+import barEn from '../../../mcp-app/src/webview/i18n/en.json';
+import barPtBR from '../../../mcp-app/src/webview/i18n/pt-BR.json';
 
 function makeDiagnostics(overrides: Partial<DiagnosticsData> = {}): DiagnosticsData {
   return {

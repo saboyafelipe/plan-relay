@@ -3,7 +3,8 @@
 # nothing that the permission mode cannot check before running it.
 # Usage: sh agents/claude-code/agent-scripts/tests/literal-commands.sh [file.md ...]
 # Without arguments, checks COMMANDS.md and the skills of the agents/claude-code/ adapter
-# (map, plan, run, handoff, check, idea and refine).
+# (map, plan, run with its worker prompt and Workflow mode, handoff, check, idea, refine and
+# schedule).
 #
 # A command is a line of a fenced block without a language or in sh/bash/shell/zsh, or an
 # inline code span that starts with a known command or with a NAME= assignment followed by a
@@ -17,7 +18,7 @@
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 plugin=$(dirname "$(dirname "$here")")
 if [ "$#" -eq 0 ]; then
-  set -- "$plugin/COMMANDS.md" "$plugin/skills/map/SKILL.md" "$plugin/skills/plan/SKILL.md" "$plugin/skills/run/SKILL.md" "$plugin/skills/run/WORKER.md" "$plugin/skills/handoff/SKILL.md" "$plugin/skills/check/SKILL.md" "$plugin/skills/idea/SKILL.md" "$plugin/skills/refine/SKILL.md"
+  set -- "$plugin/COMMANDS.md" "$plugin/skills/map/SKILL.md" "$plugin/skills/plan/SKILL.md" "$plugin/skills/run/SKILL.md" "$plugin/skills/run/WORKER.md" "$plugin/skills/run/WORKFLOW.md" "$plugin/skills/handoff/SKILL.md" "$plugin/skills/check/SKILL.md" "$plugin/skills/idea/SKILL.md" "$plugin/skills/refine/SKILL.md" "$plugin/skills/schedule/SKILL.md"
 fi
 
 awk '

@@ -95,15 +95,15 @@ describe('host messages', () => {
   it('a new status prunes cards, phases, groups, pages, the menu and the detail of plans that disappeared', () => {
     const s = at({
       expanded: [A, B],
-      openPhases: { [A]: ['p1'], [B]: ['p1'], [groupsKey(B)]: ['done'], [IDEAS_KEY]: ['open'] },
-      pages: { [pageKey(B, 'p1')]: 16, [pageKey(A, 'p1')]: 16, now: 16 },
+      openPhases: { [A]: ['p1'], [B]: ['p1'], [groupsKey(B)]: ['done'], [IDEAS_KEY]: ['open'], [nowKey('')]: ['blocked'] },
+      pages: { [pageKey(B, 'p1')]: 16, [pageKey(A, 'p1')]: 16, [pageKey('', 'now:blocked')]: 32, now: 16 },
       menuOpen: B,
       detail: { plan: B, id: 'F1-01' },
     });
     const next = receive(s, status(plan(A)));
     expect(next.expanded).toEqual([A]);
-    expect(next.openPhases).toEqual({ [A]: ['p1'], [IDEAS_KEY]: ['open'] });
-    expect(next.pages).toEqual({ [pageKey(A, 'p1')]: 16, now: 16 });
+    expect(next.openPhases).toEqual({ [A]: ['p1'], [IDEAS_KEY]: ['open'], [nowKey('')]: ['blocked'] });
+    expect(next.pages).toEqual({ [pageKey(A, 'p1')]: 16, [pageKey('', 'now:blocked')]: 32, now: 16 });
     expect(next.menuOpen).toBeUndefined();
     expect(next.detail).toBeUndefined();
     expect(s.expanded).toEqual([A, B]);

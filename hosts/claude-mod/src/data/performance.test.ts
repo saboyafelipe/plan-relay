@@ -3,6 +3,7 @@
 // slow CI machine); the numbers print, so a regression shows before it fails.
 import { largePlan } from '@plan-relay/panel/testing';
 import type { TaskGroup } from '@plan-relay/panel/model';
+import { discover, discoverIdeas, readStatus } from '@plan-relay/reader';
 import { memoryFs } from '../testing/fs';
 import { fingerprint } from './fingerprint';
 import { modFiles } from './files';
@@ -66,5 +67,40 @@ describe('performance with the large plan', () => {
     console.info(`large plan (${largePlan().tasks.length} tasks): fingerprint ${print.ms} ms, full read ${read.ms} ms (best of 5)`);
     expect(print.ms).toBeLessThan(250);
     expect(read.ms).toBeLessThan(2000);
+  });
+});
+
+/** `plans` plans of 20 tasks each: 18 closed decisions and code tasks, one decision and one human task waiting on you. */
+function manyPlans(plans: number): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (let p = 0; p < plans; p++) {
+    const folder = `${ROOT}/agent_plans/plan-${String(p).padStart(2, '0')}`;
+    files[`${folder}/plan.json`] = `{"contract":1,"name":"plan-${p}","source":null,"created":"2026-10-01T00:00Z"}`;
+    for (let t = 1; t <= 20; t++) {
+      const id = `F0-${String(t).padStart(2, '0')}`;
+      const [status, type] = t === 1 ? ['ready', 'decision'] : t === 2 ? ['in-progress', 'human'] : ['done', t % 2 ? 'decision' : 'code'];
+      files[`${folder}/phase-0-base/${id}-task.md`] =
+        `Status: ${status}\nType: ${type}\nTrack: base\n\n# ${id} - Task ${t}\n\n## Done when\n\n- [x] One\n- [ ] Two\n`;
+    }
+  }
+  return files;
+}
+
+describe('performance with many plans', () => {
+  it('the inbox reads again only its open tasks, two per plan, and the read stays cheap; the numbers print', async () => {
+    const PLANS = 40;
+    const fs = memoryFs(manyPlans(PLANS));
+    const read = await timed(() => readPlans(modFiles(fs), ROOT), 1);
+    expect(read.result.inbox.map((p) => ('items' in p ? p.items.length : -1))).toEqual(Array.from({ length: PLANS }, () => 2));
+    const plain = memoryFs(manyPlans(PLANS));
+    const files = modFiles(plain);
+    await Promise.all([
+      discover(files, [ROOT]).then((found) => Promise.all(found.map(async (p) => ('error' in p ? p : await readStatus(files, p.folder))))),
+      discoverIdeas(files, [ROOT]),
+    ]);
+    expect(fs.calls.read - plain.calls.read).toBe(PLANS * 2);
+    const again = await timed(() => readPlans(modFiles(fs), ROOT));
+    console.info(`${PLANS} plans of 20 tasks: full read with the inbox ${again.ms} ms (best of 5)`);
+    expect(again.ms).toBeLessThan(2000);
   });
 });

@@ -12,7 +12,7 @@ The argument, if any, is the path or the slug of the idea.
 
 ## Commands
 
-Before the first command, read `<plugin>/COMMANDS.md` and follow it in every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, stop and tell the user that the plan-relay plugin is not loaded in this session: the idea's header only changes through its script.
+The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`, and it holds for every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, stop and tell the user that the plan-relay plugin is not loaded in this session: the idea's header only changes through its script.
 
 **The header only changes through `idea.sh`.** `Status:` and `Open questions:` are never written with the editing tools; the body (title, text, decisions, the questions section) is. In the commands below, `<file>` is the path of the idea from the root, `agent_plans/_ideas/<slug>.md`.
 
@@ -43,6 +43,8 @@ For each question of the frontier:
 - when there are any, two to four concrete options, each with its consequence in a few words, and a **recommendation** (the option first, marked as recommended, with the why). A truly open question (a name, a number) goes without options.
 
 Ask the whole round at once through the `{{AGENT_ASK_TOOL}}` tool, with only the questions that have options: the tool refuses the whole call when a question has fewer than two, and the person sees none. The open questions go in text, in the same answer, before the card, numbered; the answer comes in the chat and is recorded in step 3 with the others. If the tool limits how many questions fit in a call, use consecutive calls, recording (step 3) after each one. The person may answer "I don't know yet" or skip: the question stays open.
+
+**Preview.** Only when the tool's schema has the `preview` field per option; without it, the round goes on as above, with the consequence in the description. Use the preview in the questions whose options are better understood by seeing the result: a piece of structure (a folder tree, a header, a data schema), a file excerpt, a list (the steps, the fields, the screens each option brings). The card shows the previews one at a time, the one of the marked option, under it, and renders the markdown: the tree, the indented piece and the file excerpt go in a fenced code block, because outside it the indentation is lost and a `## Heading` of the file becomes a heading of the preview. Each preview is short, reads alone, without counting on the other options', and shows what that option brings. Do not use it when the option fits in the label and one sentence of consequence (a name, yes or no, a number): there the preview repeats the description and only takes up space.
 
 **Without the structured question tool** (an agent that does not have it, or that goes on alone after a while): do not wait for the answer. Write the round's questions in the marked section, each with its options and the recommendation in the item itself, run `sh <plugin>/scripts/idea.sh sync <file>` and end the turn telling the person to answer in the chat or in the file; their next message continues at step 3.
 

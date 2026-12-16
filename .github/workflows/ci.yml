@@ -54,23 +54,27 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: ${{ !inputs.release && 'npm' || '' }}
           cache-dependency-path: |
             package-lock.json
             hosts/antigravity/package-lock.json
+            hosts/mcp-app/package-lock.json
 
       - run: npm ci --ignore-scripts
       - run: npm ci --ignore-scripts --prefix hosts/antigravity
+      - run: npm ci --ignore-scripts --prefix hosts/mcp-app
       # tsc -b: the project references reject a file in core/ that imports from hosts/ or from an undeclared package.
       - run: npm run typecheck
-      # ESLint and Prettier cover hosts/vscode/src, hosts/antigravity/src and the TypeScript in core/{reader,panel,i18n}; ESLint draws the
+      # ESLint and Prettier cover hosts/vscode/src, hosts/mcp-app/src, hosts/antigravity/src and the TypeScript in core/{reader,panel,i18n}; ESLint draws the
       # import boundary of each layer (vscode outside core/, Node modules outside core/panel, core/i18n and the browser side of core/reader).
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      # Each screen of the Claude Code pane, drawn by the preview, against its reference in hosts/claude-mod/preview/drawings/.
+      - run: npm run test:drawing
       # The same suite with v8 coverage: fails below the floor of a package (vitest.config.mts) and prints the summary.
       - run: npm run coverage
       # The dependencies esbuild bundles into the .vsix, at any severity. The development ones are left to
@@ -94,23 +98,26 @@ jobs:
 
   antigravity:
     name: Antigravity (tests, bundle)
-    # Kept outside the root workspaces so hosts/vscode stays isolated from hosts/antigravity runtime dependencies.
+    # Kept outside the root workspaces so hosts/vscode stays isolated from the runtime dependencies of hosts/mcp-app and hosts/antigravity.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: ${{ !inputs.release && 'npm' || '' }}
           cache-dependency-path: |
             package-lock.json
             hosts/antigravity/package-lock.json
+            hosts/mcp-app/package-lock.json
 
       - run: npm ci --ignore-scripts
       - run: npm ci --ignore-scripts --prefix hosts/antigravity
+      - run: npm ci --ignore-scripts --prefix hosts/mcp-app
+      - run: npm test --prefix hosts/mcp-app
       - run: npm test --prefix hosts/antigravity
       - run: npm run build --prefix hosts/antigravity
       - run: npm run package --prefix hosts/antigravity
@@ -132,7 +139,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: ${{ !inputs.release && 'npm' || '' }}
@@ -169,14 +176,18 @@ jobs:
           command -v jq && exit 0
           if [ "$RUNNER_OS" = macOS ]; then brew install jq
           else sudo apt-get update && sudo apt-get install -y jq; fi
-      # Node and the npm workspaces come first: tools/build.sh --check only compares the mod bundles with their
-      # sources when esbuild is installed (without it, it prints "not compared" and exits 0).
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # Node and the npm workspaces come first: tools/build.sh --check only compares the mod and MCP server bundles with
+      # their sources when esbuild (and, for the server, the MCP SDK of hosts/mcp-app) is installed (without it, it
+      # prints "not compared" and exits 0).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: ${{ !inputs.release && 'npm' || '' }}
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            hosts/mcp-app/package-lock.json
       - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix hosts/mcp-app
       - run: sh core/scripts/tests/run.sh
       - run: sh agents/claude-code/agent-scripts/tests/run.sh
       - run: sh core/template/tests/run.sh
@@ -229,6 +240,9 @@ jobs:
       # with the same self-test on broken copies.
       - name: Contract edit cases
         run: sh core/contract/conformance/edit.sh --self-test core/template/task.sh
+      # The refusals of map.sh in a wide plan, with the same self-test on broken copies.
+      - name: Contract map cases
+        run: sh core/contract/conformance/maps.sh --self-test core/template/map.sh
       - run: sh agents/antigravity/agent-scripts/tests/antigravity.sh
       - name: JSON Schema (status.sh --json, check.sh --json, plan.json)
         run: sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh
@@ -289,7 +303,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       # The CLI comes from its own lockfile (tools/claude-cli/), with integrity checks and no install

@@ -1,7 +1,8 @@
-// The pane's notice: one line of text over the body, for what an action ended in when it did not go as asked (a command
-// that could not run, a command not copied) and for a copied command. It lives in the module, like the detail's trail,
-// not in the PanelState the VS Code panel shares. The next action, or a tab change, clears it. Not announced: the API
-// has no live region.
+// The pane's notice: one line of text over the body, for what has no line of its own to show on: a copied command (or not),
+// a plan script that did not run, a field refused. What became of an action sent to the agent (queued, sent, dropped) shows
+// on the line of the button it was pressed from instead (action-state.ts). It lives in the module, like the detail's
+// trail, not in the PanelState the VS Code panel shares. The next action, or a tab change, clears it. Not announced: the
+// API has no live region.
 import type { Elements, RenderElement } from '../mod-api';
 import type { Notify } from '../actions/prompt';
 

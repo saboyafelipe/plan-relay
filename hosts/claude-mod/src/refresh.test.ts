@@ -1,5 +1,8 @@
 import { fakeClock, settle } from './testing/clock';
-import { DEBOUNCE_MS, POLL_MS, Refresh, touchesPlans, type RefreshReason } from './refresh';
+import { DEBOUNCE_MS, POLL_MS, Refresh, SIGNAL_MS, touchesPlans, type RefreshReason } from './refresh';
+
+/** The ticks of the signal in one minute: the fingerprint poll runs on the last of them. */
+const TICKS = POLL_MS / SIGNAL_MS;
 
 describe('touchesPlans', () => {
   it('a call whose arguments name agent_plans/ touches the plans; one elsewhere does not', () => {
@@ -11,19 +14,31 @@ describe('touchesPlans', () => {
 });
 
 /** A read that waits until the test lets it finish, so a test can ask during it. */
-function setUp(options: { fingerprints?: string[] } = {}) {
+function setUp(options: { fingerprints?: string[]; signal?: boolean } = {}) {
   const fake = fakeClock();
   const reads: RefreshReason[] = [];
   const fingerprints = [...(options.fingerprints ?? [])];
   let print = 'a';
+  let prints = 0;
+  /** The stamp file's text; undefined while it is missing. */
+  let stamp: string | undefined;
   let finish: (() => void) | undefined;
   let holds = false;
   const refresh = new Refresh({
     clock: fake.clock,
     fingerprint: async () => {
+      prints++;
       print = fingerprints.shift() ?? print;
       return print;
     },
+    ...(options.signal
+      ? {
+          signal: async () => {
+            if (stamp === undefined) throw new Error('missing');
+            return stamp;
+          },
+        }
+      : {}),
     read: (reason) => {
       reads.push(reason);
       if (!holds) return Promise.resolve();
@@ -44,16 +59,148 @@ function setUp(options: { fingerprints?: string[] } = {}) {
       finish?.();
       await settle();
     },
+    stamp: (text: string | undefined) => {
+      stamp = text;
+    },
+    prints: () => prints,
   };
 }
 
 describe('Refresh', () => {
-  it('start reads at once and polls every minute, the only repeating timer', async () => {
-    const s = setUp();
+  it('start reads at once and keeps one repeating timer, the tick of the signal', async () => {
+    const s = setUp({ signal: true });
     s.refresh.start();
     await settle();
     expect(s.reads).toEqual(['open']);
-    expect(s.fake.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: POLL_MS, cancelled: false }]);
+    expect(s.fake.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: SIGNAL_MS, cancelled: false }]);
+  });
+
+  describe('the signal of the FileChanged hook', () => {
+    it('a burst of ten stamps between two ticks gives one read, after the debounce', async () => {
+      const s = setUp({ signal: true });
+      s.refresh.start();
+      await settle();
+      for (let i = 1; i <= 10; i++) {
+        s.stamp(`100 ${i} /home/dev/project/agent_plans/x/phase-0/F0-0${i}.md`);
+        await s.fake.advance(SIGNAL_MS / 20);
+      }
+      await s.fake.advance(SIGNAL_MS);
+      expect(s.reads).toEqual(['open', 'event']);
+      await s.fake.advance(SIGNAL_MS * 5);
+      expect(s.reads).toEqual(['open', 'event']);
+    });
+
+    it('a new stamp reads within a tick and the debounce, long before the minute', async () => {
+      const s = setUp({ signal: true });
+      s.stamp('100 1 /home/dev/project/agent_plans/x/README.md');
+      s.refresh.start();
+      await settle();
+      s.stamp('101 2 /home/dev/project/agent_plans/x/README.md');
+      await s.fake.advance(SIGNAL_MS + DEBOUNCE_MS);
+      expect(s.reads).toEqual(['open', 'event']);
+    });
+
+    it('without a signal the poll of one minute goes on, and reads only when the fingerprint changed', async () => {
+      const s = setUp({ signal: true, fingerprints: ['a', 'a', 'b'] });
+      s.refresh.start();
+      await settle();
+      await s.fake.advance(POLL_MS - SIGNAL_MS);
+      expect(s.prints()).toBe(1);
+      await s.fake.advance(SIGNAL_MS);
+      expect(s.prints()).toBe(2);
+      expect(s.reads).toEqual(['open']);
+      await s.fake.advance(POLL_MS);
+      expect(s.reads).toEqual(['open', 'poll']);
+    });
+
+    it('a stamp already there when the pane opens is no signal: the minute poll goes on', async () => {
+      const s = setUp({ signal: true, fingerprints: ['a', 'b'] });
+      s.stamp('100 1 /home/dev/project/agent_plans/x/README.md');
+      s.refresh.start();
+      await settle();
+      await s.fake.advance(POLL_MS);
+      expect(s.reads).toEqual(['open', 'poll']);
+    });
+
+    it('once a stamp arrived, the fingerprint poll stops: the stamps are enough', async () => {
+      const s = setUp({ signal: true, fingerprints: ['a', 'b', 'c', 'd'] });
+      s.refresh.start();
+      await settle();
+      s.stamp('100 1 /home/dev/project/agent_plans/x/README.md');
+      await s.fake.advance(SIGNAL_MS + DEBOUNCE_MS);
+      expect(s.reads).toEqual(['open', 'event']);
+      const prints = s.prints();
+      await s.fake.advance(POLL_MS * 3);
+      expect(s.prints()).toBe(prints);
+      expect(s.reads).toEqual(['open', 'event']);
+    });
+
+    it('a stamp read that answers after the pane closed is dropped, and the next start takes its own', async () => {
+      const fake = fakeClock();
+      const reads: string[] = [];
+      const answers: ((text: string) => void)[] = [];
+      const refresh = new Refresh({
+        clock: fake.clock,
+        fingerprint: async () => 'a',
+        read: async (reason) => {
+          reads.push(reason);
+        },
+        signal: () =>
+          new Promise<string>((resolve) => {
+            answers.push(resolve);
+          }),
+      });
+      refresh.start();
+      await settle();
+      refresh.stop();
+      answers[0]?.('100 1 /home/dev/project/agent_plans/x/a.md');
+      await settle();
+      refresh.start();
+      await settle();
+      answers[1]?.('100 2 /home/dev/project/agent_plans/x/b.md');
+      await fake.advance(SIGNAL_MS + DEBOUNCE_MS);
+      expect(reads).toEqual(['open', 'open']);
+    });
+
+    it('a stamp that goes away asks nothing', async () => {
+      const s = setUp({ signal: true });
+      s.stamp('100 1 /home/dev/project/agent_plans/x/README.md');
+      s.refresh.start();
+      await settle();
+      s.stamp(undefined);
+      await s.fake.advance(SIGNAL_MS * 3);
+      expect(s.reads).toEqual(['open']);
+    });
+
+    it('stamps during a read give one more read at its end', async () => {
+      const s = setUp({ signal: true });
+      s.refresh.start();
+      await settle();
+      s.hold();
+      s.stamp('100 1 /home/dev/project/agent_plans/x/a.md');
+      await s.fake.advance(SIGNAL_MS + DEBOUNCE_MS);
+      expect(s.reads).toEqual(['open', 'event']);
+      s.stamp('100 2 /home/dev/project/agent_plans/x/b.md');
+      await s.fake.advance(SIGNAL_MS + DEBOUNCE_MS);
+      s.stamp('100 3 /home/dev/project/agent_plans/x/c.md');
+      await s.fake.advance(SIGNAL_MS + DEBOUNCE_MS);
+      expect(s.reads).toEqual(['open', 'event']);
+      await s.release();
+      expect(s.reads).toEqual(['open', 'event', 'event']);
+    });
+
+    it('a pane opened again waits for a new stamp before it trusts the signal', async () => {
+      const s = setUp({ signal: true, fingerprints: ['a', 'a', 'a', 'b'] });
+      s.refresh.start();
+      await settle();
+      s.stamp('100 1 /home/dev/project/agent_plans/x/README.md');
+      await s.fake.advance(SIGNAL_MS + DEBOUNCE_MS);
+      s.refresh.stop();
+      s.refresh.start();
+      await settle();
+      await s.fake.advance(POLL_MS);
+      expect(s.reads).toEqual(['open', 'event', 'open', 'poll']);
+    });
   });
 
   it('two events close together give one read, after the debounce', async () => {
@@ -184,7 +331,14 @@ describe('Refresh', () => {
           reads.push(reason);
         },
       });
-      return { refresh, reads, poll: () => poll?.(), after: () => after?.() };
+      return {
+        refresh,
+        reads,
+        poll: () => {
+          for (let i = 0; i < TICKS; i++) poll?.();
+        },
+        after: () => after?.(),
+      };
     }
 
     it('a poll after stop reads nothing', async () => {
@@ -276,7 +430,7 @@ describe('Refresh', () => {
       refresh.start();
       await settle();
       const before = calls;
-      poll?.();
+      for (let i = 0; i < TICKS; i++) poll?.();
       await settle();
       expect(calls).toBe(before);
       finish?.();

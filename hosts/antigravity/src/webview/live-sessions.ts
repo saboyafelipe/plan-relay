@@ -1,5 +1,6 @@
 import type { PlanView, WebviewMessage } from '../../../../core/panel/src/index.ts';
-import type barEn from './i18n/en.json';
+import type barEn from '../../../mcp-app/src/webview/i18n/en.json';
+import { fill } from '../../../mcp-app/src/webview/fill.ts';
 
 export type LiveStrings = typeof barEn;
 
@@ -149,7 +150,7 @@ function sessionTooltip(sessions: readonly LiveSessionInfo[], now: Date, strings
     ? cancelling
       ? strings['live.cancellingTaskTitle']
       : strings['live.taskTitle']
-    : strings['live.planTitle'].replace('{0}', String(sessions.length));
+    : fill(strings, 'live.planTitle', sessions.length);
   const first = sessions[0];
   if (!first) return base;
   const parts = [base];

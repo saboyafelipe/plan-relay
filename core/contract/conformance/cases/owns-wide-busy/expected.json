@@ -1,0 +1,40 @@
+{
+  "contract": 1,
+  "name": "busy",
+  "language": "pt-BR",
+  "profile": "full",
+  "shape": "wide",
+  "scripts_version": 26,
+  "progress": {"done": 0, "total": 6, "pct": 0, "in_progress": 1, "draft": 0},
+  "phases": [
+    {"dir": "phase-1-work", "title": "Work", "done": 0, "total": 6, "in_progress": 1}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Busy", "status": "in-progress", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "in-progress", "unblocks": 0,
+     "started": "2026-12-01T09:00Z", "finished": null, "next_step": null, "file": "phase-1-work/F1-01-busy.md",
+     "owns": ["core/a/**"], "role": "leaf"},
+    {"id": "F1-02", "title": "No Owns while something is busy", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-02-no-owns.md",
+     "role": "leaf"},
+    {"id": "F1-03", "title": "Invalid Owns counts as none", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-03-invalid.md",
+     "owns": ["core/[ab].ts", "core/c/**"], "role": "leaf"},
+    {"id": "F1-04", "title": "Another folder", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-04-other.md",
+     "owns": ["core/b/**"], "role": "leaf"},
+    {"id": "F1-05", "title": "Same file in another letter case", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-05-letter-case.md",
+     "owns": ["Core/A/x.ts"], "role": "leaf"},
+    {"id": "F1-06", "title": "Docs", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-06-docs.md",
+     "owns": ["docs/**"], "role": "assembly"}
+  ],
+  "parallel": ["F1-04", "F1-06"],
+  "run": null
+}

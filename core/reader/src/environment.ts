@@ -44,7 +44,10 @@ export function findOnPath(name: string, deps: Pick<EnvironmentDeps, 'path' | 'p
   const slash = windows ? '\\' : '/';
   for (const folder of (deps.path ?? '').split(windows ? ';' : ':')) {
     if (!folder) continue;
-    const base = folder.replace(/[\\/]+$/, '');
+    // A scan from the end, not a regex: `[\\/]+$` backtracks quadratically on a folder full of slashes.
+    let end = folder.length;
+    while (end > 0 && (folder[end - 1] === '/' || folder[end - 1] === '\\')) end -= 1;
+    const base = folder.slice(0, end);
     for (const extension of extensions) {
       const path = `${base}${slash}${name}${extension}`;
       if (deps.executable(path)) return path;

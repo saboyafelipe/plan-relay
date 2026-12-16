@@ -2,6 +2,7 @@
 // (the bundler embeds it); the build and the sh scripts read the same file with jq. No host API.
 import ptBR from '../pt-BR.json';
 import en from '../en.json';
+import { format } from './plural';
 
 /** The string keys: those of pt-BR, the first language. */
 export type Key = keyof typeof ptBR;
@@ -32,12 +33,10 @@ function languages(): Language[] {
   return Object.keys(TABLES).filter(isLanguage);
 }
 
-export function format(text: string, args: readonly (string | number)[]): string {
-  return text.replace(/\{(\d+)\}/g, (marker, n: string) => (Number(n) < args.length ? String(args[Number(n)]) : marker));
-}
+export { format, pluralForm } from './plural';
 
 export function createStrings(language: string, table: Table): Strings {
-  return { language, t: (key, ...args) => format(table[key], args) };
+  return { language, t: (key, ...args) => format(table[key], args, language) };
 }
 
 /**

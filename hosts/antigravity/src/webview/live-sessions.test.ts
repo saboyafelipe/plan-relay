@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringsFor } from '../../../../core/i18n/src/index.ts';
 import { bindPanel, planView, type HostChannel, type HostMessage, type PlanView } from '../../../../core/panel/src/index.ts';
-import barEn from './i18n/en.json';
-import barPtBR from './i18n/pt-BR.json';
+import barEn from '../../../mcp-app/src/webview/i18n/en.json';
+import barPtBR from '../../../mcp-app/src/webview/i18n/pt-BR.json';
 import { createLiveSessionsManager, dispatchActionPrompt, type LiveSessionsSnapshot } from './live-sessions.ts';
 
 const WORKSPACE = '/ws';

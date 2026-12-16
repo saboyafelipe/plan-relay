@@ -366,6 +366,15 @@ check "run_command giveup --yes with worker transcript -> deny" "$rc $(guard_dec
 run_guard "$(jq_cmd 'sh agent_plans/demo/task.sh reopen F1-01' "" "$worker_transcript")"
 check "run_command reopen in worker context -> deny" "$rc $(guard_decision)" "0 deny"
 
+run_guard "$(jq_cmd 'sh agent_plans/demo/task.sh giveup F1-01 --reason "not needed" --yes; echo EXIT=$?' "" "$worker_transcript")"
+check "run_command giveup --yes followed by ; in worker context -> deny" "$rc $(guard_decision)" "0 deny"
+
+run_guard "$(jq_cmd 'sh "agent_plans/demo/task.sh" giveup F1-01 --reason "not needed" "--yes"&&echo ok' "" "$worker_transcript")"
+check "run_command quoted giveup --yes followed by && in worker context -> deny" "$rc $(guard_decision)" "0 deny"
+
+run_guard "$(jq_cmd 'sh agent_plans/demo/task.sh reopen F1-01; echo EXIT=$?' "" "$worker_transcript")"
+check "run_command reopen followed by ; in worker context -> deny" "$rc $(guard_decision)" "0 deny"
+
 run_guard "$(jq_cmd 'sh agent_plans/demo/task.sh giveup F1-01 --json' "" "$worker_transcript")"
 check "run_command giveup --json preview in worker context -> allowed ({\"decision\":\"allow\"})" "$rc $out" "0 {\"decision\":\"allow\"}"
 
@@ -508,7 +517,9 @@ run_ctx() {
   rc=$?
 }
 ctx_sys() { printf '%s' "$1" | "$jq" -r '.injectSteps[0].systemMessage.systemMessage // ""' 2>/dev/null; }
-ctx_md() { printf '%s' "$1" | "$jq" -r '.injectSteps[0].systemMessage.metadata.user_markdown // ""' 2>/dev/null; }
+# Antigravity panics on a systemMessage with a string-valued metadata map ("type mismatch: cannot
+# convert string to message") and drops the whole injection, so the step must carry no metadata.
+ctx_meta() { printf '%s' "$1" | "$jq" -r '.injectSteps[0].systemMessage | has("metadata")' 2>/dev/null; }
 
 out=$(jq_preinv "conv-nojq" "$ctx_tr_big" 45 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$nojq_guard" PLUGIN_DATA="$tmp/ctx-d-nojq" sh "$ctx_sh" 2>"$tmp/ctx.err")
 rc=$?
@@ -527,16 +538,16 @@ run_ctx "$(jq_preinv "conv-below" "$ctx_tr_small" 10 "$ctx_ws" "$ctx_ws")" "$tmp
 check "context-hook below thresholds (small transcript and inv 10) -> {}" "$rc:$out:$(cat "$tmp/ctx.err")" "0:{}:"
 
 run_ctx "$(jq_preinv "conv-size" "$ctx_tr_big" 3 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d2" ""
-check "context-hook transcript >= 600 KB -> injects systemMessage and user_markdown" \
-  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(printf '%s' "$(ctx_md "$out")" | grep -c 'handoff')" "0:1:1"
+check "context-hook transcript >= 600 KB -> injects systemMessage without metadata" \
+  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(ctx_meta "$out")" "0:1:false"
 check "context-hook size trigger: nothing on stderr" "$(cat "$tmp/ctx.err")" ""
 
 run_ctx "$(jq_preinv "conv-size" "$ctx_tr_big" 4 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d2" ""
 check "context-hook cooldown on consecutive turn (inv 4 after 3) -> {}" "$rc:$out" "0:{}"
 
 run_ctx "$(jq_preinv "conv-inv" "$ctx_tr_small" 40 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d3" ""
-check "context-hook invocationNum >= 40 -> injects systemMessage and user_markdown" \
-  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(printf '%s' "$(ctx_md "$out")" | grep -c 'handoff')" "0:1:1"
+check "context-hook invocationNum >= 40 -> injects systemMessage without metadata" \
+  "$rc:$(printf '%s' "$(ctx_sys "$out")" | grep -c 'handoff'):$(ctx_meta "$out")" "0:1:false"
 
 run_ctx "$(jq_preinv "conv-inv" "$ctx_tr_small" 41 "$ctx_ws" "$ctx_ws")" "$tmp/ctx-d3" ""
 check "context-hook cooldown at inv 41 -> {}" "$rc:$out" "0:{}"
@@ -575,17 +586,70 @@ sed -e "s/^language='{{PACKAGE_LANGUAGE}}'\$/language='pt-BR'/" -e 's|{{AGENT_PL
 check "context-hook.sh has PACKAGE_LANGUAGE marker" "$(grep -cx "language='x-test'" "$tmp/ctx-x/context-hook.sh")" "1"
 
 out=$(jq_preinv "conv-x" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/ctx-dx" sh "$tmp/ctx-x/context-hook.sh")
-check "x-test: systemMessage and user_markdown come from i18n table" \
-  "$(ctx_sys "$out" | cut -d' ' -f1):$(ctx_md "$out" | cut -d' ' -f1)" \
-  "x-test:contextHook.system:x-test:contextHook.userMarkdown"
+check "x-test: systemMessage comes from i18n table, without metadata" \
+  "$(ctx_sys "$out" | cut -d' ' -f1):$(ctx_meta "$out")" \
+  "x-test:contextHook.system:false"
 
 out=$(jq_preinv "conv-en" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/ctx-den" sh "$tmp/ctx-en/context-hook.sh")
-check "en: systemMessage and user_markdown use /plan-relay:handoff" \
-  "$(ctx_sys "$out" | grep -c '/plan-relay:handoff'):$(ctx_md "$out" | grep -c '/plan-relay:handoff')" "1:1"
+check "en: systemMessage uses /plan-relay:handoff, without metadata" \
+  "$(ctx_sys "$out" | grep -c '/plan-relay:handoff'):$(ctx_meta "$out")" "1:false"
 
 out=$(jq_preinv "conv-pt" "$ctx_tr_big" 42 "$ctx_ws" "$ctx_ws" | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/ctx-dpt" sh "$tmp/ctx-pt/context-hook.sh")
-check "pt-BR: systemMessage and user_markdown use pt-BR text and /plan-relay:handoff" \
-  "$(ctx_sys "$out" | grep -c 'Limiar de contexto'):$(ctx_md "$out" | grep -c '/plan-relay:handoff')" "1:1"
+check "pt-BR: systemMessage uses pt-BR text and /plan-relay:handoff, without metadata" \
+  "$(ctx_sys "$out" | grep -c 'Limiar de contexto'):$(ctx_sys "$out" | grep -c '/plan-relay:handoff'):$(ctx_meta "$out")" "1:1:false"
+
+# Pause marker: agent_plans/<plan>/.pause, one line per pause. Every worker (a conversation whose
+# rootConversationId differs from its conversationId) gets "Pause requested by <fix> for <IDs>"
+# once per pause, mark pause-<root>-<conversation>-<fix>, through injectSteps without metadata.
+pz_ws="$tmp/pz-ws"; mkdir -p "$pz_ws/agent_plans/pl" || exit 2
+pz_d="$tmp/pz-d"
+# pz_inv <conversation> <root or empty> [transcript] [invocationNum]
+pz_inv() {
+  # shellcheck disable=SC2016 # jq variables, not shell expansion
+  "$jq" -nc --arg c "$1" --arg r "$2" --arg t "${3:-$ctx_tr_small}" --argjson n "${4:-2}" --arg ws "$pz_ws" \
+    '{conversationId:$c,transcriptPath:$t,invocationNum:$n,workspacePaths:[$ws],cwd:$ws,hookEventName:"PreInvocation"} + (if $r == "" then {} else {rootConversationId:$r} end)'
+}
+pz_steps() { printf '%s' "$1" | "$jq" -r '.injectSteps | length' 2>/dev/null; }
+run_ctx "$(pz_inv w1 root1)" "$pz_d" ""
+check "pause: no .pause, worker below thresholds -> {} and no data dir" "$rc:$out:$(cat "$tmp/ctx.err"):$([ -d "$pz_d" ] && printf yes || printf no)" "0:{}::no"
+printf 'F1-03.1 F1-04,F1-05 abc1234\n' > "$pz_ws/agent_plans/pl/.pause"
+run_ctx "$(pz_inv w1 root1)" "$pz_d" ""
+check "pause: one line -> the worker gets fix and IDs in one step without metadata" \
+  "$rc:$(ctx_sys "$out" | grep -c 'Pause requested by F1-03.1 for F1-04, F1-05'):$(pz_steps "$out"):$(ctx_meta "$out"):$(cat "$tmp/ctx.err")" "0:1:1:false:"
+check "pause: the warning cites INTERRUPTED" "$(ctx_sys "$out" | grep -c 'INTERRUPTED')" "1"
+check "pause: mark pause-<root>-<conversation>-<fix>" "$(ls "$pz_d")" "pause-root1-w1-F1-03.1"
+run_ctx "$(pz_inv w1 root1)" "$pz_d" ""
+check "pause: the same worker again -> {}" "$rc:$out" "0:{}"
+run_ctx "$(pz_inv w2 root1)" "$pz_d" ""
+check "pause: another worker -> gets the pause too" "$(ctx_sys "$out" | grep -c 'Pause requested by F1-03.1')" "1"
+run_ctx "$(pz_inv root1 root1)" "$pz_d" ""
+check "pause: the main conversation (root = itself) -> {}" "$rc:$out" "0:{}"
+run_ctx "$(pz_inv w3 "")" "$pz_d" ""
+check "pause: no rootConversationId (older app) -> gets the pause, mark keyed by the conversation" \
+  "$(ctx_sys "$out" | grep -c 'Pause requested by F1-03.1'):$([ -e "$pz_d/pause-w3-w3-F1-03.1" ] && printf yes || printf no)" "1:yes"
+printf 'F1-03.1 F1-04,F1-05 abc1234\nF1-06.1 F1-07 -\n' > "$pz_ws/agent_plans/pl/.pause"
+run_ctx "$(pz_inv w4 root1)" "$pz_d" ""
+check "pause: two lines -> both warnings in one step" "$(ctx_sys "$out" | grep -c 'Pause requested by'):$(pz_steps "$out")" "2:1"
+run_ctx "$(pz_inv w5 root1 "$ctx_tr_big" 3)" "$pz_d" ""
+check "pause and context threshold -> both in one step without metadata" \
+  "$(ctx_sys "$out" | grep -c 'Pause requested by'):$(ctx_sys "$out" | grep -c 'handoff'):$(pz_steps "$out"):$(ctx_meta "$out")" "2:1:1:false"
+: > "$pz_ws/agent_plans/pl/.pause"
+run_ctx "$(pz_inv w6 root1)" "$pz_d" ""
+check "pause: empty .pause -> {}, exit 0, nothing on stderr" "$rc:$out:$(cat "$tmp/ctx.err")" "0:{}:"
+printf 'lonely\n../../x F1-01 -\nF1/2 F1-01 -\nF1-08 F1-01;rm -\n\nF1-09.1 F1-10 -\r\n' > "$pz_ws/agent_plans/pl/.pause"
+run_ctx "$(pz_inv w7 root1)" "$pz_d" ""
+check "pause: malformed lines skipped, the valid one (CRLF) arrives" \
+  "$(ctx_sys "$out" | grep -c 'Pause requested by'):$(ctx_sys "$out" | grep -c 'F1-09.1 for F1-10\.'):$(cat "$tmp/ctx.err")" "1:1:"
+check "pause: malformed lines -> only the valid mark" "$(find "$pz_d" -name 'pause-root1-w7-*' | wc -l | tr -d ' ')" "1"
+printf 'F1-03.1 F1-04,F1-05 -\n' > "$pz_ws/agent_plans/pl/.pause"
+out=$(pz_inv w8 root1 | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$pz_d" sh "$tmp/ctx-x/context-hook.sh")
+check "x-test: the pause warning comes from the table" "$(ctx_sys "$out")" "x-test:contextHook.pause F1-03.1 F1-04, F1-05"
+out=$(pz_inv w8 root1 | env -i HOME="$tmp/home" PATH="$PATH" PLUGIN_DATA="$tmp/pz-dpt" sh "$tmp/ctx-pt/context-hook.sh")
+check "pt-BR: the pause warning in Portuguese" "$(ctx_sys "$out" | grep -c 'Pausa pedida por F1-03.1 para F1-04, F1-05')" "1"
+: > "$pz_d/pause-old-x-F0-01"; touch -t 202001010000 "$pz_d/pause-old-x-F0-01"
+run_ctx "$(pz_inv w9 root1)" "$pz_d" ""
+check "pause: an old pause-* mark is removed when a mark is written" "$([ -e "$pz_d/pause-old-x-F0-01" ] && printf yes || printf no)" "no"
+rm -f "$pz_ws/agent_plans/pl/.pause"
 
 # Cleanup of context-* marks older than 7 days
 ctx_clean="$tmp/ctx-clean"; mkdir -p "$ctx_clean" || exit 2
@@ -651,6 +715,53 @@ check "refine pt-BR and en skills document idea-ready artifact" "$(has_match "$a
 for s in plan run; do
   check "$s pt-BR skill documents show_run_summary and show_plan_graph" "$(has_match "$adapter/skills/$s/SKILL.md" 'show_run_summary'):$(has_match "$adapter/skills/$s/SKILL.md" 'show_plan_graph')" "yes:yes"
   check "$s en skill documents show_run_summary and show_plan_graph" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'show_run_summary'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'show_plan_graph')" "yes:yes"
+done
+
+# Wide plan in a manual session: the paused task in the briefing, no resume before the fix, the
+# resume sentence of the run, Role: and Owns: in a new task, the files of the task, the handoff.
+branch_of() { sed -n "/^## [^ ]* $2 /,/^## /p" "$1"; }
+# shellcheck disable=SC2016 # the backticks are skill text, not an expansion
+for l in pt-BR en; do
+  case $l in
+    en) d="$adapter/en/skills"; w_paused='paused: waiting on'; w_wait='is not resumed while'; w_out="outside the task's \`Owns:\`"; w_doubt='When in doubt, it breaks.'; w_hand='waits on the fix'
+        w_sentence='The contract changed in commit <hashes> (fix <ID>): reread <files> before following the `Next step:`.' ;;
+    *) d="$adapter/skills"; w_paused='pausada: espera'; w_wait='não se retoma enquanto'; w_out='fora do `Owns:` da task'; w_doubt='Na dúvida, quebra.'; w_hand='espera o fix'
+       w_sentence='O contrato mudou no commit <hashes> (fix <ID>): releia <arquivos> antes de seguir o `Next step:`.' ;;
+  esac
+  p_="$d/plan/SKILL.md"
+  check "$l: plan skill reads shape, paused, owns and role" "$(has_match "$p_" '`shape`'):$(has_match "$p_" '`paused`'):$(has_match "$p_" '`owns`'):$(has_match "$p_" '`role`')" "yes:yes:yes:yes"
+  check "$l: plan skill branch 1: a paused task stays in progress, with its label" "$(branch_of "$p_" 1 | grep -F '`paused`' | grep -c -F "$w_paused")" "1"
+  check "$l: plan skill branch 2: no resume before the fix, then the sentence of the run" "$(branch_of "$p_" 2 | grep -c -F "$w_wait"):$(branch_of "$p_" 2 | grep -c -F "$w_sentence")" "1:1"
+  check "$l: plan skill branch 4: Role: and Owns: in a wide plan, an edge or a narrower Owns:" "$(branch_of "$p_" 4 | grep -F '`Role:`' | grep -F '`Owns:`' | grep -c -F '`wide`'):$(branch_of "$p_" 4 | grep -F '`Blocked by:`' | grep -c -F 'map.sh')" "1:1"
+  check "$l: plan skill: a manual session changes nothing outside Owns: and classifies a contract error" "$(has_match "$p_" "$w_out"):$(has_match "$p_" "$w_doubt")" "yes:yes"
+  check "$l: handoff skill case 2: a paused task's Next step waits on the fix" "$(grep '^2\. ' "$d/handoff/SKILL.md" | grep -c -F "$w_hand")" "1"
+  # The run worker sorts a contract error into the same three classes, and the preflight of a
+  # wide plan suggests the widest layer up to 16.
+  case $l in
+    en) w_adds='- **Only adds:**'; w_breaks='- **Breaks:**'; w_wdoubt='**In doubt, it breaks.**'; w_sugg='the suggestion is the smaller of `widest_layer`' ;;
+    *) w_adds='- **Só acrescenta:**'; w_breaks='- **Quebra:**'; w_wdoubt='**Na dúvida, quebra.**'; w_sugg='a sugestão é o menor entre `widest_layer`' ;;
+  esac
+  wk="$d/run/WORKER.md"
+  check "$l: run worker: three classes of contract error, and a doubt breaks" "$(has_match "$wk" '- **Local:**'):$(has_match "$wk" "$w_adds"):$(has_match "$wk" "$w_breaks"):$(has_match "$wk" "$w_wdoubt")" "yes:yes:yes:yes"
+  check "$l: run skill preflight: a wide plan suggests the widest layer, capped at 16" "$(grep -F "$w_sugg" "$d/run/SKILL.md" | grep -c -F ' 16')" "1"
+done
+
+# Wide map: the time or cost question, structural phases with Role: and Owns:, slots, the test
+# pyramid, profile.sh with the shape and shape always in plan.json.
+# shellcheck disable=SC2016 # the backticks are skill text, not an expansion
+for l in pt-BR en; do
+  case $l in
+    en) m_="$adapter/en/skills/map/SKILL.md"; w_q='«time or cost»'; w_slots='- **Slots'; w_pyr='- **Test pyramid' ;;
+    *) m_="$adapter/skills/map/SKILL.md"; w_q='«tempo ou custo»'; w_slots='- **Encaixes'; w_pyr='- **Pirâmide de testes' ;;
+  esac
+  map_step() { sed -n "/^## $1\. /,/^## /p" "$m_"; }
+  check "$l: map skill step 2: the shape line proposes wide or narrow by the question" "$(map_step 2 | grep -F '`shape`' | grep -F '`wide`' | grep -F '`narrow`' | grep -c -F "$w_q")" "1"
+  check "$l: map skill step 2: Role: with the four values, Owns: with an edge on overlap" "$(map_step 2 | grep -F '`Role:`' | grep -F '`contract`' | grep -F '`leaf`' | grep -F '`assembly`' | grep -c -F '`verify`' | sed 's/^[1-9][0-9]*$/yes/'):$(map_step 2 | grep -F '`Owns:`' | grep -c -F '`Blocked by:`' | sed 's/^[1-9][0-9]*$/yes/')" "yes:yes"
+  check "$l: map skill step 2: the slots line and the test pyramid line" "$(map_step 2 | grep -F -e "$w_slots" | grep -c -F '3'):$(map_step 2 | grep -F -e "$w_pyr" | grep -c -F '`package.json`')" "1:1"
+  check "$l: map skill step 3: the question time or cost" "$(map_step 3 | grep -c -F "$w_q" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: map skill step 4: profile.sh --shape for _template.md, README.md and PHASE.md" "$(grep -c 'profile.sh <[^>]*> --shape <[^>]*> agent_plans/<[^>]*>/_template.md agent_plans/<[^>]*>/_template.md' "$m_"):$(grep -c 'profile.sh <[^>]*> --shape <[^>]*> <[^>]*>/' "$m_")" "1:2"
+  check "$l: map skill step 4: the test pyramid markers and shape in plan.json" "$(has_match "$m_" '{{TEST_CONTRACT}}'):$(has_match "$m_" '{{TEST_LOAD}}'):$(grep -c '^ *"shape": "' "$m_")" "yes:yes:1"
+  check "$l: map skill step 4: map.sh without an Owns: overlap nor a missing Role:" "$(map_step 4 | grep -F 'map.sh' | grep -F '`Owns:`' | grep -c -F '`Role:`')" "1"
 done
 
 sched_pt="$adapter/skills/schedule/SKILL.md"

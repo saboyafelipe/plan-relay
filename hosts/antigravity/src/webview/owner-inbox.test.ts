@@ -10,8 +10,8 @@ import {
   type PlanView,
 } from '../../../../core/panel/src/index.ts';
 import type { OwnerInboxItem } from '../../../../core/reader/src/index.ts';
-import barEn from './i18n/en.json';
-import barPtBR from './i18n/pt-BR.json';
+import barEn from '../../../mcp-app/src/webview/i18n/en.json';
+import barPtBR from '../../../mcp-app/src/webview/i18n/pt-BR.json';
 import { createOwnerInboxManager, type OwnerInboxSnapshot } from './owner-inbox.ts';
 
 const PLAN_ID = '/ws/agent_plans/demo';

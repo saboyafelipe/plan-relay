@@ -7,6 +7,8 @@ import { memoryFs } from './fs';
 export function fakeAgent(over: Partial<Agent> = {}): Agent {
   return {
     run: async () => ({}),
+    submit: async () => ({}),
+    surface: 'terminal',
     copy: async () => ({ isCopied: true }),
     redraw: () => undefined,
     exec: async () => ({ exitCode: 0, stdout: '', stderr: '' }),

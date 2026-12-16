@@ -4,6 +4,6 @@
   "agentcheck.mcpAppReady": "MCP App ready (server.mjs + panel.html)",
   "agentcheck.runtimeActive": "Antigravity active ({0})",
   "agentcheck.runtimeLocal": "Antigravity (local session)",
-  "contextHook.system": "Context threshold reached ({0} KB / {1} KB transcript, {2} / {3} invocations). Hand off the baton now: finish the current step, record the Next step: line, and follow {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker: return RESULT: INTERRUPTED. Conductor: write ## Handoff in the journal and stop.",
-  "contextHook.userMarkdown": "**Plan Relay — Context limit reached** ({0} KB / {1} KB transcript, {2} / {3} invocations). Run `{{AGENT_PLUGIN_SKILL_PREFIX}}handoff` to continue cleanly in a new session."
+  "contextHook.pause": "Pause requested by {0} for {1}. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker whose task is on that list: finish the current step, record the Next step: line and return RESULT: INTERRUPTED, with {0} in SURPRISES:. A task not on the list goes on.",
+  "contextHook.system": "Context threshold reached ({0} KB / {1} KB transcript, {2} / {3} invocations). Hand off the baton now: finish the current step, record the Next step: line, and follow {{AGENT_PLUGIN_SKILL_PREFIX}}handoff. {{AGENT_PLUGIN_SKILL_PREFIX}}run worker: return RESULT: INTERRUPTED. Conductor: write ## Handoff in the journal and stop."
 }

@@ -1,0 +1,43 @@
+{
+  "contract": 1,
+  "name": "pause",
+  "language": "pt-BR",
+  "profile": "full",
+  "scripts_version": 26,
+  "progress": {"done": 1, "total": 7, "pct": 14, "in_progress": 4, "draft": 0},
+  "phases": [
+    {"dir": "phase-1-work", "title": "Work", "done": 1, "total": 7, "in_progress": 4}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "The fix of the contract", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 1,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-01-fix.md"},
+    {"id": "F1-02", "title": "Done", "status": "done", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 1,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-02-done.md"},
+    {"id": "F1-03", "title": "Cancelled", "status": "cancelled", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "cancelled", "unblocks": 1,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-03-cancelled.md"},
+    {"id": "F1-04", "title": "Waits for the fix", "status": "in-progress", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": ["F1-01"], "waiting_on": [], "group": "in-progress", "unblocks": 0,
+     "started": "2026-12-01T09:00Z", "finished": null, "next_step": "read the fix, then finish the parser",
+     "file": "phase-1-work/F1-04-waits-fix.md", "owns": ["core/x/**"], "paused": true},
+    {"id": "F1-05", "title": "Blocker done, not paused", "status": "in-progress", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": ["F1-02"], "waiting_on": [], "group": "in-progress", "unblocks": 0,
+     "started": "2026-12-01T09:00Z", "finished": null, "next_step": null, "file": "phase-1-work/F1-05-done-blocker.md"},
+    {"id": "F1-06", "title": "Blocker cancelled", "status": "in-progress", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": ["F1-03"], "waiting_on": [], "group": "in-progress", "unblocks": 0,
+     "started": "2026-12-01T09:00Z", "finished": null, "next_step": null, "file": "phase-1-work/F1-06-cancelled-blocker.md",
+     "paused": true},
+    {"id": "F1-07", "title": "Blocker missing", "status": "in-progress", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": ["F9-99"], "waiting_on": [], "group": "in-progress", "unblocks": 0,
+     "started": "2026-12-01T09:00Z", "finished": null, "next_step": null, "file": "phase-1-work/F1-07-missing-blocker.md",
+     "paused": true},
+    {"id": "F1-08", "title": "Overlaps the paused one", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-08-overlaps-paused.md",
+     "owns": ["core/x/y.ts"]}
+  ],
+  "parallel": ["F1-01"],
+  "run": null
+}

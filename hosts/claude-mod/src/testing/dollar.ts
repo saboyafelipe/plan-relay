@@ -2,20 +2,21 @@
 // over the in-memory file system, clock, store and elements, recording the calls.
 import type {
   CommandRunArgs,
-  CommandRunInput,
-  CommandRunResult,
+  PromptSubmitArgs,
   Dollar,
+  Elements,
+  ElementsBySurface,
   PaneOpenArgs,
   ProcessRunInit,
   ProcessRunResult,
-  Registration,
+  Surface,
   UiCopyArgs,
   UiCopyResult,
   UiOpenResult,
 } from '../mod-api';
 import { fakeClock } from './clock';
 import { memoryFs, type MemoryFs } from './fs';
-import { fakeElements } from './ui';
+import { fakeElements, terminalElements } from './ui';
 
 export const ROOT = '/home/dev/project';
 export const PLAN = `${ROOT}/agent_plans/recipes`;
@@ -44,8 +45,9 @@ export function fakeOn() {
     const hook = rest.pop() as AnyHook;
     const registered: Registered = { event, matcher: rest[0], hook };
     hooks.push(registered);
-    const registration: Registration<CommandRunInput, CommandRunResult> = {
-      catch: (handler) => {
+    // Any registration's `.catch`: a handler of any input is one of `e: never`.
+    const registration = {
+      catch: (handler: ($: Dollar, e: never, next: never) => unknown) => {
         registered.caught = handler as AnyHook;
       },
     };
@@ -57,12 +59,18 @@ export function fakeOn() {
     return found;
   };
   const hookOf = (event: string) => find(event).hook;
+  /** The `ui.render` hook of one component, where the mod hooks more than one. */
+  const renderOf = (component: string) => {
+    const found = hooks.find((h) => h.event === 'ui.render' && (h.matcher as { component?: string } | undefined)?.component === component);
+    if (!found) throw new Error(`no ui.render hook for ${component}`);
+    return found;
+  };
   const catchOf = (event: string) => {
     const { caught } = find(event);
     if (!caught) throw new Error(`no .catch for ${event}`);
     return caught;
   };
-  return { on, hooks, hookOf, catchOf };
+  return { on, hooks, hookOf, catchOf, renderOf };
 }
 
 export interface FakeOptions {
@@ -92,6 +100,7 @@ export function fakeDollar({
 }: FakeOptions = {}) {
   const processes: { argv: readonly string[]; init: ProcessRunInit | undefined }[] = [];
   const runs: CommandRunArgs[] = [];
+  const submits: PromptSubmitArgs[] = [];
   const copies: UiCopyArgs[] = [];
   const opened: PaneOpenArgs[] = [];
   const commands: string[] = [];
@@ -106,7 +115,11 @@ export function fakeDollar({
         if (open instanceof Error) throw open;
         return open;
       },
-      resolve: () => fakeElements(),
+      // As the engine does: the terminal's table has no Svg, every other surface's has.
+      resolve: <S extends Surface>(e: { surface: S }) => {
+        const table: Elements = e.surface === 'terminal' ? terminalElements() : fakeElements();
+        return table as ElementsBySurface[S];
+      },
       log: (text, options) => logs.push({ text, to: options?.to }),
       invalidate: () => redraws.count++,
       copy: async (args) => {
@@ -135,6 +148,12 @@ export function fakeDollar({
         return {};
       },
     },
+    prompt: {
+      submit: async (input) => {
+        submits.push(input);
+        return {};
+      },
+    },
     process: {
       run: async (argv, init) => {
         processes.push({ argv, init });
@@ -152,7 +171,7 @@ export function fakeDollar({
       list: (path) => fs.list(path),
     },
   };
-  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store, runs, copies, processes };
+  return { $, opened, commands, logs, existsAsked, clock, redraws, fs, store, runs, submits, copies, processes };
 }
 
 /** The `next` of the chain: echoes what core would, and counts the calls. */

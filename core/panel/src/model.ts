@@ -37,3 +37,12 @@ export * from './layout';
 export * from './confirmation-model';
 export * from './prompts';
 export * from './plan-notice';
+export * from './inbox';
+export {
+  runJournalReviewView,
+  type AutopilotDecisionView,
+  type JournalCommitView,
+  type PendingPushView,
+  type RunJournalReviewView,
+  type ShareConflictView,
+} from './run-view';

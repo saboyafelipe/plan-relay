@@ -1,0 +1,32 @@
+{
+  "contract": 1,
+  "name": "wide",
+  "language": "en",
+  "profile": "lean",
+  "shape": "wide",
+  "scripts_version": 26,
+  "progress": {"done": 0, "total": 4, "pct": 0, "in_progress": 0, "draft": 1},
+  "phases": [
+    {"dir": "phase-1-work", "title": "Work", "done": 0, "total": 4, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Foundation without Owns", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 1,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-01-foundation.md",
+     "role": "contract"},
+    {"id": "F1-02", "title": "Leaf", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-02-leaf.md",
+     "owns": ["core/a/**"], "role": "leaf"},
+    {"id": "F1-03", "title": "No Role, still not invalid", "status": "ready", "type": "code", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-03-no-role.md",
+     "owns": ["core/b/**"]},
+    {"id": "F1-04", "title": "Verify, cites F1-01", "status": "draft", "type": "review", "track": "work", "tier": "senior",
+     "repos": [], "blocked_by": ["F1-01"], "waiting_on": [], "group": "draft", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-04-verify.md",
+     "role": "verify"}
+  ],
+  "parallel": ["F1-01"],
+  "run": null
+}

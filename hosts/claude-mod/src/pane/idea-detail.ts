@@ -1,19 +1,22 @@
-// An idea's detail: its slug and state, title, the open questions or the plan it became, its file and the actions, with «Back»,
-// which has the focus when the detail opens and hands it to the idea's row when the list comes back. The helpers the list
-// shares with it (the slug, the questions text, the plan link) live here too.
+// An idea's detail, opened below its own line in Ideas: its slug and state, the whole title, the open questions or the plan
+// it became, its file and the actions (Refine, Create tasks), whose confirmation opens inside the detail. Pressing the
+// line again closes it; each line opens and closes its own, so several stay open side by side. The helpers the list
+// shares with it (the slug, the questions text, the plan text and where it goes) live here too.
+//
+// Which details are open is the pane's, in `OpenIdeas`, not in the PanelState the VS Code panel shares: there the panel
+// model keeps one open idea, and this pane keeps a set. An idea that leaves the reading leaves the set.
 import type { Strings } from '@plan-relay/i18n';
-import { goToIdeaPlan, ideaPlan, normalPath, type IdeaView, type PlanView } from '@plan-relay/panel/model';
+import { goToIdeaPlan, ideaPlan, normalPath, type IdeaView, type PanelState, type PlanView } from '@plan-relay/panel/model';
 import type { Elements, RenderElement } from '../mod-api';
-import { focusReturn } from './confirm';
 import { IDEA_GLYPHS } from './glyphs';
-import type { Act } from './now';
+import { LIT_BACKGROUND } from './pieces';
 
 /** The idea file name without the folders and without `.md`: the slug, which takes the place of the ID on the row. */
 export function ideaSlug(id: string): string {
   return id.replace(/^.*[\\/]/, '').replace(/\.md$/i, '');
 }
 
-/** The open questions of an idea, in words; the subline of those that have not become a plan yet. */
+/** The open questions of an idea, in words; what the line says at its right edge while it has not become a plan. */
 export function questionsText(n: number | null, x: Strings): string {
   if (n === null) return x.t('ideas.questionsUnknown');
   return n === 1 ? x.t('ideas.oneQuestion') : x.t('ideas.questions', n);
@@ -24,74 +27,109 @@ export function isWorked(i: IdeaView): boolean {
   return i.status === 'open' || i.status === 'refining' || i.status === 'ready';
 }
 
-/** What the plan link of a mapped idea needs: the elements, the strings, how to act and the plans read. */
-export interface LinkCtx {
-  el: Elements;
-  x: Strings;
-  act: Act;
-  plans: readonly PlanView[];
-}
-
-/**
- * The «→ plan» of a mapped idea: a Button that goes to Plans with that plan's card open. A plan that was not among those
- * read stays as text, since there is nowhere to go. An idea with no plan has none.
- */
-export function planLink(c: LinkCtx, i: IdeaView): RenderElement | undefined {
+/** The plan name an idea became, as the line and the detail say it («→ plan»); `undefined` for an idea that is not mapped to one. */
+export function planText(x: Strings, i: IdeaView): string | undefined {
   if (i.status !== 'mapped' || i.plan === undefined) return undefined;
   const path = normalPath(i.plan);
-  const text = c.x.t('ideas.plan', path.slice(path.lastIndexOf('/') + 1));
-  const plan = i.plan;
-  if (ideaPlan(c.plans, plan) === undefined) return c.el.Text({ key: `plan-name:${i.id}`, dimColor: true, children: text });
-  return c.el.Button({
-    key: `idea-plan:${i.id}`,
-    label: text,
-    onPress: () => c.act((st) => goToIdeaPlan({ ...st, detail: undefined }, plan).state),
-  });
+  return x.t('ideas.plan', path.slice(path.lastIndexOf('/') + 1));
 }
 
-/** The row to hand the focus to when the list is drawn next: set by «Back», taken (once) by the list. */
-let focusBack: string | undefined;
+/** Goes to Plans with the card of the plan `plan` open: what pressing a mapped idea's line does when that plan was read. */
+export function goToPlan(plan: string): (s: PanelState) => PanelState {
+  return (st) => goToIdeaPlan({ ...st, detail: undefined }, plan).state;
+}
 
-/** The idea whose row takes the focus on this draw, if any; asking clears it, so only one draw has it. */
-export function takeFocusBack(): string | undefined {
-  const id = focusBack;
-  focusBack = undefined;
-  return id;
+/** Whether the plan a mapped idea became is among those read, so there is somewhere to go. */
+export function planWasRead(plans: readonly PlanView[], i: IdeaView): boolean {
+  return i.status === 'mapped' && i.plan !== undefined && ideaPlan(plans, i.plan) !== undefined;
 }
 
 /**
- * The detail of the idea `i`, with «Back» and the `footer` of actions after the file. «Back» takes the focus when the
- * detail opens, but not on the draw that hands it back to the button a confirmation was asked from.
+ * The open details of one pane, by idea, and where the focus goes on the next draw: to the first action of a detail just
+ * opened, or back to the line of one just closed. A draw takes the focus once (`drawn`).
  */
-export function ideaDetailBody(
-  el: Elements,
-  plans: readonly PlanView[],
-  i: IdeaView,
-  x: Strings,
-  act: Act,
-  footer: readonly RenderElement[],
-): RenderElement {
-  const { Box, Button, Text } = el;
-  const ctx: LinkCtx = { el, x, act, plans };
+export class OpenIdeas {
+  private readonly open = new Set<string>();
+  private focus: { id: string; on: 'line' | 'detail' } | undefined;
+  private readonly redraw: () => void;
+
+  constructor(redraw: () => void = () => undefined) {
+    this.redraw = redraw;
+  }
+
+  has(id: string): boolean {
+    return this.open.has(id);
+  }
+
+  /** How many details are open. */
+  get size(): number {
+    return this.open.size;
+  }
+
+  /** Opens the detail of the idea `id` below its line, or closes it when open; the others stay as they are. */
+  toggle(id: string): void {
+    if (this.open.delete(id)) this.focus = { id, on: 'line' };
+    else {
+      this.open.add(id);
+      this.focus = { id, on: 'detail' };
+    }
+    this.redraw();
+  }
+
+  /** A new reading: the details of ideas no longer in it close, with no focus handed back. */
+  keep(ideas: readonly IdeaView[]): void {
+    const present = new Set(ideas.map((i) => i.id));
+    for (const id of [...this.open]) if (!present.has(id)) this.open.delete(id);
+    if (this.focus !== undefined && !present.has(this.focus.id)) this.focus = undefined;
+  }
+
+  /** Whether the line of the idea `id` takes the focus on this draw: its detail was just closed. */
+  focusLine(id: string): boolean {
+    return this.focus?.on === 'line' && this.focus.id === id;
+  }
+
+  /** Whether the detail of the idea `id` takes the focus on this draw: it was just opened. */
+  focusDetail(id: string): boolean {
+    return this.focus?.on === 'detail' && this.focus.id === id;
+  }
+
+  /** A draw is over: the focus was handed, once. */
+  drawn(): void {
+    this.focus = undefined;
+  }
+}
+
+/**
+ * The detail of the idea `i`, a block below its line: the lit background, with the slug and state, the title whole, what
+ * the idea says (its open questions, or the plan it became), its file and the `footer` of actions.
+ */
+export function ideaDetail(el: Elements, i: IdeaView, x: Strings, footer: readonly RenderElement[]): RenderElement {
+  const { Box, Text } = el;
   const state = x.t(`ideas.state-${i.status}`);
-  const said = isWorked(i) ? Text({ key: 'idea-said', wrap: 'wrap', children: questionsText(i.questions, x) }) : planLink(ctx, i);
+  // A mapped idea opens its detail only when its plan was not read (else its line goes there): the name stays as text.
+  const plan = planText(x, i);
+  const said = isWorked(i)
+    ? Text({ key: `idea-said:${i.id}`, wrap: 'wrap', children: questionsText(i.questions, x) })
+    : plan === undefined
+      ? undefined
+      : Text({ key: `plan-name:${i.id}`, dimColor: true, children: plan });
   return Box({
-    key: 'idea-detail',
+    key: `idea-detail:${i.id}`,
     flexDirection: 'column',
+    rowGap: 1,
+    backgroundColor: LIT_BACKGROUND,
+    paddingX: 'sm',
     children: [
-      Button({
-        key: 'back',
-        label: x.t('giveup.back'),
-        ...(focusReturn() === undefined ? { autoFocus: true as const } : {}),
-        onPress: () => {
-          focusBack = i.id;
-          act((st) => ({ ...st, detail: undefined }));
-        },
+      Text({
+        key: `idea-head:${i.id}`,
+        dimColor: true,
+        size: 'caption',
+        wrap: 'wrap',
+        children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} · ${state}`,
       }),
-      Text({ key: 'idea-head', bold: true, children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} · ${state}` }),
-      Text({ key: 'idea-title', wrap: 'wrap', children: i.title }),
+      Text({ key: `idea-title:${i.id}`, wrap: 'wrap', children: i.title }),
       ...(said ? [said] : []),
-      Text({ key: 'idea-file', dimColor: true, wrap: 'wrap', children: `${x.t('detail.file')}: ${i.id}` }),
+      Text({ key: `idea-file:${i.id}`, dimColor: true, size: 'caption', wrap: 'wrap', children: `${x.t('detail.file')}: ${i.id}` }),
       ...footer,
     ],
   });

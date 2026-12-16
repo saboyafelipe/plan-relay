@@ -1,13 +1,15 @@
 ---
 name: run
-description: Conduz um plano de agent_plans/ em piloto automático: pré-voo com o dono, uma task por subagente, decisões não críticas registradas para revisão, parada pela janela de 5 h e bastão perto do limite de contexto. Só o usuário chama, com /plan-relay-pt-br:run <plano>.
+description: Conduz um plano de agent_plans/ em piloto automático: pré-voo com o dono, uma task por subagente ou por agente do workflow do plugin, decisões não críticas registradas para revisão, parada pela janela de 5 h e bastão perto do limite de contexto. Só o usuário chama, com /plan-relay-pt-br:run <plano>.
 disable-model-invocation: true
 argument-hint: "<plano> (ex.: site-de-receitas)"
 ---
 
 # Run — conduzir um plano
 
-Esta sessão é a **condutora**: escolhe, reclama, lança, recolhe e registra. Nunca executa uma task ela própria — cada uma roda num subagente em background, com o contexto dele, e à condutora só volta o relatório. É isso que a mantém pequena durante um plano inteiro.
+Esta sessão é a **condutora**: escolhe, reclama, lança, recolhe e registra. Nunca executa uma task ela própria — cada uma roda num subagente em background, com o contexto dele, e à condutora só volta o relatório. É isso que a mantém pequena durante um plano inteiro. Também não abre uma sessão do app por task, como a skill `plan` faz onde há ferramentas de sessão: uma sessão separada devolve só um resumo, e a condutora precisa do relatório (`<plugin>/skills/run/OPTIONAL.md`, «Sessão por task»).
+
+Há dois modos. Com a ferramenta `Workflow` na sessão, o ciclo roda no script de workflow do plugin, e esta sessão fica com o pré-voo, o diário, a limpeza e o fecho (`<plugin>/skills/run/WORKFLOW.md`). Sem ela, ou quando a chamada falha ou é recusada, esta sessão conduz ela mesma os subagentes (seção «2. Ciclo»), que é também a reserva.
 
 **A raiz do projeto** é a definida no `<plugin>/COMMANDS.md`, que a seção «Comandos» abaixo manda ler. Os caminhos abaixo são relativos a ela; a seção «Comandos» diz como se escrevem.
 
@@ -17,16 +19,17 @@ As peças do plugin: `summary.sh` (o estado), `boundary.sh` (onde o piloto para 
 
 ## Comandos
 
-Antes do primeiro comando, ler `<plugin>/COMMANDS.md` e segui-lo em cada comando desta skill. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, parar antes de qualquer comando e dizer ao usuário: «A linha `plan-relay plugin root:` não está no contexto desta sessão: o hook `SessionStart` do plugin não rodou. Confira se o plugin está instalado e habilitado e abra uma sessão nova.»
+A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`, e ele vale para cada comando dela. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, parar antes de qualquer comando e dizer ao usuário: «A linha `plan-relay plugin root:` não está no contexto desta sessão: o hook `SessionStart` do plugin não rodou. Confira se o plugin está instalado e habilitado e abra uma sessão nova.»
 
 ## O estado
 
-O estado do plano vem de `sh <plugin>/scripts/summary.sh <pasta>`: o objeto do `status.sh --json`, com as mesmas chaves, mas só com as tasks dos grupos `in-progress`, `available`, `owner` e `invalid`, nessa ordem e, dentro de cada grupo, da que mais desbloqueia para a que menos. A condutora lê as chaves; a saída em texto do `status.sh` é para pessoas e não se interpreta.
+O estado do plano vem de `sh <plugin>/scripts/summary.sh <pasta>`: o objeto do `status.sh --json`, com as mesmas chaves e mais `widest_layer`, mas só com as tasks dos grupos `in-progress`, `available`, `owner` e `invalid`, nessa ordem e, dentro de cada grupo, da que mais desbloqueia para a que menos. A condutora lê as chaves; a saída em texto do `status.sh` é para pessoas e não se interpreta.
 
 - **Progresso:** `progress` (`done`, `total`, `pct`, `in_progress`, `draft`) e `phases[]`. Escreve-se como «`done` de `total` (`pct` %)».
 - **Em andamento:** `tasks[]` com `group` `in-progress` — `id`, `title`, `started`, `next_step`.
 - **Livres:** `group` `available` (para um trabalhador) e `owner` (`decision` ou `human`: do dono, ou de um trabalhador quando é `decision`, no modo `prepare` como no `decide`).
-- **Sessões paralelas:** `parallel`, os IDs `available` que podem rodar juntos sem repos em comum entre si nem com as em andamento.
+- **Sessões paralelas:** `parallel`, os IDs `available` que podem rodar juntos sem repos nem `Owns:` em comum entre si nem com as em andamento.
+- **Camada mais larga:** `widest_layer`, a única chave que o `summary.sh` acrescenta ao `status.sh --json`: entre as tasks que não estão `done`, `cancelled` nem `abandoned`, quantas cabem juntas, sem colidir no `Owns:`/`Repos:`, na profundidade de `Blocked by:` mais larga. Dá a sugestão de paralelo do pré-voo.
 - **Diário:** `run` — `null` sem diário; senão `log` (o caminho do diário mais recente) e `open` (`true` enquanto ele não tem `## Closing`).
 - **Inválidas:** `group` `invalid` — cabeçalho fora do contrato; entram no briefing e no diário como imprevisto.
 
@@ -51,21 +54,25 @@ Depois do pré-voo o dono está ausente: um comando recusado durante a corrida s
    - `sh <plugin>/scripts/window.sh --read`
    - `sh <plugin>/scripts/check.sh --json`
 
-   Com `run.open` em `true`, é uma corrida aberta: ler o diário `run.log`, retomar com as respostas que o `## Preflight` dele guarda, e ir direto ao passo 5.
+   Com `run.open` em `true`, é uma corrida aberta: ler o diário `run.log`, retomar com as respostas que o `## Preflight` dele guarda, e ir direto ao passo 5. Com `Modo: Workflow` nesse `## Preflight`, a corrida retoma pela seção «Retomada» do `<plugin>/skills/run/WORKFLOW.md`.
 
    Ler o `check.sh`:
    - **Com `"ok": false`,** falta algo obrigatório. Parar aqui e mostrar ao dono o `detail` de cada verificação com `required: true` e status diferente de `ok` (é o que instalar). Não escrever o diário nem lançar nada até ele resolver e chamar de novo.
    - **As faltas opcionais** seguem para o briefing. Com qualquer peça em falta, ler `<plugin>/skills/run/OPTIONAL.md`, que dá a frase de cada uma. São peças em falta:
      - a janela de 5 h fora de `ok`;
-     - a sessão fora de auto mode;
+     - a sessão fora de auto mode (com o `read-plugin-dir` do `check.sh`, se não estiver `ok`);
      - sem `PushNotification`;
      - `agent-cli` ou `plugin` fora de `ok` no `check.sh`.
    - **Notificação:** na mesma resposta, `ToolSearch` com `select:PushNotification` diz se há.
+   - **Workflow:** na mesma resposta, `ToolSearch` com `select:Workflow`, salvo se a ferramenta já estiver carregada. Com ela, ler `<plugin>/skills/run/WORKFLOW.md` e seguir o «Pré-voo» dele nos passos 2 a 5 (o espaço partilhado, as linhas do briefing, o segundo cartão, o cabeçalho do diário); sem ela, o modo de subagentes, sem nada no briefing — salvo com o `workflow-disabled` do `check.sh` em `warning`: aí uma linha do briefing diz que o Workflow está desligado, com o `detail` desse item.
 
    Ler as tasks livres agora (`available`: a primeira onda) e as da fronteira do dono, procurando nos passos delas as ações que a fronteira reserva ao dono.
 3. Escrever o briefing como texto da resposta e, depois dele, na mesma resposta, perguntar num só `AskUserQuestion`. O cartão não substitui o briefing: há onde ele mostre só a pergunta e o rótulo de cada opção, sem a descrição nem «Other» (a Agents window do VS Code). Por isso o rótulo de cada opção se basta, e uma task entra nele com o ID e um título curto.
    - **Briefing:** o progresso; o que o piloto alcança sozinho; cada task do dono livre agora, com a ação concreta; onde a corrida vai parar (as que ficam livres durante a corrida); as em andamento que não são desta corrida; tasks da primeira onda que vão bater na fronteira, e em que passo; as `invalid`; a janela de 5 h (a linha que o passo 2 leu); se o hook de contexto está ativo pelo plugin; e a frase de cada peça opcional que falta.
-   - **Paralelo:** quantos trabalhadores ao mesmo tempo — 1, 2 (recomendado), 3.
+   - **Paralelo:** quantos trabalhadores ao mesmo tempo — 1, 2 (recomendado), 3. Quando os trabalhadores dividiriam um checkout só, as opções são 1 (recomendado), 2, 3, e o briefing diz por quê. É o caso quando as tasks `available` têm `repos` vazio, como num plano de uma raiz só, e a corrida não tem uma worktree por trabalhador: modo subagentes, ou Workflow sem o `share` elegível. Aí o `parallel` lista todas as tasks livres, mas os trabalhadores fazem commit na mesma branch e no mesmo índice do git. Os commits deles se intercalam na branch, uma verificação do «último commit» lê o de outro, e um `git commit` pode encontrar o `index.lock` de outro. 2 e 3 seguem possíveis.
+     - **Plano largo** (`shape` `wide` no `summary.sh`): o `Owns:` garante que as tasks que correm juntas não tocam os mesmos arquivos, e o paralelo pode passar de 3. A sugestão é o menor entre `widest_layer` (a camada mais larga do plano, que o `summary.sh` calcula) e 16, no mínimo 1; as opções são essa sugestão (recomendado) e, sem repetir, 1, 2 e 3, até quatro. Vale também com um checkout só, porque os arquivos não se cruzam. O briefing dá a largura e diz que o dono pode baixar ou subir o número em «Other» (ou, onde o cartão não o tem, na conversa).
+     - **Acima de 16:** 16 é o teto padrão de agentes ao mesmo tempo do Workflow. Quando `widest_layer` passa de 16, ou o dono escolhe mais de 16, rodar `printenv CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`: sem valor (o comando sai com código 1), o briefing, ou o diário numa resposta acima de 16, avisa que os trabalhadores além de 16 esperam na fila até a variável ser definida antes de abrir a sessão.
+     - **Plano estreito** (sem `shape` ou com outro valor): nunca mais de 3, como acima.
    - **Decisões:** tasks de tipo `decision` que ficarem livres — `prepare` (recomendado: o trabalhador levanta opções e recomendação, o dono escolhe em lote no fim) ou `decide` (o trabalhador escolhe a recomendação e a registra como `[autopilot]`).
    - **Agora:** que tasks do dono livres agora quer resolver nesta sessão, antes de largar (multiSelect).
      - Opções: as tasks do dono livres agora, até três, e por último «Nenhuma agora — adiar para o fim». As demais ficam nomeadas no briefing, para escolher em «Other» ou, onde o cartão não o tem, pelo ID na conversa.
@@ -81,13 +88,13 @@ Depois do pré-voo o dono está ausente: um comando recusado durante a corrida s
 
 ## 2. Ciclo
 
-Repetir até a condição de parada:
+No modo Workflow, este ciclo roda no script: seguir «A chamada» e «O resultado» do `WORKFLOW.md` em vez dele, e voltar aqui só pela reserva de lá. No modo de subagentes, repetir até a condição de parada:
 
 1. **Portões**, antes de cada lançamento:
    - `sh <plugin>/scripts/window.sh --read <limiar>`: `status=stop` → não lançar mais (ir ao passo 4 quando não houver trabalhadores rodando); `no-data` ou `timeout` → lançar e registrar o aviso no diário uma vez; `unknown-format`, `off` ou `no-subscription` → lançar, registrar no diário uma vez e não chamar mais o `window.sh` nesta corrida. Com a janela desligada no pré-voo, este portão não roda.
    - Aviso de contexto do hook acima do limite → seção «Bastão».
    - O dono disse «para» → não lançar mais.
-2. **Escolher.** Rodar `sh <plugin>/scripts/summary.sh <pasta>` e tomar, de `parallel`, os primeiros IDs até encher as vagas (paralelo menos os trabalhadores rodando). Essa lista já evita repositórios em comum entre si e com as em andamento. No modo `prepare` como no `decide`, juntar as tasks `owner` de `type` `decision`: não tocam repositórios.
+2. **Escolher.** Antes, o fim das pausas abertas (passo 6). Rodar `sh <plugin>/scripts/summary.sh <pasta>` e tomar, de `parallel`, os primeiros IDs até encher as vagas (paralelo menos os trabalhadores rodando). Essa lista já evita repositórios e `Owns:` em comum entre si e com as em andamento. No modo `prepare` como no `decide`, juntar as tasks `owner` de `type` `decision`: não tocam repositórios.
 3. **Reclamar e lançar**, uma a uma:
    - `sh <pasta>/task.sh claim <ID>`; se recusar, anotar a razão no diário e passar à seguinte.
    - Depois, `Agent` com:
@@ -95,7 +102,20 @@ Repetir até a condição de parada:
      - `model` pelo `tier` da task no `summary.sh`: `junior` → `haiku`, `mid` → `sonnet`, `senior` → `opus`; sem a chave `tier`, de um plano com scripts antigos, `senior`;
      - `run_in_background: true`;
      - descrição `<ID> piloto`;
-     - o prompt do `<plugin>/skills/run/WORKER.md` preenchido.
+     - o prompt de lançamento: só as linhas abaixo, com cada valor por extenso. A condutora não lê nem copia o `WORKER.md`: quem o lê é o trabalhador, e assim o texto dele não entra no contexto da condutora a cada lançamento.
+
+       ```text
+       Leia <plugin>/skills/run/WORKER.md inteiro, com a ferramenta Read, antes de qualquer outra coisa. O seu prompt é o texto abaixo da linha `---` desse arquivo, com estes valores no lugar das marcas:
+       {{PLAN}} = <nome do plano>
+       {{FOLDER}} = <pasta>
+       {{PLUGIN}} = <plugin>
+       {{ID}} = <ID>
+       {{DECISION_MODE}} = <prepare ou decide>
+       {{RESUME}} = <vazio, ou a frase de retomada>
+       Siga esse prompt do começo ao fim. A sua última mensagem é só o relatório final que ele pede.
+       ```
+
+       A frase de retomada, só num relançamento: «Esta é uma retomada: o `## Log` já tem sessões; continue pelo último `Next step:` dele.»
    - Registrar no diário a hora de lançamento.
 4. **Esperar.** Os trabalhadores e os processos em background acordam a condutora quando acabam; nada de sondar.
    - Se a parada foi pela janela de 5 h e não há trabalhadores rodando: lançar `sh <plugin>/scripts/window.sh --wait` com `run_in_background: true` e registrar a espera no diário. Quando o processo terminar, voltar ao passo 1 — o `--read` vai dar `status=renewed`.
@@ -103,21 +123,40 @@ Repetir até a condição de parada:
    - Conferir contra o arquivo: `RESULT: COMPLETED` exige `Status: done` no cabeçalho da task. Uma divergência se registra no diário como imprevisto, e a task não conta como feita.
    - `CANCELLED:` diferente de `—`: cada linha é uma task que o trabalhador cancelou por substituição. Conferir que o cabeçalho dela tem `Status: cancelled` e `Replaced by:` com a substituta, e levar a linha ao diário («Canceladas:»). Uma cancelada sem substituta, ou uma task `abandoned` que não estava assim no lançamento, é imprevisto: o trabalhador só cancela por substituição e nunca desiste, e a condutora também não. Fica no diário e no «Para o dono» do fecho.
    - `sh <pasta>/map.sh`.
-   - Entrada no diário (forma no `JOURNAL.md`).
-   - `RESULT: INTERRUPTED` ou trabalhador que morreu sem relatório: relançar uma vez com o modo «retomada» do prompt.
+   - Entrada no diário (forma no `JOURNAL.md`). Numa execução relançada, a linha «Nível:» continua `<nível> (<modelo>)`, com o modelo do relançamento. A linha «Tokens:» copia o `subagent_tokens` do bloco `<usage>` da `<task-notification>` do trabalhador.
+   - `CONTRACT-BREAK:` ou `OUTSIDE-OWNS:` diferente de `—`, ou uma task pausada que acabou: o passo 6, antes do relatório seguinte.
+   - `RESULT: INTERRUPTED` ou trabalhador que morreu sem relatório, fora de uma pausa (um `INTERRUPTED` com `CONTRACT-BREAK:` é a pausa do passo 6, não falha): relançar uma vez com a frase de retomada em `{{RESUME}}`.
      - Task `senior`: no mesmo modelo.
      - Task abaixo de `senior`: direto em `model: opus` (a escalada).
      - Task abaixo de `senior` que devolveu `BLOCKED` sem ação na linha `WAITING-ON-OWNER:`: também a escalada. Um `BLOCKED` com a ação é a fronteira do dono, e mais capacidade não a resolve.
      - Segunda falha → `BLOCKED`, com a razão.
      - `WAITING-ON-OWNER` não escala.
    - `BLOCKED` e `WAITING-ON-OWNER` que não se relançam ficam `in-progress` e saem desta corrida; o `Next step: Waiting on owner:` do `## Log` diz a ação.
+6. **Pausa.** Um erro de contrato pausa as tasks que dependem dele até o fix fechar, enquanto os outros trabalhadores seguem rodando. A condutora escreve os arquivos do plano com as ferramentas de edição, nunca por redirecionamento, pelas seções «Cabeçalho» e «Subtasks» do `README.md` do plano.
+   - **`CONTRACT-BREAK: <fix> — affects: <IDs>`**, logo que o relatório chega, porque o hook só avisa os trabalhadores que ainda rodam:
+     1. As afetadas são os IDs da lista unidos às dependentes da task a que o fix pertence (a mãe: o ID do fix sem o último `.n`; um fix que não é subtask não acrescenta ninguém). `grep -l "^Blocked by:.*<mãe>" <pasta>/phase-*/*.md`, ficando só os arquivos cujo `Blocked by:` cita a mãe como item inteiro. O fix e a mãe ficam de fora.
+     2. Para cada afetada, pelo `Status:` do arquivo: `in-progress` → o fix entra na linha `Blocked by:` (só essa linha; `—` ou vazio vira `<fix>`), e a task fica pausada; `done` → a subtask `<ID>.n` (o próximo n livre), `Type: review`, `Status: ready`, `Blocked by: <fix>, <ID>`, a linha `Owns:` da task copiada como está quando ela tem uma (a task `done` não ocupa arquivo, então a reverificação não colide com nada e pode corrigir o que achar; o `<ID>` no `Blocked by:` é o caminho que o `map.sh` pede para a sobreposição; se ele ainda recusa a sobreposição com outra task, ela entra no `Blocked by:` da subtask quando está `done`, e senão os globs que a sobrepõem saem do `Owns:` da subtask), `Role: verify` quando o plano usa `Role:`, título «reverificar <ID> contra o fix <fix>» e o que conferir de novo; `ready`, `draft` ou bloqueada → o fix entra no `Blocked by:`; `cancelled`, `abandoned` ou sem arquivo → nada.
+     3. Com alguma pausada, a linha `<fix> <IDs pausados, por vírgula, sem espaços> -` vai para `<pasta>/.pause`: `Read` do arquivo (pode não existir), tirar a linha que começa por `<fix> `, acrescentar a nova e `Write`. O hook do plugin transforma a linha num aviso de pausa para todo trabalhador, e o de uma task listada para no seu `Next step:`.
+     4. Quem relatou e não devolveu `COMPLETED` também fica pausado pelo fix, mesmo sendo a mãe: o fix entra no `Blocked by:` da task dele (o trabalhador já o pôs; senão, a condutora o põe), sem linha no `.pause`, porque o trabalhador já parou. Ele volta no fim da pausa como as outras pausadas.
+     5. A entrada do trabalhador que achou ganha, em «Imprevistos:», o fix, as pausadas e as subtasks de reverificação. O `map.sh` do passo 5 roda depois.
+   - **`OUTSIDE-OWNS: <caminho> — <o que precisa mudar>`**, uma linha por pedido. A dona é a task, que não a do trabalhador nem `cancelled` ou `abandoned`, com um glob do `Owns:` que cobre o caminho (`grep -H "^Owns:" <pasta>/phase-*/*.md`); sem ela, a de `Role: assembly` (`grep -l "^Role: assembly" <pasta>/phase-*/*.md`). A dona ganha a subtask `<dona>.n`, `Type: code`, `Status: ready`, com a mudança pedida como objetivo e `Done when`, `Owns:` o caminho, `Blocked by:` a dona quando ela não está `done` e o `Role:` da dona quando o plano usa `Role:`. Um trabalhador que não completou espera por ela: a subtask entra no `Blocked by:` da task dele, sem linha no `.pause`. Sem dona nem montagem, o pedido vai ao dono, em **Tasks à espera** do fecho.
+   - **Uma pausada que acaba** (a task está numa linha do `.pause`, espera uma subtask de `OUTSIDE-OWNS:` ou relatou a quebra e parou) sem `COMPLETED` não é relançada nem conta como falha: a entrada tem «Espera do dono: —» e, em «Imprevistos:», `paused until <fix> closes`. Uma que devolve `COMPLETED` conta como feita, não é relançada e ganha, por cada fix de contrato que a pausou, a subtask de reverificação de uma `done` (item 2 acima, com `map.sh` depois), com o imprevisto `completed while paused by <fix>: reverify <subtask>`.
+   - **Fim da pausa**, no passo 2, para cada pausa aberta: `grep -m 1 "^Status:" <arquivo do fix>`. Com `done`:
+     1. Os commits são os hashes das linhas `Commits:` do `## Log` do fix; os arquivos, o que `git show --name-only --format= <hash>` mostra para cada um.
+     2. Sem worktree não há rebase: neste modo os trabalhadores partilham o checkout.
+     3. `Read` de `<pasta>/.pause`, tirar as linhas cuja primeira palavra é o fix e `Write` do resto; sem linha restante, `rm <pasta>/.pause`. Uma pausa de `OUTSIDE-OWNS:` não tem linha.
+     4. Relançar cada pausada que esta corrida lançou, sem `claim` (ela continua `in-progress`), no modelo do nível dela, com `{{RESUME}}` = a frase de retomada seguida de «O contrato mudou no commit <hashes> (fix <ID>): releia <arquivos> antes de seguir o `Next step:`.» Na de `OUTSIDE-OWNS:`, «A mudança pedida fora do seu `Owns:` entrou no commit <hashes> (<subtask>): releia <arquivos> antes de seguir o `Next step:`.» O relançamento ocupa uma vaga e não gasta a escalada para sênior: a task segue com direito a ela. Uma pausada de outra sessão não se relança; fica uma nota no diário.
 
-**Parada:** sem vagas que se possam encher e sem trabalhadores rodando — porque só sobram tasks do dono, bloqueadas ou à espera; porque o dono disse «para»; ou por bastão. A janela de 5 h nunca é parada: é espera.
+     Numa corrida retomada, as linhas do `<pasta>/.pause` são as pausas abertas.
+
+**Parada:** sem vagas que se possam encher e sem trabalhadores rodando — porque só sobram tasks do dono, bloqueadas ou à espera; porque o dono disse «para»; ou por bastão. A janela de 5 h nunca é parada: é espera. Uma pausa ainda aberta na parada mantém a linha no `.pause` e vai em **Tasks à espera** do fecho, com a ação: fechar o fix, tirar a linha dele de `<pasta>/.pause` e retomar as pausadas. A condutora não remove a linha nem relança por conta própria.
 
 ## 3. Fecho
 
+No modo Workflow, o fecho vem depois da limpeza do `WORKFLOW.md`, e o passo 3 também faz commit dos arquivos do plano que a corrida mudou no `share`, como ele diz.
+
 1. `sh <plugin>/scripts/summary.sh <pasta>` e `sh <plugin>/scripts/boundary.sh <pasta>` uma última vez.
-2. Escrever `## Closing` no diário antes de qualquer `git add`, para o diário fechar mesmo que o commit seja recusado: progresso antes e depois; **Para o dono**, em três listas — as decisões `[autopilot]` a revisar (task, decisão, por quê; os cancelamentos por substituição entram aqui), as tasks à espera do dono com a ação concreta de cada uma, os commits por fazer push; e os imprevistos. Na mesma edição, apagar do diário toda seção `## Handoff` (do título até o próximo `## ` ou o fim do arquivo): o `## Closing` substitui o bastão, e um `## Handoff` velho num diário fechado manda a próxima sessão para um passo que já se fez.
+2. Escrever `## Closing` no diário antes de qualquer `git add`, para o diário fechar mesmo que o commit seja recusado, na forma de `<plugin>/skills/run/JOURNAL.md`: progresso antes e depois; **Para o dono**, em três listas — as decisões `[autopilot]` a revisar (task, decisão, por quê; todas as das entradas do diário, sem filtrar; os cancelamentos por substituição entram aqui), as tasks à espera do dono com a ação concreta de cada uma, os commits por fazer push; e os imprevistos. Na mesma edição, apagar do diário toda seção `## Handoff` (do título até o próximo `## ` ou o fim do arquivo): o `## Closing` substitui o bastão, e um `## Handoff` velho num diário fechado manda a próxima sessão para um passo que já se fez.
 3. Numa raiz git, `git check-ignore -q <caminho do diário desta corrida>`. Saída 0: o diário está no `.gitignore`, e não há commit; uma linha no `## Closing` diz por quê, e segue-se ao passo 4. Senão, commit do diário por caminho (seção «Versionamento» do `README.md` do plano), cada comando na sua chamada: `git add <caminho do diário desta corrida>` e `git commit -m "<nome>: diário do piloto"`. Os trabalhadores já fizeram commit das suas tasks; sem push.
 
    Se o `git add` ou o `git commit` for recusado (seção «Recusas de permissão»), não repetir: acrescentar ao «Para o dono» do `## Closing` o commit do diário por fazer, com os dois comandos exatos, e seguir ao passo 4.
@@ -129,7 +168,7 @@ Repetir até a condição de parada:
 
 Quando o hook avisa que o contexto da condutora passou do limite:
 
-1. Não lançar mais, esperar os trabalhadores em curso e recolher os relatórios.
+1. Não lançar mais, esperar os trabalhadores em curso e recolher os relatórios. No modo Workflow, esperar a notificação da corrida e escrever o resultado dela no diário («Bastão» do `WORKFLOW.md`).
 2. Chamar a ferramenta `Skill` com a skill `plan-relay-pt-br:handoff` e o argumento «continuar a condução do plano `<pasta>` pelo diário `<caminho>`». Ela escreve o `## Handoff` no diário, com o que está em curso e as respostas do pré-voo, e substitui o que já houver. Só se a ferramenta `Skill` não existir nesta sessão, ler `<plugin>/skills/handoff/SKILL.md` e seguir o caso 1 à letra.
 3. Numa raiz git, fazer commit do diário como no passo 3 do fecho.
 4. Avisar o dono com `PushNotification` (sem ela, só na mensagem final): abrir uma sessão nova e rodar `/plan-relay-pt-br:run <nome>`.

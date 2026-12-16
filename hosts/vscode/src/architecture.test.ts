@@ -47,6 +47,13 @@ describe('architecture', () => {
     ['hosts/antigravity/src/webview/probe.ts', "import { readFileSync } from 'node:fs';"],
     ['hosts/antigravity/src/webview/probe.ts', "import { nodeFiles } from '@plan-relay/reader/node';"],
     ['hosts/antigravity/src/webview/probe.ts', "import { nodeFiles } from '../../../../core/reader/src/node.ts';"],
+    ['hosts/mcp-app/src/server/probe.ts', "import * as vscode from 'vscode';"],
+    ['hosts/mcp-app/src/server/probe.ts', "import { createPlanRelayServer } from '../../../antigravity/src/server.ts';"],
+    ['hosts/mcp-app/src/server/probe.test.ts', "import { createPlanRelayServer } from '../../../antigravity/src/server.ts';"],
+    ['hosts/mcp-app/src/webview/probe.ts', "import { readFileSync } from 'node:fs';"],
+    ['hosts/mcp-app/src/webview/probe.ts', "import { nodeFiles } from '@plan-relay/reader/node';"],
+    ['hosts/mcp-app/src/webview/probe.ts', "import { nodeFiles } from '../../../../core/reader/src/node.ts';"],
+    ['hosts/mcp-app/src/webview/probe.ts', "import { bootPanel } from '../../../antigravity/src/webview/main.ts';"],
   ])('the lint boundary refuses, in %s: %s', async (path, code) => {
     expect(await restricted(path, code)).toHaveLength(1);
   });
@@ -63,6 +70,10 @@ describe('architecture', () => {
     ['hosts/antigravity/src/probe.ts', "import { readFileSync } from 'node:fs';"],
     ['hosts/antigravity/src/webview/probe.ts', "import { bindPanel } from '../../../../core/panel/src/index.ts';"],
     ['hosts/antigravity/src/webview/probe.test.ts', "import { readFileSync } from 'node:fs';"],
+    ['hosts/antigravity/src/probe.ts', "import { createMcpAppServer } from '../../mcp-app/src/server/index.ts';"],
+    ['hosts/mcp-app/src/server/probe.ts', "import { readFileSync } from 'node:fs';"],
+    ['hosts/mcp-app/src/webview/probe.ts', "import { bindPanel } from '../../../../core/panel/src/index.ts';"],
+    ['hosts/mcp-app/src/webview/probe.test.ts', "import { readFileSync } from 'node:fs';"],
   ])('the lint boundary accepts, in %s: %s', async (path, code) => {
     expect(await restricted(path, code)).toEqual([]);
   });

@@ -1,29 +1,31 @@
 import { stringsFor } from '@plan-relay/i18n';
+import { screenPrompt } from '@plan-relay/panel/model';
 import { STORE_KEY } from './pane/state';
-import { DEBOUNCE_MS, POLL_MS } from './refresh';
+import { DEBOUNCE_MS, POLL_MS, SIGNAL_FILE, SIGNAL_MS } from './refresh';
 import { COMMAND, PANE_ID, registerPane } from './register';
 import { settle as flush } from './testing/clock';
 import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, smallPlan, type FakeOptions } from './testing/dollar';
 import { memoryFs } from './testing/fs';
-import { byKey, byType, nodeOf, press, textOf } from './testing/ui';
+import { byKey, nodeOf, press, textOf } from './testing/ui';
 
 /** Lets the opens that the hooks start without waiting settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function setUp(options?: FakeOptions) {
-  const { on, hooks, hookOf, catchOf } = fakeOn();
+  const { on, hooks, hookOf, catchOf, renderOf } = fakeOn();
   registerPane(on, stringsFor('en'));
-  return { hooks, hookOf, catchOf, ...fakeDollar(options) };
+  return { hooks, hookOf, catchOf, renderOf, ...fakeDollar(options) };
 }
 
 describe('register(on)', () => {
-  it('hooks session.start, session.attach, its own command, the render and close of its pane, and the read events', () => {
+  it('hooks session.start, session.attach, its own command, the render and close of its pane, the band and the read events', () => {
     const { hooks } = setUp();
     expect(hooks.map((h) => [h.event, h.matcher])).toEqual([
       ['session.start', undefined],
       ['session.attach', undefined],
       ['command.run', { command: COMMAND }],
       ['ui.render', { component: 'Pane' }],
+      ['ui.render', { component: 'AbovePrompt' }],
       ['ui.close', undefined],
       ['turn.complete', undefined],
       ['tool.call', undefined],
@@ -182,10 +184,10 @@ describe('ui.render', () => {
     await flush();
     expect(s.redraws.count).toBe(1);
     const second = await draw();
-    expect(byKey(second, `card:${PLAN}`)?.props.label).toBe('▸ recipes');
+    expect(textOf(byKey(second, `card:${PLAN}`) ?? '')).toBe('▸ recipes');
     expect(textOf(byKey(second, 'updated') ?? '')).toBe('Updated at 09:05');
-    // Drawing again starts nothing more: one poll.
-    expect(s.clock.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: POLL_MS, cancelled: false }]);
+    // Drawing again starts nothing more: one tick.
+    expect(s.clock.active().filter((t) => t.kind === 'every')).toEqual([{ kind: 'every', ms: SIGNAL_MS, cancelled: false }]);
   });
 
   it("the action buttons reach $.command.run and $.ui.copy through the render's closures", async () => {
@@ -193,9 +195,9 @@ describe('ui.render', () => {
     const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
     await draw();
     await flush();
-    press(await draw(), `card:${PLAN}`);
-    press(await draw(), `run-plan:${PLAN}`);
+    press(await draw(), `menu:${PLAN}`);
     press(await draw(), `copy-plan:${PLAN}`, 'desktop');
+    press(await draw(), `run-plan:${PLAN}`);
     expect(s.runs).toEqual([{ command: 'plan-relay:run', args: 'agent_plans/recipes' }]);
     expect(s.copies).toEqual([{ text: '/plan-relay:run agent_plans/recipes', surface: 'desktop' }]);
     const before = s.redraws.count;
@@ -205,6 +207,19 @@ describe('ui.render', () => {
     expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe('The command was copied.');
   });
 
+  it("on the Desktop, View graph reaches $.prompt.submit through the render's closure; the terminal has no such button", async () => {
+    const s = setUp();
+    const draw = async (surface: 'terminal' | 'desktop') =>
+      nodeOf(await s.hookOf('ui.render')(s.$, { ...render, surface, requestId: PANE_ID }, fakeNext({}).next));
+    await draw('desktop');
+    await flush();
+    press(await draw('desktop'), `menu:${PLAN}`);
+    expect(byKey(await draw('terminal'), `screen-graph:${PLAN}`)).toBeUndefined();
+    press(await draw('desktop'), `screen-graph:${PLAN}`);
+    expect(s.submits).toEqual([{ text: screenPrompt('graph', 'recipes', 'en') }]);
+    expect(s.runs).toEqual([]);
+  });
+
   it("Give up reaches $.process.run through the render's closure, at the session's root, and reads again on exit 0", async () => {
     const s = setUp();
     const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
@@ -212,9 +227,9 @@ describe('ui.render', () => {
     await flush();
     press(await draw(), `card:${PLAN}`);
     press(await draw(), `task:${PLAN}:F0-01`);
-    press(await draw(), 'giveup:F0-01');
+    press(await draw(), `giveup:${PLAN}:F0-01`);
     await flush();
-    const field = byType(await draw(), 'Input')[0];
+    const field = byKey(await draw(), 'giveup-reason:F0-01');
     (field?.props.onInput as (v: string) => void)('not needed');
     const reads = s.fs.calls.read;
     press(await draw(), `confirm-ok:giveup:${PLAN}:F0-01`);
@@ -231,7 +246,7 @@ describe('ui.render', () => {
     expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe('F0-01 abandoned');
   });
 
-  it('a command the session refuses shows its notice in the pane', async () => {
+  it('a command the session refuses shows as dropped on the line of its button', async () => {
     const s = setUp({ runFails: new Error('no session') });
     const draw = async () => nodeOf(await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next));
     await draw();
@@ -239,16 +254,15 @@ describe('ui.render', () => {
     press(await draw(), `card:${PLAN}`);
     press(await draw(), `run-plan:${PLAN}`);
     await flush();
-    expect(textOf(byKey(await draw(), 'notice') ?? '')).toBe(
-      'The command /plan-relay:run agent_plans/recipes could not be run: no session',
-    );
+    expect(textOf(byKey(await draw(), 'action-state-text') ?? '')).toBe('✕ Dropped: no session');
   });
 
   it('the poll reads again only when a file changed; «Refresh» reads at once', async () => {
     const s = setUp();
     await s.hookOf('ui.render')(s.$, { ...render, requestId: PANE_ID }, fakeNext({}).next);
     await flush();
-    const reads = () => s.fs.calls.read;
+    // The reads of the plans, not those of the FileChanged stamp.
+    const reads = () => s.fs.readPaths.filter((p) => !p.endsWith(SIGNAL_FILE)).length;
     const before = reads();
     await s.clock.advance(POLL_MS);
     expect(reads()).toBe(before);
@@ -302,7 +316,7 @@ describe('ui.render', () => {
     press(await draw(), 'tab-now');
     await flush();
     expect(s.logs).toContainEqual({ text: 'pane state: not saved, store full', to: 'debug' });
-    expect(byKey(await draw(), 'tab-now')?.props.label).toMatch(/^▸ Now/);
+    expect(textOf(byKey(await draw(), 'tab-now') ?? '')).toMatch(/^▸ Now/);
   });
 
   it('a session root that cannot be asked falls back to the working directory', async () => {
@@ -327,7 +341,97 @@ describe('ui.render', () => {
     const again = setUp({ store });
     await draw(again);
     await flush();
-    expect(byKey(await draw(again), 'tab-now')?.props.label).toMatch(/^▸ Now/);
+    expect(textOf(byKey(await draw(again), 'tab-now') ?? '')).toMatch(/^▸ Now/);
+  });
+});
+
+describe('the band above the prompt', () => {
+  const BUTTON = 'plan-relay-reopen-button';
+  const band = (surface: 'desktop' | 'terminal' | 'vscode' = 'desktop', hasSurvey = false) => ({
+    surface,
+    component: 'AbovePrompt',
+    requestId: 'band',
+    plugin: 'plan-relay',
+    props: { hasSurvey, isCollapsed: false, isWorking: false },
+  });
+  const pane = { surface: 'desktop' as const, component: 'Pane', props: {}, requestId: PANE_ID };
+
+  async function drawBand(s: ReturnType<typeof setUp>, input = band()) {
+    const { next, calls } = fakeNext(null);
+    const tree = await s.renderOf('AbovePrompt').hook(s.$, input, next);
+    return { tree, passed: calls.length === 1 };
+  }
+
+  it('Desktop, pane closed, with agent_plans/: draws the button, labelled from the strings', async () => {
+    const s = setUp();
+    const { tree, passed } = await drawBand(s);
+    expect(passed).toBe(false);
+    const button = byKey(nodeOf(tree), BUTTON);
+    expect(button?.type).toBe('Button');
+    expect(button?.props.label).toBe('Open Plan Relay');
+  });
+
+  it('a press opens the pane, logs it, and redraws the band without the button', async () => {
+    const s = setUp();
+    const { tree } = await drawBand(s);
+    const before = s.redraws.count;
+    press(nodeOf(tree), BUTTON, 'desktop');
+    await settle();
+    expect(s.opened).toEqual([{ id: PANE_ID, title: 'Plan Relay' }]);
+    expect(s.logs).toContainEqual({ text: 'pane (button): placed', to: 'debug' });
+    expect(s.redraws.count).toBe(before + 1);
+    expect((await drawBand(s)).passed).toBe(true);
+  });
+
+  it('a press the surface does not place yet keeps the button', async () => {
+    const s = setUp({ open: { isPlaced: false, reason: 'no room' } });
+    press(nodeOf((await drawBand(s)).tree), BUTTON, 'desktop');
+    await settle();
+    expect(s.logs).toContainEqual({ text: 'pane (button): waiting, no room', to: 'debug' });
+    expect((await drawBand(s)).passed).toBe(false);
+  });
+
+  it('the pane drawn: passes; the pane closed again: the button comes back', async () => {
+    const s = setUp();
+    await s.renderOf('Pane').hook(s.$, pane, fakeNext({}).next);
+    expect((await drawBand(s)).passed).toBe(true);
+    const before = s.redraws.count;
+    await s.hookOf('ui.close')(s.$, { id: PANE_ID, origin: { kind: 'person' } }, fakeNext(undefined).next);
+    expect(s.redraws.count).toBe(before + 1);
+    expect((await drawBand(s)).passed).toBe(false);
+  });
+
+  it('the pane opened by the attach or the command: passes', async () => {
+    const attached = setUp();
+    await attached.hookOf('session.attach')(attached.$, { surface: 'desktop', clientId: 'c' }, fakeNext({ clientId: 'c' }).next);
+    await settle();
+    expect((await drawBand(attached)).passed).toBe(true);
+
+    const commanded = setUp();
+    await commanded.hookOf('command.run')(commanded.$, { command: COMMAND, args: '' }, fakeNext({}).next);
+    expect((await drawBand(commanded)).passed).toBe(true);
+  });
+
+  it('terminal, VS Code, a survey or no agent_plans/: passes', async () => {
+    expect((await drawBand(setUp(), band('terminal'))).passed).toBe(true);
+    expect((await drawBand(setUp(), band('vscode'))).passed).toBe(true);
+    expect((await drawBand(setUp(), band('desktop', true))).passed).toBe(true);
+    expect((await drawBand(setUp({ hasPlans: false }))).passed).toBe(true);
+  });
+
+  it('asks for agent_plans/ only when the rest already says yes', async () => {
+    const s = setUp();
+    await drawBand(s, band('terminal'));
+    expect(s.existsAsked).toEqual([]);
+  });
+
+  it('its .catch passes, so a failed hook leaves the band as it was', async () => {
+    const s = setUp();
+    const { next, calls } = fakeNext(null);
+    const caught = s.renderOf('AbovePrompt').caught;
+    expect(caught).toBeDefined();
+    await caught?.(s.$, band(), next);
+    expect(calls).toHaveLength(1);
   });
 });
 
@@ -379,6 +483,17 @@ describe('the read events', () => {
     const inside = { tool: 'Edit', tool_use_id: '2', file_path: `${PLAN}/phase-0-base/F0-01-setup.md` };
     expect(await s.hookOf('tool.call')(s.$, inside, fakeNext({ text: 'ok' }).next)).toEqual({ text: 'ok' });
     await s.clock.advance(DEBOUNCE_MS);
+    expect(s.redraws.count).toBe(before + 1);
+  });
+
+  it("a new stamp of the FileChanged hook at the session's root reads within seconds", async () => {
+    const s = await opened();
+    const before = s.redraws.count;
+    await s.clock.advance(SIGNAL_MS * 2);
+    expect(s.redraws.count).toBe(before);
+    expect(s.fs.readPaths).toContain(`${ROOT}/${SIGNAL_FILE}`);
+    s.fs.write(`${ROOT}/${SIGNAL_FILE}`, `100 1 ${PLAN}/phase-0-base/F0-01-setup.md\n`);
+    await s.clock.advance(SIGNAL_MS + DEBOUNCE_MS);
     expect(s.redraws.count).toBe(before + 1);
   });
 

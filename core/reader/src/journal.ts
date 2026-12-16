@@ -8,6 +8,7 @@ import { afterSeparator, hasLineBreak, hasWordAt, isBlank, isDigit, isSpace, ski
 export type RunResultCode = 'COMPLETED' | 'INTERRUPTED' | 'BLOCKED' | 'WAITING-ON-OWNER' | 'UNKNOWN';
 export type WorkspaceMode = 'inherit' | 'share';
 export type DecisionMode = 'prepare' | 'decide';
+export type RunMode = 'workflow' | 'subagents';
 export type DecisionReviewStatus = 'pending' | 'approved' | 'needs-review';
 
 export interface ConversationLink {
@@ -26,6 +27,8 @@ export interface JournalPreflight {
   parallel: number | null;
   workspaceMode: WorkspaceMode;
   decisionMode: DecisionMode | null;
+  /** How the run launches workers, from the `- Mode:`/`- Modo:` line; `null` when the line is missing or unknown. */
+  runMode: RunMode | null;
   conductor: ConversationLink | null;
   progressStart: ProgressSnapshot | null;
   ownerBoundary: string[];
@@ -94,6 +97,8 @@ export interface JournalTaskEntry {
   cancelled: JournalCancelledTask[];
   surprises: string | null;
   escalation: JournalEscalation | null;
+  /** The tokens the task spent, from its `- Tokens:` line; absent when the entry has none or it is not a count. */
+  tokens?: number;
 }
 
 export interface JournalWave {
@@ -223,7 +228,6 @@ const REVIEW_LINE_HEAD_RE = /^[-*][ \t]+([^\s:]+):[ \t]*(approved|needs-review|p
 const DASHES = '\u2014\u2013-';
 
 const DASH_ONLY_RE = /^(?:—|-|–|none|n\x65nhum|n\/a)\b/i;
-const ALTERNATIVE_PREFIX_RE = /^(?:alternativas?(?:\s+d\x65scartad[ao]s?)?|alternatives?(?:\s+discarded)?|d\x65scartad[ao]s?|discarded)\b/i;
 const INLINE_REVIEW_TAG_RE = /\[(approved|aprovad[ao]|needs-review|revisar)([\]:])/gi;
 const PENDING_TAG_RE = /\(pending:/gi;
 const TIER_WORD_RE = /\b(?:junior|mid|senior)\b/gi;
@@ -247,6 +251,41 @@ function stripOptionalDashNote(raw: string): string | null {
   if (/^(?:—|-|–)(?:[ \t]+\(.*\))?$/.test(t)) return null;
   if (/^(?:none|n\x65nhum|n\/a)(?:[ \t]+\(.*\))?$/i.test(t)) return null;
   return t;
+}
+
+/**
+ * The token count of a `- Tokens:` line: a whole number, plain (`44261`) or in groups of three
+ * (`44,261`, `44.261`, `44_261`), then the end of the value or a space before free text
+ * (`44261 (two runs)`). Anything else (`12k`, `—`, `-5`, a number past the safe range) is no count.
+ * A scan, not a regex: no backtracking on long runs of digits.
+ */
+function parseTokenCount(raw: string): number | undefined {
+  const t = raw.trim();
+  if (!isDigit(t[0])) return undefined;
+  let digits = '';
+  let i = 0;
+  let separator: string | null = null;
+  let groupLength = 0;
+  while (i < t.length) {
+    const ch = t[i]!;
+    if (isDigit(ch)) {
+      digits += ch;
+      groupLength += 1;
+      i += 1;
+      continue;
+    }
+    if (ch !== ',' && ch !== '.' && ch !== '_') break;
+    // A separator splits groups of three, one kind per number, and a digit follows it.
+    if ((separator !== null && ch !== separator) || (separator === null ? groupLength > 3 : groupLength !== 3)) return undefined;
+    if (!isDigit(t[i + 1])) return undefined;
+    separator = ch;
+    groupLength = 0;
+    i += 1;
+  }
+  if (separator !== null && groupLength !== 3) return undefined;
+  if (i < t.length && t[i] !== ' ' && t[i] !== '\t') return undefined;
+  const value = Number(digits);
+  return Number.isSafeInteger(value) ? value : undefined;
 }
 
 /** Parses `run-YYYY-MM-DD[-N].md` (basename or path) into date and numeric sequence (`1` when omitted). */
@@ -331,7 +370,8 @@ function parseExplicitDurationMinutes(raw: string): number | null {
   return null;
 }
 
-function minutesBetweenIsoUtc(started: string | null, finished: string | null): number | null {
+/** Whole minutes from a task's `Started:` to its `Finished:` (both `YYYY-MM-DDTHH:MMZ`); null when either is missing or invalid. */
+export function minutesBetweenIsoUtc(started: string | null, finished: string | null): number | null {
   if (!started || !finished) return null;
   const parse = (text: string): number | undefined => {
     const m = ISO_UTC_RE.exec(text);
@@ -423,42 +463,30 @@ function parseProgressSnapshot(text: string): ProgressSnapshot | null {
   return findProgress(text, 0)?.snapshot ?? null;
 }
 
-function splitTopLevelSemicolon(raw: string): string[] {
-  const segments: string[] = [];
-  let parenDepth = 0;
-  let bracketDepth = 0;
-  let inCode = false;
-  let start = 0;
+const DECISION_MARKER = '[autopilot]';
 
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (ch === '`') {
-      inCode = !inCode;
-      continue;
-    }
-    if (inCode) continue;
-    if (ch === '(') parenDepth++;
-    else if (ch === ')' && parenDepth > 0) parenDepth--;
-    else if (ch === '[') bracketDepth++;
-    else if (ch === ']' && bracketDepth > 0) bracketDepth--;
-    else if (ch === ';' && parenDepth === 0 && bracketDepth === 0) {
-      const piece = raw.slice(start, i).trim();
-      if (piece) segments.push(piece);
-      start = i + 1;
-    }
-  }
-  const tail = raw.slice(start).trim();
-  if (tail) segments.push(tail);
+/** The text without the spaces and semicolons that end it. */
+function trimDecisionEnd(text: string): string {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === ';' || isSpace(text[end - 1]))) end--;
+  return text.slice(0, end).trim();
+}
 
-  const merged: string[] = [];
-  for (const seg of segments) {
-    if (merged.length > 0 && ALTERNATIVE_PREFIX_RE.test(seg)) {
-      merged[merged.length - 1] = `${merged[merged.length - 1]}; ${seg}`;
-    } else {
-      merged.push(seg);
-    }
+/** One decision per `[autopilot]` marker of the line; a line without marker is one decision, semicolons included. */
+function splitDecisionLine(raw: string): string[] {
+  const lower = raw.toLowerCase();
+  const starts: number[] = [];
+  for (let at = lower.indexOf(DECISION_MARKER); at >= 0; at = lower.indexOf(DECISION_MARKER, at + DECISION_MARKER.length)) {
+    // A marker quoted in backticks or glued to a word is a mention of the marker, not a new decision.
+    const before = at > 0 ? raw[at - 1]! : '';
+    const inCode = (raw.slice(0, at).match(/`/g) ?? []).length % 2 === 1;
+    if (inCode || (before !== '' && before !== ';' && !isSpace(before))) continue;
+    starts.push(at);
   }
-  return merged;
+  if (starts.length === 0) return raw.trim() ? [raw.trim()] : [];
+  const pieces = [raw.slice(0, starts[0])];
+  starts.forEach((at, i) => pieces.push(raw.slice(at, starts[i + 1] ?? raw.length)));
+  return pieces.map(trimDecisionEnd).filter((piece) => piece.length > 0);
 }
 
 function normalizeReviewTag(tag: string): DecisionReviewStatus {
@@ -559,7 +587,12 @@ function parseTierAndModel(raw: string): { tier: Tier | null; model: string | nu
   let model: string | null = null;
   for (const group of parenthesized(raw)) {
     const inner = group.trim();
-    if (/^(?:resume|r\x65tomada|\d+[\u00aaa]?\s+sess\u00e3o|\d+(?:st|nd|rd|th)\s+session)$/i.test(inner)) {
+    // A note about the run, never its model: «(resume)», «(2nd session)», «(escalated)».
+    if (
+      /^(?:resume|r\x65tomada|\d+[\u00aaa]?\s+sess\u00e3o|\d+(?:st|nd|rd|th)\s+session|escalated|escalad[ao]|relaunched|relan\u00e7ad[ao])$/i.test(
+        inner,
+      )
+    ) {
       continue;
     }
     const tokenMatch = /^([a-zA-Z0-9_.-]+)$/.exec(inner);
@@ -575,7 +608,8 @@ function parseTierAndModel(raw: string): { tier: Tier | null; model: string | nu
   }
 
   if (model === null) {
-    const arrowMatch = /(?:→|p\x61ra|to)\s+(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(raw);
+    // «→ opus», «to opus», «run 2 on opus»: a known model after the word that introduces it.
+    const arrowMatch = /(?:→|p\x61ra|to|on|em)\s+(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(raw);
     if (arrowMatch?.[1]) {
       model = normalizeModelName(arrowMatch[1]);
     }
@@ -723,9 +757,18 @@ function parseCommitsField(raw: string): JournalCommit[] {
         }
         continue;
       }
-      for (const sha of extractShas(sub)) {
-        if (!seen.has(sha)) {
-          seen.add(sha);
+      const found = [...sub.matchAll(SHA_WITH_DIGIT_RE)];
+      for (const [k, m] of found.entries()) {
+        const sha = m[0];
+        if (seen.has(sha)) continue;
+        seen.add(sha);
+        // Each hash takes the text after it, up to the next hash, as its message: one commit apiece. A note in
+        // parentheses is a tag, not a message.
+        const message = sub.slice(m.index + sha.length, found[k + 1]?.index ?? sub.length).trim();
+        const several = found.length > 1 || m.index === 0 || /^branch[ \t]/i.test(sub);
+        if (several && message !== '' && !message.startsWith('(')) {
+          commits.push({ hash: sha, repo: null, message, raw: `${sha} ${message}` });
+        } else {
           commits.push({ hash: sha, repo: null, message: null, raw: sub });
         }
       }
@@ -776,6 +819,26 @@ function pendingTagValue(text: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The piece of a surprises line that describes the share conflict: from «merge conflict in» (or
+ * «conflito em») to the end of its «(pending: …)» tag, or to the next «;». The worker's own
+ * surprises before and after it stay out.
+ */
+function conflictPiece(surprises: string | null | undefined): string | undefined {
+  if (!surprises) return undefined;
+  const start = /(?:merge\s+conflict\s+in|conflito\s+em)\s/i.exec(surprises);
+  if (!start) return undefined;
+  const rest = surprises.slice(start.index);
+  // indexOf, not /\(pending:[^)]*\)/: without a closing «)» that regex rescans from every «(pending:».
+  const open = rest.toLowerCase().indexOf('(pending:');
+  const close = open < 0 ? -1 : rest.indexOf(')', open);
+  const semicolon = rest.indexOf(';');
+  let end = rest.length;
+  if (close >= 0 && (semicolon < 0 || semicolon > open)) end = close + 1;
+  else if (semicolon >= 0) end = semicolon;
+  return rest.slice(0, end).trim();
+}
+
 function parseConflictFromEntry(entry: JournalTaskEntry, rawCommits: string): ShareConflict | null {
   const combined = `${entry.waitingOnOwner ?? ''} ${entry.surprises ?? ''} ${rawCommits}`;
   if (!CONFLICT_RE.test(combined)) return null;
@@ -805,7 +868,7 @@ function parseConflictFromEntry(entry: JournalTaskEntry, rawCommits: string): Sh
   const commitSet = new Set<string>(entry.commits.map((c) => c.hash));
   for (const sha of extractShas(combined)) commitSet.add(sha);
 
-  const detail = entry.surprises ?? entry.waitingOnOwner ?? rawCommits;
+  const detail = conflictPiece(entry.surprises) ?? entry.surprises ?? entry.waitingOnOwner ?? rawCommits;
   return {
     taskId: entry.taskId,
     branch,
@@ -822,6 +885,7 @@ function parsePreflightLines(lines: readonly string[]): JournalPreflight {
     parallel: null,
     workspaceMode: 'inherit',
     decisionMode: null,
+    runMode: null,
     conductor: null,
     progressStart: null,
     ownerBoundary: [],
@@ -851,6 +915,15 @@ function parsePreflightLines(lines: readonly string[]): JournalPreflight {
       if (wsMatch?.[1]) preflight.workspaceMode = wsMatch[1].toLowerCase() as WorkspaceMode;
       const decMatch = /(?:Decis\u00f5es|Decisions):[ \t]*(prepare|decide)\b/i.exec(body);
       if (decMatch?.[1]) preflight.decisionMode = decMatch[1].toLowerCase() as DecisionMode;
+      continue;
+    }
+
+    const modeM = /^(?:Mode|Modo):/i.exec(body);
+    if (modeM) {
+      activeList = null;
+      const value = body.slice(modeM[0].length).trim().toLowerCase();
+      if (value.startsWith('workflow')) preflight.runMode = 'workflow';
+      else if (value.startsWith('subagent')) preflight.runMode = 'subagents';
       continue;
     }
 
@@ -1188,18 +1261,26 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
       continue;
     }
 
-    if (!currentEntry) {
-      // `- HH:MM [UTC] <text naming tasks>`: the time, a space or tab, and a line that names a task.
-      const launchLine = line.trim();
-      const lm = LAUNCH_HEAD_RE.exec(launchLine);
-      const launched = lm ? launchLine.slice(lm[0].length) : '';
-      if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
-        for (const idMatch of launched.matchAll(new RegExp(TASK_ID_RE.source, 'g'))) {
-          launchByTask.set(idMatch[0], lm[1]!);
-        }
+    // Any other heading (a `####` review or smoke note) ends the entry: its lines are not the task's.
+    if (line.startsWith('#')) {
+      finalizeEntry();
+      continue;
+    }
+
+    // `- HH:MM [UTC] <text naming tasks>`: the time, a space or tab, and a line that names a task. Outside an entry
+    // the line may be indented; inside one, only a line at the margin is a launch (an entry field never starts with
+    // a time), and it ends the entry above: the conductor writes it before each batch, after the entries collected.
+    const launchLine = currentEntry && /^[ \t]/.test(line) ? '' : line.trim();
+    const lm = LAUNCH_HEAD_RE.exec(launchLine);
+    const launched = lm ? launchLine.slice(lm[0].length) : '';
+    if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
+      finalizeEntry();
+      for (const idMatch of launched.matchAll(new RegExp(TASK_ID_RE.source, 'g'))) {
+        launchByTask.set(idMatch[0], lm[1]!);
       }
       continue;
     }
+    if (!currentEntry) continue;
 
     if (/^[ \t]{2,}[-*][ \t]+/.test(line) && activeEntryField) {
       const subItem = line.replace(/^[ \t]*[-*][ \t]+/, '').trim();
@@ -1245,7 +1326,7 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
     } else if (/^(?:Decis\u00f5es(?:\s+\[autopilot\])?|Decisions(?:\s+\[autopilot\])?)$/i.test(label)) {
       activeEntryField = 'decisions';
       if (value && !isEmptyDash(value)) {
-        for (const seg of splitTopLevelSemicolon(value)) {
+        for (const seg of splitDecisionLine(value)) {
           const dec = parseDecisionSegment(seg, currentEntry.taskId, currentEntry.decisions.length + 1, currentEntry.timestamp, lineNo);
           if (dec) currentEntry.decisions.push(dec);
         }
@@ -1272,6 +1353,11 @@ export function parseRunJournal(text: string, file = ''): ParsedRunJournal {
       activeEntryField = null;
       const explicitMin = parseExplicitDurationMinutes(value);
       if (explicitMin !== null) currentEntry.durationMinutes = explicitMin;
+    } else if (/^Tokens$/i.test(label)) {
+      activeEntryField = null;
+      const tokens = parseTokenCount(value);
+      if (tokens === undefined) delete currentEntry.tokens;
+      else currentEntry.tokens = tokens;
     } else {
       activeEntryField = null;
     }

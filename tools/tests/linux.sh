@@ -33,6 +33,8 @@ printf '%s\n' "== core/contract/conformance/run.sh"
 sh core/contract/conformance/run.sh --self-test core/template/status.sh || rc=1
 printf '%s\n' "== core/contract/conformance/edit.sh"
 sh core/contract/conformance/edit.sh --self-test core/template/task.sh || rc=1
+printf '%s\n' "== core/contract/conformance/maps.sh"
+sh core/contract/conformance/maps.sh --self-test core/template/map.sh || rc=1
 printf '%s\n' "== tools/tests/build.sh"
 sh tools/tests/build.sh || rc=1
 printf '%s\n' "== tools/tests/languages.sh"

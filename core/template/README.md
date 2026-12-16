@@ -27,6 +27,7 @@ O `PLAN.md` é a fonte da verdade do que se constrói; a task diz o que fazer ag
   MAP.md            ← todas as tasks por fase e o caminho crítico (gerado por map.sh)
   _template.md      ← a forma de uma task
   plan.json         ← nome, documento de origem e versão do contrato
+  .gitignore        ← deixa fora do git o .pause, as pausas por erro de contrato que o piloto marca
   status.sh         ← progresso, em andamento (e há quanto tempo), livres, sessões paralelas, bloqueadas; --json para máquinas
   task.sh           ← muda o estado de uma task: claim, close, release, cancel, giveup, reopen; trash apaga o plano
   map.sh            ← reescreve o MAP.md a partir dos cabeçalhos
@@ -42,6 +43,10 @@ O `PLAN.md` é a fonte da verdade do que se constrói; a task diz o que fazer ag
 Caminhos citados nas tasks são relativos à raiz do repositório.
 
 As fases dão a ordem de prioridade; o que decide se uma task pode começar é só a linha `Blocked by:`. Tasks sem aresta entre si correm em paralelo, em sessões diferentes, em qualquer ordem.
+{{#wide}}
+
+Cada fase tem a forma fundação → folhas → montagem → verificação ([Papéis](#papéis)): as folhas correm em paralelo porque o `Owns:` de uma não se sobrepõe ao de outra.
+{{/wide}}
 
 ## Cabeçalho
 
@@ -53,6 +58,10 @@ Type: code
 Track: <trilha>
 Tier: mid
 Repos: <repo-a>, <repo-b>
+{{#wide}}
+Role: leaf
+Owns: src/carrinho/**, tests/carrinho/**
+{{/wide}}
 Blocked by: F1-02, F0-02
 
 # F1-03 - <título>
@@ -64,6 +73,10 @@ Blocked by: F1-02, F0-02
 - **Track:** o fio de trabalho, para filtrar o `status.sh`.
 - **Tier:** `junior`, `mid` ou `senior`, pelos critérios de [Níveis](#níveis). Omitir nas tasks `human`.
 - **Repos:** os repositórios que a task altera; o `status.sh` usa-os para sugerir sessões paralelas sem conflito. Omitir quando não altera nenhum.
+{{#wide}}
+- **Role:** o papel da task na fase, em minúsculas: `contract`, `leaf`, `assembly` ou `verify` ([Papéis](#papéis)). Obrigatório em toda task deste plano, de qualquer tipo; o `map.sh` recusa um ausente ou fora do conjunto.
+- **Owns:** os arquivos que a task altera, em globs separados por vírgula, relativos à raiz: segmentos por `/`; `*` e `?` dentro de um segmento; `**` só como segmento inteiro (zero ou mais pastas); o resto é literal, sem distinguir maiúsculas; um glob sem `/` é da raiz (`**/*.ts` para qualquer nível). Recusados: `[ ] { } \`, espaço, caminho absoluto, segmento `.`, `..` ou vazio, `**` colado a outros caracteres. Duas tasks sem aresta entre si (nenhum caminho de `Blocked by:` de uma à outra, em nenhum sentido, atravessando fases) não podem ter `Owns:` sobreposto; `cancelled` e `abandoned` ficam fora. Uma subtask é uma task como outra: se toca os arquivos da mãe, precisa de uma aresta com ela ou de um `Owns:` mais estreito. O `map.sh` recusa o par sobreposto e o glob inválido, com o motivo. O `status.sh` soma o `Owns:` ao `Repos:` para sugerir sessões paralelas; uma task sem `Owns:` só roda sozinha. Quem precisa de alterar algo fora do próprio `Owns:` não toca no arquivo: pede no relatório, e o pedido vira subtask da task dona (ou da montagem).
+{{/wide}}
 - **Blocked by:** IDs separados por vírgula. Omitir quando não houver.
 - **Started:** e **Finished:** (UTC) escritos pelo `task.sh`. Nunca à mão.
 
@@ -71,6 +84,19 @@ As chaves, os valores e os marcadores (`## Done when`, `## Log`, `Next step:`) s
 
 O `Status:` muda-se só com o `task.sh`. O `MAP.md` não guarda estado; o `status.sh` calcula tudo a partir dos cabeçalhos.
 
+{{#wide}}
+### Papéis
+
+Cada fase tem a forma fundação → folhas → montagem → verificação, e o `Role:` diz onde a task está:
+
+- **`contract`** (fundação): contratos (tipos, interfaces, stubs, fixtures), os testes de contrato em red, os encaixes das peças e os níveis da [Pirâmide de testes](#pirâmide-de-testes). Num projeto existente, divide em peças um arquivo que 3 ou mais folhas alterariam, quando o build aceita peças; com menos, o arquivo fica com a montagem.
+- **`leaf`** (folha): muitas em paralelo, cada uma com um `Owns:` que não se sobrepõe ao das outras; deixa verdes os testes de contrato, escreve os testes de unidade do próprio módulo e entrega a peça no encaixe.
+- **`assembly`** (montagem): encaixa as peças; muitas vezes mecânica (`Tier: junior`), e dona do que não se divide (`package.json`, lockfile).
+- **`verify`** (verificação, `Type: review`): roda os testes de integração (e os de carga, quando houver); quando a fase tem UI, faz a conferência por captura de tela, comparando cada tela com o mockup; dá a cada achado um destino; detalha os `draft` da fase seguinte, escreve o `Tier:` de cada um e passa-os a `ready`.
+
+A verificação absorve a revisão: não há outro `review` de fim de fase. As arestas para a fase seguinte são por dependência real: uma task leva no `Blocked by:` as tasks cujo resultado usa, não a verificação inteira da fase anterior.
+
+{{/wide}}
 ### Níveis
 
 O `Tier:` diz quanto julgamento a task pede. A condutora do piloto lança cada nível num modelo e, se um trabalhador abaixo de `senior` falha, relança a task uma vez em `senior`.
@@ -82,7 +108,12 @@ O `Tier:` diz quanto julgamento a task pede. A condutora do piloto lança cada n
 - **`human`** não tem nível: a condutora não a lança.
 
 {{#full}}
+{{#narrow}}
 Escreve o `Tier:` quem deixa a task `ready`: quem mapeia o plano, nas que nascem `ready`; quem cria uma task ou subtask; e o `review` de fim de fase ao detalhar um `draft` (a decisão que o detalhe toma pode baixar o nível). O piloto não muda o campo; a escalada fica só no diário.
+{{/narrow}}
+{{#wide}}
+Escreve o `Tier:` quem deixa a task `ready`: quem mapeia o plano, nas que nascem `ready`; quem cria uma task ou subtask; e a verificação da fase ao detalhar um `draft` (a decisão que o detalhe toma pode baixar o nível). O piloto não muda o campo; a escalada fica só no diário.
+{{/wide}}
 {{/full}}
 {{#lean}}
 Escreve o `Tier:` quem escreve a task: quem mapeia o plano e quem cria uma task ou subtask. O piloto não muda o campo; a escalada fica só no diário.
@@ -103,6 +134,8 @@ Escreve o `Tier:` quem escreve a task: quem mapeia o plano e quem cria uma task 
 6. **Verificar.** Rodar cada item do `## Done when` e marcar `[x]` só o que foi verificado nesta sessão.
 7. **Autocrítica.** Reler o trabalho como revisor: o critério foi provado ou só afirmado? A task assentou em premissas que o código desmente? Alguma task adiante ficou mais difícil ou mais fácil — então o texto ou o `Blocked by:` dela muda agora.
 8. **Fechar.** Completar o `## Log` e rodar `sh {{PLAN_PATH}}/task.sh close <ID>`, que recusa enquanto houver `- [ ]` no `## Done when`.
+
+**Um item do `## Done when` que o `task.sh close` roda** é aquele cujo texto, depois da caixa, é só um comando entre crases, sem nada em volta: ``- [ ] `npm test` ``. O `close` roda-o de novo com `sh -c` no diretório de trabalho da task (`--cwd <pasta>`, padrão o diretório corrente), com limite de 5 minutos, e recusa fechar se ele falhar. Por isso o comando não depende da sessão que o escreveu: nada de arquivo em `/tmp`, servidor aberto, variável exportada ou `cd` anterior. Um comando lento (e2e, carga) não entra no `## Done when` de uma task comum; fica na task que confere a fase. Um item com texto além do comando não roda: quem fecha o confere.
 
 **Sessão que desiste antes de alterar qualquer coisa:** `sh {{PLAN_PATH}}/task.sh release <ID>`.
 **Sessão interrompida:** o `Status:` continua `in-progress` e o `## Log` termina num `Next step:` concreto. O `status.sh` avisa quando falta.
@@ -139,12 +172,17 @@ Entrada do `## Log`:
 - **decision:** o agente levanta as opções, com custo e consequência, e pergunta; a escolha é de quem decide. Fica na seção «Decisões» do `PLAN.md` e no `## Log`.
 {{/lean}}
 - **human:** passos que só uma pessoa pode dar (acessos, pedidos a outras equipes, licenças). O agente prepara o roteiro e confere o resultado sem ver segredos.
+{{#narrow}}
 {{#full}}
 - **review:** o agente executa ou inspeciona algo real e dá a cada achado um destino: correção dentro do escopo ou subtask. Toda fase fecha com um `review` que detalha os `draft` da fase seguinte, escreve o `Tier:` de cada um e passa-os a `ready`.
 {{/full}}
 {{#lean}}
 - **review:** o agente executa ou inspeciona algo real e dá a cada achado um destino: correção dentro do escopo ou subtask. Uma fase fecha com um `review` só quando o que ela entrega pede essa conferência.
 {{/lean}}
+{{/narrow}}
+{{#wide}}
+- **review:** o agente executa ou inspeciona algo real e dá a cada achado um destino: correção dentro do escopo ou subtask. Toda fase fecha com a verificação, um `review` com `Role: verify` ([Papéis](#papéis)).
+{{/wide}}
 
 ## Subtasks
 
@@ -155,6 +193,21 @@ Uma task cria subtask quando um ponto de avaliação manda, quando aparece traba
 3. **Arestas.** `grep -l "^Blocked by:.*F1-03" {{PLAN_PATH}}/phase-*/*.md` lista quem depende da mãe; quem precisar do que a subtask produz ganha-a no `Blocked by:`. É assim que um passo adiante fica bloqueado.
 4. **Mapa.** `sh {{PLAN_PATH}}/map.sh`.
 5. **Registro.** Anotar no `## Log` da mãe a subtask criada e por quê.
+{{#wide}}
+
+## Pirâmide de testes
+
+Nem todo teste roda em toda task. Cada nível tem o seu comando e a sua cadência:
+
+| Nível | Comando | Cadência |
+|---|---|---|
+| Contrato | {{TEST_CONTRACT}} | escrito na fundação, em red; verde no fecho de cada folha |
+| Unidade | {{TEST_UNIT}} | em cada task, no `## Done when` |
+| Integração | {{TEST_INTEGRATION}} | por fase, na verificação |
+| Carga / e2e | {{TEST_LOAD}} | por plano ou antes do release, na verificação final |
+
+Com uma suíte só, a task roda os testes ligados aos arquivos que mudou e a verificação roda a suíte inteira. Um comando lento (integração, carga, e2e) não entra no `## Done when` de uma folha: fica na verificação.
+{{/wide}}
 
 ## Versionamento
 

@@ -1,0 +1,20 @@
+{
+  // The pane's preview: draws the mod's element tree as HTML for a browser. A development tool beside the mod, outside
+  // src/ so the bundle never takes it in; its code has no Node and no DOM (strings in, strings out), its tests run in Node.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "out",
+    "tsBuildInfoFile": "out/tsconfig.tsbuildinfo",
+    "types": ["node", "vitest/globals"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": ".." },
+    { "path": "../../../core/i18n" },
+    { "path": "../../../core/reader" },
+    { "path": "../../../core/panel" }
+  ]
+}

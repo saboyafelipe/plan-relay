@@ -4,8 +4,8 @@ import { stringsFor } from '../../../../core/i18n/src/index.ts';
 import { bindPanel, planView, type HostChannel, type PlanView, type WebviewMessage } from '../../../../core/panel/src/index.ts';
 import type { GiveUpPreview } from '../../../../core/reader/src/index.ts';
 import { confirmDeletePlan, confirmGiveUp, confirmReopen, openModalDialog, openNewIdeaModal, showRefusalDialog } from './modal.ts';
-import barEn from './i18n/en.json';
-import barPtBR from './i18n/pt-BR.json';
+import barEn from '../../../mcp-app/src/webview/i18n/en.json';
+import barPtBR from '../../../mcp-app/src/webview/i18n/pt-BR.json';
 
 function makePanelWithMenuButton(planId: string): { panel: HTMLElement; menuBtn: HTMLButtonElement } {
   const panel = document.createElement('main');

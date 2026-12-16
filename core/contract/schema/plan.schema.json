@@ -34,6 +34,11 @@
       "type": "string",
       "minLength": 1
     },
+    "shape": {
+      "description": "Shape of the plan's graph. Documented values: wide, narrow. Readers default to narrow when absent; only wide, exactly so, makes a plan wide. Since scripts_version 26.",
+      "type": "string",
+      "minLength": 1
+    },
     "scripts_version": {
       "description": "Version of the plan scripts (status.sh, task.sh, map.sh) the plan received; compare with the '# scripts_version: <N>' stamp on disk.",
       "type": "integer",

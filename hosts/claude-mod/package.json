@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "claude-code": ">=2.1.325"
+    "claude-code": ">=2.1.337"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -21,6 +21,7 @@
     "@plan-relay/reader": "0.0.0"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "marked": "^18.4.0"
   }
 }

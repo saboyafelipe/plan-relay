@@ -37,6 +37,7 @@ From the repository root, install dependencies and run the installer for your pr
 
 ```sh
 npm ci --ignore-scripts
+npm ci --ignore-scripts --prefix hosts/mcp-app
 npm ci --ignore-scripts --prefix hosts/antigravity
 npm run install-plugin --prefix hosts/antigravity
 ```

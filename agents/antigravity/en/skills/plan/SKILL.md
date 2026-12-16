@@ -27,7 +27,7 @@ A request to drive the whole plan on autopilot belongs to the `{{AGENT_PLUGIN_SK
 ## The state
 
 The state is always what the plan's scripts say:
-- `sh agent_plans/<plan>/status.sh --json` — complete state in JSON (`progress`, `phases[]`, `tasks[]`, `parallel`).
+- `sh agent_plans/<plan>/status.sh --json` — complete state in JSON (`progress`, `phases[]`, `tasks[]`, `parallel`). At the top, `shape`: `wide` or `narrow` (absent is `narrow`); a wide plan gives each task the files it changes (`Owns:`) and its role (`Role:`). Per task, when the header has them, `owns` and `role`; only when true, `paused`: the task is `in-progress` and an ID of its `Blocked by:` is not `done`, so it waits on a fix.
 - `sh agent_plans/<plan>/task.sh claim <ID>`, `close <ID>`, `release <ID>`, `cancel <ID>`, `giveup <ID>` or `reopen <ID>` — the only way to change `Status:`.
 - `sh agent_plans/<plan>/map.sh` — rewrites `MAP.md` after creating or renaming tasks.
 
@@ -45,18 +45,26 @@ Routing:
 ## Branch 1 — no named task: briefing and choice
 
 1. Run `sh agent_plans/<plan>/status.sh --json` (if `plan-relay plugin root:` is in the context, run `sh <plugin>/scripts/bridge-register.sh` in parallel to feed the panel in RAM).
-2. Write the short briefing: Progress, In progress, In parallel (`{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plan> <ID>`), Needs you (`owner`), Attention (`invalid` or `(?)`). If the owner asks for a dependency graph or critical path view, call `show_plan_graph` with `plan`; to review a run closing or telemetry, call `show_run_summary` with `plan`; if the panel helps the owner track progress or choose, call `open_plan_relay` with `focusPlan` and `tab: "plans"`.
+2. Write the short briefing: Progress, In progress (a task with `paused` stays there, with "paused: waiting on <ids>": the IDs of its `Blocked by:` whose `status` is not `done`), In parallel (`{{AGENT_PLUGIN_SKILL_PREFIX}}plan <plan> <ID>`), Needs you (`owner`), Attention (`invalid` or `(?)`). If the owner asks for a dependency graph or critical path view, call `show_plan_graph` with `plan`; to review a run closing or telemetry, call `show_run_summary` with `plan`; if the panel helps the owner track progress or choose, call `open_plan_relay` with `focusPlan` and `tab: "plans"`.
 3. Ask with `{{AGENT_ASK_TOOL}}` which task to start (up to 4 options, first with `(Recommended)`). With no option, say what is in progress/blocked.
 4. With the answer, follow Branch 2.
 
 ## Branch 2 — named task: execute or resume
 
 1. Read `agent_plans/<plan>/README.md` and the task file with `read_file`.
-2. `ready`: run `sh agent_plans/<plan>/task.sh claim <ID>` (if `plan-relay plugin root:` is in the context, run `sh <plugin>/scripts/bridge-register.sh` in parallel); if it refuses, show the reason and go back to Branch 1. After claiming (or when resuming), call `pr_annotate_conversation` with `plan`, `taskId`, and the current session's `conversationId` (`Conversation ID:` in context) when the MCP tool is available to apply the standard title, tags, and plan group. `in-progress`: resume from `Next step:`. `cancelled`: inform and offer `Replaced by:`. `abandoned`: inform that the owner gave it up (reopen only in Branch 7 if requested).
+2. `ready`: run `sh agent_plans/<plan>/task.sh claim <ID>` (if `plan-relay plugin root:` is in the context, run `sh <plugin>/scripts/bridge-register.sh` in parallel); if it refuses, show the reason and go back to Branch 1. After claiming (or when resuming), call `pr_annotate_conversation` with `plan`, `taskId`, and the current session's `conversationId` (`Conversation ID:` in context) when the MCP tool is available to apply the standard title, tags, and plan group. `in-progress`: resume from `Next step:`. A paused task (`paused` in `sh agent_plans/<plan>/status.sh --json`) is not resumed while an ID of its `Blocked by:` is not `done`: say which fix it waits on and, if the fix is `available`, offer it (Branch 2 with the fix's ID); otherwise say what holds the fix, and stop. A task whose `Next step:` waits on a fix that is now `done` resumes after reading what the fix changed (the hashes of the `Commits:` lines in the fix's `## Log`, the files from `git show --name-only --format= <hash>`), starting from "The contract changed in commit <hashes> (fix <ID>): reread <files> before following the `Next step:`." `cancelled`: inform and offer `Replaced by:`. `abandoned`: inform that the owner gave it up (reopen only in Branch 7 if requested).
 3. Open the session entry in the task's `## Log` with `edit_file` before any other edit (including the clickable link `[session](conversation://<conversation-id>)` using the `Conversation ID:` from the session context, when present) and start `update_steps` in parallel mirroring the `## Done when` items (or the Claim → Implement → Verify → Self-review → Close cycle when there are fewer than 3 items), marking the active step `in_progress`.
-4. Follow the "Work session" of `README.md` (Read → Implement/Verify → Self-review), updating `update_focus` at each session phase transition and advancing `update_steps` in parallel with the first call of each step.
+4. Follow the "Work session" of `README.md` (Read → Implement/Verify → Self-review), in a wide plan with the rules of "Wide plan: the task's files and a contract error", updating `update_focus` at each session phase transition and advancing `update_steps` in parallel with the first call of each step.
 5. Close: complete the `## Log`, tick all `- [x]` in `## Done when` that were proven, mark all `update_steps` items `done` and run `sh agent_plans/<plan>/task.sh close <ID>`. If interrupted: write `Next step:` in `## Log` and keep `in-progress`.
 6. Run `sh agent_plans/<plan>/status.sh --json` and say what became available (optionally calling `open_plan_relay` with `focusPlan` and `focusTaskId` when the owner benefits from seeing the updated task in the panel).
+
+## Wide plan: the task's files and a contract error
+
+In a wide plan (`shape` `wide`), a session that works a task by hand follows the same rules as a worker of the autopilot.
+
+- **The task's files.** The task's `Owns:` lists, in comma-separated globs, the files it may change (paths from the repository root; `*` and `?` inside a segment, `**` for any number of segments, a glob without `/` is from the root). Change nothing outside the task's `Owns:`, not one line; the plan folder is outside this rule. What has to change outside becomes a subtask, by Branch 4, of the task that owns the file (not `cancelled` or `abandoned`, with an `Owns:` glob that covers the path: `grep -H "^Owns:" agent_plans/<plan>/phase-*/*.md`) or, with none, of the `Role: assembly` one: the change as goal and `Done when`, the path as `Owns:`, the owner in `Blocked by:` when it is not `done`. If the task cannot end without the change, the subtask goes into its `Blocked by:` and the `Next step:` waits on it. With neither owner nor assembly task, ask the owner.
+- **A contract error** (in what other tasks already use: a shared type, schema, interface, route, fixture or contract test) is classified before fixing: **local** (only this task uses it: fix it here); **only adds** (something new that changes nothing other tasks use: fix subtask by Branch 4, and go on); **breaks** (changes the shape, name, type or meaning of something other tasks use). When in doubt, it breaks.
+- **On a break, the pause by hand:** the fix subtask by Branch 4, with full content; the affected tasks are the dependents of the task that made the contract (`grep -l "^Blocked by:.*<ID>" agent_plans/<plan>/phase-*/*.md`), not `cancelled` or `abandoned`, that use what changes. `ready`, `draft` or blocked: the fix in the `Blocked by:` line. `in-progress`: the same, plus a last `## Log` line `- Next step: paused by <fix>; after it closes, reread its commits and resume from the previous Next step.` `done`: the subtask `<ID>.n`, `Type: review`, `Role: verify`, `Blocked by: <fix>, <ID>` and the `Owns:` of the task copied when it has one (the `<ID>` in `Blocked by:` is the path `map.sh` asks for the overlap; another task that still overlaps with no path goes into the `Blocked by:` when it is `done`, and otherwise the globs that overlap it leave the `Owns:`). If this session's task needs what breaks, it is affected too: the fix in its `Blocked by:`, a `Next step:` that waits on the fix, and stop. Then `map.sh` and tell the owner. The pause by hand writes no `.pause`: that file only warns the workers of an autopilot run.
 
 ## Branch 3 — "continue" without an ID
 
@@ -64,7 +72,7 @@ One `in-progress` task: Branch 2 with it. Several: ask with `{{AGENT_ASK_TOOL}}`
 
 ## Branch 4 — create a task or subtask
 
-Follow "Subtasks" of the plan's `README.md` (including `Tier:` except `human`), run `sh agent_plans/<plan>/map.sh` and check `sh agent_plans/<plan>/status.sh --json` without `invalid` or `(?)`.
+Follow "Subtasks" of the plan's `README.md` (including `Tier:` except `human`). In a `wide` plan, the new task also gets `Role:` (`contract`, `leaf`, `assembly` or `verify`; a subtask usually its parent's) and `Owns:` (globs of the files it changes); if its `Owns:` overlaps the parent's or another task's with no `Blocked by:` path between the two, one gets the other in `Blocked by:` or the `Owns:` narrows, because `map.sh` refuses the overlap with the reason. Run `sh agent_plans/<plan>/map.sh` and check `sh agent_plans/<plan>/status.sh --json` without `invalid` or `(?)`.
 
 ## Branch 5 — cancel a task (only by replacement)
 

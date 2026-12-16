@@ -376,6 +376,38 @@ Confirm sign-in flow in desktop app.
     expect(empty.steps).toEqual([]);
     expect(empty.readyToClose).toBe(true);
   });
+
+  it('keeps a fenced block indented under a step with that step, and reads no step from inside the block', () => {
+    const md = [
+      'Status: ready',
+      'Type: human',
+      '',
+      '# F1-07 - Domain',
+      '',
+      '## Steps',
+      '',
+      '1. Point the CNAME.',
+      '2. Check the propagation with the command:',
+      '',
+      '   ```sh',
+      '   dig +short www.example.test CNAME',
+      '   - not a step',
+      '   ```',
+      '',
+      '3. Wait for the certificate.',
+      '',
+    ].join('\n');
+    expect(parseHumanDetails(md).steps).toEqual([
+      'Point the CNAME.',
+      'Check the propagation with the command:\n```sh\ndig +short www.example.test CNAME\n- not a step\n```',
+      'Wait for the certificate.',
+    ]);
+  });
+
+  it('closes a fence the file left open at the end of the section', () => {
+    const md = 'Type: human\n\n# T\n\n## Steps\n\n1. Run:\n   ```\n   make\n\n## Log\n';
+    expect(parseHumanDetails(md).steps).toEqual(['Run:\n```\nmake\n```']);
+  });
 });
 
 describe('parseOwnerTask & readPlanInboxFromFiles', () => {
@@ -523,6 +555,43 @@ describe('parseDecisionDetails: spacing and separators of an option', () => {
     ['plain text', ['plain-text', 'plain text', 'plain text', false]],
   ])('reads the option «%s»', (line, expected) => {
     expect(fields(line)).toEqual(expected);
+  });
+
+  it('leaves the dash that joins a description to its «Cost:» out of the description', () => {
+    const details = parseDecisionDetails(
+      '# T\n## Options\n- (a) (recommended) — Markdown files, one per recipe — Cost: low — Consequence: easy to diff\n',
+    );
+    expect(details.options[0]).toMatchObject({
+      label: '(a)',
+      description: 'Markdown files, one per recipe',
+      cost: 'low',
+      consequence: 'easy to diff',
+      recommended: true,
+    });
+  });
+
+  it.each([
+    ['- **(a) SQLite database — one file next to the site.** Cost: medium. Consequence: a migration.', 'Cost', 'Consequence', false],
+    [
+      '- **(a) SQLite database — one file next to the site (recommended).** Cost: medium. Consequence: a migration.',
+      'Cost',
+      'Consequence',
+      true,
+    ],
+    ['- **(a) Banco SQLite — um arquivo ao lado do site.** Custo: médio. Consequência: uma migração.', 'Custo', 'Consequência', false],
+    [
+      '- **(a) Banco SQLite — um arquivo ao lado do site (recomendada).** Custo: médio. Consequência: uma migração.',
+      'Custo',
+      'Consequência',
+      true,
+    ],
+  ])('shows the cost and consequence once when the whole description is in the bold (%s)', (line, _c, _q, recommended) => {
+    const [option] = parseDecisionDetails(`# T\n## Options\n${line}\n`).options;
+    expect(option?.description).toBe('');
+    expect(option?.label).not.toMatch(/recommend|recomend/i);
+    expect(option?.cost).toBe(line.includes('Custo') ? 'médio' : 'medium');
+    expect(option?.consequence).toBe(line.includes('Custo') ? 'uma migração' : 'a migration');
+    expect(option?.recommended).toBe(recommended);
   });
 
   it('drops the closed comments of a line and what follows a comment left open', () => {

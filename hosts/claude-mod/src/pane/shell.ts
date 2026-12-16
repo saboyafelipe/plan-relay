@@ -1,22 +1,36 @@
-// The pane's shell: the Now, Plans and Ideas tabs as Buttons with the counters the VS Code panel shows, «Refresh» (marked
-// while a read runs), the time of the last read, the notice of the last action, and the body of
-// the active tab: an inline confirmation, else a task's detail, else the tab's own body.
+// The pane's shell: the title with the time of the last read and the refresh glyph (marked while a read runs), the panel's
+// Now, Plans and Ideas tabs as a segmented row of Buttons with their dim counters (the panel's ones as the VS Code panel
+// shows them) and the keys 1, 2 and 3, the notice of the last action, and the body of the active tab (Now starts with
+// the cards that wait on the owner); a task's detail opens inside the tab, below its line. An inline confirmation draws in the row of
+// buttons it was asked from, not here; switching tabs drops it.
 import type { Strings } from '@plan-relay/i18n';
 import { TABS, tabCounters, tabLabels, type PanelState, type Tab } from '@plan-relay/panel/model';
+import type { InboxMessage } from '../data/inbox';
+import type { RunMessage } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
-import { confirmBody, drawn, dropConfirmation } from './confirm';
-import { openedTask, taskDetailBody } from './detail';
-import { ACTIVE_MARK } from './glyphs';
+import { clearActionState } from './action-state';
+import { drawn, dropConfirmation } from './confirm';
+import type { OpenTasks } from './detail';
+import type { OpenIdeas } from './idea-detail';
+import { ACTIVE_MARK, TASK_GLYPHS } from './glyphs';
 import { ideasBody } from './ideas';
+import { waitingSection } from './inbox';
 import { clearNotice, noticeRows } from './notice';
 import { nowBody } from './now';
+import { CARD_BACKGROUND } from './pieces';
 import { plansBody } from './plans';
-import type { Layout } from './width';
+import { hasSvg } from './progress';
 
 export const TITLE = 'Plan Relay';
 
+/** The glyph of «Refresh». */
+const REFRESH_GLYPH = '↻';
+
 export { ACTIVE_MARK };
+
+/** No run review read: what a caller that does not pass any gets. */
+const NO_RUNS: RunMessage = new Map();
 
 export interface ShellActions {
   selectTab: (tab: Tab) => void;
@@ -25,65 +39,120 @@ export interface ShellActions {
   act: (transition: (s: PanelState) => PanelState) => void;
   /** What the action buttons call: the host's closures and a redraw. */
   agent: Agent;
+  /** The task details open in this pane; without them, none opens. */
+  details?: OpenTasks;
+  /** The idea details open in this pane; without them, none opens. */
+  ideaDetails?: OpenIdeas;
 }
 
-/** A tab's text: its name and counter, with the tasks waiting on the owner said in words. */
-export function tabText(label: string, count: number, ofOwner: number, active: boolean, x: Strings): string {
-  const owner = ofOwner > 0 ? ` · ${x.t('tabs.ofOwner', ofOwner)}` : '';
-  return `${active ? `${ACTIVE_MARK} ` : ''}${label} (${count})${owner}`;
-}
+/** The key that shows each tab: navigation only, the same on every surface. */
+const TAB_KEYS: Readonly<Record<Tab, string>> = { now: '1', plans: '2', ideas: '3' };
 
-function body(el: Elements, s: PanelState, label: string, layout: Layout, x: Strings, actions: ShellActions): RenderElement {
-  const title = el.Text({ key: 'tab-title', bold: true, children: label });
-  const { act, agent } = actions;
-  // A confirmation takes the place of the body; a task's detail, that of the list of Plans or Now it was opened from; a
-  // task gone from the plan leaves the list.
-  const asked = confirmBody(el, x, agent.redraw);
-  const opened = s.tab === 'ideas' ? undefined : openedTask(s);
+function body(
+  el: Elements,
+  s: PanelState,
+  x: Strings,
+  actions: ShellActions,
+  runs: RunMessage,
+  inbox: InboxMessage | undefined,
+): RenderElement {
+  const { act, agent, details, ideaDetails } = actions;
+  // A task's detail opens below its own line, inside the list of Plans or Now.
   let row: RenderElement;
-  if (asked) row = asked;
-  else if (opened) row = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === 'plans') row = plansBody(el, s, layout, x, act, agent);
-  else if (s.tab === 'now') row = nowBody(el, s, layout, x, act);
-  else row = ideasBody(el, s, layout, x, act, agent);
-  return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [title, ...noticeRows(el), row] });
+  if (s.tab === 'plans') row = plansBody(el, s, x, act, agent, runs, details);
+  else if (s.tab === 'now') {
+    // «Waiting on you» opens the tab, above the tab's own sections.
+    row = el.Box({
+      key: 'now-all',
+      flexDirection: 'column',
+      children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)],
+    });
+  } else row = ideasBody(el, s, x, act, agent, ideaDetails);
+  return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [...noticeRows(el), row] });
 }
 
-export function shell(el: Elements, s: PanelState, layout: Layout, x: Strings, actions: ShellActions): RenderElement {
+export function shell(
+  el: Elements,
+  s: PanelState,
+  x: Strings,
+  actions: ShellActions,
+  inbox: InboxMessage | undefined = undefined,
+  runs: RunMessage = NO_RUNS,
+): RenderElement {
   const { Box, Text, Button } = el;
   const labels = tabLabels(x);
   const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
+  // Once the Inbox is read, the mark counts the cards of «Waiting on you», in-progress ones included, so the two agree.
+  const waiting = inbox?.total ?? ofOwner;
+  const ownerMark = (tab: Tab) =>
+    tab === 'now' && waiting > 0 ? [' ', Text({ key: 'owner-mark', color: 'warning', children: `${TASK_GLYPHS.owner} ${waiting}` })] : [];
+  const graphical = hasSvg(el);
+  // The terminal marks the active tab in text and draws it primary. A graphical surface draws the mockup's segmented
+  // control: the active tab a pill on the track, the others dim text, which tells them apart with no mark and no color.
+  const look = (active: boolean) => {
+    if (!graphical) return active ? { variant: 'primary' as const, autoFocus: true as const } : {};
+    return active ? { autoFocus: true as const } : { plain: true as const, dimColor: true };
+  };
   const tabs = TABS.map((tab) =>
     Button({
       key: `tab-${tab}`,
-      label: tabText(labels[tab], counters[tab], tab === 'now' ? ofOwner : 0, tab === s.tab, x),
-      ...(tab === s.tab ? { variant: 'primary' as const, autoFocus: true as const } : {}),
+      hotkey: TAB_KEYS[tab],
+      ...look(tab === s.tab),
       onPress: () => {
         dropConfirmation();
         clearNotice();
+        clearActionState();
         actions.selectTab(tab);
       },
+      children: [
+        ...(tab === s.tab && !graphical ? [`${ACTIVE_MARK} `] : []),
+        labels[tab],
+        ' ',
+        Text({ dimColor: true, tabular: true, children: String(counters[tab]) }),
+        ...ownerMark(tab),
+      ],
     }),
   );
+  const refreshWords = s.loading ? x.t('panel.refreshing') : x.t('panel.refresh');
+  // A graphical surface draws the glyph alone, the words its accessible name; the terminal draws the label, so both.
   const refresh = Button({
     key: 'refresh',
-    label: s.loading ? x.t('panel.refreshing') : x.t('panel.refresh'),
+    plain: true,
+    ...(graphical ? { label: refreshWords, children: REFRESH_GLYPH } : { label: `${REFRESH_GLYPH} ${refreshWords}` }),
     ...(s.loading ? { dimColor: true } : {}),
     onPress: () => {
       if (!s.loading) actions.refresh();
     },
   });
-  const updated = s.last ? [Text({ key: 'updated', dimColor: true, children: x.t('panel.updatedAt', s.last.updated) })] : [];
+  const updated = s.last
+    ? [Text({ key: 'updated', dimColor: true, size: 'caption', children: x.t('panel.updatedAt', s.last.updated) })]
+    : [];
   const top = Box({
     key: 'top',
-    flexDirection: layout === 'wide' ? 'row' : 'column',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     columnGap: 2,
     children: [
-      Box({ key: 'tabs', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, children: tabs }),
-      Box({ key: 'actions', flexDirection: 'row', columnGap: 1, children: [refresh, ...updated] }),
+      Text({ key: 'title', bold: true, children: TITLE }),
+      Box({ key: 'actions', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, children: [...updated, refresh] }),
     ],
   });
-  const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
+  // The track spans the pane and each tab takes a third of it, from no width, so the three stay equal whatever their text.
+  const tabRow = graphical
+    ? Box({
+        key: 'tabs',
+        flexDirection: 'row',
+        backgroundColor: CARD_BACKGROUND,
+        padding: 'xs',
+        marginTop: 1,
+        children: tabs.map((tab) => Box({ width: 0, flexGrow: 1, flexDirection: 'row', justifyContent: 'center', children: [tab] })),
+      })
+    : Box({ key: 'tabs', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, marginTop: 1, children: tabs });
+  const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, tabRow, body(el, s, x, actions, runs, inbox)] });
   drawn();
+  actions.details?.drawn();
+  actions.ideaDetails?.drawn();
   return tree;
 }

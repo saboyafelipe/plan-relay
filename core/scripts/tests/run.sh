@@ -48,7 +48,8 @@ printf '%s\n' "summary.sh"
 demo="$(dirname "$(dirname "$scripts")")/fixtures/demo-project/agent_plans/site-de-receitas"
 s=$(sh "$scripts/summary.sh" "$demo")
 check "summary of the example: valid JSON" "$(printf '%s\n' "$s" | jq -e . >/dev/null 2>&1 && printf yes || printf no)" "yes"
-check "same top-level keys as status.sh --json" "$(printf '%s\n' "$s" | jq -c 'keys')" "$(sh "$demo/status.sh" --json | jq -c 'keys')"
+check "the top-level keys of status.sh --json plus widest_layer only" "$(printf '%s\n' "$s" | jq -c 'keys - ["widest_layer"]')" "$(sh "$demo/status.sh" --json | jq -c 'keys')"
+check "widest_layer of the example is a number" "$(printf '%s\n' "$s" | jq -r '.widest_layer | type')" "number"
 check "only in-progress, available and owner, in that order" "$(printf '%s\n' "$s" | jq -r '[.tasks[] | .id + ":" + .group] | join(" ")')" "F0-03:in-progress F1-01:available F1-02:owner"
 check "task with the fields of status.sh --json" "$(printf '%s\n' "$s" | jq -c '.tasks[0] | keys')" "$(sh "$demo/status.sh" --json | jq -c '.tasks[0] | keys')"
 check "progress and parallel equal to status.sh --json" "$(printf '%s\n' "$s" | jq -c '[.progress, .parallel]')" "$(sh "$demo/status.sh" --json | jq -c '[.progress, .parallel]')"
@@ -63,6 +64,46 @@ printf 'Status: talvez\nType: code\n\n# F0-05 - torta\n' > "$r/phase-0-a/F0-05-e
 s=$(sh "$scripts/summary.sh" "$r")
 check "available by unblocks, then owner, then invalid" "$(printf '%s\n' "$s" | jq -r '[.tasks[] | .id] | join(" ")')" "F0-02 F0-01 F0-03 F0-05"
 check "folder without status.sh → exit 1" "$(sh "$scripts/summary.sh" "$tmp/none" >/dev/null 2>&1; printf '%s' $?)" "1"
+
+# widest_layer: over every task not done, cancelled or abandoned, before the groups are filtered,
+# the depth of each by Blocked by: (no live dependency = 0) and, at each depth, how many fit
+# together without colliding on Owns:/Repos: (greedy, in the order of parallel).
+# layer <name> <shape or ""> → a plan folder with status.sh and, for a shape, a plan.json
+layer() {
+  mkdir -p "$tmp/layer/$1/phase-0-a"
+  cp "$demo/status.sh" "$tmp/layer/$1/status.sh"
+  if [ -n "$2" ]; then printf '{"contract": 1, "name": "%s", "shape": "%s"}\n' "$1" "$2" > "$tmp/layer/$1/plan.json"; fi
+  printf '%s' "$tmp/layer/$1/phase-0-a"
+}
+# leaf <dir> <n> <extra header lines> → task F0-<n>, ready, blocked by F0-01
+leaf() { printf 'Status: ready\nType: code\nBlocked by: F0-01\n%b\n# F0-%s - folha\n' "$3" "$2" > "$1/F0-$2-x.md"; }
+width() { sh "$scripts/summary.sh" "$(dirname "$1")" | jq -r '.widest_layer'; }
+d=$(layer chain wide)
+printf 'Status: done\nType: code\nOwns: a/**\n\n# F0-01 - feita\n' > "$d/F0-01-x.md"
+printf 'Status: ready\nType: code\nBlocked by: F0-01\nOwns: b/**\n\n# F0-02 - um\n' > "$d/F0-02-x.md"
+printf 'Status: draft\nType: code\nBlocked by: F0-02\nOwns: c/**\n\n# F0-03 - dois\n' > "$d/F0-03-x.md"
+printf 'Status: draft\nType: code\nBlocked by: F0-03\nOwns: d/**\n\n# F0-04 - tres\n' > "$d/F0-04-x.md"
+check "widest_layer: a chain → 1" "$(width "$d")" "1"
+d=$(layer fan wide)
+printf 'Status: ready\nType: code\nOwns: core/**\n\n# F0-01 - base\n' > "$d/F0-01-x.md"
+for n in 02 03 04 05 06; do leaf "$d" "$n" "Owns: src/$n/**\n"; done
+check "widest_layer: a fan of 5 disjoint leaves → 5" "$(width "$d")" "5"
+check "widest_layer: counted before the groups are filtered" "$(sh "$scripts/summary.sh" "$(dirname "$d")" | jq -r '[.tasks[] | .id] | join(" ")')" "F0-01"
+d=$(layer overlap wide)
+printf 'Status: done\nType: code\nOwns: core/**\n\n# F0-01 - base\n' > "$d/F0-01-x.md"
+for n in 02 03 04 05; do leaf "$d" "$n" "Owns: src/$n/**\n"; done
+leaf "$d" 06 "Owns: src/03/*.js\n"
+check "widest_layer: 5 leaves, two Owns: overlapping → 4" "$(width "$d")" "4"
+leaf "$d" 07 ""
+check "widest_layer: a wide-plan leaf without Owns: collides with everything" "$(width "$d")" "4"
+d=$(layer narrow "")
+printf 'Status: ready\nType: code\n\n# F0-01 - base\n' > "$d/F0-01-x.md"
+for n in 02 03 04; do leaf "$d" "$n" ""; done
+leaf "$d" 05 "Repos: api\n"
+leaf "$d" 06 "Repos: api\n"
+check "widest_layer: narrow plan, by Repos: only → 4" "$(width "$d")" "4"
+d=$(layer empty wide)
+check "widest_layer: empty plan → 0" "$(width "$d")" "0"
 
 # The text comes from the table of the package language. A copy of each script with the
 # placeholder replaced by x-test, as the build does with pt-BR and en, proves nothing is hard-coded.

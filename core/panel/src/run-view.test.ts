@@ -26,7 +26,7 @@ const SAMPLE_JOURNAL = `# Piloto — agent_plans/demo — 2026-12-03
 - Nível: mid → escalado para pro
 - Duration: 10 min
 - Feito: Fixed edge case.
-- Decisões [autopilot]: Defer cache — avoids staleness; Pick default [needs-review]
+- Decisões [autopilot]: [autopilot] Defer cache — avoids staleness; [autopilot] Pick default [needs-review]
 - Espera do dono: resolver conflito e integrar wf-f1-02
 - Commits: b2c3d4e
 - Canceladas: —
@@ -51,6 +51,94 @@ describe('core/panel runJournalReviewView & runTelemetryView', () => {
     expect(emptyTel.summaryLabel).toBe('Nenhuma corrida do piloto registrada ainda.');
     expect(formatEscalationRate(0.25)).toBe('25%');
     expect(formatEscalationRate(1 / 3)).toBe('33.3%');
+  });
+
+  it('keeps the fixed Antigravity model rows when telemetry is empty', () => {
+    const emptyTel = runTelemetryView(summarizeRunTelemetry([]), EN);
+    expect(emptyTel.models.map((m) => [m.model, m.count])).toEqual([
+      ['flash_lite', 0],
+      ['flash', 0],
+      ['pro', 0],
+      ['other', 0],
+    ]);
+  });
+
+  it('shows a row per haiku/opus model the journal used, in tier order, and leaves other at zero', () => {
+    const journal = `# Piloto — agent_plans/demo — 2026-12-04
+
+## Tasks
+### 10:00 F1-01 - COMPLETED
+- Nível: senior (opus)
+
+### 10:05 F1-02 - COMPLETED
+- Nível: junior (haiku)
+
+### 10:06 F1-03 - COMPLETED
+- Nível: junior (haiku)
+`;
+    const telView = runTelemetryView(summarizeRunTelemetry([parseRunJournal(journal, 'notes/run-2026-12-04.md')]), EN);
+    expect(telView.models.map((m) => [m.model, m.label, m.count, m.pct])).toEqual([
+      ['haiku', 'haiku', 2, 67],
+      ['opus', 'opus', 1, 33],
+      ['other', 'other', 0, 0],
+    ]);
+  });
+
+  it('mixes host models by tier and counts unknown models as other', () => {
+    const journal = `# Piloto — agent_plans/demo — 2026-12-04
+
+## Tasks
+### 10:00 F1-01 - COMPLETED
+- Nível: junior (haiku)
+
+### 10:05 F1-02 - COMPLETED
+- Nível: mid (flash)
+
+### 10:06 F1-03 - COMPLETED
+- Nível: mid (sonnet)
+
+### 10:07 F1-04 - COMPLETED
+- Duration: 1 min
+`;
+    const telView = runTelemetryView(summarizeRunTelemetry([parseRunJournal(journal, 'notes/run-2026-12-04.md')]), EN);
+    expect(telView.models.map((m) => [m.model, m.count])).toEqual([
+      ['flash_lite', 0],
+      ['haiku', 1],
+      ['flash', 1],
+      ['sonnet', 1],
+      ['pro', 0],
+      ['other', 1],
+    ]);
+  });
+
+  it('gives the tokens of each entry and a total of only the entries that have them', () => {
+    const journal = `# Autopilot — agent_plans/demo — 2026-12-08
+
+## Tasks
+### 10:00 F1-01 - COMPLETED
+- Tokens: 12,000
+
+### 10:05 F1-02 - BLOCKED
+- Done: no line
+
+### 10:06 F1-03 - COMPLETED
+- Tokens: 3456
+`;
+    const review = runJournalReviewView(parseRunJournal(journal, 'notes/run-2026-12-08.md'), EN);
+    expect(review?.tokens).toEqual({
+      entries: [
+        { taskId: 'F1-01', line: 4, tokens: 12000 },
+        { taskId: 'F1-02', line: 7, tokens: null },
+        { taskId: 'F1-03', line: 10, tokens: 3456 },
+      ],
+      total: 15456,
+    });
+  });
+
+  it('gives no token total when no entry has the line', () => {
+    const review = runJournalReviewView(parseRunJournal(SAMPLE_JOURNAL, 'notes/run-2026-12-03.md'), EN);
+    expect(review?.tokens.total).toBeNull();
+    expect(review?.tokens.entries.map((e) => e.tokens)).toEqual([null, null]);
   });
 
   it('builds review, telemetry and command center views from parsed journals', () => {
@@ -79,7 +167,7 @@ describe('core/panel runJournalReviewView & runTelemetryView', () => {
       ['pro', 1, 50],
       ['other', 0, 0],
     ]);
-    expect(telView.summaryLabel).toBe('1 run(s) · 2 execution(s) · escalation 50% · avg task 7 min');
+    expect(telView.summaryLabel).toBe('1 run · 2 executions · escalation 50% · avg task 7 min');
 
     const center = planCommandCenterView(
       {
@@ -94,6 +182,6 @@ describe('core/panel runJournalReviewView & runTelemetryView', () => {
     expect(center.planName).toBe('demo');
     expect(center.inbox.total).toBe(0);
     expect(center.latestRun?.statusLabel).toBe('fechado');
-    expect(center.telemetry.summaryLabel).toContain('1 corrida(s)');
+    expect(center.telemetry.summaryLabel).toContain('1 corrida · ');
   });
 });

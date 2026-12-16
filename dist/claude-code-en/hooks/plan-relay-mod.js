@@ -21,13 +21,29 @@ var pt_BR_default = {
   "panel.menuCopy": "Copiar comando de condu\xE7\xE3o",
   "panel.menuDelete": "Apagar plano\u2026",
   "panel.progress": "{0}% \xB7 {1}/{2}",
+  "plans.filters": "Filtros",
+  "plans.filtersOn": "Filtros ({0})",
+  "plans.filtersDone": "Pronto",
+  "plans.show": "Mostrar",
+  "plans.showAll": "Todos",
+  "plans.showActive": "Ativos",
+  "plans.showDone": "Conclu\xEDdos",
+  "plans.showCustom": "Personalizado",
+  "plans.stateCaption": "Estado",
+  "plans.groupCaption": "Agrupar",
+  "plans.result": "{0} {0|plano|planos} \xB7 {1} de {2} {2|task|tasks}",
+  "plans.resultOne": "1 plano \xB7 {0} de {1} {1|task|tasks}",
+  "plans.allDone": "Tudo feito",
+  "plans.resumeRun": "Retomar a condu\xE7\xE3o",
   "view.now": "Agora",
   "now.inProgress": "Em andamento",
   "now.free": "Livres",
   "now.owner": "Esperando voc\xEA",
   "now.next": "Destravam a seguir",
   "now.parallel": "pode rodar em outra sess\xE3o",
+  "now.paused": "pausada, espera {0}",
   "now.unblocks": "destrava {0}",
+  "now.freeTag": "livre",
   "now.nothingFree": "Nada livre agora; o que destrava a seguir est\xE1 abaixo.",
   "now.allDone": "Tudo conclu\xEDdo.",
   "panel.detail": "Detalhe",
@@ -45,6 +61,8 @@ var pt_BR_default = {
   "detail.track": "Trilha",
   "detail.tier": "Tier",
   "detail.repos": "Repos",
+  "detail.owns": "Owns",
+  "detail.role": "Role",
   "detail.started": "Come\xE7ou",
   "detail.finished": "Terminou",
   "detail.duration": "Dura\xE7\xE3o",
@@ -70,14 +88,16 @@ var pt_BR_default = {
   "group.owner": "com voc\xEA",
   "group.draft": "rascunho",
   "group.available": "livres",
+  "progress.barAlt": "Progresso do plano: {0} de {1} conclu\xEDdas, {2}%",
+  "progress.ringAlt": "Progresso da fase: {0} de {1} conclu\xEDdas",
   "panel.openFile": "Abrir arquivo",
   "panel.showMore": "Mostrar mais {0} \xB7 faltam {1}",
   "panel.completedPhases": "Fases conclu\xEDdas",
-  "panel.nTasks": "{0} tasks",
+  "panel.nTasks": "{0} {0|task|tasks}",
   "tree.label": "Fases e tasks",
   "tree.task": "{0} \u2014 {1}, {2}",
   "tree.phase": "{0}, {1} de {2} conclu\xEDdas",
-  "tree.group": "{0}, {1} tasks",
+  "tree.group": "{0}, {1} {1|task|tasks}",
   "group.cancelled": "canceladas",
   "group.abandoned": "abandonadas",
   "group.invalid": "inv\xE1lidas",
@@ -91,29 +111,31 @@ var pt_BR_default = {
   "detail.abandonedWith": "Abandonada com",
   "panel.giveUp": "Desistir",
   "panel.reopen": "Reabrir",
-  "giveup.title": "Desistir da {0} abandona {1} tasks",
+  "giveup.title": "Desistir da {0} abandona {1} {1|task|tasks}",
   "giveup.titleOnly": "Desistir da {0}: ela sai do plano",
   "giveup.phase": "A fase \xAB{0}\xBB fica inteira abandonada.",
   "giveup.after": "Para voltar atr\xE1s, use \xABReabrir\xBB na {0}.",
-  "giveup.button": "Abandonar {0} tasks",
+  "giveup.button": "Abandonar {0} {0|task|tasks}",
   "giveup.buttonOnly": "Abandonar a task",
   "giveup.back": "Voltar",
   "giveup.reasonTitle": "Desistir da {0}",
   "giveup.reasonQuestion": "Por que desistir? O motivo vai para o ## Log da {0}.",
+  "giveup.reasonPrompt": "Por que desistir? O motivo vai para o registro da {0}.",
+  "giveup.reasonPlaceholder": "Motivo (obrigat\xF3rio)",
   "giveup.changed": "O plano mudou enquanto a confirma\xE7\xE3o estava aberta, e nada foi gravado. {0}",
   "giveup.graphChanged": "O que cai n\xE3o \xE9 mais o mesmo: desista de novo para ver o grafo novo.",
   "giveup.doneOnly": "{0} abandonada",
   "giveup.doneWithOneMore": "{0} abandonada, com mais 1 task",
-  "giveup.doneWithMore": "{0} abandonada, com mais {1} tasks",
-  "reopen.title": "Reabrir a {0} e mais {1} tasks?",
+  "giveup.doneWithMore": "{0} abandonada, com mais {1} {1|task|tasks}",
+  "reopen.title": "Reabrir a {0} e mais {1} {1|task|tasks}?",
   "reopen.titleOne": "Reabrir a {0} e mais 1 task?",
   "reopen.titleOnly": "Reabrir a {0}?",
   "reopen.detail": "Voltam a ready ou draft:",
-  "reopen.button": "Reabrir {0} tasks",
+  "reopen.button": "Reabrir {0} {0|task|tasks}",
   "reopen.buttonOnly": "Reabrir a task",
   "reopen.doneOnly": "{0} retomada",
   "reopen.doneOne": "{0} retomada, com mais 1 task",
-  "reopen.done": "{0} retomada, com mais {1} tasks",
+  "reopen.done": "{0} retomada, com mais {1} {1|task|tasks}",
   "edit.notSaved": "{0} tem mudan\xE7as n\xE3o salvas no editor: salve ou descarte antes.",
   "edit.failed": "N\xE3o deu para gravar ({0}); nenhuma task mudou.",
   "log.edit": "{0} {1} em {2}: {3}",
@@ -133,6 +155,8 @@ var pt_BR_default = {
   "filter.noResult": "Nenhuma task com esses filtros.",
   "filter.searchNow": "Buscar no que pede aten\xE7\xE3o",
   "filter.searchIdeas": "Buscar ideias por nome ou t\xEDtulo",
+  "filter.searchIdeasShort": "Buscar ideias",
+  "filter.searchTasksShort": "Buscar tasks",
   "filter.more": "Mais filtros",
   "filter.moreActive": "Mais filtros (algum est\xE1 valendo)",
   "filter.plan": "Plano",
@@ -167,13 +191,15 @@ var pt_BR_default = {
   "ideas.state-ready": "pronta",
   "ideas.state-mapped": "mapeada",
   "ideas.state-invalid": "inv\xE1lida",
-  "ideas.questions": "{0} perguntas em aberto",
+  "ideas.questions": "{0} {0|pergunta|perguntas} em aberto",
   "ideas.oneQuestion": "1 pergunta em aberto",
   "ideas.questionsUnknown": "perguntas em aberto: n\xE3o se sabe",
   "ideas.plan": "\u2192 {0}",
   "ideas.refine": "Afinar",
   "ideas.createTasks": "Criar tasks",
   "ideas.open": "Abrir",
+  "mod.ideaRefining": "refinando \xB7 {0}",
+  "mod.ideaReady": "pronta para mapear",
   "ideas.empty": "Nenhuma ideia em {0} nesta pasta.",
   "ideas.new": "Nova ideia",
   "ideas.openFolder": "Abrir pasta",
@@ -182,7 +208,7 @@ var pt_BR_default = {
   "ideas.section-ready": "Prontas",
   "ideas.section-mapped": "Mapeadas",
   "ideas.section-invalid": "Inv\xE1lidas",
-  "ideas.group": "{0}, {1} ideias",
+  "ideas.group": "{0}, {1} {1|ideia|ideias}",
   "ideas.tree": "Ideias por estado",
   "ideas.viewPlan": "Mostrar o plano {0}",
   "notice.noIdeasFolder": "Ainda n\xE3o h\xE1 {0} nesta pasta: \xABNova ideia\xBB cria a primeira.",
@@ -199,6 +225,9 @@ var pt_BR_default = {
   "environment.configuredCliMissing": "o bin\xE1rio configurado n\xE3o existe ou n\xE3o \xE9 execut\xE1vel: {0}",
   "environment.noCli": "sem o CLI {0}, n\xE3o h\xE1 como saber",
   "environment.panelVersionUnchecked": "a vers\xE3o m\xEDnima do painel \xE9 conferida pelo check do plugin, n\xE3o aqui",
+  "environment.nodeMissing": "node n\xE3o est\xE1 no PATH; o servidor MCP do plugin (as telas do grafo do plano e do resumo do run) n\xE3o sobe, e o agente responde em texto. Instale o Node.js: https://nodejs.org",
+  "environment.workflowUnchecked": "se o Workflow est\xE1 desligado, quem confere \xE9 o check do plugin, na sess\xE3o do agente, n\xE3o aqui",
+  "environment.readPluginUnchecked": "se uma regra deixa o agente ler a pasta do plugin sem perguntar, quem confere \xE9 o check do plugin, na sess\xE3o do agente, n\xE3o aqui",
   "environment.authOk": "com login",
   "environment.authOkMethod": "com login ({0})",
   "environment.authMissing": "o CLI {0} est\xE1 sem login; uma sess\xE3o nova (a de um trabalhador, a de um teste isolado) para no pedido de login. Entre com: {0} auth login",
@@ -257,7 +286,7 @@ var pt_BR_default = {
   "notify.manyCancelled": "{0}: {1} tasks canceladas ({2})",
   "notify.abandoned": "{0} abandonada: {1}",
   "notify.abandonedWithOneMore": "{0} abandonada, com mais 1 task",
-  "notify.abandonedWithMore": "{0} abandonada, com mais {1} tasks",
+  "notify.abandonedWithMore": "{0} abandonada, com mais {1} {1|task|tasks}",
   "notify.manyAbandoned": "{0}: {1} desist\xEAncias ({2})",
   "process.timeout": "{0} n\xE3o respondeu em {1} ms",
   "process.outputTooLarge": "{0} devolveu mais de 10 MB",
@@ -276,7 +305,7 @@ var pt_BR_default = {
   "option.install-from-folder": "Instalar desta pasta",
   "notice.brand": "Plan Relay: {0}",
   "notice.oneTask": "1 task em andamento",
-  "notice.tasks": "{0} tasks em andamento",
+  "notice.tasks": "{0} {0|task|tasks} em andamento",
   "notice.alreadyHasPlan": "Este arquivo j\xE1 deu o plano \xAB{0}\xBB (agent_plans/{0}/).",
   "notice.deletePlan": "Apagar o plano \xAB{0}\xBB (agent_plans/{0}/)?",
   "notice.trash": "Apagar p\xF5e no lixo a pasta do plano (agent_plans/{0}/).",
@@ -290,7 +319,7 @@ var pt_BR_default = {
   "log.unknownPlan": "{0}: plano desconhecido {1}",
   "log.unknownIdea": "{0}: ideia desconhecida {1}",
   "log.ideaNoButton": "{0}: a ideia {1} n\xE3o tem essa a\xE7\xE3o ({2})",
-  "notice.ideaQuestions": "A ideia \xAB{0}\xBB tem {1} perguntas em aberto.",
+  "notice.ideaQuestions": "A ideia \xAB{0}\xBB tem {1} {1|pergunta|perguntas} em aberto.",
   "notice.ideaQuestionsUnknown": "N\xE3o se sabe quantas perguntas em aberto a ideia \xAB{0}\xBB tem.",
   "notice.ideaRefine": "Criar as tasks agora segue com elas; afinar a ideia antes costuma evitar retrabalho.",
   "log.ideaCreateTasks": "criar tasks da ideia {0} (perguntas em aberto: {1})",
@@ -370,8 +399,8 @@ var pt_BR_default = {
   "log.webviewFailed": "webview: {0} falhou: {1}",
   "log.viewResolved": "vista resolvida",
   "log.pluginSent": "painel: plugin {0} enviado",
-  "log.plansSent": "painel: {0} planos enviados",
-  "log.watchers": "vigias: {0} ({1} pastas)",
+  "log.plansSent": "painel: {0} {0|plano enviado|planos enviados}",
+  "log.watchers": "vigias: {0} ({1} {1|pasta|pastas})",
   "log.revealedFirstTime": "painel revelado (primeira vez)",
   "log.noProvider": "nenhum provedor de agente",
   "log.agent": "agente: {0}",
@@ -413,11 +442,12 @@ var pt_BR_default = {
   "status.reposUnblocks": "repos {0} \xB7 desbloqueia {1}",
   "status.owner": "LIVRES, PRECISAM DO DONO ({0})  \u2014 decision ou human",
   "status.unblocks": "desbloqueia {0}",
-  "status.parallel": "SESS\xD5ES PARALELAS SUGERIDAS \u2014 sem repos em comum entre si nem com as em andamento",
+  "status.parallel": "SESS\xD5ES PARALELAS SUGERIDAS \u2014 sem repos nem `Owns:` em comum entre si nem com as em andamento",
   "status.session": "sess\xE3o {0}: {1}",
   "status.later": "depois:   {0}  (repos ocupados: {1})",
   "status.waiting": "AGUARDANDO BLOQUEIOS ({0})",
   "status.waitsOn": "\u2190 espera {0}",
+  "status.paused": "(pausada: espera {0})",
   "status.noNextStep": "EM ANDAMENTO SEM \xABNext step:\xBB NO REGISTRO ({0}) \u2014 a sess\xE3o seguinte n\xE3o sabe onde retomar",
   "status.unknownTier": "TIER DESCONHECIDO ({0}) \u2014 vale senior; os valores s\xE3o junior, mid ou senior",
   "status.invalidStatus": "ESTADO INV\xC1LIDO OU AUSENTE ({0}) \u2014 a 1.\xAA linha deve ser Status: ready|draft|in-progress|done|cancelled|abandoned",
@@ -434,9 +464,9 @@ var pt_BR_default = {
   "status.helpAll": "  --all      lista tamb\xE9m as tasks feitas, canceladas, abandonadas e os rascunhos",
   "status.helpOptions": "  --options  s\xF3 as tasks que podem come\xE7ar agora, em TSV, da mais recomendada \xE0 menos",
   "status.helpJson": "  --json     o mesmo estado num objeto JSON, para m\xE1quinas",
-  "task.usage": "Uso: sh {0}/task.sh claim|close|release|reopen <ID> \xB7 cancel <ID> [--replaced-by <ID>] --reason <motivo> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <motivo> --yes \xB7 trash --yes",
+  "task.usage": "Uso: sh {0}/task.sh claim|release|reopen <ID> \xB7 close <ID> [--cwd <pasta>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <motivo> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <motivo> --yes \xB7 trash --yes",
   "task.helpClaim": "  claim    ready, com todo bloqueio feito \u2192 in-progress",
-  "task.helpClose": '  close    in-progress, sem "- [ ]" em "## Done when" \u2192 done',
+  "task.helpClose": '  close    in-progress, sem "- [ ]" em "## Done when" e com os itens de comando passando de novo \u2192 done',
   "task.helpRelease": "  release  in-progress \u2192 ready (sess\xE3o que desistiu antes de alterar qualquer coisa)",
   "task.helpCancel": "  cancel   troca a task por outra \u2192 cancelled; recusa enquanto houver dependente viva",
   "task.helpGiveup": "  giveup   o dono tira a task e as dependentes do plano; sem --yes, s\xF3 mostra o que cairia",
@@ -457,6 +487,8 @@ var pt_BR_default = {
   "task.claimDone": "{0} em andamento desde {1}",
   "task.closeOnlyInProgress": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se fecha uma task in-progress.",
   "task.doneWhenUnchecked": "{0} tem itens do \xAB## Done when\xBB por marcar:",
+  "task.cwdNotFound": "--cwd n\xE3o \xE9 uma pasta: {0}",
+  "task.doneWhenFailed": "{0} n\xE3o foi fechada: um comando do \xAB## Done when\xBB saiu com {1} (124 \xE9 o limite de tempo): {2}",
   "task.closeDone": "{0} conclu\xEDda em {1}",
   "task.releaseOnlyInProgress": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se liberta uma task in-progress.",
   "task.releaseDone": "{0} voltou a ready",
@@ -475,12 +507,12 @@ var pt_BR_default = {
   "task.reopenOnlyAbandoned": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se retoma uma task abandoned.",
   "task.reopenAtRoot": "{0} caiu junto com {1}: retome {1}, a raiz.",
   "task.cancelDone": "{0} cancelada",
-  "task.giveupPreview": "Desistir de {0} abandona {1} task(s):",
+  "task.giveupPreview": "Desistir de {0} abandona estas tasks ({1}):",
   "task.giveupAlso": "tamb\xE9m depende de {0}",
   "task.giveupPhases": "Fases que ficam abandonadas: {0}",
   "task.giveupNothingChanged": "Nada mudou. Para desistir: sh {0}/task.sh giveup {1} --reason \xAB<motivo>\xBB --yes",
-  "task.giveupDone": "{0} abandonada, com {1} task(s) no total",
-  "task.reopenDone": "{0} retomada, com {1} task(s) no total",
+  "task.giveupDone": "{0} abandonada; tasks no total: {1}",
+  "task.reopenDone": "{0} retomada; tasks no total: {1}",
   "task.trashOutside": "{0} n\xE3o \xE9 uma pasta de plano direto dentro de agent_plans/; nada foi movido.",
   "task.trashFailed": "N\xE3o foi poss\xEDvel mover {0} para {1}; o plano ficou onde estava.",
   "map.noTask": "Nenhuma task encontrada em {0}/phase-*/",
@@ -494,6 +526,11 @@ var pt_BR_default = {
   "map.rewritten": "MAP.md reescrito ({0} tasks)",
   "map.unknownOption": "Op\xE7\xE3o desconhecida: {0}. O map.sh n\xE3o tem op\xE7\xF5es.",
   "map.usage": "Uso: sh {0}/map.sh (reescreve o MAP.md a partir dos cabe\xE7alhos das tasks; n\xE3o tem op\xE7\xF5es)",
+  "map.problems": "**Problemas nos cabe\xE7alhos** (plano largo):",
+  "map.roleMissing": "{0}: sem `Role:` (contract, leaf, assembly ou verify)",
+  "map.roleInvalid": "{0}: `Role: {1}` n\xE3o \xE9 contract, leaf, assembly nem verify",
+  "map.ownsInvalid": "{0}: glob inv\xE1lido `{1}` no `Owns:` ({2})",
+  "map.ownsOverlap": "{0} (`{1}`) e {2} (`{3}`) se sobrep\xF5em no `Owns:`, sem um bloqueio entre as duas: p\xF4r um `Blocked by:` entre elas ou estreitar o `Owns:`",
   "check.usage": "Uso: sh check.sh [--json]",
   "check.required": "obrigat\xF3rio",
   "check.optional": "opcional",
@@ -536,7 +573,8 @@ var pt_BR_default = {
   "selftest.usage": "Uso: sh selftest.sh <plan-dir> (a pasta precisa de status.sh)",
   "selftest.fail": "FALHA",
   "selftest.statusValid": "status.sh sem (?), estado inv\xE1lido nem ID repetido",
-  "selftest.mapNoCycle": "map.sh sem ciclo",
+  "selftest.mapRefusesNothing": "map.sh sem recusa (ciclo, Owns:, Role:)",
+  "selftest.mapOverlap": "map.sh recusa Owns: sobrepostos sem caminho de bloqueio e os aceita com um",
   "selftest.jsonNoJq": "status.sh --json: jq ausente, n\xE3o h\xE1 como provar",
   "selftest.jsonValid": "status.sh --json v\xE1lido com contract 1",
   "selftest.jsonConsistent": "status.sh --json v\xE1lido e coerente com o texto ({0} tasks)",
@@ -557,13 +595,14 @@ var pt_BR_default = {
   "selftest.giveupUntouched": "giveup {0} sem --yes n\xE3o muda nada",
   "selftest.giveupChanged": "giveup {0} sem --yes mudou arquivos",
   "selftest.allGood": "Selftest: tudo certo (c\xF3pia apagada; {0} intacta)",
-  "selftest.failures": "Selftest: {0} falha(s)",
+  "selftest.failures": "Selftest com falhas: {0}",
   "copy.usage": "Uso: sh copy.sh [--lang <l\xEDngua>] <pasta do plano> | sh copy.sh [--lang <l\xEDngua>] <arquivo do modelo> <destino>",
   "copy.notAName": "copy.sh: \xAB{0}\xBB n\xE3o \xE9 um nome de arquivo da pasta do modelo",
   "copy.missing": "copy.sh: falta {0} no modelo ({1})",
   "copy.alreadyExists": "copy.sh: {0} j\xE1 existe; nada foi copiado",
-  "profile.usage": "Uso: sh profile.sh <full|lean> <origem.md> <destino.md>",
+  "profile.usage": "Uso: sh profile.sh <full|lean> [--shape <wide|narrow>] <origem.md> <destino.md>",
   "profile.unknown": "profile.sh: perfil \xAB{0}\xBB desconhecido; os perfis s\xE3o full e lean",
+  "profile.unknownShape": "profile.sh: forma \xAB{0}\xBB desconhecida; as formas s\xE3o wide e narrow",
   "profile.missing": "profile.sh: falta {0}",
   "profile.openInside": "profile.sh: {0}:{1}: bloco aberto dentro do bloco {2}",
   "profile.closeWithoutOpen": "profile.sh: {0}:{1}: fecho sem abertura: {2}",
@@ -619,15 +658,23 @@ var pt_BR_default = {
   "gate.noFolder": "abra uma pasta para ligar ou desligar o port\xE3o da janela de 5 h.",
   "log.windowGate": "janela de 5 h: {0} \u2192 {1}",
   "mod.command": "Abre o painel do Plan Relay",
-  "mod.commandFailed": "O comando {0} n\xE3o p\xF4de ser executado: {1}",
+  "mod.reopen": "Abrir o Plan Relay",
   "mod.notCopied": "O comando n\xE3o foi copiado: {0}",
   "mod.scriptNotRun": "O script do plano n\xE3o rodou ({0}), e nada mudou. Voc\xEA pode pedir a a\xE7\xE3o ao agente.",
   "mod.trash": "Apagar move a pasta do plano (agent_plans/{0}/) para agent_plans/_trash/, de onde d\xE1 para recuper\xE1-la.",
   "mod.deleted": "O plano \xAB{0}\xBB foi movido para {1}.",
   "mod.workChanged": "O trabalho no plano come\xE7ou ou parou: pe\xE7a de novo para ver o aviso novo.",
   "mod.trashOldScripts": "Os scripts deste plano s\xE3o anteriores ao Apagar. Mova agent_plans/{0}/ para agent_plans/_trash/ \xE0 m\xE3o, ou pe\xE7a ao agente.",
+  "mod.screenGraph": "Ver grafo",
+  "mod.screenRunSummary": "Ver resumo da corrida",
+  "screen.graphPrompt": 'Mostre o grafo de depend\xEAncias do plano "{0}" com a ferramenta {1}.',
+  "screen.runSummaryPrompt": 'Mostre o resumo da \xFAltima corrida do piloto do plano "{0}" com a ferramenta {1}.',
+  "screen.humanTaskPrompt": 'Mostre os passos completos da task {2} do plano "{0}" com a ferramenta {1}.',
+  "screen.runTaskPrompt": 'Execute a task {1} do plano "{0}": {2}',
+  "screen.openPlanPrompt": 'Abra o plano "{0}": {1}',
+  "screen.markDonePrompt": 'D\xEA por feita a task {1} do plano "{0}": {2}',
   "inbox.empty": "Nada esperando na caixa do dono.",
-  "inbox.summary": "{0} item(ns) esperando voc\xEA ({1} decis\xE3o, {2} checklist)",
+  "inbox.summary": "{0} {0|item esperando|itens esperando} voc\xEA ({1} {1|decis\xE3o|decis\xF5es}, {2} {2|checklist|checklists})",
   "inbox.checklistProgress": "{0}/{1} marcados",
   "inbox.readyToClose": "Pronta para fechar",
   "inbox.noOptions": "Sem op\xE7\xF5es preparadas ainda",
@@ -637,7 +684,7 @@ var pt_BR_default = {
   "inbox.invalidChoice": "Escolha uma op\xE7\xE3o preparada ou informe uma decis\xE3o personalizada v\xE1lida.",
   "inbox.invalidReason": "Informe uma justificativa v\xE1lida (mais de um \xFAnico caractere repetido).",
   "inbox.invalidChecklistIndex": "O item {0} do checklist est\xE1 fora do intervalo de {1}.",
-  "inbox.checklistIncomplete": "N\xE3o \xE9 poss\xEDvel concluir {0}: ainda h\xE1 {1} item(ns) obrigat\xF3rio(s) do checklist sem marcar.",
+  "inbox.checklistIncomplete": "N\xE3o \xE9 poss\xEDvel concluir {0}: ainda h\xE1 {1} {1|item obrigat\xF3rio|itens obrigat\xF3rios} do checklist sem marcar.",
   "inbox.noChanges": "Nenhuma atualiza\xE7\xE3o de checklist ou nota foi informada para {0}.",
   "inbox.decisionsDocTitle": "Decis\xF5es \u2014 {0}",
   "inbox.decisionsHeading": "Decis\xF5es",
@@ -652,13 +699,65 @@ var pt_BR_default = {
   "inbox.logHumanProgress": "Progresso: Checklist atualizado ({0}/{1}).",
   "inbox.logHumanProgressNote": "Progresso: Checklist atualizado ({0}/{1}). Evid\xEAncia: {2}",
   "telemetry.noRuns": "Nenhuma corrida do piloto registrada ainda.",
-  "telemetry.summary": "{0} corrida(s) \xB7 {1} execu\xE7\xE3o(\xF5es) \xB7 escalada {2} \xB7 m\xE9dia por task {3}",
+  "telemetry.summary": "{0} {0|corrida|corridas} \xB7 {1} {1|execu\xE7\xE3o|execu\xE7\xF5es} \xB7 escalada {2} \xB7 m\xE9dia por task {3}",
   "telemetry.modelOther": "outros",
   "journal.open": "aberto",
   "journal.closed": "fechado",
-  "journal.pendingDecisions": "{0} decis\xE3o(\xF5es) para revisar",
-  "journal.conflicts": "{0} conflito(s) em share",
-  "journal.pendingPush": "{0} commit(s) aguardando push"
+  "journal.pendingDecisions": "{0} {0|decis\xE3o|decis\xF5es} para revisar",
+  "journal.conflicts": "{0} {0|conflito|conflitos} em share",
+  "journal.pendingPush": "{0} {0|commit aguardando|commits aguardando} push",
+  "run.title": "\xDAltimo run",
+  "run.tasks": "Tasks ({0})",
+  "run.decisions": "Decis\xF5es do piloto ({0})",
+  "run.escalations": "Escaladas ({0})",
+  "run.conflicts": "Conflitos de partilha ({0})",
+  "run.pendingPush": "Commits por enviar ({0})",
+  "run.branch": "branch {0}",
+  "run.section": "\xDAltimo run \xB7 {0}, {1}",
+  "run.gained": "+{0} {0|feita|feitas}",
+  "run.toReview": "{0} a revisar",
+  "run.escalated": "{0} {0|escalada|escaladas}",
+  "run.ran": "{0} {0|task rodada|tasks rodadas}",
+  "run.toPush": "{0} {0|commit|commits} a enviar",
+  "run.result-COMPLETED": "conclu\xEDda",
+  "run.result-INTERRUPTED": "interrompida",
+  "run.result-BLOCKED": "bloqueada",
+  "run.result-WAITING-ON-OWNER": "esperando o dono",
+  "run.result-UNKNOWN": "sem resultado",
+  "run.review-pending": "a revisar",
+  "run.review-approved": "aprovada",
+  "run.review-needs-review": "precisa de revis\xE3o",
+  "inbox.kindDecision": "decis\xE3o",
+  "inbox.kindHuman": "checklist",
+  "inbox.recommendation": "Recomenda\xE7\xE3o: {0}",
+  "inbox.steps": "Passos",
+  "inbox.checklist": "Pronto quando",
+  "inbox.cost": "Custo: {0}",
+  "inbox.consequence": "Consequ\xEAncia: {0}",
+  "inbox.answerArgs": "{0} {1} resposta: {2}",
+  "inbox.answerReasonArgs": "{0} {1} resposta: {2} \u2014 motivo: {3}",
+  "inbox.doneArgs": "{0} {1} feita",
+  "inbox.answerChoice": "Sua escolha para a {0}",
+  "inbox.answerOther": "Outra: escrever a sua",
+  "inbox.answerCustom": "Sua decis\xE3o para a {0}",
+  "inbox.answerReason": "Por qu\xEA (opcional): vai junto com a decis\xE3o",
+  "inbox.answerButton": "Responder\u2026",
+  "inbox.doneButton": "Dar por feita\u2026",
+  "inbox.confirmAnswer": "Enviar ao agente a sua resposta \xE0 {0}?",
+  "inbox.confirmDone": "Avisar o agente de que a {0} est\xE1 feita?",
+  "inbox.confirmDetail": "O agente roda este comando, grava a resposta pelas regras do plano e fecha a task:",
+  "inbox.confirmSend": "Enviar",
+  "inbox.waitingTitle": "Esperando por voc\xEA",
+  "inbox.checklistCount": "checklist {0} / {1}",
+  "inbox.options": "Op\xE7\xF5es",
+  "inbox.reasonPlaceholder": "Motivo (opcional)",
+  "inbox.customPlaceholder": "Sua decis\xE3o",
+  "inbox.seeInPlan": "Ver na \xE1rvore do plano \u203A",
+  "inbox.fullSteps": "Passos completos \u203A",
+  "action.queued": "Na fila: roda quando a sess\xE3o ficar livre",
+  "action.sent": "Enviada",
+  "action.dropped": "Descartada: {0}",
+  "action.dismiss": "Dispensar"
 };
 
 // core/i18n/en.json
@@ -684,13 +783,29 @@ var en_default = {
   "panel.menuCopy": "Copy run command",
   "panel.menuDelete": "Delete plan\u2026",
   "panel.progress": "{0}% \xB7 {1}/{2}",
+  "plans.filters": "Filters",
+  "plans.filtersOn": "Filters ({0})",
+  "plans.filtersDone": "Done",
+  "plans.show": "Show",
+  "plans.showAll": "All",
+  "plans.showActive": "Active",
+  "plans.showDone": "Completed",
+  "plans.showCustom": "Custom",
+  "plans.stateCaption": "State",
+  "plans.groupCaption": "Group by",
+  "plans.result": "{0} {0|plan|plans} \xB7 {1} of {2} {2|task|tasks}",
+  "plans.resultOne": "1 plan \xB7 {0} of {1} {1|task|tasks}",
+  "plans.allDone": "All done",
+  "plans.resumeRun": "Resume run",
   "view.now": "Now",
   "now.inProgress": "In progress",
   "now.free": "Free",
   "now.owner": "Waiting on you",
   "now.next": "Unblock next",
   "now.parallel": "can run in another session",
+  "now.paused": "paused, waits {0}",
   "now.unblocks": "unblocks {0}",
+  "now.freeTag": "free",
   "now.nothingFree": "Nothing free right now; what unblocks next is below.",
   "now.allDone": "Everything is done.",
   "panel.detail": "Details",
@@ -708,6 +823,8 @@ var en_default = {
   "detail.track": "Track",
   "detail.tier": "Tier",
   "detail.repos": "Repos",
+  "detail.owns": "Owns",
+  "detail.role": "Role",
   "detail.started": "Started",
   "detail.finished": "Finished",
   "detail.duration": "Duration",
@@ -733,14 +850,16 @@ var en_default = {
   "group.owner": "on you",
   "group.draft": "draft",
   "group.available": "free",
+  "progress.barAlt": "Plan progress: {0} of {1} done, {2}%",
+  "progress.ringAlt": "Phase progress: {0} of {1} done",
   "panel.openFile": "Open file",
   "panel.showMore": "Show {0} more \xB7 {1} left",
   "panel.completedPhases": "Completed phases",
-  "panel.nTasks": "{0} tasks",
+  "panel.nTasks": "{0} {0|task|tasks}",
   "tree.label": "Phases and tasks",
   "tree.task": "{0} \u2014 {1}, {2}",
   "tree.phase": "{0}, {1} of {2} done",
-  "tree.group": "{0}, {1} tasks",
+  "tree.group": "{0}, {1} {1|task|tasks}",
   "group.cancelled": "cancelled",
   "group.abandoned": "abandoned",
   "group.invalid": "invalid",
@@ -754,29 +873,31 @@ var en_default = {
   "detail.abandonedWith": "Given up with",
   "panel.giveUp": "Give up",
   "panel.reopen": "Reopen",
-  "giveup.title": "Giving up {0} abandons {1} tasks",
+  "giveup.title": "Giving up {0} abandons {1} {1|task|tasks}",
   "giveup.titleOnly": "Giving up {0}: it leaves the plan",
   "giveup.phase": "Phase \u201C{0}\u201D is abandoned as a whole.",
   "giveup.after": "To undo it, use \u201CReopen\u201D on {0}.",
-  "giveup.button": "Abandon {0} tasks",
+  "giveup.button": "Abandon {0} {0|task|tasks}",
   "giveup.buttonOnly": "Abandon the task",
   "giveup.back": "Go back",
   "giveup.reasonTitle": "Give up {0}",
   "giveup.reasonQuestion": "Why give up? The reason goes to the ## Log of {0}.",
+  "giveup.reasonPrompt": "Why give up? The reason goes to the task log of {0}.",
+  "giveup.reasonPlaceholder": "Reason (required)",
   "giveup.changed": "The plan changed while the confirmation was open, and nothing was written. {0}",
   "giveup.graphChanged": "What falls is no longer the same: give up again to see the new graph.",
   "giveup.doneOnly": "{0} abandoned",
   "giveup.doneWithOneMore": "{0} abandoned, with 1 more task",
-  "giveup.doneWithMore": "{0} abandoned, with {1} more tasks",
-  "reopen.title": "Reopen {0} and {1} more tasks?",
+  "giveup.doneWithMore": "{0} abandoned, with {1} more {1|task|tasks}",
+  "reopen.title": "Reopen {0} and {1} more {1|task|tasks}?",
   "reopen.titleOne": "Reopen {0} and 1 more task?",
   "reopen.titleOnly": "Reopen {0}?",
   "reopen.detail": "Back to ready or draft:",
-  "reopen.button": "Reopen {0} tasks",
+  "reopen.button": "Reopen {0} {0|task|tasks}",
   "reopen.buttonOnly": "Reopen the task",
   "reopen.doneOnly": "{0} reopened",
   "reopen.doneOne": "{0} reopened, with 1 more task",
-  "reopen.done": "{0} reopened, with {1} more tasks",
+  "reopen.done": "{0} reopened, with {1} more {1|task|tasks}",
   "edit.notSaved": "{0} has unsaved changes in the editor: save or discard them first.",
   "edit.failed": "Could not write ({0}); no task changed.",
   "log.edit": "{0} {1} in {2}: {3}",
@@ -796,6 +917,8 @@ var en_default = {
   "filter.noResult": "No task matches these filters.",
   "filter.searchNow": "Search what needs attention",
   "filter.searchIdeas": "Search ideas by name or title",
+  "filter.searchIdeasShort": "Search ideas",
+  "filter.searchTasksShort": "Search tasks",
   "filter.more": "More filters",
   "filter.moreActive": "More filters (some are active)",
   "filter.plan": "Plan",
@@ -830,13 +953,15 @@ var en_default = {
   "ideas.state-ready": "ready",
   "ideas.state-mapped": "mapped",
   "ideas.state-invalid": "invalid",
-  "ideas.questions": "{0} open questions",
+  "ideas.questions": "{0} open {0|question|questions}",
   "ideas.oneQuestion": "1 open question",
   "ideas.questionsUnknown": "open questions: unknown",
   "ideas.plan": "\u2192 {0}",
   "ideas.refine": "Refine",
   "ideas.createTasks": "Create tasks",
   "ideas.open": "Open",
+  "mod.ideaRefining": "refining \xB7 {0}",
+  "mod.ideaReady": "ready to map",
   "ideas.empty": "No idea in {0} in this folder.",
   "ideas.new": "New idea",
   "ideas.openFolder": "Open folder",
@@ -845,7 +970,7 @@ var en_default = {
   "ideas.section-ready": "Ready to map",
   "ideas.section-mapped": "Mapped",
   "ideas.section-invalid": "Invalid",
-  "ideas.group": "{0}, {1} ideas",
+  "ideas.group": "{0}, {1} {1|idea|ideas}",
   "ideas.tree": "Ideas by state",
   "ideas.viewPlan": "Show the plan {0}",
   "notice.noIdeasFolder": 'There is no {0} in this folder yet: "New idea" creates the first one.',
@@ -862,6 +987,9 @@ var en_default = {
   "environment.configuredCliMissing": "the configured binary does not exist or is not executable: {0}",
   "environment.noCli": "without the {0} CLI there is no way to know",
   "environment.panelVersionUnchecked": "the panel minimum version is checked by the plugin check, not here",
+  "environment.nodeMissing": "node is not on the PATH; the plugin's MCP server (the plan graph and run summary screens) does not start, so the agent answers in text. Install Node.js: https://nodejs.org",
+  "environment.workflowUnchecked": "whether Workflow is turned off is checked by the plugin check, in the agent session, not here",
+  "environment.readPluginUnchecked": "whether a rule lets the agent read the plugin folder without asking is checked by the plugin check, in the agent session, not here",
   "environment.authOk": "logged in",
   "environment.authOkMethod": "logged in ({0})",
   "environment.authMissing": "the {0} CLI is not logged in; a new session (a worker's, an isolated test's) stops at the login prompt. Log in with: {0} auth login",
@@ -920,7 +1048,7 @@ var en_default = {
   "notify.manyCancelled": "{0}: {1} tasks cancelled ({2})",
   "notify.abandoned": "{0} abandoned: {1}",
   "notify.abandonedWithOneMore": "{0} abandoned, with 1 more task",
-  "notify.abandonedWithMore": "{0} abandoned, with {1} more tasks",
+  "notify.abandonedWithMore": "{0} abandoned, with {1} more {1|task|tasks}",
   "notify.manyAbandoned": "{0}: {1} tasks given up ({2})",
   "process.timeout": "{0} did not answer in {1} ms",
   "process.outputTooLarge": "{0} returned more than 10 MB",
@@ -939,7 +1067,7 @@ var en_default = {
   "option.install-from-folder": "Install from this folder",
   "notice.brand": "Plan Relay: {0}",
   "notice.oneTask": "1 task in progress",
-  "notice.tasks": "{0} tasks in progress",
+  "notice.tasks": "{0} {0|task|tasks} in progress",
   "notice.alreadyHasPlan": 'This file already produced the plan "{0}" (agent_plans/{0}/).',
   "notice.deletePlan": 'Delete the plan "{0}" (agent_plans/{0}/)?',
   "notice.trash": "Deleting moves the plan folder (agent_plans/{0}/) to the trash.",
@@ -953,7 +1081,7 @@ var en_default = {
   "log.unknownPlan": "{0}: unknown plan {1}",
   "log.unknownIdea": "{0}: unknown idea {1}",
   "log.ideaNoButton": "{0}: idea {1} does not have this action ({2})",
-  "notice.ideaQuestions": 'The idea "{0}" has {1} open questions.',
+  "notice.ideaQuestions": 'The idea "{0}" has {1} open {1|question|questions}.',
   "notice.ideaQuestionsUnknown": 'It is not known how many open questions the idea "{0}" has.',
   "notice.ideaRefine": "Creating the tasks now goes ahead with them; refining the idea first usually avoids rework.",
   "log.ideaCreateTasks": "create tasks from idea {0} (open questions: {1})",
@@ -1033,8 +1161,8 @@ var en_default = {
   "log.webviewFailed": "webview: {0} failed: {1}",
   "log.viewResolved": "view resolved",
   "log.pluginSent": "panel: plugin {0} sent",
-  "log.plansSent": "panel: {0} plans sent",
-  "log.watchers": "watchers: {0} ({1} folders)",
+  "log.plansSent": "panel: {0} {0|plan|plans} sent",
+  "log.watchers": "watchers: {0} ({1} {1|folder|folders})",
   "log.revealedFirstTime": "panel revealed (first time)",
   "log.noProvider": "no agent provider",
   "log.agent": "agent: {0}",
@@ -1076,11 +1204,12 @@ var en_default = {
   "status.reposUnblocks": "repos {0} \xB7 unblocks {1}",
   "status.owner": "AVAILABLE, NEED THE OWNER ({0})  \u2014 decision or human",
   "status.unblocks": "unblocks {0}",
-  "status.parallel": "SUGGESTED PARALLEL SESSIONS \u2014 no repos in common with each other or with those in progress",
+  "status.parallel": "SUGGESTED PARALLEL SESSIONS \u2014 no repos or `Owns:` in common with each other or with those in progress",
   "status.session": "session {0}: {1}",
   "status.later": "then:     {0}  (busy repos: {1})",
   "status.waiting": "WAITING ON BLOCKERS ({0})",
   "status.waitsOn": "\u2190 waits {0}",
+  "status.paused": "(paused: waiting on {0})",
   "status.noNextStep": 'IN PROGRESS WITHOUT "Next step:" IN THE LOG ({0}) \u2014 the next session does not know where to resume',
   "status.unknownTier": "UNKNOWN TIER ({0}) \u2014 treated as senior; the values are junior, mid or senior",
   "status.invalidStatus": "INVALID OR MISSING STATE ({0}) \u2014 the 1st line must be Status: ready|draft|in-progress|done|cancelled|abandoned",
@@ -1097,9 +1226,9 @@ var en_default = {
   "status.helpAll": "  --all      also lists done, cancelled and abandoned tasks and drafts",
   "status.helpOptions": "  --options  only the tasks that can start now, as TSV, most recommended first",
   "status.helpJson": "  --json     the same state as one JSON object, for machines",
-  "task.usage": "Usage: sh {0}/task.sh claim|close|release|reopen <ID> \xB7 cancel <ID> [--replaced-by <ID>] --reason <reason> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <reason> --yes \xB7 trash --yes",
+  "task.usage": "Usage: sh {0}/task.sh claim|release|reopen <ID> \xB7 close <ID> [--cwd <folder>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <reason> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <reason> --yes \xB7 trash --yes",
   "task.helpClaim": "  claim    ready, with every blocker done \u2192 in-progress",
-  "task.helpClose": '  close    in-progress, with no "- [ ]" left in "## Done when" \u2192 done',
+  "task.helpClose": '  close    in-progress, with no "- [ ]" left in "## Done when", and its command items passing again \u2192 done',
   "task.helpRelease": "  release  in-progress \u2192 ready (a session that gave up before changing anything)",
   "task.helpCancel": "  cancel   swaps the task for another \u2192 cancelled; refused while a live task depends on it",
   "task.helpGiveup": "  giveup   the owner takes the task and its dependents out; without --yes it only shows what would fall",
@@ -1120,6 +1249,8 @@ var en_default = {
   "task.claimDone": "{0} in progress since {1}",
   "task.closeOnlyInProgress": '{0} is "{1}": only an in-progress task can be closed.',
   "task.doneWhenUnchecked": '{0} has "## Done when" items still unchecked:',
+  "task.cwdNotFound": "--cwd is not a folder: {0}",
+  "task.doneWhenFailed": '{0} was not closed: a command of "## Done when" exited with {1} (124 is the time limit): {2}',
   "task.closeDone": "{0} done on {1}",
   "task.releaseOnlyInProgress": '{0} is "{1}": only an in-progress task can be released.',
   "task.releaseDone": "{0} is back to ready",
@@ -1138,12 +1269,12 @@ var en_default = {
   "task.reopenOnlyAbandoned": '{0} is "{1}": only an abandoned task can be reopened.',
   "task.reopenAtRoot": "{0} fell with {1}: reopen {1}, the root.",
   "task.cancelDone": "{0} cancelled",
-  "task.giveupPreview": "Giving up {0} abandons {1} task(s):",
+  "task.giveupPreview": "Giving up {0} abandons these tasks ({1}):",
   "task.giveupAlso": "also depends on {0}",
   "task.giveupPhases": "Phases that end up abandoned: {0}",
   "task.giveupNothingChanged": 'Nothing changed. To give up: sh {0}/task.sh giveup {1} --reason "<reason>" --yes',
-  "task.giveupDone": "{0} abandoned, {1} task(s) in all",
-  "task.reopenDone": "{0} reopened, {1} task(s) in all",
+  "task.giveupDone": "{0} abandoned; tasks in all: {1}",
+  "task.reopenDone": "{0} reopened; tasks in all: {1}",
   "task.trashOutside": "{0} is not a plan folder directly inside agent_plans/; nothing was moved.",
   "task.trashFailed": "Could not move {0} to {1}; the plan stayed where it was.",
   "map.noTask": "No task found in {0}/phase-*/",
@@ -1157,6 +1288,11 @@ var en_default = {
   "map.rewritten": "MAP.md rewritten ({0} tasks)",
   "map.unknownOption": "Unknown option: {0}. map.sh takes no options.",
   "map.usage": "Usage: sh {0}/map.sh (rewrites MAP.md from the task headers; it takes no options)",
+  "map.problems": "**Problems in the headers** (wide plan):",
+  "map.roleMissing": "{0}: no `Role:` (contract, leaf, assembly or verify)",
+  "map.roleInvalid": "{0}: `Role: {1}` is not contract, leaf, assembly or verify",
+  "map.ownsInvalid": "{0}: invalid glob `{1}` in `Owns:` ({2})",
+  "map.ownsOverlap": "{0} (`{1}`) and {2} (`{3}`) overlap in `Owns:` and neither is blocked by the other: add a `Blocked by:` between them or narrow the `Owns:`",
   "check.usage": "Usage: sh check.sh [--json]",
   "check.required": "required",
   "check.optional": "optional",
@@ -1199,7 +1335,8 @@ var en_default = {
   "selftest.usage": "Usage: sh selftest.sh <plan-dir> (the folder needs status.sh)",
   "selftest.fail": "FAIL",
   "selftest.statusValid": "status.sh without (?), an invalid state or a duplicated ID",
-  "selftest.mapNoCycle": "map.sh without a cycle",
+  "selftest.mapRefusesNothing": "map.sh refuses nothing (cycle, Owns:, Role:)",
+  "selftest.mapOverlap": "map.sh refuses Owns: that overlap without a blocker path and accepts them with one",
   "selftest.jsonNoJq": "status.sh --json: jq missing, no way to prove it",
   "selftest.jsonValid": "status.sh --json valid with contract 1",
   "selftest.jsonConsistent": "status.sh --json valid and consistent with the text ({0} tasks)",
@@ -1220,13 +1357,14 @@ var en_default = {
   "selftest.giveupUntouched": "giveup {0} without --yes changes nothing",
   "selftest.giveupChanged": "giveup {0} without --yes changed files",
   "selftest.allGood": "Selftest: all good (copy deleted; {0} untouched)",
-  "selftest.failures": "Selftest: {0} failure(s)",
+  "selftest.failures": "Selftest failures: {0}",
   "copy.usage": "Usage: sh copy.sh [--lang <language>] <plan folder> | sh copy.sh [--lang <language>] <template file> <destination>",
   "copy.notAName": 'copy.sh: "{0}" is not a file name in the template folder',
   "copy.missing": "copy.sh: {0} is missing from the template ({1})",
   "copy.alreadyExists": "copy.sh: {0} already exists; nothing was copied",
-  "profile.usage": "Usage: sh profile.sh <full|lean> <source.md> <destination.md>",
+  "profile.usage": "Usage: sh profile.sh <full|lean> [--shape <wide|narrow>] <source.md> <destination.md>",
   "profile.unknown": 'profile.sh: unknown profile "{0}"; the profiles are full and lean',
+  "profile.unknownShape": 'profile.sh: unknown shape "{0}"; the shapes are wide and narrow',
   "profile.missing": "profile.sh: {0} is missing",
   "profile.openInside": "profile.sh: {0}:{1}: block opened inside block {2}",
   "profile.closeWithoutOpen": "profile.sh: {0}:{1}: close without an opening: {2}",
@@ -1282,15 +1420,23 @@ var en_default = {
   "gate.noFolder": "open a folder to turn the 5-hour window gate on or off.",
   "log.windowGate": "5-hour window: {0} \u2192 {1}",
   "mod.command": "Opens the Plan Relay panel",
-  "mod.commandFailed": "The command {0} could not be run: {1}",
+  "mod.reopen": "Open Plan Relay",
   "mod.notCopied": "The command was not copied: {0}",
   "mod.scriptNotRun": "The plan script did not run ({0}), and nothing changed. You can ask the agent to do it.",
   "mod.trash": "Deleting moves the plan folder (agent_plans/{0}/) to agent_plans/_trash/, where it can be recovered.",
   "mod.deleted": 'The plan "{0}" was moved to {1}.',
   "mod.workChanged": "Work on the plan started or stopped: ask again to see the new warning.",
   "mod.trashOldScripts": "This plan's scripts are older than Delete. Move agent_plans/{0}/ into agent_plans/_trash/ by hand, or ask the agent to.",
+  "mod.screenGraph": "View graph",
+  "mod.screenRunSummary": "View run summary",
+  "screen.graphPrompt": 'Show the dependency graph of the plan "{0}" with the {1} tool.',
+  "screen.runSummaryPrompt": 'Show the summary of the last autopilot run of the plan "{0}" with the {1} tool.',
+  "screen.humanTaskPrompt": 'Show the full steps of the task {2} of the plan "{0}" with the {1} tool.',
+  "screen.runTaskPrompt": 'Run the task {1} of the plan "{0}": {2}',
+  "screen.openPlanPrompt": 'Open the plan "{0}": {1}',
+  "screen.markDonePrompt": 'Mark the task {1} of the plan "{0}" as done: {2}',
   "inbox.empty": "Nothing waiting in the owner inbox.",
-  "inbox.summary": "{0} item(s) waiting on you ({1} decision, {2} checklist)",
+  "inbox.summary": "{0} {0|item|items} waiting on you ({1} {1|decision|decisions}, {2} {2|checklist|checklists})",
   "inbox.checklistProgress": "{0}/{1} checked",
   "inbox.readyToClose": "Ready to close",
   "inbox.noOptions": "No prepared options yet",
@@ -1300,7 +1446,7 @@ var en_default = {
   "inbox.invalidChoice": "Choose a prepared option or enter a valid custom decision.",
   "inbox.invalidReason": "Enter a valid justification (more than a single repeated character).",
   "inbox.invalidChecklistIndex": "Checklist item index {0} is out of range for {1}.",
-  "inbox.checklistIncomplete": "Cannot close {0}: {1} required checklist item(s) remain unchecked.",
+  "inbox.checklistIncomplete": "Cannot close {0}: {1} required checklist {1|item remains|items remain} unchecked.",
   "inbox.noChanges": "No checklist updates or note were provided for {0}.",
   "inbox.decisionsDocTitle": "Decisions \u2014 {0}",
   "inbox.decisionsHeading": "Decisions",
@@ -1315,14 +1461,93 @@ var en_default = {
   "inbox.logHumanProgress": "Progress: Checklist updated ({0}/{1}).",
   "inbox.logHumanProgressNote": "Progress: Checklist updated ({0}/{1}). Note: {2}",
   "telemetry.noRuns": "No autopilot runs recorded yet.",
-  "telemetry.summary": "{0} run(s) \xB7 {1} execution(s) \xB7 escalation {2} \xB7 avg task {3}",
+  "telemetry.summary": "{0} {0|run|runs} \xB7 {1} {1|execution|executions} \xB7 escalation {2} \xB7 avg task {3}",
   "telemetry.modelOther": "other",
   "journal.open": "open",
   "journal.closed": "closed",
-  "journal.pendingDecisions": "{0} decision(s) to review",
-  "journal.conflicts": "{0} share conflict(s)",
-  "journal.pendingPush": "{0} commit(s) waiting for push"
+  "journal.pendingDecisions": "{0} {0|decision|decisions} to review",
+  "journal.conflicts": "{0} share {0|conflict|conflicts}",
+  "journal.pendingPush": "{0} {0|commit|commits} waiting for push",
+  "run.title": "Last run",
+  "run.tasks": "Tasks ({0})",
+  "run.decisions": "Autopilot decisions ({0})",
+  "run.escalations": "Escalations ({0})",
+  "run.conflicts": "Share conflicts ({0})",
+  "run.pendingPush": "Commits to push ({0})",
+  "run.branch": "branch {0}",
+  "run.section": "Last run \xB7 {0}, {1}",
+  "run.gained": "+{0} done",
+  "run.toReview": "{0} to review",
+  "run.escalated": "{0} escalated",
+  "run.ran": "{0} {0|task|tasks} run",
+  "run.toPush": "{0} {0|commit|commits} to push",
+  "run.result-COMPLETED": "completed",
+  "run.result-INTERRUPTED": "interrupted",
+  "run.result-BLOCKED": "blocked",
+  "run.result-WAITING-ON-OWNER": "waiting on owner",
+  "run.result-UNKNOWN": "no result",
+  "run.review-pending": "to review",
+  "run.review-approved": "approved",
+  "run.review-needs-review": "needs review",
+  "inbox.kindDecision": "decision",
+  "inbox.kindHuman": "checklist",
+  "inbox.recommendation": "Recommendation: {0}",
+  "inbox.steps": "Steps",
+  "inbox.checklist": "Done when",
+  "inbox.cost": "Cost: {0}",
+  "inbox.consequence": "Consequence: {0}",
+  "inbox.answerArgs": "{0} {1} answer: {2}",
+  "inbox.answerReasonArgs": "{0} {1} answer: {2} \u2014 reason: {3}",
+  "inbox.doneArgs": "{0} {1} done",
+  "inbox.answerChoice": "Your choice for {0}",
+  "inbox.answerOther": "Other: write your own",
+  "inbox.answerCustom": "Your decision for {0}",
+  "inbox.answerReason": "Why (optional): it goes with the decision",
+  "inbox.answerButton": "Answer\u2026",
+  "inbox.doneButton": "Mark as done\u2026",
+  "inbox.confirmAnswer": "Send your answer to {0} to the agent?",
+  "inbox.confirmDone": "Tell the agent that {0} is done?",
+  "inbox.confirmDetail": "The agent runs this command, records it by the plan's rules and closes the task:",
+  "inbox.confirmSend": "Send",
+  "inbox.waitingTitle": "Waiting on you",
+  "inbox.checklistCount": "checklist {0} / {1}",
+  "inbox.options": "Options",
+  "inbox.reasonPlaceholder": "Reason (optional)",
+  "inbox.customPlaceholder": "Your decision",
+  "inbox.seeInPlan": "See in the plan tree \u203A",
+  "inbox.fullSteps": "Full steps \u203A",
+  "action.queued": "Queued: it runs once the session is free",
+  "action.sent": "Sent",
+  "action.dropped": "Dropped: {0}",
+  "action.dismiss": "Dismiss"
 };
+
+// core/i18n/src/plural.ts
+var RULES = /* @__PURE__ */ new Map();
+function rulesFor(language) {
+  let rules = RULES.get(language);
+  if (rules === void 0) {
+    try {
+      rules = new Intl.PluralRules(language);
+    } catch {
+      rules = new Intl.PluralRules("en");
+    }
+    RULES.set(language, rules);
+  }
+  return rules;
+}
+function pluralForm(count, one, other, language) {
+  return rulesFor(language).select(Number(count)) === "one" ? one : other;
+}
+function format(text3, args, language = "en") {
+  return text3.replace(/\{(\d+)(\|[^{}|]*\|[^{}|]*)?\}/g, (marker, n, forms) => {
+    const arg = args[Number(n)];
+    if (arg === void 0) return marker;
+    if (forms === void 0) return String(arg);
+    const bar = forms.indexOf("|", 1);
+    return pluralForm(arg, forms.slice(1, bar), forms.slice(bar + 1), language);
+  });
+}
 
 // core/i18n/src/index.ts
 var FALLBACK_LANGUAGE = "en";
@@ -1333,17 +1558,14 @@ function isLanguage(name) {
 function languages() {
   return Object.keys(TABLES).filter(isLanguage);
 }
-function format(text3, args) {
-  return text3.replace(/\{(\d+)\}/g, (marker, n) => Number(n) < args.length ? String(args[Number(n)]) : marker);
-}
 function createStrings(language, table) {
-  return { language, t: (key, ...args) => format(table[key], args) };
+  return { language, t: (key, ...args) => format(table[key], args, language) };
 }
 function availableLanguage(requested) {
   if (!requested) return FALLBACK_LANGUAGE;
   const available = languages();
-  const same2 = available.find((l) => l.toLowerCase() === requested.toLowerCase());
-  if (same2) return same2;
+  const same = available.find((l) => l.toLowerCase() === requested.toLowerCase());
+  if (same) return same;
   const base = requested.toLowerCase().split("-")[0];
   return available.find((l) => l.toLowerCase().split("-")[0] === base) ?? FALLBACK_LANGUAGE;
 }
@@ -1439,10 +1661,6 @@ function minutesBetween(started, finished) {
   if (a === void 0 || b === void 0 || b < a) return null;
   return Math.floor((b - a) / 6e4);
 }
-function readableDate(text3) {
-  const m = text3 === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text3);
-  return m ? `${m[1]} ${m[2]} UTC` : "\u2014";
-}
 function shortDuration(minutes, strings2 = stringsFor()) {
   if (minutes < 60) return strings2.t("duration.shortMin", minutes);
   const hours = Math.floor(minutes / 60);
@@ -1515,6 +1733,7 @@ function viewTasks(tasks2, now) {
       else unblocks.set(b, [t.id]);
     }
   }
+  const done = new Set(tasks2.filter((t) => t.group === "done").map((t) => t.id));
   return tasks2.map((t) => ({
     id: t.id,
     title: t.title,
@@ -1536,7 +1755,10 @@ function viewTasks(tasks2, now) {
     duration: t.finished !== null ? minutesBetween(t.started, t.finished) : t.group === "in-progress" ? minutesBetween(t.started, now) : null,
     ...t.replaced_by ? { replacement: t.replaced_by } : {},
     ...t.given_up_with ? { giveUpRoot: t.given_up_with } : {},
-    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {}
+    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {},
+    ...t.paused ? { paused: true, pausedOn: t.blocked_by.filter((b) => !done.has(b)) } : {},
+    ...t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {},
+    ...t.role ? { role: t.role } : {}
   }));
 }
 function countOf(tasks2) {
@@ -1619,10 +1841,41 @@ function errorMessage(error) {
 function isRecord(x) {
   return typeof x === "object" && x !== null && !Array.isArray(x);
 }
+function isBlank(ch) {
+  return ch === " " || ch === "	";
+}
+function isSpace(ch) {
+  return ch !== void 0 && /\s/.test(ch);
+}
+function isDigit(ch) {
+  return ch !== void 0 && ch >= "0" && ch <= "9";
+}
+function skipWhile(text3, from, test) {
+  let at = from;
+  while (at < text3.length && test(text3[at])) at++;
+  return at;
+}
 function stripEnd(text3, chars) {
   let end2 = text3.length;
   while (end2 > 0 && chars.includes(text3[end2 - 1])) end2--;
   return text3.slice(0, end2);
+}
+function hasLineBreak(text3) {
+  return /[\n\r\u2028\u2029]/.test(text3);
+}
+function hasWordAt(text3, at, word) {
+  return text3.slice(at, at + word.length).toLowerCase() === word;
+}
+function afterSeparator(tail, separators) {
+  const at = skipWhile(tail, 0, isBlank);
+  const separator = tail[at];
+  if (separator === void 0 || !separators.includes(separator)) return null;
+  const rest = tail.slice(at + 1);
+  return hasLineBreak(rest) ? null : rest;
+}
+function slugify(input) {
+  const dashed = input.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  return dashed.slice(dashed.startsWith("-") ? 1 : 0, dashed.endsWith("-") ? -1 : void 0);
 }
 
 // core/reader/src/contract.ts
@@ -1728,14 +1981,14 @@ function readIdea(text3, slug) {
   const keys = /* @__PURE__ */ new Map();
   let title = slug;
   for (const rawLine of text3.split("\n")) {
-    const line = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
-    if (line.startsWith("# ")) {
-      title = line.slice(2);
+    const line2 = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    if (line2.startsWith("# ")) {
+      title = line2.slice(2);
       break;
     }
-    const m = KEY.exec(line);
+    const m = KEY.exec(line2);
     const key = m?.[1]?.split(" ")[0];
-    if (m && key !== void 0) keys.set(key, line.slice(m[0].length));
+    if (m && key !== void 0) keys.set(key, line2.slice(m[0].length));
   }
   const raw = keys.get("Status");
   const valid = IDEA_STATES.includes(raw ?? "");
@@ -1781,6 +2034,79 @@ async function discoverIdeas(files, folders) {
   return perFolder.flat();
 }
 
+// core/reader/src/owns.ts
+function globCheck(glob) {
+  if (glob.startsWith("/")) return "absolute";
+  for (const segment of glob.split("/")) {
+    if (segment === "") return "empty-segment";
+    if (segment === "." || segment === "..") return "dot-segment";
+    if (segment === "**") continue;
+    for (let k = 0; k < segment.length; k++) {
+      const c = segment[k];
+      if (c === "[" || c === "]" || c === "{" || c === "}" || c === "\\") return "unsupported-character";
+      if (c === "*" && segment[k + 1] === "*") return "double-star";
+    }
+  }
+  return void 0;
+}
+function validOwns(list) {
+  const items = list.filter((g) => g !== "");
+  return items.length > 0 && items.every((g) => globCheck(g) === void 0) ? items : [];
+}
+function segmentsMeet(a, b) {
+  const reached = /* @__PURE__ */ new Set();
+  const key = (i, j) => i * (b.length + 1) + j;
+  reached.add(key(0, 0));
+  for (let i = 0; i <= a.length; i++) {
+    for (let j = 0; j <= b.length; j++) {
+      if (!reached.has(key(i, j))) continue;
+      const ca = i < a.length ? a.charAt(i) : "";
+      const cb = j < b.length ? b.charAt(j) : "";
+      if (ca === "*") reached.add(key(i + 1, j));
+      if (cb === "*") reached.add(key(i, j + 1));
+      if (ca === "" || cb === "") continue;
+      if (ca === "*" && cb === "*") continue;
+      if (ca !== "*" && ca !== "?" && cb !== "*" && cb !== "?" && ca.toLowerCase() !== cb.toLowerCase()) continue;
+      reached.add(key(ca === "*" ? i : i + 1, cb === "*" ? j : j + 1));
+    }
+  }
+  return reached.has(key(a.length, b.length));
+}
+function globsOverlap(g, h) {
+  const A = g.split("/");
+  const B = h.split("/");
+  const reached = /* @__PURE__ */ new Set();
+  const key = (i, j) => i * (B.length + 1) + j;
+  reached.add(key(0, 0));
+  for (let i = 0; i <= A.length; i++) {
+    for (let j = 0; j <= B.length; j++) {
+      if (!reached.has(key(i, j))) continue;
+      const sa = i < A.length ? A[i] ?? "" : "";
+      const sb = j < B.length ? B[j] ?? "" : "";
+      if (sa === "**") reached.add(key(i + 1, j));
+      if (sb === "**") reached.add(key(i, j + 1));
+      if (sa === "" || sb === "") continue;
+      if (sa === "**" && sb === "**") continue;
+      if (sa === "**") {
+        reached.add(key(i, j + 1));
+        continue;
+      }
+      if (sb === "**") {
+        reached.add(key(i + 1, j));
+        continue;
+      }
+      if (segmentsMeet(sa, sb)) reached.add(key(i + 1, j + 1));
+    }
+  }
+  return reached.has(key(A.length, B.length));
+}
+function listsOverlap(left, right2) {
+  for (const g of left) {
+    for (const h of right2) if (g !== "" && h !== "" && globsOverlap(g, h)) return [g, h];
+  }
+  return void 0;
+}
+
 // core/reader/src/status.ts
 var ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*/;
 var TITLE_WITHOUT_ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*[ \t]*(—|-)[ \t]*/;
@@ -1797,6 +2123,8 @@ function readHeader(text3) {
     track: "",
     tier: "senior",
     repos: [],
+    owns: [],
+    role: "",
     blocked_by: [],
     started: "",
     finished: "",
@@ -1808,14 +2136,16 @@ function readHeader(text3) {
   };
   let inHeader = true;
   for (const raw of text3.split("\n")) {
-    const line = raw.replace(/\r$/, "");
+    const line2 = raw.replace(/\r$/, "");
     if (!inHeader) {
-      if (NEXT_STEP.test(line)) c.next_step = line.replace(NEXT_STEP, "");
+      if (NEXT_STEP.test(line2)) c.next_step = line2.replace(NEXT_STEP, "");
       continue;
     }
-    const m = /^(Status|Type|Track|Tier|Repos|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(line);
+    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
+      line2
+    );
     if (m) {
-      const v = line.slice(m[0].length);
+      const v = line2.slice(m[0].length);
       switch (m[1]) {
         case "Status":
           c.status = v;
@@ -1831,6 +2161,12 @@ function readHeader(text3) {
           break;
         case "Repos":
           c.repos = headerList(v);
+          break;
+        case "Owns":
+          c.owns = headerList(v);
+          break;
+        case "Role":
+          c.role = v;
           break;
         case "Started":
           c.started = v;
@@ -1853,8 +2189,8 @@ function readHeader(text3) {
       }
       continue;
     }
-    if (line.startsWith("# ")) {
-      c.title = line.slice(2).replace(TITLE_WITHOUT_ID, "");
+    if (line2.startsWith("# ")) {
+      c.title = line2.slice(2).replace(TITLE_WITHOUT_ID, "");
       inHeader = false;
     }
   }
@@ -1934,8 +2270,8 @@ function planField(planJson, field, fallback) {
 }
 function readStamp(statusSh) {
   if (statusSh === void 0) return null;
-  for (const line of statusSh.split("\n")) {
-    const m = STAMP.exec(line);
+  for (const line2 of statusSh.split("\n")) {
+    const m = STAMP.exec(line2);
     if (m) return Number(m[1]);
   }
   return null;
@@ -1966,8 +2302,8 @@ function lastHandoff(text3) {
 }
 async function phaseTitle(files, folder, phase) {
   const text3 = await files.read(files.join(folder, phase, "PHASE.md"));
-  const line = text3?.split("\n").find((l) => l.startsWith("# "));
-  return line === void 0 ? phase : line.slice(2).replace(/\r$/, "");
+  const line2 = text3?.split("\n").find((l) => l.startsWith("# "));
+  return line2 === void 0 ? phase : line2.slice(2).replace(/\r$/, "");
 }
 async function readStatus(files, folder, filter2) {
   const entries = await files.list(folder);
@@ -2009,9 +2345,16 @@ async function readStatus(files, folder, filter2) {
   const tasks2 = filtered.map((t) => {
     let group;
     let waiting_on = [];
+    let paused = false;
     const e = state(t);
-    if (["in-progress", "done", "cancelled", "abandoned", "draft"].includes(e)) group = e;
-    else if (e !== "ready") group = "invalid";
+    if (["in-progress", "done", "cancelled", "abandoned", "draft"].includes(e)) {
+      group = e;
+      if (e === "in-progress")
+        paused = t.blocked_by.some((b) => {
+          const blocker = byId.get(b);
+          return !blocker || state(blocker) !== "done";
+        });
+    } else if (e !== "ready") group = "invalid";
     else {
       waiting_on = t.blocked_by.flatMap((b) => {
         const blocker = byId.get(b);
@@ -2036,6 +2379,9 @@ async function readStatus(files, folder, filter2) {
       finished: t.finished === "" ? null : t.finished,
       next_step: t.next_step,
       file: t.file,
+      ...t.owns.length === 0 ? {} : { owns: t.owns },
+      ...t.role === "" ? {} : { role: t.role },
+      ...paused ? { paused: true } : {},
       ...t.replaced_by === "" ? {} : { replaced_by: t.replaced_by },
       ...t.given_up_by === "" ? {} : { given_up_by: t.given_up_by },
       ...t.given_up_with === "" ? {} : { given_up_with: t.given_up_with }
@@ -2056,20 +2402,38 @@ async function readStatus(files, folder, filter2) {
     if (ofPhase.every((t) => excluded(state(t))) && ofPhase.some((t) => state(t) === "abandoned")) f.abandoned = true;
   }
   await Promise.all(phases.map(async (f) => f.title = await phaseTitle(files, folder, f.dir)));
-  const busy = new Set(tasks2.filter((t) => t.group === "in-progress").flatMap((t) => t.repos));
+  const wide = planField(planJson, "shape", "") === "wide";
+  const taken = /* @__PURE__ */ new Set();
+  const globs = [];
+  let everything = false;
+  const occupy = (t) => {
+    for (const r of t.repos) taken.add(r);
+    const g = validOwns(t.owns ?? []);
+    if (g.length === 0 && wide) everything = true;
+    globs.push(...g);
+  };
+  const collides = (t) => {
+    if (everything || t.repos.some((r) => taken.has(r))) return true;
+    const g = validOwns(t.owns ?? []);
+    if (g.length === 0) return wide && taken.size + globs.length > 0;
+    return listsOverlap(g, globs) !== void 0;
+  };
+  for (const t of tasks2.filter((x) => x.group === "in-progress")) occupy(t);
   const parallel = [];
   for (const t of tasks2.filter((x) => x.group === "available").sort((a, b) => b.unblocks - a.unblocks)) {
-    if (t.repos.some((r) => busy.has(r))) continue;
-    for (const r of t.repos) busy.add(r);
+    if (collides(t)) continue;
+    occupy(t);
     parallel.push(t.id);
   }
   const done = tasks2.filter((t) => t.group === "done").length;
   const total = tasks2.filter((t) => !excluded(t.group)).length;
+  const shape = planField(planJson, "shape", "");
   return {
     contract: 1,
     name: folderName(folder),
     language: planField(planJson, "language", "pt-BR"),
     profile: planField(planJson, "profile", "full"),
+    ...shape === "" ? {} : { shape },
     scripts_version: readStamp(statusSh),
     progress: {
       done,
@@ -2129,15 +2493,15 @@ function giveUpClosure(tasks2, id) {
   const parent = /* @__PURE__ */ new Map([[root.id, null]]);
   const children = /* @__PURE__ */ new Map();
   const queue = [root];
-  for (const current2 of queue) {
+  for (const current3 of queue) {
     const its = [];
-    for (const d of dependents(tasks2, current2.id)) {
+    for (const d of dependents(tasks2, current3.id)) {
       if (parent.has(d.id) || !isAlive(d.status)) continue;
-      parent.set(d.id, current2.id);
+      parent.set(d.id, current3.id);
       its.push(d);
       queue.push(d);
     }
-    children.set(current2.id, its);
+    children.set(current3.id, its);
   }
   const inOrder = [];
   const visit = (t, depth) => {
@@ -2190,6 +2554,1513 @@ function reopenClosure(tasks2, id) {
   return [root, ...fellWith];
 }
 
+// core/reader/src/journal.ts
+var RUN_FILE_RE = /^run-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.md$/;
+var TASK_ID_RE = /F\d+-\d+(?:\.\d+)*/;
+var TASK_ENTRY_HEAD_RE = /^###[ \t]+(?:(\d{2}:\d{2})[ \t]+)?(F\d+-\d+(?:\.\d+)*)/;
+var LAUNCH_HEAD_RE = /^[-*][ \t]+(\d{2}:\d{2})/;
+var LAUNCH_TASK_RE = /\bF\d+-\d/i;
+var CONVERSATION_SCHEME = "](conversation://";
+var SHA_WITH_DIGIT_RE = /\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b/gi;
+var REVIEW_STATUSES = ["approved", "needs-review", "pending"];
+var REVIEW_LINE_HEAD_RE = /^[-*][ \t]+([^\s:]+):[ \t]*(approved|needs-review|pending)/i;
+var DASHES = "\u2014\u2013-";
+var DASH_ONLY_RE = /^(?:—|-|–|none|n\x65nhum|n\/a)\b/i;
+var INLINE_REVIEW_TAG_RE = /\[(approved|aprovad[ao]|needs-review|revisar)([\]:])/gi;
+var PENDING_TAG_RE = /\(pending:/gi;
+var TIER_WORD_RE = /\b(?:junior|mid|senior)\b/gi;
+var CONFLICT_RE = /(conflit|conflict|cherry-pick)/i;
+var RESULT_CODES = /* @__PURE__ */ new Set(["COMPLETED", "INTERRUPTED", "BLOCKED", "WAITING-ON-OWNER"]);
+function cleanValue(raw) {
+  return raw.trim();
+}
+function isEmptyDash(raw) {
+  const t = raw.trim();
+  if (t === "" || t === "\u2014" || t === "-" || t === "\u2013") return true;
+  return DASH_ONLY_RE.test(t) && !SHA_WITH_DIGIT_RE.test(t);
+}
+function stripOptionalDashNote(raw) {
+  const t = raw.trim();
+  if (t === "" || t === "\u2014" || t === "-" || t === "\u2013") return null;
+  if (/^(?:—|-|–)(?:[ \t]+\(.*\))?$/.test(t)) return null;
+  if (/^(?:none|n\x65nhum|n\/a)(?:[ \t]+\(.*\))?$/i.test(t)) return null;
+  return t;
+}
+function parseTokenCount(raw) {
+  const t = raw.trim();
+  if (!isDigit(t[0])) return void 0;
+  let digits = "";
+  let i = 0;
+  let separator = null;
+  let groupLength = 0;
+  while (i < t.length) {
+    const ch = t[i];
+    if (isDigit(ch)) {
+      digits += ch;
+      groupLength += 1;
+      i += 1;
+      continue;
+    }
+    if (ch !== "," && ch !== "." && ch !== "_") break;
+    if (separator !== null && ch !== separator || (separator === null ? groupLength > 3 : groupLength !== 3)) return void 0;
+    if (!isDigit(t[i + 1])) return void 0;
+    separator = ch;
+    groupLength = 0;
+    i += 1;
+  }
+  if (separator !== null && groupLength !== 3) return void 0;
+  if (i < t.length && t[i] !== " " && t[i] !== "	") return void 0;
+  const value = Number(digits);
+  return Number.isSafeInteger(value) ? value : void 0;
+}
+function parseRunLogFilename(name) {
+  const base = name.split(/[\\/]/).pop();
+  const m = RUN_FILE_RE.exec(base);
+  if (!m) return null;
+  return { date: m[1], sequence: m[2] === void 0 ? 1 : parseInt(m[2], 10) };
+}
+function compareRunLogNames(a, b) {
+  const pa = parseRunLogFilename(a);
+  const pb = parseRunLogFilename(b);
+  if (pa && pb) {
+    if (pa.date !== pb.date) return pa.date < pb.date ? -1 : 1;
+    if (pa.sequence !== pb.sequence) return pa.sequence - pb.sequence;
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function parseClockMinutes(hhmm) {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+function diffClockMinutes(startHHMM, endHHMM) {
+  if (!startHHMM || !endHHMM) return null;
+  const a = parseClockMinutes(startHHMM);
+  const b = parseClockMinutes(endHHMM);
+  if (a === null || b === null) return null;
+  if (b >= a) return b - a;
+  const wrapped = b + 1440 - a;
+  return wrapped <= 720 ? wrapped : null;
+}
+function findQuantity(raw, fraction, isUnit) {
+  let at = 0;
+  while (at < raw.length) {
+    if (!isDigit(raw[at])) {
+      at++;
+      continue;
+    }
+    const start = at;
+    const wholeEnd = skipWhile(raw, at, isDigit);
+    const end2 = fraction && raw[wholeEnd] === "." && isDigit(raw[wholeEnd + 1]) ? skipWhile(raw, wholeEnd + 1, isDigit) : wholeEnd;
+    const unitAt = skipWhile(raw, end2, isSpace);
+    if (isUnit(unitAt)) return { value: raw.slice(start, end2), unitAt };
+    at = wholeEnd;
+  }
+  return null;
+}
+function hasWholeWordAt(raw, at, words) {
+  return words.some((word) => hasWordAt(raw, at, word) && !/\w/.test(raw.charAt(at + word.length)));
+}
+function parseExplicitDurationMinutes(raw) {
+  const hours = findQuantity(raw, false, (at) => hasWordAt(raw, at, "h"));
+  if (hours) {
+    const afterHour = hours.unitAt + 1;
+    const word = ["ours", "oras", "our", "ora"].find((w) => hasWordAt(raw, afterHour, w)) ?? "";
+    const minutesAt = skipWhile(raw, afterHour + word.length, isSpace);
+    const minutesEnd = skipWhile(raw, minutesAt, isDigit);
+    const hasMinutes = minutesEnd > minutesAt && hasWordAt(raw, skipWhile(raw, minutesEnd, isSpace), "m");
+    return Number(hours.value) * 60 + (hasMinutes ? Number(raw.slice(minutesAt, minutesEnd)) : 0);
+  }
+  const mins = findQuantity(raw, true, (at) => hasWordAt(raw, at, "min") || hasWholeWordAt(raw, at, ["m"]));
+  if (mins) return Math.round(Number(mins.value));
+  const secs = findQuantity(raw, true, (at) => hasWholeWordAt(raw, at, ["s", "sec", "second", "seconds"]));
+  if (secs) return Math.max(0, Math.round(Number(secs.value) / 60));
+  return null;
+}
+function extractConversationLinks(text3) {
+  const links = [];
+  let from = 0;
+  let idEnd = -1;
+  for (let at = text3.indexOf(CONVERSATION_SCHEME); at >= 0; at = text3.indexOf(CONVERSATION_SCHEME, at + 1)) {
+    const idStart = at + CONVERSATION_SCHEME.length;
+    if (idEnd < idStart) idEnd = skipWhile(text3, idStart, (ch) => ch !== ")" && !isSpace(ch));
+    if (idEnd === idStart || text3[idEnd] !== ")") continue;
+    const labelFrom = Math.max(from, text3.lastIndexOf("]", at - 1) + 1);
+    const open = text3.slice(labelFrom, at).indexOf("[");
+    if (open < 0 || labelFrom + open + 1 === at) continue;
+    const label = text3.slice(labelFrom + open + 1, at).trim();
+    const conversationId = text3.slice(idStart, idEnd).trim();
+    links.push({ label, conversationId, uri: `conversation://${conversationId}` });
+    from = idEnd + 1;
+    at = idEnd;
+  }
+  return links;
+}
+function findProgress(text3, from) {
+  let at = from;
+  while (at < text3.length) {
+    if (!isDigit(text3[at])) {
+      at++;
+      continue;
+    }
+    const doneEnd = skipWhile(text3, at, isDigit);
+    const wordAt = skipWhile(text3, doneEnd, isSpace);
+    const totalAt = skipWhile(text3, wordAt + 2, isSpace);
+    const totalEnd = skipWhile(text3, totalAt, isDigit);
+    const isWord = hasWordAt(text3, wordAt, "de") || hasWordAt(text3, wordAt, "of");
+    if (wordAt === doneEnd || !isWord || totalAt === wordAt + 2 || totalEnd === totalAt) {
+      at = doneEnd;
+      continue;
+    }
+    const done = Number(text3.slice(at, doneEnd));
+    const total = Number(text3.slice(totalAt, totalEnd));
+    const pct = readPercent(text3, skipWhile(text3, totalEnd, isSpace));
+    if (pct) return { snapshot: { done, total, pct: pct.value }, end: pct.end };
+    return { snapshot: { done, total, pct: total > 0 ? Math.round(done / total * 100) : 0 }, end: totalEnd };
+  }
+  return null;
+}
+function readPercent(text3, at) {
+  if (text3[at] !== "(") return null;
+  const start = skipWhile(text3, at + 1, isSpace);
+  const end2 = skipWhile(text3, start, isDigit);
+  const sign = skipWhile(text3, end2, isSpace);
+  const close = skipWhile(text3, sign + 1, isSpace);
+  if (end2 === start || text3[sign] !== "%" || text3[close] !== ")") return null;
+  return { value: Number(text3.slice(start, end2)), end: close + 1 };
+}
+function parseProgressSnapshot(text3) {
+  return findProgress(text3, 0)?.snapshot ?? null;
+}
+var DECISION_MARKER = "[autopilot]";
+function trimDecisionEnd(text3) {
+  let end2 = text3.length;
+  while (end2 > 0 && (text3[end2 - 1] === ";" || isSpace(text3[end2 - 1]))) end2--;
+  return text3.slice(0, end2).trim();
+}
+function splitDecisionLine(raw) {
+  const lower = raw.toLowerCase();
+  const starts = [];
+  for (let at = lower.indexOf(DECISION_MARKER); at >= 0; at = lower.indexOf(DECISION_MARKER, at + DECISION_MARKER.length)) {
+    const before = at > 0 ? raw[at - 1] : "";
+    const inCode = (raw.slice(0, at).match(/`/g) ?? []).length % 2 === 1;
+    if (inCode || before !== "" && before !== ";" && !isSpace(before)) continue;
+    starts.push(at);
+  }
+  if (starts.length === 0) return raw.trim() ? [raw.trim()] : [];
+  const pieces = [raw.slice(0, starts[0])];
+  starts.forEach((at, i) => pieces.push(raw.slice(at, starts[i + 1] ?? raw.length)));
+  return pieces.map(trimDecisionEnd).filter((piece) => piece.length > 0);
+}
+function normalizeReviewTag(tag) {
+  const lower = tag.toLowerCase();
+  if (lower === "approved" || lower.startsWith("aprovad")) return "approved";
+  return "needs-review";
+}
+function findInlineReviewTag(text3) {
+  for (const m of text3.matchAll(INLINE_REVIEW_TAG_RE)) {
+    const noteAt = m.index + m[0].length;
+    if (m[2] === "]") return { start: m.index, end: noteAt, word: m[1], note: null };
+    const close = text3.indexOf("]", noteAt);
+    if (close < 0) return null;
+    if (close > noteAt) return { start: m.index, end: close + 1, word: m[1], note: text3.slice(noteAt, close) };
+  }
+  return null;
+}
+function tightenFirstDash(text3) {
+  for (let dash = text3.indexOf("\u2014"); dash >= 0; dash = text3.indexOf("\u2014", dash + 1)) {
+    let start = dash;
+    while (isBlank(text3[start - 1])) start--;
+    if (start < dash) return `${text3.slice(0, start)} ${text3.slice(dash)}`;
+  }
+  return text3;
+}
+function parseDecisionSegment(raw, taskId, indexInTask, timestamp, line2) {
+  let text3 = raw.replace(/^\[autopilot\]\s*/i, "").trim();
+  if (!text3 || isEmptyDash(text3)) return null;
+  let reviewStatus = "pending";
+  let reviewNote = null;
+  const tag = findInlineReviewTag(text3);
+  if (tag) {
+    reviewStatus = normalizeReviewTag(tag.word);
+    reviewNote = tag.note?.trim() || null;
+    text3 = tightenFirstDash((text3.slice(0, tag.start) + text3.slice(tag.end)).replace(/[ \t]{2,}/g, " ")).trim();
+  }
+  let rationale = null;
+  const dashIdx = text3.indexOf(" \u2014 ");
+  if (dashIdx > 0) {
+    const right2 = text3.slice(dashIdx + 3).trim();
+    if (right2) rationale = right2;
+  }
+  return {
+    id: `${taskId}#${indexInTask}`,
+    taskId,
+    text: text3,
+    rationale,
+    reviewStatus,
+    reviewNote,
+    timestamp,
+    line: line2
+  };
+}
+function normalizeModelName(raw) {
+  const lower = raw.trim().toLowerCase();
+  if (lower === "flash-lite") return "flash_lite";
+  return lower;
+}
+function tierFromModel(model) {
+  if (model === "flash_lite" || model === "haiku") return "junior";
+  if (model === "flash" || model === "sonnet") return "mid";
+  if (model === "pro" || model === "opus") return "senior";
+  return null;
+}
+function parenthesized(raw) {
+  const groups = [];
+  for (let open = raw.indexOf("("); open >= 0; ) {
+    const close = raw.indexOf(")", open + 1);
+    if (close < 0) break;
+    if (close > open + 1) groups.push(raw.slice(open + 1, close));
+    open = raw.indexOf("(", close + 1);
+  }
+  return groups;
+}
+function parseTierAndModel(raw) {
+  const tierMatch = /\b(junior|mid|senior)\b/i.exec(raw);
+  const tier = tierMatch?.[1] ? tierMatch[1].toLowerCase() : null;
+  let model = null;
+  for (const group of parenthesized(raw)) {
+    const inner = group.trim();
+    if (/^(?:resume|r\x65tomada|\d+[\u00aaa]?\s+sess\u00e3o|\d+(?:st|nd|rd|th)\s+session|escalated|escalad[ao]|relaunched|relan\u00e7ad[ao])$/i.test(
+      inner
+    )) {
+      continue;
+    }
+    const tokenMatch = /^([a-zA-Z0-9_.-]+)$/.exec(inner);
+    if (tokenMatch) {
+      model = normalizeModelName(tokenMatch[1]);
+      break;
+    }
+    const knownInParens = /\b(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(inner);
+    if (knownInParens) {
+      model = normalizeModelName(knownInParens[1]);
+      break;
+    }
+  }
+  if (model === null) {
+    const arrowMatch = /(?:→|p\x61ra|to|on|em)\s+(flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(raw);
+    if (arrowMatch?.[1]) {
+      model = normalizeModelName(arrowMatch[1]);
+    }
+  }
+  return { tier, model };
+}
+function reasonAfterTier(esc) {
+  const lastLine = Math.max(...["\n", "\r", "\u2028", "\u2029"].map((ch) => esc.lastIndexOf(ch))) + 1;
+  let seen = -1;
+  for (const m of esc.matchAll(TIER_WORD_RE)) {
+    const colon = esc.indexOf(":", m.index + m[0].length);
+    if (colon < 0) return null;
+    if (colon === seen) continue;
+    seen = colon;
+    const reasonAt = Math.max(colon + 1, lastLine);
+    if (reasonAt < esc.length && esc.slice(colon + 1, reasonAt).trim() === "") return esc.slice(reasonAt).trim();
+  }
+  return null;
+}
+function parseEscalation(rawEsc, rawTier) {
+  const esc = rawEsc.trim();
+  const tierLine = rawTier.trim();
+  const escStartsWithDash = /^(?:—|-|–)/.test(esc);
+  if (!esc && !/(?:escalad|escalat|→)/i.test(tierLine)) return null;
+  if (escStartsWithDash && !/(?:escalad|escalat|→)/i.test(tierLine)) {
+    return { escalated: false, fromTier: null, toTier: null, toModel: null, reason: null, raw: esc };
+  }
+  const hasVerb = /(?:escalou|escalad[ao]|escalated|relan\u00e7ad[ao]|relaunched)/i.test(`${esc} ${tierLine}`);
+  const explicitlyNegated = /(?:n\u00e3o\s+escala|does\s+not\s+escalate|not\s+escalated)/i.test(esc);
+  if (!hasVerb || escStartsWithDash && explicitlyNegated) {
+    return {
+      escalated: false,
+      fromTier: null,
+      toTier: null,
+      toModel: null,
+      reason: escStartsWithDash ? null : esc || null,
+      raw: esc || tierLine
+    };
+  }
+  const fromMatch = /(?:escalou\s+d\x65|escalad[ao]\s+d\x65|escalated\s+from)\s+(junior|mid|senior)\b/i.exec(esc);
+  const tierFallback = /\b(junior|mid|senior)\b/i.exec(tierLine);
+  const fromTier = fromMatch?.[1] ? fromMatch[1].toLowerCase() : tierFallback?.[1] ? tierFallback[1].toLowerCase() : null;
+  const toMatch = /(?:p\x61ra|to|em)\s+(junior|mid|senior|flash_lite|flash-lite|flash|pro|haiku|sonnet|opus)\b/i.exec(`${esc} ${tierLine}`);
+  let toTier = null;
+  let toModel = null;
+  if (toMatch) {
+    const val = normalizeModelName(toMatch[1]);
+    if (val === "junior" || val === "mid" || val === "senior") {
+      toTier = val;
+    } else {
+      toModel = val;
+      toTier = tierFromModel(val);
+    }
+  } else {
+    toTier = "senior";
+  }
+  let reason = null;
+  const tierReason = reasonAfterTier(esc);
+  if (tierReason !== null) {
+    reason = tierReason;
+  } else if (esc && !escStartsWithDash) {
+    reason = esc;
+  }
+  return {
+    escalated: true,
+    fromTier,
+    toTier,
+    toModel,
+    reason,
+    raw: esc || tierLine
+  };
+}
+function extractShas(text3) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const m of text3.matchAll(SHA_WITH_DIGIT_RE)) {
+    const sha = m[0];
+    if (!seen.has(sha)) {
+      seen.add(sha);
+      out.push(sha);
+    }
+  }
+  return out;
+}
+function matchNamedCommit(part) {
+  const head2 = /^([A-Za-z0-9._-]+)[ \t]+([0-9a-f]{7,40})/i.exec(part);
+  if (!head2) return null;
+  const tail = part.slice(head2[0].length);
+  if (tail === "") return { hash: head2[2], repo: head2[1], message: null };
+  const message2 = isBlank(tail[0]) ? afterSeparator(tail, DASHES) : null;
+  if (message2 === null || !isBlank(message2[0]) || message2.length < 2) return null;
+  return { hash: head2[2], repo: head2[1], message: message2.trim() || null };
+}
+function parseCommitsField(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed || isEmptyDash(trimmed)) return [];
+  const commits = [];
+  const seen = /* @__PURE__ */ new Set();
+  const parts = trimmed.split(/[;\n]+/).map((p) => p.trim()).filter(Boolean);
+  for (const part of parts) {
+    const named = matchNamedCommit(part);
+    if (named && /\d/.test(named.hash)) {
+      if (!seen.has(named.hash)) {
+        seen.add(named.hash);
+        commits.push({ ...named, raw: part });
+      }
+      continue;
+    }
+    for (const sub of part.split(",").map((s) => s.trim())) {
+      const bare = /^([0-9a-f]{7,40})(?:[ \t]+\(([^)]+)\))?$/i.exec(sub);
+      if (bare && /\d/.test(bare[1])) {
+        const hash = bare[1];
+        if (!seen.has(hash)) {
+          seen.add(hash);
+          commits.push({ hash, repo: null, message: null, raw: sub });
+        }
+        continue;
+      }
+      const found = [...sub.matchAll(SHA_WITH_DIGIT_RE)];
+      for (const [k, m] of found.entries()) {
+        const sha = m[0];
+        if (seen.has(sha)) continue;
+        seen.add(sha);
+        const message2 = sub.slice(m.index + sha.length, found[k + 1]?.index ?? sub.length).trim();
+        const several = found.length > 1 || m.index === 0 || /^branch[ \t]/i.test(sub);
+        if (several && message2 !== "" && !message2.startsWith("(")) {
+          commits.push({ hash: sha, repo: null, message: message2, raw: `${sha} ${message2}` });
+        } else {
+          commits.push({ hash: sha, repo: null, message: null, raw: sub });
+        }
+      }
+    }
+  }
+  return commits;
+}
+function parseCancelledField(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed || isEmptyDash(trimmed)) return [];
+  const items = [];
+  for (const part of trimmed.split(/[;\n]+/).map((s) => s.trim()).filter(Boolean)) {
+    if (isEmptyDash(part)) continue;
+    const m = /^(F\d+-\d+(?:\.\d+)*)[ \t]*(?:→|->)[ \t]*(F\d+-\d+(?:\.\d+)*)/i.exec(part);
+    const tail = m ? part.slice(m[0].length) : "";
+    const reason = tail === "" ? "" : afterSeparator(tail, DASHES);
+    if (m && (tail === "" || reason)) {
+      items.push({
+        id: m[1],
+        replacement: m[2],
+        reason: reason?.trim() || null,
+        raw: part
+      });
+    } else {
+      const idM = TASK_ID_RE.exec(part);
+      if (idM) {
+        items.push({ id: idM[0], replacement: null, reason: part, raw: part });
+      }
+    }
+  }
+  return items;
+}
+function pendingTagValue(text3) {
+  for (const m of text3.matchAll(PENDING_TAG_RE)) {
+    const start = m.index + m[0].length;
+    const close = text3.indexOf(")", start);
+    if (close < 0) return void 0;
+    if (close > start) return text3.slice(start, close).trim();
+  }
+  return void 0;
+}
+function conflictPiece(surprises) {
+  if (!surprises) return void 0;
+  const start = /(?:merge\s+conflict\s+in|conflito\s+em)\s/i.exec(surprises);
+  if (!start) return void 0;
+  const rest = surprises.slice(start.index);
+  const open = rest.toLowerCase().indexOf("(pending:");
+  const close = open < 0 ? -1 : rest.indexOf(")", open);
+  const semicolon = rest.indexOf(";");
+  let end2 = rest.length;
+  if (close >= 0 && (semicolon < 0 || semicolon > open)) end2 = close + 1;
+  else if (semicolon >= 0) end2 = semicolon;
+  return rest.slice(0, end2).trim();
+}
+function parseConflictFromEntry(entry, rawCommits) {
+  const combined = `${entry.waitingOnOwner ?? ""} ${entry.surprises ?? ""} ${rawCommits}`;
+  if (!CONFLICT_RE.test(combined)) return null;
+  let branch = null;
+  const branchTag = /\bbranch:([^\s,;)]+)/i.exec(combined);
+  if (branchTag?.[1]) {
+    branch = branchTag[1];
+  } else {
+    const waitRef = /(?:integrar|integrate)[ \t]+([^\s,;)]+)/i.exec(entry.waitingOnOwner ?? "");
+    const candidate = pendingTagValue(entry.surprises ?? "") ?? waitRef?.[1]?.trim() ?? "";
+    if (candidate && !/^[0-9a-f]{7,40}$/i.test(candidate)) {
+      branch = candidate;
+    }
+  }
+  const files = [];
+  const filesMatch = /(?:merge\s+conflict\s+in|conflito\s+em)[ \t]+([^(;\n]+)/i.exec(entry.surprises ?? "");
+  if (filesMatch?.[1]) {
+    for (const token of filesMatch[1].split(",").map((s) => s.trim())) {
+      if (token && !token.includes(" ") && (token.includes("/") || token.includes("."))) {
+        files.push(token);
+      }
+    }
+  }
+  const commitSet = new Set(entry.commits.map((c) => c.hash));
+  for (const sha of extractShas(combined)) commitSet.add(sha);
+  const detail = conflictPiece(entry.surprises) ?? entry.surprises ?? entry.waitingOnOwner ?? rawCommits;
+  return {
+    taskId: entry.taskId,
+    branch,
+    commits: [...commitSet],
+    files,
+    detail,
+    timestamp: entry.timestamp,
+    line: entry.line
+  };
+}
+function parsePreflightLines(lines) {
+  const preflight = {
+    parallel: null,
+    workspaceMode: "inherit",
+    decisionMode: null,
+    runMode: null,
+    conductor: null,
+    progressStart: null,
+    ownerBoundary: [],
+    settledInPreflight: []
+  };
+  let activeList = null;
+  for (const line2 of lines) {
+    if (/^[ \t]{2,}[-*][ \t]+/.test(line2) && activeList) {
+      const item = line2.replace(/^[ \t]*[-*][ \t]+/, "").trim();
+      if (item && !isEmptyDash(item)) {
+        if (activeList === "owner") preflight.ownerBoundary.push(item);
+        else preflight.settledInPreflight.push(item);
+      }
+      continue;
+    }
+    if (!/^[-*][ \t]+/.test(line2)) {
+      activeList = null;
+      continue;
+    }
+    const body3 = line2.replace(/^[-*][ \t]+/, "");
+    if (/(?:^|[·•])[ \t]*(?:Paralelo|Parallelism|Parallel):/i.test(body3)) {
+      activeList = null;
+      const pMatch = /(?:Paralelo|Parallelism|Parallel):[ \t]*(\d+)/i.exec(body3);
+      if (pMatch?.[1]) preflight.parallel = Number(pMatch[1]);
+      const wsMatch = /Workspace:[ \t]*(inherit|share)\b/i.exec(body3);
+      if (wsMatch?.[1]) preflight.workspaceMode = wsMatch[1].toLowerCase();
+      const decMatch = /(?:Decis\u00f5es|Decisions):[ \t]*(prepare|decide)\b/i.exec(body3);
+      if (decMatch?.[1]) preflight.decisionMode = decMatch[1].toLowerCase();
+      continue;
+    }
+    const modeM = /^(?:Mode|Modo):/i.exec(body3);
+    if (modeM) {
+      activeList = null;
+      const value = body3.slice(modeM[0].length).trim().toLowerCase();
+      if (value.startsWith("workflow")) preflight.runMode = "workflow";
+      else if (value.startsWith("subagent")) preflight.runMode = "subagents";
+      continue;
+    }
+    if (/^(?:Condutora|Conductor):/i.test(body3)) {
+      activeList = null;
+      const links = extractConversationLinks(body3);
+      if (links[0]) preflight.conductor = links[0];
+      continue;
+    }
+    if (/^(?:Progresso\s+no\s+in\u00edcio|Starting\s+progress|Progress\s+at\s+the\s+start):/i.test(body3)) {
+      activeList = null;
+      preflight.progressStart = parseProgressSnapshot(body3);
+      continue;
+    }
+    const ownerM = /^(?:Fronteira\s+do\s+dono|Owner\s+boundary):(.*)$/i.exec(body3);
+    if (ownerM) {
+      activeList = "owner";
+      const val = ownerM[1].trim();
+      if (val && !isEmptyDash(val)) preflight.ownerBoundary.push(val);
+      continue;
+    }
+    const settledM = /^(?:Resolvidas\s+no\s+pr\u00e9-voo|Settled\s+in(?:\s+the)?\s+preflight):(.*)$/i.exec(body3);
+    if (settledM) {
+      activeList = "settled";
+      const val = settledM[1].trim();
+      if (val && !isEmptyDash(val)) preflight.settledInPreflight.push(val);
+      continue;
+    }
+    activeList = null;
+  }
+  return preflight;
+}
+function parseClosingLines(lines) {
+  const closing = {
+    progressBefore: null,
+    progressAfter: null,
+    ownerDecisions: [],
+    waitingTasks: [],
+    pendingPush: { branch: null, commits: [], rawLines: [] },
+    shareConflicts: [],
+    surprises: []
+  };
+  let sub = null;
+  for (const [i, line2] of lines.entries()) {
+    const trimmed = line2.trim();
+    if (!trimmed) continue;
+    const headingCheck = trimmed.replace(/^[-*][ \t]+/, "");
+    if (/^###[ \t]+(?:Imprevistos|Surprises)\b/i.test(trimmed) || /^\*\*(?:Imprevistos|Surprises)\*\*/i.test(headingCheck)) {
+      sub = "surprises";
+      continue;
+    }
+    if (/^\*\*(?:Decis\u00f5es|Decisions)\s+\[autopilot\]/i.test(headingCheck)) {
+      sub = "decisions";
+      continue;
+    }
+    if (/^\*\*(?:Tasks\s+\u00e0\s+espera|Tasks\s+waiting)/i.test(headingCheck)) {
+      sub = "waiting";
+      continue;
+    }
+    if (/^\*\*Commits\s+(?:por\s+fazer|esperando|waiting)/i.test(headingCheck)) {
+      sub = "push";
+      continue;
+    }
+    if (/^\*\*(?:Conflitos|Share\s+conflicts|Conflicts)/i.test(headingCheck)) {
+      sub = "conflicts";
+      continue;
+    }
+    if (/^###[ \t]+/.test(trimmed)) {
+      sub = null;
+      continue;
+    }
+    if (sub === null && /^[-*][ \t]+(?:Progresso|Progress):/i.test(trimmed)) {
+      const first = findProgress(trimmed, 0);
+      if (first) {
+        closing.progressBefore = first.snapshot;
+        closing.progressAfter = findProgress(trimmed, first.end)?.snapshot ?? closing.progressBefore;
+      }
+      continue;
+    }
+    if (!/^[-*][ \t]+/.test(trimmed)) continue;
+    const item = trimmed.replace(/^[-*][ \t]+/, "").trim();
+    if (!item) continue;
+    if (sub === "decisions") {
+      const idM = /^F\d+-\d+(?:\.\d+)*/.exec(item);
+      const decisionText = idM ? afterSeparator(item.slice(idM[0].length), DASHES) : null;
+      if (idM && decisionText) {
+        const dec = parseDecisionSegment(
+          decisionText.slice(skipWhile(decisionText, 0, isBlank)),
+          idM[0],
+          closing.ownerDecisions.length + 1,
+          null,
+          i + 1
+        );
+        if (dec) closing.ownerDecisions.push(dec);
+      }
+    } else if (sub === "waiting") {
+      if (!isEmptyDash(item)) closing.waitingTasks.push(item);
+    } else if (sub === "push") {
+      if (stripOptionalDashNote(item) === null && extractShas(item).length === 0) continue;
+      closing.pendingPush.rawLines.push(item);
+      const branchM = /\bbranch[ \t]+([A-Za-z0-9._/-]+)/i.exec(item);
+      if (branchM && !closing.pendingPush.branch) closing.pendingPush.branch = branchM[1];
+      for (const c of parseCommitsField(item)) {
+        if (!closing.pendingPush.commits.some((existing) => existing.hash === c.hash)) {
+          closing.pendingPush.commits.push(c);
+        }
+      }
+    } else if (sub === "conflicts") {
+      if (!isEmptyDash(item)) {
+        const tid = TASK_ID_RE.exec(item)?.[0] ?? "unknown";
+        closing.shareConflicts.push({
+          taskId: tid,
+          branch: /\bbranch:([^\s,;)]+)/i.exec(item)?.[1] ?? null,
+          commits: extractShas(item),
+          files: [],
+          detail: item,
+          timestamp: null,
+          line: i + 1
+        });
+      }
+    } else if (sub === "surprises") {
+      if (!isEmptyDash(item)) closing.surprises.push(item);
+    }
+  }
+  return closing;
+}
+function buildWaves(entries) {
+  const waves = [];
+  for (const entry of entries) {
+    const prev = waves[waves.length - 1];
+    if (prev && entry.timestamp !== null && prev.endedAt === entry.timestamp) {
+      prev.taskIds.push(entry.taskId);
+      if (entry.launchedAt && (!prev.startedAt || entry.launchedAt < prev.startedAt)) {
+        prev.startedAt = entry.launchedAt;
+      }
+    } else {
+      waves.push({
+        index: waves.length + 1,
+        startedAt: entry.launchedAt,
+        endedAt: entry.timestamp,
+        durationMinutes: null,
+        taskIds: [entry.taskId]
+      });
+    }
+  }
+  for (const [i, w] of waves.entries()) {
+    const prevEnded = i > 0 ? waves[i - 1].endedAt : null;
+    const startRef = w.startedAt ?? prevEnded;
+    if (w.startedAt === null && prevEnded !== null) w.startedAt = prevEnded;
+    w.durationMinutes = diffClockMinutes(startRef, w.endedAt);
+  }
+  return waves;
+}
+function readReviewComments(text3) {
+  const comments = [];
+  let idEnd = -1;
+  let statusAt = -1;
+  let status;
+  let close = -1;
+  for (let at = text3.indexOf("<!--"); at >= 0; at = text3.indexOf("<!--", at + 4)) {
+    const key = skipWhile(text3, at + 4, isSpace);
+    if (!hasWordAt(text3, key, "pr-review:")) continue;
+    const idStart = skipWhile(text3, key + 10, isSpace);
+    if (idEnd <= idStart) {
+      idEnd = skipWhile(text3, idStart, (ch) => !isSpace(ch));
+      const wordAt = skipWhile(text3, idEnd, isSpace);
+      statusAt = wordAt;
+      status = REVIEW_STATUSES.find((word) => hasWordAt(text3, wordAt, word));
+    }
+    if (idEnd === idStart || statusAt === idEnd || !status) continue;
+    const noteAt = statusAt + status.length;
+    if (close < noteAt) close = text3.indexOf(">", noteAt);
+    if (close < 0) break;
+    if (close - 2 < noteAt || !text3.startsWith("--", close - 2)) continue;
+    const note = text3.slice(noteAt, close - 2);
+    if (note !== "" && !isSpace(note[0])) continue;
+    comments.push({ id: text3.slice(idStart, idEnd), status, note: note.trim() || null });
+    at = close - 3;
+  }
+  return comments;
+}
+function parseRunJournal(text3, file = "") {
+  const normalizedLines = text3.split("\n").map((l) => l.replace(/\r$/, ""));
+  const fileMeta = file ? parseRunLogFilename(file) : null;
+  let title = null;
+  let section3 = "none";
+  const preflightLines = [];
+  const closingLines = [];
+  const reviewOverrides = /* @__PURE__ */ new Map();
+  for (const comment of readReviewComments(text3)) {
+    reviewOverrides.set(comment.id, { status: comment.status, note: comment.note });
+  }
+  const launchByTask = /* @__PURE__ */ new Map();
+  const entries = [];
+  const conflicts = [];
+  let currentEntry = null;
+  let currentRawTier = "";
+  let currentRawEscalation = "";
+  let currentRawCommits = "";
+  let activeEntryField = null;
+  const finalizeEntry = () => {
+    if (!currentEntry) return;
+    currentEntry.escalation = parseEscalation(currentRawEscalation, currentRawTier);
+    const conflict = parseConflictFromEntry(currentEntry, currentRawCommits);
+    if (conflict) conflicts.push(conflict);
+    entries.push(currentEntry);
+    currentEntry = null;
+    currentRawTier = "";
+    currentRawEscalation = "";
+    currentRawCommits = "";
+    activeEntryField = null;
+  };
+  let dateFromTitle = null;
+  for (const [i, line2] of normalizedLines.entries()) {
+    const lineNo = i + 1;
+    if (title === null && line2.startsWith("# ")) {
+      title = line2.slice(2).trim();
+      const dm = /(\d{4}-\d{2}-\d{2})\b/.exec(title);
+      if (dm) dateFromTitle = dm[1];
+      continue;
+    }
+    if (/^## Preflight\b/i.test(line2)) {
+      finalizeEntry();
+      section3 = "preflight";
+      continue;
+    }
+    if (/^## Tasks\b/i.test(line2)) {
+      finalizeEntry();
+      section3 = "tasks";
+      continue;
+    }
+    if (/^## Closing\b/i.test(line2)) {
+      finalizeEntry();
+      section3 = "closing";
+      continue;
+    }
+    if (/^## Handoff(?![A-Za-z0-9_])/i.test(line2)) {
+      finalizeEntry();
+      section3 = "handoff";
+      continue;
+    }
+    if (/^## (?:Review|Revis\u00e3o)\b/i.test(line2)) {
+      finalizeEntry();
+      section3 = "review";
+      continue;
+    }
+    if (section3 === "preflight") {
+      preflightLines.push(line2);
+      continue;
+    }
+    if (section3 === "closing") {
+      closingLines.push(line2);
+      continue;
+    }
+    if (section3 === "review") {
+      const reviewLine = line2.trim();
+      const rm = REVIEW_LINE_HEAD_RE.exec(reviewLine);
+      const noteTail = rm ? reviewLine.slice(rm[0].length) : "";
+      const note = noteTail === "" ? "" : afterSeparator(noteTail, "\u2014-:");
+      if (rm && note !== null) {
+        reviewOverrides.set(rm[1], {
+          status: rm[2].toLowerCase(),
+          note: note.trim() || null
+        });
+      }
+      continue;
+    }
+    if (section3 !== "tasks") continue;
+    const entryMatch = TASK_ENTRY_HEAD_RE.exec(line2);
+    const entryTail = entryMatch ? line2.slice(entryMatch[0].length) : "";
+    const entryResult = entryTail === "" ? "" : afterSeparator(entryTail, DASHES);
+    if (entryMatch && entryResult !== null) {
+      finalizeEntry();
+      const timestamp = entryMatch[1] ?? null;
+      const taskId = entryMatch[2];
+      const rawResult = entryResult.trim();
+      const upper = rawResult.toUpperCase();
+      const result = RESULT_CODES.has(upper) ? upper : "UNKNOWN";
+      const launchedAt = launchByTask.get(taskId) ?? null;
+      if (launchedAt) launchByTask.delete(taskId);
+      currentEntry = {
+        taskId,
+        timestamp,
+        launchedAt,
+        durationMinutes: diffClockMinutes(launchedAt, timestamp),
+        result,
+        rawResult,
+        line: lineNo,
+        conversation: null,
+        tier: null,
+        model: null,
+        done: null,
+        decisions: [],
+        waitingOnOwner: null,
+        commits: [],
+        cancelled: [],
+        surprises: null,
+        escalation: null
+      };
+      continue;
+    }
+    if (line2.startsWith("#")) {
+      finalizeEntry();
+      continue;
+    }
+    const launchLine = currentEntry && /^[ \t]/.test(line2) ? "" : line2.trim();
+    const lm = LAUNCH_HEAD_RE.exec(launchLine);
+    const launched = lm ? launchLine.slice(lm[0].length) : "";
+    if (lm && isBlank(launched[0]) && !hasLineBreak(launched) && LAUNCH_TASK_RE.test(launched)) {
+      finalizeEntry();
+      for (const idMatch of launched.matchAll(new RegExp(TASK_ID_RE.source, "g"))) {
+        launchByTask.set(idMatch[0], lm[1]);
+      }
+      continue;
+    }
+    if (!currentEntry) continue;
+    if (/^[ \t]{2,}[-*][ \t]+/.test(line2) && activeEntryField) {
+      const subItem = line2.replace(/^[ \t]*[-*][ \t]+/, "").trim();
+      if (activeEntryField === "decisions") {
+        const dec = parseDecisionSegment(subItem, currentEntry.taskId, currentEntry.decisions.length + 1, currentEntry.timestamp, lineNo);
+        if (dec) currentEntry.decisions.push(dec);
+      } else {
+        for (const c of parseCommitsField(subItem)) {
+          if (!currentEntry.commits.some((existing) => existing.hash === c.hash)) currentEntry.commits.push(c);
+        }
+        currentRawCommits = `${currentRawCommits} ${subItem}`.trim();
+      }
+      continue;
+    }
+    if (!/^[-*][ \t]+/.test(line2)) {
+      activeEntryField = null;
+      continue;
+    }
+    const fieldLine = line2.replace(/^[-*][ \t]+/, "");
+    const colon = fieldLine.indexOf(":");
+    if (colon < 0) {
+      activeEntryField = null;
+      continue;
+    }
+    const label = fieldLine.slice(0, colon).trim();
+    const value = cleanValue(fieldLine.slice(colon + 1));
+    if (/^(?:Conversa|Conversation|Sess\u00e3o|Session)$/i.test(label)) {
+      activeEntryField = null;
+      const links = extractConversationLinks(value);
+      if (links[0]) currentEntry.conversation = links[0];
+    } else if (/^(?:N\u00edvel|Tier)$/i.test(label)) {
+      activeEntryField = null;
+      currentRawTier = value;
+      const parsed = parseTierAndModel(value);
+      currentEntry.tier = parsed.tier;
+      currentEntry.model = parsed.model;
+    } else if (/^(?:Feito|Done)$/i.test(label)) {
+      activeEntryField = null;
+      currentEntry.done = stripOptionalDashNote(value);
+    } else if (/^(?:Decis\u00f5es(?:\s+\[autopilot\])?|Decisions(?:\s+\[autopilot\])?)$/i.test(label)) {
+      activeEntryField = "decisions";
+      if (value && !isEmptyDash(value)) {
+        for (const seg of splitDecisionLine(value)) {
+          const dec = parseDecisionSegment(seg, currentEntry.taskId, currentEntry.decisions.length + 1, currentEntry.timestamp, lineNo);
+          if (dec) currentEntry.decisions.push(dec);
+        }
+      }
+    } else if (/^(?:Espera\s+do\s+dono|Waiting\s+on\s+owner)$/i.test(label)) {
+      activeEntryField = null;
+      currentEntry.waitingOnOwner = stripOptionalDashNote(value);
+    } else if (/^Commits$/i.test(label)) {
+      activeEntryField = "commits";
+      currentRawCommits = value;
+      for (const c of parseCommitsField(value)) {
+        if (!currentEntry.commits.some((existing) => existing.hash === c.hash)) currentEntry.commits.push(c);
+      }
+    } else if (/^(?:Canceladas|Cancelled)$/i.test(label)) {
+      activeEntryField = null;
+      currentEntry.cancelled.push(...parseCancelledField(value));
+    } else if (/^(?:Imprevistos|Surprises)$/i.test(label)) {
+      activeEntryField = null;
+      currentEntry.surprises = stripOptionalDashNote(value);
+    } else if (/^(?:Escalada|Escalation)$/i.test(label)) {
+      activeEntryField = null;
+      currentRawEscalation = value;
+    } else if (/^(?:Dura\u00e7\u00e3o|Duration)$/i.test(label)) {
+      activeEntryField = null;
+      const explicitMin = parseExplicitDurationMinutes(value);
+      if (explicitMin !== null) currentEntry.durationMinutes = explicitMin;
+    } else if (/^Tokens$/i.test(label)) {
+      activeEntryField = null;
+      const tokens = parseTokenCount(value);
+      if (tokens === void 0) delete currentEntry.tokens;
+      else currentEntry.tokens = tokens;
+    } else {
+      activeEntryField = null;
+    }
+  }
+  finalizeEntry();
+  const decisions = [];
+  for (const e of entries) {
+    for (const d of e.decisions) {
+      const override = reviewOverrides.get(d.id);
+      if (override) {
+        d.reviewStatus = override.status;
+        if (override.note !== null) d.reviewNote = override.note;
+      }
+      decisions.push(d);
+    }
+  }
+  const hasClosing = /^## Closing\b/m.test(text3.replace(/\r/g, ""));
+  const closing = hasClosing ? parseClosingLines(closingLines) : null;
+  if (closing) {
+    for (const cConf of closing.shareConflicts) {
+      if (!conflicts.some((existing) => existing.taskId === cConf.taskId && existing.detail === cConf.detail)) {
+        conflicts.push(cConf);
+      }
+    }
+  }
+  const allCommits = [];
+  const seenCommit = /* @__PURE__ */ new Set();
+  for (const e of entries) {
+    for (const c of e.commits) {
+      if (!seenCommit.has(c.hash)) {
+        seenCommit.add(c.hash);
+        allCommits.push(c);
+      }
+    }
+  }
+  const pendingPush = closing ? closing.pendingPush : { branch: null, commits: [], rawLines: [] };
+  return {
+    file,
+    date: fileMeta?.date ?? dateFromTitle,
+    sequence: fileMeta?.sequence ?? 1,
+    title,
+    open: !hasClosing,
+    handoff: lastHandoff(text3),
+    preflight: parsePreflightLines(preflightLines),
+    entries,
+    waves: buildWaves(entries),
+    decisions,
+    conflicts,
+    pendingPush,
+    allCommits,
+    closing
+  };
+}
+
+// core/reader/src/inbox.ts
+var RECOMMENDED_PAREN_RE = /\((?:recomendad[ao]|recommended)\)/i;
+var RECOMMENDED_WORD_RE = /\b(?:recomendad[ao]|recommended)\b[.:]?/i;
+var WAITING_PREFIX_RE = /^Waiting\s+on\s+owner:[ \t]*/i;
+var OPTIONS_SECTION_RE = /^##[ \t]+(?:As[ \t]+op\u00e7\u00f5es|Op\u00e7\u00f5es(?:\s+preparadas)?|Options|Prepared\s+options)\b/i;
+var STEPS_SECTION_RE = /^##[ \t]+(?:Passos|Steps|Roteiro|Runbook|Script)\b/i;
+var GOAL_SECTION_RE = /^##[ \t]+(?:Objetivo|Goal)\b/i;
+var DONE_WHEN_RE = /^##[ \t]+Done\s+when\b/i;
+var CHECKBOX_RE = /^([ \t]*)[-*][ \t]+\[([ xX])\][ \t]+(.*)$/;
+var LIST_ITEM_RE = /^[ \t]*(?:[-*]|\d+\.)[ \t]+(.+)$/;
+var METADATA_FIELD_RE = /(?:^|[.;\s])(Custo|Cost|Consequ\u00eancias?|Consequences?|Raz\u00e3o|Reason):[ \t]*/gi;
+function splitSections(text3) {
+  const rawLines = text3.split("\n").map((l) => l.replace(/\r$/, ""));
+  let title = "";
+  let titleIdx = -1;
+  for (const [i, line2] of rawLines.entries()) {
+    if (line2.startsWith("# ")) {
+      title = line2.slice(2).trim();
+      titleIdx = i;
+      break;
+    }
+  }
+  const sections = [];
+  let current3 = null;
+  const start = titleIdx >= 0 ? titleIdx + 1 : 0;
+  for (const [i, line2] of rawLines.entries()) {
+    if (i < start) continue;
+    if (line2.startsWith("## ")) {
+      current3 = { heading: line2, lines: [] };
+      sections.push(current3);
+    } else if (current3) {
+      current3.lines.push({ text: line2, lineNo: i + 1 });
+    }
+  }
+  return { title, sections };
+}
+function dropClosedComments(line2) {
+  let out = "";
+  let from = 0;
+  for (; ; ) {
+    const open = line2.indexOf("<!--", from);
+    const close = open < 0 ? -1 : line2.indexOf("-->", open + 4);
+    if (close < 0) return out + line2.slice(from);
+    out += line2.slice(from, open);
+    from = close + 3;
+  }
+}
+function stripComments(lines) {
+  const out = [];
+  let inComment = false;
+  for (const item of lines) {
+    let line2 = item.text;
+    if (inComment) {
+      const end2 = line2.indexOf("-->");
+      if (end2 < 0) continue;
+      line2 = line2.slice(end2 + 3);
+      inComment = false;
+    }
+    line2 = dropClosedComments(line2);
+    const open = line2.indexOf("<!--");
+    if (open >= 0) {
+      line2 = line2.slice(0, open);
+      inComment = true;
+    }
+    out.push({ text: line2, lineNo: item.lineNo });
+  }
+  return out;
+}
+function extractWaitingOnOwner(nextStep) {
+  if (!nextStep) return null;
+  if (!WAITING_PREFIX_RE.test(nextStep)) return null;
+  const trimmed = nextStep.replace(WAITING_PREFIX_RE, "").trim();
+  return trimmed || null;
+}
+function normalizeOptionId(raw) {
+  return slugify(raw);
+}
+var DASHES2 = "\u2014\u2013-";
+function afterLabelSeparator(tail, separators) {
+  const at = skipWhile(tail, 0, isBlank);
+  if (tail[at] !== "(") return afterSeparator(tail, separators);
+  const close = tail.indexOf(")", at + 1);
+  return close < 0 ? null : afterSeparator(tail.slice(close + 1), separators);
+}
+function parseParenChoice(cleaned) {
+  const head2 = /^\([a-z0-9]+\)/i.exec(cleaned);
+  if (!head2) return null;
+  const tail = cleaned.slice(head2[0].length);
+  if (hasLineBreak(tail)) return null;
+  return { label: head2[0], rest: afterSeparator(tail, `${DASHES2}:`) ?? tail };
+}
+function parseNamedChoice(cleaned) {
+  const head2 = /^(?:Option|Op\u00e7\u00e3o)[ \t]+[a-z0-9]+/i.exec(cleaned);
+  const rest = head2 ? afterLabelSeparator(cleaned.slice(head2[0].length), `:${DASHES2}.`) : null;
+  return head2 && rest !== null ? { label: head2[0], rest } : null;
+}
+function parseLetterChoice(cleaned) {
+  const head2 = /^(?:[A-Z]|\d+)/.exec(cleaned);
+  const rest = head2 ? afterLabelSeparator(cleaned.slice(head2[0].length), ".:\u2014\u2013") : null;
+  return head2 && rest !== null && isBlank(rest[0]) ? { label: head2[0], rest } : null;
+}
+function parseLabelledChoice(cleaned) {
+  const at = cleaned.search(/[:\u2014\u2013]/);
+  if (at < 1 || cleaned[at] === "\u2013") return null;
+  if (stripEnd(cleaned.slice(0, at), " 	").length > 40) return null;
+  const rest = cleaned.slice(at + 1);
+  if (!isBlank(rest[0]) || rest.length < 2 || hasLineBreak(rest)) return null;
+  return { label: cleaned.slice(0, at), rest };
+}
+function splitOptionMetadata(text3) {
+  const matches = [...text3.matchAll(METADATA_FIELD_RE)];
+  const [first] = matches;
+  if (!first) {
+    return { description: text3.trim(), cost: null, consequence: null };
+  }
+  const unjoin = (s) => stripEnd(s, " 	\u2014\u2013");
+  const description = unjoin(text3.slice(0, first.index));
+  let cost = null;
+  let consequence = null;
+  for (const [i, m] of matches.entries()) {
+    const key = m[1].toLowerCase();
+    const valStart = m.index + m[0].length;
+    const nextMatch = matches[i + 1];
+    const nextStart = nextMatch ? nextMatch.index : text3.length;
+    const val = stripEnd(unjoin(text3.slice(valStart, nextStart)), ".;").trim();
+    if (!val) continue;
+    if (key === "custo" || key === "cost") {
+      cost = val;
+    } else if (consequence === null) {
+      consequence = val;
+    }
+  }
+  return { description, cost, consequence };
+}
+function parseOptionLine(rawItem) {
+  const cleaned = rawItem.trim();
+  let recommended = RECOMMENDED_PAREN_RE.test(cleaned);
+  let label = "";
+  let rest = cleaned;
+  const boldPrefix = /^\*\*([^*]+)\*\*[.:]?(.*)$/.exec(cleaned);
+  if (boldPrefix) {
+    let rawLabel = stripEnd(boldPrefix[1].trim(), ".:").trim();
+    if (RECOMMENDED_PAREN_RE.test(rawLabel)) {
+      recommended = true;
+      rawLabel = rawLabel.replace(RECOMMENDED_PAREN_RE, "").trim();
+    }
+    label = stripEnd(rawLabel, ".:").trim();
+    rest = boldPrefix[2].trim();
+  } else {
+    const choice = parseParenChoice(cleaned) ?? parseNamedChoice(cleaned) ?? parseLetterChoice(cleaned);
+    const labelled = choice ? null : parseLabelledChoice(cleaned);
+    if (choice) {
+      label = choice.label;
+      rest = choice.rest.trim();
+    } else if (labelled) {
+      label = labelled.label.replace(RECOMMENDED_PAREN_RE, "").trim();
+      rest = labelled.rest.trim();
+    } else {
+      label = cleaned.replace(RECOMMENDED_PAREN_RE, "").trim();
+      rest = label;
+    }
+  }
+  if (!recommended && RECOMMENDED_WORD_RE.test(rest.slice(0, 32))) recommended = true;
+  const cleanRest = rest.replace(RECOMMENDED_PAREN_RE, "").replace(/^[ \t]*(?:—|–|-|:)[ \t]*/, "").replace(/[ \t]{2,}/g, " ").trim();
+  const meta = splitOptionMetadata(cleanRest || label);
+  return {
+    rawId: label,
+    label,
+    description: meta.description,
+    cost: meta.cost,
+    consequence: meta.consequence,
+    recommended
+  };
+}
+function finalizeOptions(rawItems) {
+  const seen = /* @__PURE__ */ new Map();
+  const out = [];
+  for (const [i, rawItem] of rawItems.entries()) {
+    const raw = rawItem.trim();
+    if (!raw) continue;
+    const parsed = parseOptionLine(raw);
+    const baseId = normalizeOptionId(parsed.rawId) || `option-${i + 1}`;
+    const count = (seen.get(baseId) ?? 0) + 1;
+    seen.set(baseId, count);
+    const id = count === 1 ? baseId : `${baseId}-${count}`;
+    out.push({
+      id,
+      label: parsed.label,
+      description: parsed.description,
+      cost: parsed.cost,
+      consequence: parsed.consequence,
+      recommended: parsed.recommended
+    });
+  }
+  return out;
+}
+function splitInlineChoices(text3) {
+  const normalized = text3.trim();
+  const bySemi = normalized.split(";").map((s) => s.trim()).filter(Boolean);
+  if (bySemi.length >= 2) {
+    return bySemi;
+  }
+  const parenMatches = [...normalized.matchAll(/\([a-z0-9]+\)[ \t]+/gi)];
+  if (parenMatches.length >= 2) {
+    const chunks = [];
+    for (const [i, cur] of parenMatches.entries()) {
+      const next = parenMatches[i + 1];
+      const end2 = next ? next.index : normalized.length;
+      const chunk = normalized.slice(cur.index, end2).replace(/[, \t]+(?:ou|or)?[ \t]*$/i, "").trim();
+      if (chunk) chunks.push(chunk);
+    }
+    return chunks;
+  }
+  return [];
+}
+function extractRecommendationText(lines) {
+  for (const item of [...lines].reverse()) {
+    const trimmed = item.text.trim();
+    const recM = /^[-*]?[ \t]*(?:Recomenda\u00e7\u00e3o|Recommendation):[ \t]*(.+)$/i.exec(trimmed);
+    if (recM?.[1]) return recM[1].trim();
+  }
+  return null;
+}
+function markRecommendedFromText(options, recommendation) {
+  if (options.length === 0) return recommendation;
+  const already = options.find((o) => o.recommended);
+  if (already) return recommendation ?? already.label;
+  if (!recommendation) return null;
+  const recNorm = normalizeOptionId(recommendation);
+  for (const opt of options) {
+    const optNorm = normalizeOptionId(opt.label);
+    if (recNorm === opt.id || recNorm === optNorm || recNorm.startsWith(`${opt.id}-`) || recommendation.includes(opt.label)) {
+      opt.recommended = true;
+      return recommendation;
+    }
+  }
+  return recommendation;
+}
+function extractOptionsFromLog(logSection) {
+  if (!logSection) return { options: [], recommendation: null };
+  const lines = stripComments(logSection.lines);
+  let currentSession = [];
+  const sessions = [currentSession];
+  for (const l of lines) {
+    if (l.text.startsWith("### ")) {
+      currentSession = [l];
+      sessions.push(currentSession);
+    } else {
+      currentSession.push(l);
+    }
+  }
+  for (const session of [...sessions].reverse()) {
+    const recommendation = extractRecommendationText(session);
+    const collectedRaw = [];
+    let inOptionsList = false;
+    for (const item of session) {
+      const line2 = item.text;
+      const trimmed = line2.trim();
+      const optHeader = /^[-*][ \t]+(?:Op\u00e7\u00f5es|Options)(?:[ \t]+[^:]{1,30})?:[ \t]*(.*)$/i.exec(trimmed);
+      if (optHeader) {
+        const inline = optHeader[1].trim();
+        if (inline) {
+          const split = splitInlineChoices(inline);
+          collectedRaw.push(...split.length >= 2 ? split : [inline]);
+          inOptionsList = false;
+        } else {
+          inOptionsList = true;
+        }
+        continue;
+      }
+      if (inOptionsList) {
+        if (/^[ \t]{2,}[-*][ \t]+/.test(line2)) {
+          const val = line2.replace(/^[ \t]*[-*][ \t]+/, "").trim();
+          if (val) collectedRaw.push(val);
+          continue;
+        }
+        if (trimmed === "") continue;
+        inOptionsList = false;
+      }
+    }
+    if (collectedRaw.length > 0) {
+      const options = finalizeOptions(collectedRaw);
+      const finalRec = markRecommendedFromText(options, recommendation);
+      return { options, recommendation: finalRec };
+    }
+  }
+  return { options: [], recommendation: extractRecommendationText(lines) };
+}
+function extractOptionsFromBody(sections) {
+  for (const sec of sections) {
+    if (!OPTIONS_SECTION_RE.test(sec.heading)) continue;
+    const lines = stripComments(sec.lines);
+    const rawItems = [];
+    for (const l of lines) {
+      const m = /^[ \t]*[-*][ \t]+(.+)$/.exec(l.text);
+      if (m?.[1]) rawItems.push(m[1].trim());
+    }
+    if (rawItems.length > 0) {
+      const options = finalizeOptions(rawItems);
+      const rec = markRecommendedFromText(options, extractRecommendationText(lines));
+      return { options, recommendation: rec };
+    }
+  }
+  return { options: [], recommendation: null };
+}
+function extractGoal(sections) {
+  const goalSec = sections.find((s) => GOAL_SECTION_RE.test(s.heading));
+  if (!goalSec) return null;
+  const paragraphs = [];
+  let buf = [];
+  for (const { text: text3 } of stripComments(goalSec.lines)) {
+    const trimmed = text3.trim();
+    if (!trimmed) {
+      if (buf.length > 0) {
+        paragraphs.push(buf.join(" "));
+        buf = [];
+      }
+    } else {
+      buf.push(trimmed);
+    }
+  }
+  if (buf.length > 0) paragraphs.push(buf.join(" "));
+  return paragraphs[0] ?? null;
+}
+function parseGoal(text3) {
+  return extractGoal(splitSections(text3).sections);
+}
+function parseDecisionDetails(text3) {
+  const header = readHeader(text3);
+  const waitingOnOwner = extractWaitingOnOwner(header.next_step);
+  const { title, sections } = splitSections(text3);
+  const goal2 = extractGoal(sections);
+  const prompt = waitingOnOwner ?? goal2 ?? (title || null);
+  const logSec = sections.find((s) => /^##[ \t]+Log\b/i.test(s.heading));
+  const fromLog = extractOptionsFromLog(logSec);
+  if (fromLog.options.length > 0) {
+    return {
+      prompt,
+      options: fromLog.options,
+      recommendation: fromLog.recommendation,
+      prepared: true,
+      allowCustom: true,
+      source: "log",
+      waitingOnOwner
+    };
+  }
+  const fromBody = extractOptionsFromBody(sections);
+  if (fromBody.options.length > 0) {
+    return {
+      prompt,
+      options: fromBody.options,
+      recommendation: fromBody.recommendation,
+      prepared: true,
+      allowCustom: true,
+      source: "body",
+      waitingOnOwner
+    };
+  }
+  if (waitingOnOwner) {
+    const inline = splitInlineChoices(waitingOnOwner);
+    if (inline.length >= 2) {
+      const options = finalizeOptions(inline);
+      const rec = markRecommendedFromText(options, fromLog.recommendation);
+      return {
+        prompt,
+        options,
+        recommendation: rec,
+        prepared: true,
+        allowCustom: true,
+        source: "next-step",
+        waitingOnOwner
+      };
+    }
+  }
+  return {
+    prompt,
+    options: [],
+    recommendation: fromLog.recommendation,
+    prepared: waitingOnOwner !== null,
+    allowCustom: true,
+    source: "none",
+    waitingOnOwner
+  };
+}
+var FENCE = "`".repeat(3);
+function indentOf(line2) {
+  return skipWhile(line2, 0, isBlank);
+}
+function readSteps(lines, out) {
+  let current3 = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line2 = lines[i].text;
+    const indent = indentOf(line2);
+    if (current3 >= 0 && indent > 0 && line2.slice(indent).startsWith("```")) {
+      const info = line2.slice(indent + 3).trim();
+      const body3 = [];
+      i++;
+      while (i < lines.length && !lines[i].text.trim().startsWith("```")) {
+        const inner = lines[i].text;
+        body3.push(inner.slice(Math.min(indent, indentOf(inner))));
+        i++;
+      }
+      while (body3.length > 0 && body3[body3.length - 1].trim() === "") body3.pop();
+      out[current3] = [out[current3], FENCE + info, ...body3, FENCE].join("\n");
+      continue;
+    }
+    const m = LIST_ITEM_RE.exec(line2);
+    if (m?.[1]) {
+      const clean = m[1].trim();
+      if (clean && !/^<[^>]+>$/.test(clean)) {
+        out.push(clean);
+        current3 = out.length - 1;
+      }
+    }
+  }
+}
+function parseHumanDetails(text3) {
+  const header = readHeader(text3);
+  const waitingOnOwner = extractWaitingOnOwner(header.next_step);
+  const { sections } = splitSections(text3);
+  const goal2 = extractGoal(sections);
+  const steps = [];
+  for (const sec of sections) {
+    if (!STEPS_SECTION_RE.test(sec.heading)) continue;
+    readSteps(stripComments(sec.lines), steps);
+  }
+  const checklist = [];
+  for (const sec of sections) {
+    if (!DONE_WHEN_RE.test(sec.heading)) continue;
+    for (const { text: line2, lineNo } of sec.lines) {
+      const m = CHECKBOX_RE.exec(line2);
+      if (!m) continue;
+      checklist.push({
+        index: checklist.length,
+        text: m[3].trim(),
+        checked: m[2].toLowerCase() === "x",
+        line: lineNo,
+        indented: m[1].length > 0
+      });
+    }
+  }
+  const checkedCount = checklist.filter((c) => c.checked).length;
+  const totalCount = checklist.length;
+  const remainingCount = totalCount - checkedCount;
+  const readyToClose = !checklist.some((c) => !c.checked && !c.indented);
+  return {
+    goal: goal2,
+    steps,
+    checklist,
+    checkedCount,
+    totalCount,
+    remainingCount,
+    readyToClose,
+    waitingOnOwner
+  };
+}
+function parseOwnerTask(text3, meta) {
+  const header = readHeader(text3);
+  const kind = (meta.type ?? header.type) === "human" ? "human" : "decision";
+  const status = meta.status ?? header.status;
+  const title = meta.title ?? header.title;
+  const slash = meta.file.indexOf("/");
+  const phase = slash < 0 ? "" : meta.file.slice(0, slash);
+  const waitingOnOwner = extractWaitingOnOwner(header.next_step);
+  const base = {
+    id: meta.id,
+    title,
+    file: meta.file,
+    kind,
+    status,
+    inProgress: status === "in-progress",
+    phase,
+    unblocks: meta.unblocks ?? 0,
+    blockedBy: [...meta.blockedBy ?? header.blocked_by],
+    waitingOnOwner
+  };
+  if (kind === "decision") {
+    base.decision = parseDecisionDetails(text3);
+  } else {
+    base.human = parseHumanDetails(text3);
+  }
+  return base;
+}
+async function readPlanInboxFromFiles(files, planFolder, preloadedStatus) {
+  const status = preloadedStatus ?? await readStatus(files, planFolder);
+  if ("error" in status) return status;
+  const eligible = status.tasks.filter(
+    (t) => (t.type === "decision" || t.type === "human") && (t.group === "owner" || t.group === "in-progress")
+  );
+  const items = await Promise.all(
+    eligible.map(async (t) => {
+      const text3 = await files.read(files.join(planFolder, t.file)) ?? "";
+      return parseOwnerTask(text3, {
+        id: t.id,
+        title: t.title,
+        type: t.type,
+        status: t.status,
+        file: t.file,
+        unblocks: t.unblocks,
+        blockedBy: t.blocked_by
+      });
+    })
+  );
+  const decisions = items.filter((i) => i.kind === "decision").length;
+  const humans = items.filter((i) => i.kind === "human").length;
+  return { items, decisions, humans };
+}
+
 // core/reader/src/inbox-edit.ts
 var CLEAR_NEXT_STEP = `${["Next", "step:"].join(" ")} \u2014`;
 
@@ -2229,13 +4100,7 @@ function countByState(tasks2, f) {
   return c;
 }
 var EMPTY_NOW_FILTERS = { q: "", groups: [], plan: "" };
-function activeNowFilters(f) {
-  return termsOf(f.q).length > 0 || f.groups.length > 0 || f.plan !== "";
-}
 var EMPTY_IDEAS_FILTERS = { q: "", states: [] };
-function activeIdeasFilters(f) {
-  return termsOf(f.q).length > 0 || f.states.length > 0;
-}
 function ideaHaystack(i) {
   const file = i.id.split(/[\\/]/).pop() ?? i.id;
   return `${file}
@@ -2249,12 +4114,6 @@ function ideaMatchesSearch(i, terms) {
 function filterIdeas(ideas, f) {
   const terms = termsOf(f.q);
   return ideas.filter((i) => (f.states.length === 0 || f.states.includes(i.status)) && ideaMatchesSearch(i, terms));
-}
-function countIdeasByState(ideas, f) {
-  const terms = termsOf(f.q);
-  const c = {};
-  for (const i of ideas) if (ideaMatchesSearch(i, terms)) c[i.status] = (c[i.status] ?? 0) + 1;
-  return c;
 }
 
 // core/panel/src/layout.ts
@@ -2292,6 +4151,25 @@ function groupsKey(plan) {
 }
 function openGroupsByDefault() {
   return STATE_ORDER.filter((g) => g !== "done" && g !== "cancelled" && g !== "abandoned");
+}
+function pathToTask(p, id, view, filters) {
+  const t = p.tasks.find((k) => k.id === id);
+  const active = activeFilters(filters);
+  if (!t || active && !filter([t], filters).length) return void 0;
+  const ofList = (tasks2) => (active ? filter(tasks2, filters) : tasks2).indexOf(t);
+  if (view === "status") {
+    return {
+      openKeys: groupsKey(p.id),
+      openItem: [t.group],
+      pageKey: pageKey(p.id, `@${t.group}`),
+      position: ofList(p.tasks.filter((k) => k.group === t.group))
+    };
+  }
+  const f = p.phases.find((k) => k.dir === t.phase);
+  const openItem = [t.phase];
+  if (f && !active && phaseDone(f)) openItem.push(DONE_BLOCK);
+  else if (f && !active && f.abandoned) openItem.push(ABANDONED_BLOCK);
+  return { openKeys: p.id, openItem, pageKey: pageKey(p.id, t.phase), position: f ? ofList(f.tasks) : 0 };
 }
 function nowKey(plan) {
   return `${plan}\0now`;
@@ -2540,12 +4418,12 @@ function toggled(list, v) {
 function receiveStatus(s, m) {
   const ids = new Set(m.plans.map((p) => p.id));
   const openPhases = Object.fromEntries(
-    Object.entries(s.openPhases).filter(([k]) => k === IDEAS_KEY || ids.has(k.split("\0")[0] ?? k))
+    Object.entries(s.openPhases).filter(([k]) => k === IDEAS_KEY || k === nowKey("") || ids.has(k.split("\0")[0] ?? k))
   );
   const pages = Object.fromEntries(
     Object.entries(s.pages).filter(([k]) => {
       const cut = k.indexOf("\0");
-      return cut < 0 || ids.has(k.slice(0, cut));
+      return cut <= 0 || ids.has(k.slice(0, cut));
     })
   );
   const { detail } = s;
@@ -2586,6 +4464,9 @@ function collapseAll(s) {
 }
 function toggleCard(s, plan) {
   return { ...s, expanded: toggled(s.expanded, plan) };
+}
+function toggleMenu(s, plan) {
+  return { ...s, menuOpen: s.menuOpen === plan ? void 0 : plan };
 }
 function toggleOpen(s, key, item, fallback) {
   return { ...s, openPhases: { ...s.openPhases, [key]: toggled(s.openPhases[key] ?? fallback, item) } };
@@ -2632,6 +4513,28 @@ function setField(s, name, value) {
   if (name === "q") return { ...s, filters: { ...f, [s.tab]: { ...f[s.tab], q: value } } };
   if (name === "plan") return { ...s, filters: { ...f, now: { ...f.now, plan: value } } };
   return { ...s, filters: { ...f, plans: { ...f.plans, [name]: value } } };
+}
+function goToTask(s, task) {
+  const p = s.last?.plans.find((k) => k.id === task.plan);
+  const path = p ? pathToTask(p, task.id, s.view, s.filters.plans) : void 0;
+  if (!p || !path)
+    return p?.tasks.some((t) => t.id === task.id) ? { to: "detail", state: { ...s, detail: task } } : { to: "none", state: s };
+  const fallback = s.view === "status" ? openGroupsByDefault() : openPhasesByDefault(p);
+  const open = [.../* @__PURE__ */ new Set([...s.openPhases[path.openKeys] ?? fallback, ...path.openItem])];
+  const shown = Math.max(s.pages[path.pageKey] ?? PER_PAGE, PER_PAGE);
+  const pages = path.position >= shown ? { ...s.pages, [path.pageKey]: Math.ceil((path.position + 1) / PER_PAGE) * PER_PAGE } : s.pages;
+  const base = s.tab === "plans" ? s : selectTab(s, "plans");
+  return {
+    to: "row",
+    state: {
+      ...base,
+      menuOpen: s.menuOpen,
+      detail: void 0,
+      expanded: s.expanded.includes(p.id) ? s.expanded : [...s.expanded, p.id],
+      openPhases: { ...s.openPhases, [path.openKeys]: open },
+      pages
+    }
+  };
 }
 function goToIdeaPlan(s, plan) {
   const id = ideaPlan(s.last?.plans ?? [], plan);
@@ -2681,6 +4584,38 @@ function skillPrompt(action, plugin = "plan-relay") {
   const { command, args } = skillCommand(action, plugin);
   return args ? `/${command} ${args}` : `/${command}`;
 }
+function languagePrompt(action, language) {
+  return skillPrompt(action, pluginForLanguage(language));
+}
+var SCREEN_TOOLS = {
+  graph: "show_plan_graph",
+  "run-summary": "show_run_summary",
+  "human-task": "show_human_task"
+};
+var SCREEN_PROMPT_KEYS = {
+  graph: "screen.graphPrompt",
+  "run-summary": "screen.runSummaryPrompt",
+  "human-task": "screen.humanTaskPrompt"
+};
+function screenPrompt(screen, plan, language, id = "") {
+  return stringsFor(language).t(SCREEN_PROMPT_KEYS[screen], plan, SCREEN_TOOLS[screen], id);
+}
+function oneLine(text3) {
+  return text3.split(/\s/).filter(Boolean).join(" ");
+}
+function inboxAnswerCommand(plan, id, answer, language) {
+  const x = stringsFor(language);
+  const command = `${skillPrefix(pluginForLanguage(language)).slice(1)}plan`;
+  if ("done" in answer) return { command, args: x.t("inbox.doneArgs", plan, id) };
+  const choice = oneLine(answer.choice);
+  const reason = oneLine(answer.reason ?? "");
+  const args = reason ? x.t("inbox.answerReasonArgs", plan, id, choice, reason) : x.t("inbox.answerArgs", plan, id, choice);
+  return { command, args };
+}
+function inboxAnswerPrompt(plan, id, answer, language) {
+  const { command, args } = inboxAnswerCommand(plan, id, answer, language);
+  return `/${command} ${args}`;
+}
 
 // core/panel/src/plan-notice.ts
 function tasks(n, t) {
@@ -2696,6 +4631,165 @@ function planNotice(name, action, status, strings2 = stringsFor(), trash = strin
   if (running.length === 0) return { strong: false, text: text3, detail: trash };
   const list = running.length === 1 ? running[0] ?? "" : t("notice.and", running[0] ?? "", running[1] ?? "");
   return { strong: true, text: text3, detail: t("notice.workRunning", list, trash) };
+}
+
+// core/panel/src/inbox.ts
+function checklistProgressLabel(checked, total, strings2 = stringsFor()) {
+  if (total > 0 && checked >= total) return strings2.t("inbox.readyToClose");
+  return strings2.t("inbox.checklistProgress", checked, total);
+}
+function inboxSummaryText(view, strings2 = stringsFor()) {
+  if (view.total === 0) return strings2.t("inbox.empty");
+  return strings2.t("inbox.summary", view.total, view.decisions, view.humans);
+}
+function ownerInboxView(planId, planName, items, strings2 = stringsFor()) {
+  const mapped = items.map((item) => {
+    const viewItem = {
+      id: item.id,
+      title: item.title,
+      file: item.file,
+      kind: item.kind,
+      status: item.status,
+      inProgress: item.inProgress,
+      phase: item.phase,
+      unblocks: item.unblocks,
+      blockedBy: [...item.blockedBy],
+      waitingOnOwner: item.waitingOnOwner
+    };
+    if (item.decision) {
+      viewItem.decision = {
+        prompt: item.decision.prompt,
+        recommendation: item.decision.recommendation,
+        prepared: item.decision.prepared,
+        allowCustom: item.decision.allowCustom,
+        source: item.decision.source,
+        options: item.decision.options.map((o) => ({ ...o }))
+      };
+    }
+    if (item.human) {
+      viewItem.human = {
+        goal: item.human.goal,
+        steps: [...item.human.steps],
+        checklist: item.human.checklist.map((c) => ({ ...c })),
+        checkedCount: item.human.checkedCount,
+        totalCount: item.human.totalCount,
+        remainingCount: item.human.remainingCount,
+        readyToClose: item.human.readyToClose,
+        progressLabel: checklistProgressLabel(item.human.checkedCount, item.human.totalCount, strings2)
+      };
+    }
+    return viewItem;
+  });
+  const decisions = mapped.filter((i) => i.kind === "decision").length;
+  const humans = mapped.filter((i) => i.kind === "human").length;
+  const total = mapped.length;
+  return {
+    planId,
+    planName,
+    total,
+    decisions,
+    humans,
+    summaryLabel: inboxSummaryText({ total, decisions, humans }, strings2),
+    items: mapped
+  };
+}
+
+// core/panel/src/run-view.ts
+function runTokensView(journal) {
+  const entries = journal.entries.map((e) => ({ taskId: e.taskId, line: e.line, tokens: e.tokens ?? null }));
+  let total = null;
+  for (const e of entries) {
+    if (e.tokens !== null) total = (total ?? 0) + e.tokens;
+  }
+  return { entries, total };
+}
+function runJournalReviewView(journal, strings2 = stringsFor()) {
+  if (journal === null) return null;
+  const decisions = journal.decisions.map((d) => ({ ...d }));
+  const pendingDecisionsCount = decisions.filter((d) => d.reviewStatus === "pending").length;
+  const approvedDecisionsCount = decisions.filter((d) => d.reviewStatus === "approved").length;
+  const needsReviewDecisionsCount = decisions.filter((d) => d.reviewStatus === "needs-review").length;
+  return {
+    file: journal.file,
+    date: journal.date,
+    open: journal.open,
+    statusLabel: strings2.t(journal.open ? "journal.open" : "journal.closed"),
+    handoff: journal.handoff,
+    workspaceMode: journal.preflight.workspaceMode,
+    decisionMode: journal.preflight.decisionMode,
+    decisions,
+    pendingDecisionsCount,
+    approvedDecisionsCount,
+    needsReviewDecisionsCount,
+    conflicts: journal.conflicts.map((c) => ({ ...c, commits: [...c.commits], files: [...c.files] })),
+    pendingPush: {
+      branch: journal.pendingPush.branch,
+      count: journal.pendingPush.commits.length,
+      commits: journal.pendingPush.commits.map((c) => ({ ...c })),
+      rawLines: [...journal.pendingPush.rawLines]
+    },
+    tokens: runTokensView(journal)
+  };
+}
+
+// hosts/claude-mod/src/data/inbox.ts
+async function readInbox(files, base, status) {
+  try {
+    const { items } = await readPlanInboxFromFiles(files, base.folder, status);
+    return { ...base, items };
+  } catch (e) {
+    return { ...base, error: readerError("exception", errorMessage(e)) };
+  }
+}
+function inboxMessage(inboxes, strings2) {
+  const views = [];
+  const errors = [];
+  for (const p of inboxes) {
+    if ("error" in p) errors.push({ id: p.folder, name: p.name, error: errorText(p.error, strings2) });
+    else views.push(ownerInboxView(p.folder, p.name, p.items, strings2));
+  }
+  const sum = (pick) => views.reduce((n, v) => n + pick(v), 0);
+  return { views, errors, total: sum((v) => v.total), decisions: sum((v) => v.decisions), humans: sum((v) => v.humans) };
+}
+
+// hosts/claude-mod/src/data/run.ts
+async function readLatestJournal(files, planFolder) {
+  try {
+    const notes = files.join(planFolder, "notes");
+    const names = (await files.list(notes) ?? []).filter((e) => !e.directory && parseRunLogFilename(e.name) !== null).map((e) => e.name).sort(compareRunLogNames);
+    const latest = names.at(-1);
+    if (latest === void 0) return null;
+    const text3 = await files.read(files.join(notes, latest));
+    return text3 === void 0 ? null : parseRunJournal(text3, `notes/${latest}`);
+  } catch {
+    return null;
+  }
+}
+function escalationText(e) {
+  const tiers = e.fromTier !== null && e.toTier !== null ? `${e.fromTier} \u2192 ${e.toTier}` : "";
+  const text3 = [tiers, e.reason ?? ""].filter((part) => part !== "").join(" \xB7 ");
+  return text3 === "" ? e.raw : text3;
+}
+function runReview(journal, strings2) {
+  const view = runJournalReviewView(journal, strings2);
+  return {
+    view,
+    tasks: journal.entries.map((e) => ({
+      taskId: e.taskId,
+      result: e.result,
+      resultLabel: strings2.t(`run.result-${e.result}`),
+      tier: e.tier,
+      model: e.model
+    })),
+    escalations: journal.entries.flatMap(
+      (e) => e.escalation?.escalated === true ? [{ taskId: e.taskId, text: escalationText(e.escalation) }] : []
+    )
+  };
+}
+function runMessage(runs, strings2) {
+  const out = /* @__PURE__ */ new Map();
+  for (const r of runs) if (r.journal !== null) out.set(r.folder, runReview(r.journal, strings2));
+  return out;
 }
 
 // hosts/claude-mod/src/data/load.ts
@@ -2716,7 +4810,19 @@ async function loadPlans(files, root) {
 }
 async function readPlans(files, root) {
   const [plans, ideas] = await Promise.all([loadPlans(files, root), discoverIdeas(files, [root])]);
-  return { plans, ideas };
+  const inbox = await Promise.all(
+    plans.map(async (p) => {
+      const base = { name: p.name, folder: p.folder };
+      return "error" in p ? { ...base, error: p.error } : await readInbox(files, base, p.status);
+    })
+  );
+  const runs = await Promise.all(
+    plans.map(async (p) => ({
+      folder: p.folder,
+      journal: "error" in p ? null : await readLatestJournal(files, p.folder)
+    }))
+  );
+  return { plans, ideas, inbox, runs };
 }
 function hourMinute(d) {
   const two = (n) => String(n).padStart(2, "0");
@@ -2733,7 +4839,7 @@ function statusMessage(reading, when, strings2) {
 
 // hosts/claude-mod/src/open.ts
 function shouldOpen({ trigger, surface, hasPlans: hasPlans2 }) {
-  if (trigger === "command") return true;
+  if (trigger === "command" || trigger === "button") return true;
   if (!hasPlans2) return false;
   if (trigger === "session.start") return surface === "terminal";
   return surface === "desktop";
@@ -2742,10 +4848,311 @@ function outcomeOf(settled) {
   if (!settled.ok) return { kind: "refused", reason: settled.error instanceof Error ? settled.error.message : String(settled.error) };
   return settled.value.isPlaced ? { kind: "placed" } : { kind: "waiting", reason: settled.value.reason };
 }
+function showsReopen({ surface, isPaneOpen, hasSurvey, hasPlans: hasPlans2 }) {
+  return surface === "desktop" && !isPaneOpen && !hasSurvey && hasPlans2;
+}
+
+// hosts/claude-mod/src/pane/glyphs.ts
+var TASK_GLYPHS = {
+  "in-progress": "\u25D0",
+  available: "\u25CB",
+  owner: "\u25C6",
+  blocked: "\u2298",
+  draft: "\u25CC",
+  done: "\u25CF",
+  cancelled: "\u2715",
+  abandoned: "\u2300",
+  invalid: "!"
+};
+var TASK_COLORS = {
+  "in-progress": "suggestion",
+  available: void 0,
+  owner: "warning",
+  blocked: void 0,
+  draft: void 0,
+  done: "success",
+  cancelled: void 0,
+  abandoned: void 0,
+  invalid: "error"
+};
+var IDEA_GLYPHS = {
+  open: "\u25CB",
+  refining: "\u25D0",
+  ready: "\u25C9",
+  mapped: "\u25CF",
+  invalid: "!"
+};
+var ACTIVE_MARK = "\u25B8";
+var OPEN_MARK = "\u25BE";
+var CLOSED_MARK = "\u25B8";
+var ERROR_GLYPH = "\u26A0";
+
+// hosts/claude-mod/src/pane/progress.ts
+var BAR_WIDTH = 160;
+var BAR_UNITS = 1e3;
+var BAR_HEIGHT = 6;
+var RING_SIZE = 14;
+var RING_RADIUS = 5.5;
+var RING_STROKE = 2;
+var BAR_TRACK = "#8883";
+var RING_TRACK = "#8884";
+var BAR_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
+var BAR_COLORS = { done: "#7fb685", "in-progress": "#7aa7d9", owner: "#e0ad4e" };
+var DONE_COLOR = "#7fb685";
+var SVG_OPEN = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+function hasSvg(el) {
+  return "Svg" in el;
+}
+function whole(n) {
+  return n !== void 0 && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+function barSegments(counts, total, width) {
+  const states = BAR_STATES.map((group) => ({ group, n: whole(counts[group]) })).filter((s) => s.n > 0);
+  const sum = states.reduce((acc, s) => acc + s.n, 0);
+  const base = Math.max(whole(total), sum);
+  if (base === 0) return [];
+  const out = [];
+  let running = 0;
+  for (const s of states) {
+    const x = Math.round(running * width / base);
+    running += s.n;
+    out.push({ group: s.group, x, width: Math.round(running * width / base) - x });
+  }
+  return out;
+}
+function withCount(el, key, figure, done, total) {
+  return el.Box({
+    key,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    flexShrink: 0,
+    children: [figure, el.Text({ dimColor: true, size: "caption", tabular: true, children: `${done}/${total}` })]
+  });
+}
+var percent = (units) => `${units / 10}%`;
+function barSource(counts, total) {
+  const segments = barSegments(counts, total, BAR_UNITS).flatMap((s) => {
+    const fill = BAR_COLORS[s.group];
+    return fill === void 0 ? [] : [`<rect x="${percent(s.x)}" width="${percent(s.width)}" height="${BAR_HEIGHT}" fill="${fill}"/>`];
+  });
+  const radius = BAR_HEIGHT / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${BAR_WIDTH}" height="${BAR_HEIGHT}"><clipPath id="c"><rect width="100%" height="${BAR_HEIGHT}" rx="${radius}"/></clipPath><g clip-path="url(#c)"><rect x="0" width="100%" height="${BAR_HEIGHT}" fill="${BAR_TRACK}"/>${segments.join("")}</g></svg>`;
+}
+function barAlt(x, d) {
+  const others = BAR_STATES.filter((g) => g !== "done" && whole(d.counts[g]) > 0).map((g) => `${whole(d.counts[g])} ${x.t(`group.${g}`)}`);
+  return [x.t("progress.barAlt", whole(d.done), whole(d.total), whole(d.pct)), ...others].join(", ");
+}
+function planBar(el, x, d) {
+  if (!hasSvg(el)) return el.Text({ key: d.key, dimColor: true, wrap: "wrap", children: d.text });
+  const svg = el.Svg({ source: barSource(d.counts, d.total), alt: barAlt(x, d), width: BAR_WIDTH, height: BAR_HEIGHT });
+  return withCount(el, d.key, svg, whole(d.done), whole(d.total));
+}
+function ringSource(done, total) {
+  const c = RING_SIZE / 2;
+  const circle = (stroke, extra) => `<circle cx="${c}" cy="${c}" r="${RING_RADIUS}" fill="none" stroke="${stroke}" stroke-width="${RING_STROKE}"${extra}/>`;
+  const track = circle(RING_TRACK, "");
+  let arc = "";
+  if (total > 0 && done >= total) arc = circle(DONE_COLOR, "");
+  else if (total > 0 && done > 0) {
+    const circumference = 2 * Math.PI * RING_RADIUS;
+    const dash = `${(circumference * done / total).toFixed(2)} ${circumference.toFixed(2)}`;
+    arc = circle(DONE_COLOR, ` stroke-linecap="round" stroke-dasharray="${dash}" transform="rotate(-90 ${c} ${c})"`);
+  }
+  return `${SVG_OPEN(RING_SIZE, RING_SIZE)}${track}${arc}</svg>`;
+}
+function ringFigure(el, x, d) {
+  const done = whole(d.done);
+  const total = whole(d.total);
+  return hasSvg(el) ? el.Svg({ source: ringSource(done, total), alt: x.t("progress.ringAlt", done, total), width: RING_SIZE, height: RING_SIZE }) : el.Text({ dimColor: true, children: d.glyph });
+}
+
+// hosts/claude-mod/src/pane/pieces.ts
+var CARD_BACKGROUND = "#8881";
+var LIT_BACKGROUND = "#8883";
+var LINE_KEY_PREFIX = "line:";
+var INDENT = 2;
+var ID_COLUMN = 5;
+var GLYPH_CELL = 2;
+var REASON_MIN_WIDTH = 40;
+function fieldProps(el, props) {
+  if (!hasSvg(el)) return props;
+  const { label: _label, ...rest } = props;
+  return rest;
+}
+function reasonField(el, d) {
+  const { key, label, question, questionKey, placeholder, ...rest } = d;
+  if (!hasSvg(el)) return [el.Input({ key, label, ...rest })];
+  return [el.Text({ key: questionKey, wrap: "wrap", children: question }), el.Input({ key, placeholder, ...rest })];
+}
+function answerRow(el, d) {
+  const { Box, Select, Input, Button } = el;
+  if (hasSvg(el)) {
+    return Box({
+      key: d.key,
+      flexDirection: "column",
+      rowGap: "xs",
+      children: [
+        ...d.select === void 0 ? [] : [Select(fieldProps(el, { ...d.select }))],
+        ...d.custom === void 0 ? [] : [Input(fieldProps(el, { ...d.custom }))],
+        Input(fieldProps(el, { ...d.input })),
+        Box({
+          flexDirection: "row",
+          justifyContent: "flex-end",
+          children: [
+            Button({
+              key: d.button.key,
+              label: d.button.label,
+              variant: "primary",
+              ...d.button.autoFocus === true ? { autoFocus: true } : {},
+              onPress: d.button.onPress
+            })
+          ]
+        })
+      ]
+    });
+  }
+  return Box({
+    key: d.key,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      ...d.select === void 0 ? [] : [Select(fieldProps(el, { ...d.select }))],
+      Box({
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: REASON_MIN_WIDTH,
+        children: [Input(fieldProps(el, { ...d.input }))]
+      }),
+      Box({
+        flexShrink: 0,
+        justifyContent: "flex-end",
+        children: [
+          Button({
+            key: d.button.key,
+            label: d.button.label,
+            variant: "primary",
+            ...d.button.autoFocus === true ? { autoFocus: true } : {},
+            onPress: d.button.onPress
+          })
+        ]
+      })
+    ]
+  });
+}
+function card(el, d) {
+  return el.Box({
+    key: d.key,
+    flexDirection: "column",
+    borderStyle: "round",
+    ...d.borderColor === void 0 ? {} : { borderColor: d.borderColor },
+    backgroundColor: CARD_BACKGROUND,
+    ...hasSvg(el) ? { padding: "sm", rowGap: "xs" } : { paddingX: "sm" },
+    children: [...d.children]
+  });
+}
+function rightColumn(el, text3, color) {
+  const tone = color === void 0 ? { dimColor: true } : { color };
+  return el.Box({ flexShrink: 0, children: [el.Text({ ...tone, size: "caption", tabular: true, children: text3 })] });
+}
+function row(el, key, depth, children) {
+  return el.Box({
+    key: `${LINE_KEY_PREFIX}${key}`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    width: "100%",
+    ...depth > 0 ? { paddingLeft: depth * INDENT } : {},
+    hover: { backgroundColor: LIT_BACKGROUND },
+    children: [...children]
+  });
+}
+var grow = (el, button2) => el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [button2] });
+function sectionRow(el, d) {
+  const mark = d.open ? OPEN_MARK : CLOSED_MARK;
+  const shared = {
+    key: d.key,
+    plain: true,
+    label: `${mark} ${d.title}`,
+    ...d.autoFocus === true ? { autoFocus: true } : {},
+    onPress: d.onPress
+  };
+  const count = d.count === void 0 ? [] : [rightColumn(el, d.count)];
+  if (d.lead !== void 0 && hasSvg(el)) {
+    const { Box, Text } = el;
+    const button3 = el.Button({
+      ...shared,
+      children: [
+        Box({
+          flexDirection: "row",
+          alignItems: "center",
+          columnGap: 1,
+          minWidth: 0,
+          children: [
+            Text({ dimColor: true, children: mark }),
+            d.lead,
+            Text({ ...d.dim === true ? { dimColor: true } : {}, wrap: "truncate-end", children: d.title })
+          ]
+        })
+      ]
+    });
+    return row(el, d.key, 0, [grow(el, button3), ...count]);
+  }
+  const button2 = el.Button({ ...shared, ...d.dim === true ? { dimColor: true } : {} });
+  const lead = d.lead === void 0 ? [] : [d.lead];
+  return row(el, d.key, 0, [...lead, grow(el, button2), ...count]);
+}
+function lineCells(el, d, glyph) {
+  const { Box, Text } = el;
+  const cell = (child) => Box({ width: GLYPH_CELL, flexShrink: 0, flexDirection: "row", justifyContent: "center", children: [child] });
+  return Box({
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    minWidth: 0,
+    children: [
+      ...d.mark === void 0 ? [] : [cell(Text({ dimColor: true, children: d.mark }))],
+      ...d.glyph === "" ? [] : [cell(glyph)],
+      ...d.id === void 0 ? [] : [Box({ minWidth: d.idWidth ?? ID_COLUMN, flexShrink: 0, children: [Text({ mono: true, dimColor: true, children: d.id })] })],
+      Text({ wrap: "truncate-end", children: d.title })
+    ]
+  });
+}
+function taskLine(el, d) {
+  const { Box, Button, Text } = el;
+  const glyph = d.glyphColor === void 0 ? Text({ dimColor: true, children: d.glyph }) : Text({ color: d.glyphColor, children: d.glyph });
+  const shared = { key: d.key, plain: true, ...d.autoFocus === true ? { autoFocus: true } : {}, onPress: d.onPress };
+  const button2 = hasSvg(el) ? Button({
+    ...shared,
+    label: [d.mark, d.glyph, d.id, d.title].filter((part) => part !== void 0 && part !== "").join(" "),
+    children: [lineCells(el, d, glyph)]
+  }) : Button({
+    ...shared,
+    children: [
+      ...d.mark === void 0 ? [] : [Text({ dimColor: true, children: d.mark }), " "],
+      ...d.glyph === "" ? [] : [glyph, " "],
+      ...d.id === void 0 ? [] : [Text({ mono: true, dimColor: true, children: d.id }), " "],
+      Text({ wrap: "truncate-end", children: d.title })
+    ]
+  });
+  const reveal = d.reveal === void 0 ? [] : [
+    Box({
+      display: "none",
+      flexShrink: 0,
+      hover: { display: "flex" },
+      children: [Text({ color: "claude", size: "caption", children: d.reveal })]
+    })
+  ];
+  const right2 = d.right === void 0 ? [] : [rightColumn(el, d.right, d.rightColor)];
+  return row(el, d.key, Math.min(d.depth ?? 0, 2), [grow(el, button2), ...reveal, ...right2]);
+}
 
 // hosts/claude-mod/src/pane/confirm.ts
 var pending;
 var returnTo;
+var placed = false;
 function askConfirmation(c, redraw) {
   pending = c;
   redraw();
@@ -2761,34 +5168,52 @@ function focusReturn() {
 }
 function drawn() {
   returnTo = void 0;
+  if (!placed) pending = void 0;
+  placed = false;
 }
 function end(c, redraw) {
   pending = void 0;
   returnTo = c.origin;
   redraw();
 }
+function returnFocusTo(key) {
+  returnTo = key;
+}
 function closeConfirmation(key, redraw) {
   if (pending?.key === key) end(pending, redraw);
 }
-function confirmBody(el, x, redraw) {
-  const c = pending;
-  if (c === void 0) return void 0;
+function actionsOrConfirmation(c, keys, row3) {
+  const asked = pending;
+  if (asked === void 0 || !keys.includes(asked.origin)) return [...row3];
+  placed = true;
+  return [confirmBlock(c, asked, () => end(asked, c.agent.redraw))];
+}
+function confirmBlock({ el, x, agent }, c, back) {
   const { Box, Button, Text } = el;
   const ready = c.ready?.() ?? true;
-  return Box({
+  const command = c.command === void 0 ? [] : [Text({ key: "confirm-command", mono: true, wrap: "wrap", children: c.command })];
+  return card(el, {
     key: `confirm:${c.key}`,
-    flexDirection: "column",
+    ...c.destructive ? { borderColor: "error" } : {},
     children: [
       Text({ key: "confirm-text", bold: true, wrap: "wrap", children: c.text }),
       Text({ key: "confirm-detail", wrap: "wrap", children: c.detail }),
+      ...command,
       ...c.rows?.(el) ?? [],
       Box({
         key: "confirm-buttons",
         flexDirection: "row",
         flexWrap: "wrap",
+        justifyContent: "flex-end",
         columnGap: 1,
         children: [
-          Button({ key: `confirm-back:${c.key}`, label: x.t("giveup.back"), autoFocus: true, onPress: () => end(c, redraw) }),
+          Button({
+            key: `confirm-back:${c.key}`,
+            label: x.t("giveup.back"),
+            plain: true,
+            ...c.ownFocus ? {} : { autoFocus: true },
+            onPress: back
+          }),
           ...c.buttons?.(el) ?? [],
           Button({
             key: `confirm-ok:${c.key}`,
@@ -2796,7 +5221,7 @@ function confirmBody(el, x, redraw) {
             variant: "primary",
             ...ready ? {} : { dimColor: true },
             onPress: () => {
-              if (!c.keepOpen) end(c, redraw);
+              if (!c.keepOpen) end(c, agent.redraw);
               c.onConfirm();
             }
           })
@@ -2806,45 +5231,104 @@ function confirmBody(el, x, redraw) {
   });
 }
 
+// hosts/claude-mod/src/pane/action-state.ts
+var SENT_GLYPH = "\u2713";
+var DROPPED_GLYPH = "\u2715";
+var current;
+function reporter(key, redraw) {
+  const mine = { key, phase: { kind: "queued" } };
+  const settle = (phase) => {
+    if (current !== mine) return;
+    mine.phase = phase;
+    redraw();
+  };
+  current = mine;
+  redraw();
+  return { sent: () => settle({ kind: "sent" }), dropped: (reason) => settle({ kind: "dropped", reason }) };
+}
+function clearActionState() {
+  current = void 0;
+}
+function stateLine(el, x, key, phase, onDismiss, dismissKey = "action-state-dismiss") {
+  const { Box, Text, Button, Progress } = el;
+  const what = phase.kind === "queued" ? Progress({ label: x.t("action.queued") }) : phase.kind === "sent" ? Text({ key: "action-state-text", color: "success", wrap: "wrap", children: `${SENT_GLYPH} ${x.t("action.sent")}` }) : Text({
+    key: "action-state-text",
+    color: "error",
+    wrap: "wrap",
+    children: `${DROPPED_GLYPH} ${x.t("action.dropped", phase.reason)}`
+  });
+  return Box({
+    key: `action-state:${key}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      Box({ flexGrow: 1, flexShrink: 1, children: [what] }),
+      Button({ key: dismissKey, label: x.t("action.dismiss"), plain: true, autoFocus: true, onPress: onDismiss })
+    ]
+  });
+}
+function stateRows(c, keys) {
+  const s = current;
+  if (s === void 0 || !keys.includes(s.key)) return [];
+  return [
+    stateLine(c.el, c.x, s.key, s.phase, () => {
+      if (current === s) current = void 0;
+      returnFocusTo(s.key);
+      c.agent.redraw();
+    })
+  ];
+}
+
 // hosts/claude-mod/src/actions/prompt.ts
 function errorText2(error) {
   return error instanceof Error ? error.message : String(error);
 }
-function promptText(action, strings2) {
-  return skillPrompt(action, pluginForLanguage(strings2.language));
+function askScreen(submit, screen, plan, strings2, report, id) {
+  const text3 = screenPrompt(screen, plan, strings2.language, id);
+  submit({ text: text3 }).then(
+    (result) => result.drop === void 0 ? report.sent() : report.dropped(result.drop),
+    (error) => report.dropped(errorText2(error))
+  );
 }
-function runAction(run, action, strings2, notify) {
+function sendAnswer(run, plan, id, answer, strings2, report) {
+  run(inboxAnswerCommand(plan, id, answer, strings2.language)).then(
+    () => report.sent(),
+    (error) => report.dropped(errorText2(error))
+  );
+}
+function runAction(run, action, strings2, report) {
   const { command, args } = skillCommand(action, pluginForLanguage(strings2.language));
-  notify(void 0);
   run(args ? { command, args } : { command }).then(
-    () => void 0,
-    (error) => notify(strings2.t("mod.commandFailed", promptText(action, strings2), errorText2(error)))
+    () => report.sent(),
+    (error) => report.dropped(errorText2(error))
   );
 }
 
 // hosts/claude-mod/src/actions/copy.ts
 function copyAction(copy, action, strings2, surface, notify) {
   notify(void 0);
-  copy({ text: promptText(action, strings2), surface }).then(
+  copy({ text: languagePrompt(action, strings2.language), surface }).then(
     (result) => notify(result.isCopied ? strings2.t("notice.commandCopied") : strings2.t("mod.notCopied", result.reason)),
     (error) => notify(strings2.t("mod.notCopied", errorText2(error)))
   );
 }
 
 // hosts/claude-mod/src/pane/notice.ts
-var current;
+var current2;
 function notifier(redraw) {
   return (text3) => {
-    if (text3 === current) return;
-    current = text3;
+    if (text3 === current2) return;
+    current2 = text3;
     redraw();
   };
 }
 function clearNotice() {
-  current = void 0;
+  current2 = void 0;
 }
 function noticeRows(el) {
-  return current === void 0 ? [] : [el.Text({ key: "notice", wrap: "wrap", children: current })];
+  return current2 === void 0 ? [] : [el.Text({ key: "notice", wrap: "wrap", children: current2 })];
 }
 
 // hosts/claude-mod/src/actions/write.ts
@@ -2877,30 +5361,6 @@ async function runWrite(exec, root, plan, w) {
     return { kind: "not-run", error: errorText2(error) };
   }
 }
-
-// hosts/claude-mod/src/pane/glyphs.ts
-var TASK_GLYPHS = {
-  "in-progress": "\u25D0",
-  available: "\u25CB",
-  owner: "\u25C6",
-  blocked: "\u2298",
-  draft: "\u25CC",
-  done: "\u25CF",
-  cancelled: "\u2715",
-  abandoned: "\u2300",
-  invalid: "!"
-};
-var IDEA_GLYPHS = {
-  open: "\u25CB",
-  refining: "\u25D0",
-  ready: "\u25C9",
-  mapped: "\u25CF",
-  invalid: "!"
-};
-var ACTIVE_MARK = "\u25B8";
-var OPEN_MARK = "\u25BE";
-var CLOSED_MARK = "\u25B8";
-var ERROR_GLYPH = "\u26A0";
 
 // hosts/claude-mod/src/pane/write-confirm.ts
 function refusalText(r, folder, x) {
@@ -2954,6 +5414,9 @@ function confirmWrite(c, origin, verb) {
       confirm: verb.confirm,
       origin,
       ...verb.buttons ? { buttons: verb.buttons } : {},
+      ...verb.destructive ? { destructive: true } : {},
+      // The reason's field takes the focus itself.
+      ...verb.needsReason ? { ownFocus: true } : {},
       keepOpen: true,
       ready: () => valid() && !open.running,
       rows: (el) => [
@@ -3009,15 +5472,20 @@ async function askGiveUp(c, p, t, origin) {
     detail: x.t("giveup.after", t.id),
     confirm: n === 1 ? x.t("giveup.buttonOnly") : x.t("giveup.button", n),
     needsReason: true,
+    destructive: true,
     rows: (el, open) => [
       ...preview.abandoned_phases.map(
         (f) => el.Text({ key: `abandoned-phase:${f}`, bold: true, wrap: "wrap", children: x.t("giveup.phase", phases(f)) })
       ),
       ...preview.falls.map((q) => fallRow(el, q, phases, x)),
-      el.Input({
+      ...reasonField(el, {
         key: `giveup-reason:${t.id}`,
         label: x.t("giveup.reasonQuestion", t.id),
+        question: x.t("giveup.reasonPrompt", t.id),
+        questionKey: `giveup-question:${t.id}`,
+        placeholder: x.t("giveup.reasonPlaceholder"),
         value: open.reason,
+        autoFocus: true,
         onInput: (value) => {
           const was = isValidReason(open.reason);
           open.reason = value;
@@ -3109,6 +5577,7 @@ async function askTrash(c, target, origin, o) {
     confirm: o.confirm,
     plan: target.name,
     needsReason: false,
+    destructive: true,
     rows: (el) => o.rows?.(el) ?? [],
     ...o.buttons ? { buttons: o.buttons } : {},
     check: async () => JSON.stringify(await readWork(c, target.folder) ?? null) === shown ? void 0 : x.t("giveup.changed", x.t("mod.workChanged")),
@@ -3134,46 +5603,81 @@ function questionsText(n, x) {
 function isWorked(i) {
   return i.status === "open" || i.status === "refining" || i.status === "ready";
 }
-function planLink(c, i) {
+function planText(x, i) {
   if (i.status !== "mapped" || i.plan === void 0) return void 0;
   const path = normalPath(i.plan);
-  const text3 = c.x.t("ideas.plan", path.slice(path.lastIndexOf("/") + 1));
-  const plan = i.plan;
-  if (ideaPlan(c.plans, plan) === void 0) return c.el.Text({ key: `plan-name:${i.id}`, dimColor: true, children: text3 });
-  return c.el.Button({
-    key: `idea-plan:${i.id}`,
-    label: text3,
-    onPress: () => c.act((st) => goToIdeaPlan({ ...st, detail: void 0 }, plan).state)
-  });
+  return x.t("ideas.plan", path.slice(path.lastIndexOf("/") + 1));
 }
-var focusBack;
-function takeFocusBack() {
-  const id = focusBack;
-  focusBack = void 0;
-  return id;
+function goToPlan(plan) {
+  return (st) => goToIdeaPlan({ ...st, detail: void 0 }, plan).state;
 }
-function ideaDetailBody(el, plans, i, x, act, footer) {
-  const { Box, Button, Text } = el;
-  const ctx = { el, x, act, plans };
+function planWasRead(plans, i) {
+  return i.status === "mapped" && i.plan !== void 0 && ideaPlan(plans, i.plan) !== void 0;
+}
+var OpenIdeas = class {
+  open = /* @__PURE__ */ new Set();
+  focus;
+  redraw;
+  constructor(redraw = () => void 0) {
+    this.redraw = redraw;
+  }
+  has(id) {
+    return this.open.has(id);
+  }
+  /** How many details are open. */
+  get size() {
+    return this.open.size;
+  }
+  /** Opens the detail of the idea `id` below its line, or closes it when open; the others stay as they are. */
+  toggle(id) {
+    if (this.open.delete(id)) this.focus = { id, on: "line" };
+    else {
+      this.open.add(id);
+      this.focus = { id, on: "detail" };
+    }
+    this.redraw();
+  }
+  /** A new reading: the details of ideas no longer in it close, with no focus handed back. */
+  keep(ideas) {
+    const present = new Set(ideas.map((i) => i.id));
+    for (const id of [...this.open]) if (!present.has(id)) this.open.delete(id);
+    if (this.focus !== void 0 && !present.has(this.focus.id)) this.focus = void 0;
+  }
+  /** Whether the line of the idea `id` takes the focus on this draw: its detail was just closed. */
+  focusLine(id) {
+    return this.focus?.on === "line" && this.focus.id === id;
+  }
+  /** Whether the detail of the idea `id` takes the focus on this draw: it was just opened. */
+  focusDetail(id) {
+    return this.focus?.on === "detail" && this.focus.id === id;
+  }
+  /** A draw is over: the focus was handed, once. */
+  drawn() {
+    this.focus = void 0;
+  }
+};
+function ideaDetail(el, i, x, footer) {
+  const { Box, Text } = el;
   const state = x.t(`ideas.state-${i.status}`);
-  const said = isWorked(i) ? Text({ key: "idea-said", wrap: "wrap", children: questionsText(i.questions, x) }) : planLink(ctx, i);
+  const plan = planText(x, i);
+  const said = isWorked(i) ? Text({ key: `idea-said:${i.id}`, wrap: "wrap", children: questionsText(i.questions, x) }) : plan === void 0 ? void 0 : Text({ key: `plan-name:${i.id}`, dimColor: true, children: plan });
   return Box({
-    key: "idea-detail",
+    key: `idea-detail:${i.id}`,
     flexDirection: "column",
+    rowGap: 1,
+    backgroundColor: LIT_BACKGROUND,
+    paddingX: "sm",
     children: [
-      Button({
-        key: "back",
-        label: x.t("giveup.back"),
-        ...focusReturn() === void 0 ? { autoFocus: true } : {},
-        onPress: () => {
-          focusBack = i.id;
-          act((st) => ({ ...st, detail: void 0 }));
-        }
+      Text({
+        key: `idea-head:${i.id}`,
+        dimColor: true,
+        size: "caption",
+        wrap: "wrap",
+        children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} \xB7 ${state}`
       }),
-      Text({ key: "idea-head", bold: true, children: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} \xB7 ${state}` }),
-      Text({ key: "idea-title", wrap: "wrap", children: i.title }),
+      Text({ key: `idea-title:${i.id}`, wrap: "wrap", children: i.title }),
       ...said ? [said] : [],
-      Text({ key: "idea-file", dimColor: true, wrap: "wrap", children: `${x.t("detail.file")}: ${i.id}` }),
+      Text({ key: `idea-file:${i.id}`, dimColor: true, size: "caption", wrap: "wrap", children: `${x.t("detail.file")}: ${i.id}` }),
       ...footer
     ]
   });
@@ -3181,50 +5685,70 @@ function ideaDetailBody(el, plans, i, x, act, footer) {
 
 // hosts/claude-mod/src/pane/actions.ts
 var EXECUTABLE = /* @__PURE__ */ new Set(["available", "owner", "in-progress"]);
-function send(c, action) {
-  runAction(c.agent.run, action, c.x, notifier(c.agent.redraw));
+function send(c, action, key) {
+  runAction(c.agent.run, action, c.x, reporter(key, c.agent.redraw));
 }
 function copyTo(c, action, surface) {
   copyAction(c.agent.copy, action, c.x, surface, notifier(c.agent.redraw));
 }
-function button(c, key, label, onPress, primary = false) {
-  return c.el.Button({
+function button(c, key, label, onPress, primary = false, focus = false) {
+  const node = c.el.Button({
     key,
     label,
     ...primary ? { variant: "primary" } : {},
-    ...focusReturn() === key ? { autoFocus: true } : {},
+    ...focus || focusReturn() === key ? { autoFocus: true } : {},
     onPress: (e) => onPress(e.surface)
   });
+  return { key, node };
 }
-function row(c, key, buttons) {
-  return [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons })];
+function row2(c, key, buttons) {
+  const shown = stateRows(
+    c,
+    buttons.map((b) => b.key)
+  );
+  if (shown.length > 0) return shown;
+  const drawn2 = [c.el.Box({ key, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: buttons.map((b) => b.node) })];
+  return actionsOrConfirmation(
+    c,
+    buttons.map((b) => b.key),
+    drawn2
+  );
 }
-function taskActions(c, p, t) {
+function taskActions(c, p, t, focusFirst = false) {
   const buttons = [];
+  const at = `${p.id}:${t.id}`;
   if (EXECUTABLE.has(t.group)) {
     const action = { plan: p.name, id: t.id };
     const run = c.x.t(t.group === "in-progress" ? "panel.resume" : "panel.run");
     buttons.push(
-      button(c, `run:${t.id}`, run, () => send(c, action), true),
-      button(c, `copy:${t.id}`, c.x.t("detail.copyCommand"), (surface) => copyTo(c, action, surface))
+      button(c, `run:${at}`, run, () => send(c, action, `run:${at}`), true, focusFirst),
+      button(c, `copy:${at}`, c.x.t("detail.copyCommand"), (surface) => copyTo(c, action, surface))
     );
   }
-  const giveUpKey = `giveup:${t.id}`;
-  if (GIVE_UP_GROUPS.has(t.group)) buttons.push(button(c, giveUpKey, c.x.t("panel.giveUp"), () => void askGiveUp(c, p, t, giveUpKey)));
-  const reopenKey = `reopen:${t.id}`;
+  const giveUpKey = `giveup:${at}`;
+  if (GIVE_UP_GROUPS.has(t.group))
+    buttons.push(
+      button(c, giveUpKey, c.x.t("panel.giveUp"), () => void askGiveUp(c, p, t, giveUpKey), false, focusFirst && buttons.length === 0)
+    );
+  const reopenKey = `reopen:${at}`;
   if (t.group === "abandoned" && t.ownerGiveUp)
-    buttons.push(button(c, reopenKey, c.x.t("panel.reopen"), () => void askReopen(c, p, t, reopenKey)));
-  return buttons.length === 0 ? [] : row(c, "task-actions", buttons);
+    buttons.push(
+      button(c, reopenKey, c.x.t("panel.reopen"), () => void askReopen(c, p, t, reopenKey), false, focusFirst && buttons.length === 0)
+    );
+  return buttons.length === 0 ? [] : row2(c, `task-actions:${at}`, buttons);
+}
+function completed(p) {
+  return p.total > 0 && p.done >= p.total;
 }
 function planActions(c, p) {
   const deleteKey = `delete-plan:${p.id}`;
   const deleteButton = button(c, deleteKey, c.x.t("panel.menuDelete"), () => void askDelete(c, p, deleteKey));
-  if (p.error !== void 0) return row(c, `plan-actions:${p.id}`, [deleteButton]);
+  if (p.error !== void 0) return apart(c, p, [], [deleteButton]);
   const action = { run: p.name };
   const key = `run-plan:${p.id}`;
   const run = () => {
     if (!p.runOpen) {
-      send(c, action);
+      send(c, action, key);
       return;
     }
     askConfirmation(
@@ -3234,16 +5758,41 @@ function planActions(c, p) {
         detail: c.x.t("notice.runOpenDispute"),
         confirm: c.x.t("option.run"),
         origin: key,
-        onConfirm: () => send(c, action)
+        onConfirm: () => send(c, action, key)
       },
       c.agent.redraw
     );
   };
-  return row(c, `plan-actions:${p.id}`, [
-    button(c, key, c.x.t("panel.runPlan"), run, true),
+  const primary = completed(p) ? [] : [button(c, key, c.x.t(p.runOpen ? "plans.resumeRun" : "panel.runPlan"), run, true)];
+  return apart(c, p, primary, [
     button(c, `copy-plan:${p.id}`, c.x.t("panel.menuCopy"), (surface) => copyTo(c, action, surface)),
+    ...screenButtons(c, p),
     deleteButton
   ]);
+}
+function apart(c, p, primary, secondary) {
+  const keys = [...primary, ...secondary].map((b) => b.key);
+  const state = stateRows(c, keys);
+  const asked = state.length > 0 ? state : actionsOrConfirmation(c, keys, []);
+  if (asked.length > 0) return { primary: [], secondary: [], asked };
+  const row3 = c.el.Box({
+    key: `plan-actions:${p.id}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    children: secondary.map((b) => b.node)
+  });
+  return { primary: primary.map((b) => b.node), secondary: [row3], asked: [] };
+}
+function screenButtons(c, p) {
+  if (c.agent.surface !== "desktop") return [];
+  const ask = (screen, key) => askScreen(c.agent.submit, screen, p.name, c.x, reporter(key, c.agent.redraw));
+  const graph = button(c, `screen-graph:${p.id}`, c.x.t("mod.screenGraph"), () => ask("graph", `screen-graph:${p.id}`));
+  if (p.log === void 0) return [graph];
+  return [
+    graph,
+    button(c, `screen-run-summary:${p.id}`, c.x.t("mod.screenRunSummary"), () => ask("run-summary", `screen-run-summary:${p.id}`))
+  ];
 }
 function questionsNotice(x, i) {
   return i.questions === null ? x.t("notice.ideaQuestionsUnknown", i.title) : x.t("notice.ideaQuestions", i.title, i.questions);
@@ -3265,10 +5814,10 @@ function deleteAndMap(c, i, path, existing, origin, act) {
         }
       })
     ],
-    after: () => send(c, { map: path })
+    after: () => send(c, { map: path }, origin)
   });
 }
-function ideaActions(c, i, act) {
+function ideaActions(c, i, act, focusFirst = false) {
   if (!isWorked(i)) return [];
   const path = `agent_plans/_ideas/${ideaSlug(i.id)}.md`;
   const ready = i.status === "ready";
@@ -3278,7 +5827,7 @@ function ideaActions(c, i, act) {
     const existing = await existingPlan(c, path);
     if (existing) return deleteAndMap(c, i, path, existing, mapKey, act);
     if (i.questions === 0) {
-      send(c, { map: path });
+      send(c, { map: path }, mapKey);
       return;
     }
     askConfirmation(
@@ -3288,549 +5837,834 @@ function ideaActions(c, i, act) {
         detail: c.x.t("notice.ideaRefine"),
         confirm: c.x.t("option.map-anyway"),
         origin: mapKey,
-        onConfirm: () => send(c, { map: path })
+        onConfirm: () => send(c, { map: path }, mapKey)
       },
       c.agent.redraw
     );
   };
-  const refineButton = button(c, `refine:${i.id}`, c.x.t("ideas.refine"), () => send(c, { refine: path }), !ready);
-  const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), () => void map(), ready);
-  return row(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
+  const refineButton = button(
+    c,
+    `refine:${i.id}`,
+    c.x.t("ideas.refine"),
+    () => send(c, { refine: path }, `refine:${i.id}`),
+    !ready,
+    focusFirst && !ready
+  );
+  const mapButton = button(c, mapKey, c.x.t("ideas.createTasks"), () => void map(), ready, focusFirst && ready);
+  return row2(c, "idea-actions", ready ? [mapButton, refineButton] : [refineButton, mapButton]);
 }
 function newIdeaButton(c) {
-  return button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true }));
-}
-
-// hosts/claude-mod/src/pane/detail.ts
-var same = (a, b) => a.plan === b.plan && a.id === b.id;
-var trail = [];
-var focusBack2;
-function takeTaskFocusBack() {
-  const ref = focusBack2;
-  focusBack2 = void 0;
-  return ref;
-}
-function openedTask(s) {
-  const ref = s.detail;
-  if (ref === void 0 || !("plan" in ref)) return void 0;
-  const plan = s.last?.plans.find((p) => p.id === ref.plan);
-  const task = plan?.tasks.find((t) => t.id === ref.id);
-  return plan && task ? { plan, task } : void 0;
-}
-function dependencies(c, kind, ids, missing) {
-  const { Box, Button, Text } = c.el;
-  if (ids.length === 0) return [Text({ key: `none:${kind}`, dimColor: true, children: c.x.t("detail.none") })];
-  const byId = new Map(c.plan.tasks.map((k) => [k.id, k]));
-  const items = ids.map((id) => {
-    const d = byId.get(id);
-    if (!d) return Text({ key: `gone:${kind}:${id}`, dimColor: true, children: `${id} (${c.x.t("detail.notInPlan")})` });
-    const said = missing.includes(id) ? ` (${c.x.t("detail.missing")})` : "";
-    const to = { plan: c.plan.id, id };
-    return Button({
-      key: `${kind}:${id}`,
-      label: `${TASK_GLYPHS[d.group]} ${id}${said}`,
-      onPress: () => {
-        trail.push({ from: c.ref, to });
-        c.act((st) => ({ ...st, detail: to }));
-      }
-    });
-  });
-  return [Box({ key: `list:${kind}`, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: items })];
-}
-function taskDetailBody(el, p, t, x, act, agent) {
-  const { Box, Button, Text } = el;
-  const ref = { plan: p.id, id: t.id };
-  const last = trail.at(-1);
-  if (last !== void 0 && !same(last.to, ref)) trail.length = 0;
-  const c = { el, x, act, plan: p, ref };
-  const label = (key, text3) => Text({ key, bold: true, children: text3 });
-  const field = (name, text3, value) => Text({ key: `field:${name}`, wrap: "wrap", children: `${text3}: ${value === "" ? "\u2014" : value}` });
-  const step = t.nextStep && t.nextStep !== "\u2014" ? [label("label-next-step", x.t("detail.nextStep")), Text({ key: "task-next-step", wrap: "wrap", children: t.nextStep })] : [];
-  let output = [];
-  if (t.group === "cancelled" && t.replacement)
-    output = [label("label-link", x.t("detail.replacedBy")), ...dependencies(c, "link", [t.replacement], [])];
-  else if (t.group === "abandoned" && t.giveUpRoot)
-    output = [label("label-link", x.t("detail.abandonedWith")), ...dependencies(c, "link", [t.giveUpRoot], [])];
-  else if (t.group === "abandoned" && t.ownerGiveUp)
-    output = [Text({ key: "owner-give-up", wrap: "wrap", children: x.t("panel.ownerGiveUp") })];
-  const waiting = t.waitingOn.length ? x.t("detail.countMissing", t.waitingOn.length) : "";
-  return Box({
-    key: "task-detail",
-    flexDirection: "column",
-    children: [
-      Button({
-        key: `back:${t.id}`,
-        label: x.t("giveup.back"),
-        autoFocus: true,
-        onPress: () => {
-          const prev = trail.at(-1);
-          if (prev !== void 0) {
-            trail.pop();
-            act((st) => ({ ...st, detail: prev.from }));
-            return;
-          }
-          focusBack2 = ref;
-          act((st) => ({ ...st, detail: void 0 }));
-        }
-      }),
-      Text({ key: "task-head", bold: true, children: `${TASK_GLYPHS[t.group]} ${t.id} \xB7 ${x.t(`detail.status-${t.group}`)}` }),
-      Text({ key: "task-title", wrap: "wrap", children: t.title }),
-      ...step,
-      ...output,
-      field("phase", x.t("detail.phase"), p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase),
-      field("type", x.t("detail.type"), t.type),
-      field("track", x.t("detail.track"), t.track),
-      field("tier", x.t("detail.tier"), t.tier),
-      field("repos", x.t("detail.repos"), t.repos.join(", ")),
-      field("started", x.t("detail.started"), readableDate(t.started)),
-      field("finished", x.t("detail.finished"), readableDate(t.finished)),
-      field("duration", x.t("detail.duration"), t.duration === null ? "" : shortDuration(t.duration, x)),
-      field("file", x.t("detail.file"), t.file),
-      label("label-depends", `${x.t("detail.dependsOn", t.blockedBy.length)}${waiting}`),
-      ...dependencies(c, "dep", t.blockedBy, t.waitingOn),
-      label("label-unblocks", x.t("detail.unblocks", t.unblocks.length)),
-      ...dependencies(c, "unblock", t.unblocks, []),
-      ...taskActions({ el, x, agent }, p, t)
-    ]
-  });
+  const [shown] = stateRows(c, ["new-idea"]);
+  return shown ?? button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true }, "new-idea")).node;
 }
 
 // hosts/claude-mod/src/pane/ideas.ts
-function ideaRow(c, i, focus) {
-  const { Box, Button, Text } = c.el;
-  const link = planLink(c, i);
-  const line = isWorked(i) ? [Text({ key: `sub:${i.id}`, dimColor: true, wrap: "wrap", children: questionsText(i.questions, c.x) })] : link ? [link] : [];
+var GLYPH_COLORS = {
+  refining: "suggestion",
+  ready: "success",
+  mapped: "success",
+  invalid: "error"
+};
+var GROUPS3 = [
+  { key: "open", states: ["open", "refining", "ready"] },
+  { key: "mapped", states: ["mapped"] },
+  { key: "invalid", states: ["invalid"] }
+];
+var searching = (f) => f.q.trim() !== "";
+function rightText(c, i) {
+  switch (i.status) {
+    case "open":
+      return questionsText(i.questions, c.x);
+    case "refining":
+      return c.x.t("mod.ideaRefining", questionsText(i.questions, c.x));
+    case "ready":
+      return c.x.t("mod.ideaReady");
+    case "mapped":
+      return planText(c.x, i) ?? c.x.t("ideas.state-mapped");
+    case "invalid":
+      return c.x.t("ideas.state-invalid");
+  }
+}
+function ideaRow(c, i) {
+  const color = GLYPH_COLORS[i.status];
+  const goes = i.status === "mapped" && i.plan !== void 0 && planWasRead(c.plans, i);
+  const plan = i.plan;
+  const line2 = taskLine(c.el, {
+    key: `idea:${i.id}`,
+    glyph: IDEA_GLYPHS[i.status],
+    ...color === void 0 ? {} : { glyphColor: color },
+    title: i.title,
+    right: rightText(c, i),
+    ...isWorked(i) ? { reveal: `${c.x.t("ideas.open")} \u203A` } : {},
+    ...c.open.focusLine(i.id) ? { autoFocus: true } : {},
+    onPress: () => {
+      if (goes && plan !== void 0) c.act(goToPlan(plan));
+      else c.open.toggle(i.id);
+    }
+  });
+  if (!c.open.has(i.id) || goes) return [line2];
+  return [line2, ideaDetail(c.el, i, c.x, ideaActions(c.actions, i, c.act, c.open.focusDetail(i.id)))];
+}
+function toolbar(c, f) {
+  const { Box, Input } = c.el;
   return Box({
-    key: `row:idea:${i.id}`,
-    flexDirection: "column",
+    key: "search-row",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
     children: [
-      Button({
-        key: `idea:${i.id}`,
-        label: `${IDEA_GLYPHS[i.status]} ${ideaSlug(i.id)} ${i.title}`,
-        ...focus ? { autoFocus: true } : {},
-        onPress: () => c.act((st) => ({ ...st, detail: { idea: i.id } }))
+      Input({
+        key: "search",
+        // A graphical surface gives the field a fixed width that cut the long placeholder.
+        placeholder: c.x.t(hasSvg(c.el) ? "filter.searchIdeasShort" : "filter.searchIdeas"),
+        value: f.q,
+        onInput: (value) => c.act((st) => setField(st, "q", value)),
+        onSubmit: () => void 0
       }),
-      ...line
+      Box({ flexGrow: 1 }),
+      newIdeaButton(c.actions)
     ]
   });
 }
-function bar(el, items, f, active, matching, x, act, layout) {
-  const { Box, Button, Input, Text } = el;
-  const counts = countIdeasByState(items, f);
-  const chips = IDEA_STATES2.filter((e) => (counts[e] ?? 0) > 0 || f.states.includes(e)).map((e) => {
-    const on = f.states.includes(e);
-    return Button({
-      key: `chip-${e}`,
-      label: `${on ? `${ACTIVE_MARK} ` : ""}${x.t(`ideas.state-${e}`)} (${counts[e] ?? 0})`,
-      ...on ? { variant: "primary" } : {},
-      onPress: () => act((st) => toggleChip(st, { status: e }))
-    });
-  });
-  const clear = active ? [
-    Box({
-      key: "filter-state",
-      flexDirection: "row",
-      columnGap: 1,
-      children: [
-        Text({ key: "n-of-m", dimColor: true, children: x.t("filter.nOfM", matching, items.length) }),
-        Button({ key: "clear", label: x.t("filter.clearLabel"), onPress: () => act(clearFilters) })
-      ]
-    })
-  ] : [];
-  return Box({
-    key: "filters",
-    flexDirection: "column",
-    children: [
-      Box({
-        key: "search-row",
-        flexDirection: layout === "wide" ? "row" : "column",
-        columnGap: 2,
-        children: [
-          Input({
-            key: "search",
-            placeholder: x.t("filter.searchIdeas"),
-            value: f.q,
-            onInput: (value) => act((st) => setField(st, "q", value)),
-            onSubmit: () => void 0
-          })
-        ]
-      }),
-      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
-      ...clear
-    ]
-  });
-}
-function ideasBody(el, s, layout, x, act, agent) {
+function ideasBody(el, s, x, act, agent, open = new OpenIdeas()) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "ideas", flexDirection: "column", children: [] });
   const view = s.last.ideas;
-  const c = { el, x, act, plans: s.last.plans };
   const actions = { el, x, agent };
+  const c = { el, x, act, plans: s.last.plans, actions, open };
   if (view === void 0 || view.items.length === 0)
     return Box({
       key: "ideas",
       flexDirection: "column",
       children: [newIdeaButton(actions), Text({ key: "empty", dimColor: true, children: x.t("ideas.empty", "agent_plans/_ideas/") })]
     });
-  const open = s.detail !== void 0 && "idea" in s.detail ? s.detail.idea : void 0;
-  const shown = view.items.find((i) => i.id === open);
-  if (shown)
-    return Box({
-      key: "ideas",
-      flexDirection: "column",
-      children: [ideaDetailBody(el, s.last.plans, shown, x, act, ideaActions(actions, shown, act))]
-    });
   const f = s.filters.ideas;
-  const active = activeIdeasFilters(f);
-  const items = active ? filterIdeas(view.items, f) : view.items;
+  const active = searching(f);
+  const items = filterIdeas(view.items, { ...f, states: [] });
   const opened = new Set(s.openPhases[IDEAS_KEY] ?? ideasSectionsByDefault());
-  const back = takeFocusBack();
-  const sections = IDEA_STATES2.flatMap((e) => {
-    const ofState = items.filter((i) => i.status === e);
-    if (ofState.length === 0) return [];
-    const isOpen = active || opened.has(e);
-    const head = el.Button({
-      key: `ideas-section:${e}`,
-      label: `${isOpen ? OPEN_MARK : CLOSED_MARK} ${IDEA_GLYPHS[e]} ${x.t(`ideas.section-${e}`)} (${ofState.length})`,
-      onPress: () => act((st) => toggleIdeasSection(st, e))
+  const cards = GROUPS3.flatMap((g) => {
+    const ofGroup = items.filter((i) => g.states.includes(i.status));
+    if (ofGroup.length === 0) return [];
+    const isOpen = active || opened.has(g.key);
+    const head2 = sectionRow(el, {
+      key: `ideas-section:${g.key}`,
+      open: isOpen,
+      title: x.t(`ideas.section-${g.key}`),
+      count: String(ofGroup.length),
+      onPress: () => act((st) => toggleIdeasSection(st, g.key))
     });
-    return [
-      Box({
-        key: `sec:ideas-section:${e}`,
-        flexDirection: "column",
-        children: [head, ...isOpen ? ofState.map((i) => ideaRow(c, i, i.id === back)) : []]
-      })
-    ];
+    return [card(el, { key: `ideas-card:${g.key}`, children: [head2, ...isOpen ? ofGroup.flatMap((i) => ideaRow(c, i)) : []] })];
   });
   const none = items.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultIdeas") })] : [];
-  return Box({
-    key: "ideas",
-    flexDirection: "column",
-    children: [newIdeaButton(actions), bar(el, view.items, f, active, items.length, x, act, layout), ...sections, ...none]
+  return Box({ key: "ideas", flexDirection: "column", rowGap: 1, children: [toolbar(c, f), ...cards, ...none] });
+}
+
+// hosts/claude-mod/src/pane/inbox-actions.ts
+var OTHER = ":other";
+var answers = /* @__PURE__ */ new Map();
+function answerOf(key, d) {
+  let a = answers.get(key);
+  if (a === void 0) {
+    const chosen = d.options.find((o) => o.recommended) ?? d.options[0];
+    a = { choice: chosen?.id ?? OTHER, custom: "", reason: "" };
+    answers.set(key, a);
+  }
+  return a;
+}
+function confirmAnswer(c, plan, t, origin, answer, sent) {
+  const { x, agent } = c;
+  askConfirmation(
+    {
+      key: origin,
+      text: x.t("done" in answer ? "inbox.confirmDone" : "inbox.confirmAnswer", t.id),
+      detail: x.t("inbox.confirmDetail"),
+      confirm: x.t("inbox.confirmSend"),
+      origin,
+      command: inboxAnswerPrompt(plan, t.id, answer, x.language),
+      onConfirm: () => {
+        sent();
+        sendAnswer(agent.run, plan, t.id, answer, x, reporter(origin, agent.redraw));
+      }
+    },
+    agent.redraw
+  );
+}
+function decisionAnswer(c, plan, key, t, d) {
+  const { el, x, agent } = c;
+  const a = answerOf(key, d);
+  const option = d.options.find((o) => o.id === a.choice);
+  const other = option === void 0;
+  const choice = d.options.length === 0 ? void 0 : {
+    key: `inbox-choice:${key}`,
+    label: x.t("inbox.answerChoice", t.id),
+    options: [
+      ...d.options.map((o) => ({ value: o.id, label: o.recommended ? `${o.label} (${x.t("inbox.recommended")})` : o.label })),
+      { value: OTHER, label: x.t("inbox.answerOther") }
+    ],
+    value: other ? OTHER : a.choice,
+    onSelect: (value) => {
+      a.choice = value;
+      agent.redraw();
+    }
+  };
+  const graphic = hasSvg(el);
+  const custom = other ? {
+    key: `inbox-custom:${key}`,
+    label: x.t("inbox.answerCustom", t.id),
+    // The name in view too: in a card with no options, the field stands alone above the reason. A graphical
+    // surface draws no label and gives the field a fixed width: a short placeholder.
+    placeholder: graphic ? x.t("inbox.customPlaceholder") : x.t("inbox.answerCustom", t.id),
+    value: a.custom,
+    onInput: (value) => a.custom = value,
+    onSubmit: () => void 0
+  } : void 0;
+  const reason = {
+    key: `inbox-reason:${key}`,
+    label: x.t("inbox.answerReason"),
+    placeholder: x.t("inbox.reasonPlaceholder"),
+    value: a.reason,
+    onInput: (value) => a.reason = value,
+    // Enter in a field does not send: sending is only the button, after the confirmation.
+    onSubmit: () => void 0
+  };
+  const origin = `inbox-answer:${key}`;
+  const press = () => {
+    const notify = notifier(agent.redraw);
+    notify(void 0);
+    const picked = option ? option.label : a.custom.trim();
+    if (picked === "") return notify(x.t("inbox.invalidChoice"));
+    if (a.reason.trim() !== "" && !isValidReason(a.reason)) return notify(x.t("inbox.invalidReason"));
+    const answer = a.reason.trim() === "" ? { choice: picked } : { choice: picked, reason: a.reason };
+    confirmAnswer(c, plan, t, origin, answer, () => answers.delete(key));
+  };
+  const shown = stateRows(c, [origin]);
+  if (shown.length > 0) return shown;
+  const row3 = answerRow(el, {
+    key: `inbox-answer-row:${key}`,
+    ...choice === void 0 ? {} : { select: choice },
+    ...custom !== void 0 && graphic ? { custom } : {},
+    input: reason,
+    button: { key: origin, label: x.t("inbox.answerButton"), autoFocus: focusReturn() === origin, onPress: press }
   });
+  const above = custom !== void 0 && !graphic ? [el.Input(fieldProps(el, custom))] : [];
+  return actionsOrConfirmation(c, [origin], [...above, row3]);
+}
+function humanAnswer(c, plan, key, t) {
+  const origin = `inbox-done:${key}`;
+  const steps = `inbox-full-steps:${key}`;
+  const press = () => {
+    notifier(c.agent.redraw)(void 0);
+    confirmAnswer(c, plan, t, origin, { done: true }, () => void 0);
+  };
+  const shown = stateRows(c, [origin, steps]);
+  if (shown.length > 0) return shown;
+  const fullSteps = c.agent.surface === "desktop" ? [
+    c.el.Button({
+      key: steps,
+      label: c.x.t("inbox.fullSteps"),
+      ...focusReturn() === steps ? { autoFocus: true } : {},
+      onPress: () => askScreen(c.agent.submit, "human-task", plan, c.x, reporter(steps, c.agent.redraw), t.id)
+    })
+  ] : [];
+  const row3 = c.el.Box({
+    key: `inbox-done-row:${key}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    columnGap: 1,
+    children: [
+      ...fullSteps,
+      c.el.Button({
+        key: origin,
+        label: c.x.t("inbox.doneButton"),
+        variant: "primary",
+        ...focusReturn() === origin ? { autoFocus: true } : {},
+        onPress: press
+      })
+    ]
+  });
+  return actionsOrConfirmation(c, [origin], [row3]);
+}
+
+// hosts/claude-mod/src/pane/inbox.ts
+var GOAL_LINES = 2;
+var toggled2 = /* @__PURE__ */ new Map();
+var listSeen = "";
+function isBareId(label) {
+  return /^(?:\([a-z0-9]{1,3}\)|(?:option|opção)[ \t][a-z0-9]{1,3}|[a-z]|\d{1,3})$/i.test(label.trim());
+}
+function optionText(o, x) {
+  const mark = o.recommended ? "\u2605 " : "";
+  const tag = o.recommended ? ` (${x.t("inbox.recommended")})` : "";
+  const hasDescription = o.description !== "" && o.description !== o.label;
+  let head2 = `${mark}**${o.label}**${tag}`;
+  let rest = hasDescription ? o.description : "";
+  if (hasDescription && isBareId(o.label)) {
+    const at = o.description.indexOf(" \u2014 ");
+    const name = at < 0 ? o.description : o.description.slice(0, at);
+    head2 = `${mark}${o.label} **${name}**${tag}`;
+    rest = at < 0 ? "" : o.description.slice(at + 3);
+  }
+  const parts = [
+    rest ? `${head2} \u2014 ${rest}` : head2,
+    ...o.cost ? [x.t("inbox.cost", o.cost)] : [],
+    ...o.consequence ? [x.t("inbox.consequence", o.consequence)] : []
+  ];
+  return parts.join(" \xB7 ");
+}
+function goal(el, key, text3) {
+  return el.Text({ key, wrap: "wrap", maxLines: GOAL_LINES, children: text3 });
+}
+function decisionRows(el, key, t, d, x) {
+  const { Markdown, Text } = el;
+  const prompt = d.prompt && d.prompt !== t.title && d.prompt !== `${t.id} - ${t.title}` ? [goal(el, `inbox-prompt:${key}`, d.prompt)] : [];
+  const options = d.options.length === 0 ? [Text({ key: `inbox-no-options:${key}`, dimColor: true, size: "caption", children: x.t("inbox.noOptions") })] : [
+    Text({ key: `inbox-options:${key}`, dimColor: true, size: "caption", children: x.t("inbox.options") }),
+    ...d.options.map((o) => Markdown({ key: `inbox-option:${key}:${o.id}`, text: optionText(o, x) }))
+  ];
+  const recommendation = d.recommendation ? [
+    Text({
+      key: `inbox-recommendation:${key}`,
+      dimColor: true,
+      size: "caption",
+      wrap: "wrap",
+      children: x.t("inbox.recommendation", d.recommendation)
+    })
+  ] : [];
+  return [...prompt, ...options, ...recommendation];
+}
+function numbered(step, i) {
+  const [first = "", ...block] = step.split("\n");
+  return [`${i + 1}. ${first}`, ...block.map((l) => `   ${l}`)].join("\n");
+}
+function humanRows(el, key, h) {
+  const { Box, Markdown } = el;
+  const goalRow = h.goal ? [goal(el, `inbox-goal:${key}`, h.goal)] : [];
+  const steps = h.steps.length === 0 ? [] : [Markdown({ key: `inbox-steps:${key}`, text: h.steps.map(numbered).join("\n") })];
+  const checklist = h.checklist.map(
+    (c) => Markdown({
+      key: `inbox-check:${key}:${c.index}`,
+      ...c.checked ? { dimColor: true } : {},
+      text: `${c.indented ? "  " : ""}${c.checked ? "\u2611" : "\u2610"} ${c.text}`
+    })
+  );
+  const list = checklist.length === 0 ? [] : [Box({ key: `inbox-checklist:${key}`, flexDirection: "column", children: checklist })];
+  return [...goalRow, ...steps, ...list];
+}
+function rightOf(t, x) {
+  if (t.kind === "decision") return x.t("inbox.kindDecision");
+  const h = t.human;
+  return h && h.totalCount > 0 ? x.t("inbox.checklistCount", h.checkedCount, h.totalCount) : x.t("inbox.kindHuman");
+}
+function phaseTitle2(s, plan, t) {
+  const p = s.last?.plans.find((k) => k.id === plan.planId);
+  return p?.phases.find((f) => f.dir === t.phase)?.title ?? t.phase;
+}
+function waitingCard(c, plan, t, open) {
+  const { el, x, agent, act } = c;
+  const { Box, Button, Text } = el;
+  const key = `${plan.planId}:${t.id}`;
+  const head2 = taskLine(el, {
+    key: `inbox-line:${key}`,
+    mark: open ? OPEN_MARK : CLOSED_MARK,
+    glyph: TASK_GLYPHS.owner,
+    glyphColor: "warning",
+    id: t.id,
+    title: t.title,
+    right: rightOf(t, x),
+    ...open && t.kind === "decision" ? { rightColor: "warning" } : {},
+    onPress: () => {
+      toggled2.set(key, !open);
+      agent.redraw();
+    }
+  });
+  if (!open) return card(el, { key: `inbox-card:${key}`, children: [head2] });
+  const where = [plan.planName, phaseTitle2(c.s, plan, t), ...t.inProgress ? [x.t("group.in-progress")] : []].join(" \xB7 ");
+  const ctx = { el, x, agent };
+  const decision = t.decision ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(ctx, plan.planName, key, t, t.decision)] : [];
+  const human = t.human ? [...humanRows(el, key, t.human), ...humanAnswer(ctx, plan.planName, key, t)] : [];
+  const body3 = [...decision, ...human];
+  const see = Box({
+    key: `inbox-see-row:${key}`,
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    children: [
+      Button({
+        key: `inbox-see:${key}`,
+        plain: true,
+        label: x.t("inbox.seeInPlan"),
+        onPress: () => act((st) => goToTask(st, { plan: plan.planId, id: t.id }).state)
+      })
+    ]
+  });
+  return card(el, {
+    key: `inbox-card:${key}`,
+    children: [
+      head2,
+      Text({ key: `inbox-where:${key}`, dimColor: true, size: "caption", children: where }),
+      Box({ key: `inbox-body:${key}`, flexDirection: "column", rowGap: 1, marginTop: 1, children: body3 }),
+      see
+    ]
+  });
+}
+function waitingSection(el, s, inbox, x, agent, act) {
+  const { Box, Text } = el;
+  if (inbox === void 0 || inbox.total === 0 && inbox.errors.length === 0)
+    return Box({ key: "inbox", flexDirection: "column", children: [] });
+  const items = inbox.views.flatMap((plan) => plan.items.map((t) => ({ plan, t, key: `${plan.planId}:${t.id}` })));
+  const list = items.map((i) => i.key).join("\n");
+  if (list !== listSeen) {
+    toggled2.clear();
+    listSeen = list;
+  }
+  const c = { el, s, x, agent, act };
+  const title = Box({
+    key: "inbox-head",
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      Box({
+        flexGrow: 1,
+        flexShrink: 1,
+        children: [Text({ key: "inbox-title", size: "heading", bold: true, children: x.t("inbox.waitingTitle") })]
+      }),
+      Box({ flexShrink: 0, children: [Text({ key: "inbox-count", dimColor: true, tabular: true, children: String(inbox.total) })] })
+    ]
+  });
+  const errors = inbox.errors.map(
+    (e) => Text({ key: `inbox-error:${e.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${e.name}: ${e.error}` })
+  );
+  const cards = items.map((i, n) => waitingCard(c, i.plan, i.t, toggled2.get(i.key) ?? n === 0));
+  return Box({ key: "inbox", flexDirection: "column", rowGap: 1, children: [title, ...errors, ...cards] });
+}
+
+// hosts/claude-mod/src/pane/detail.ts
+var SEPARATOR = " \xB7 ";
+var INDENT2 = 2;
+var GOAL_LINES2 = 2;
+var keyOf = (ref) => `${ref.plan}
+${ref.id}`;
+var detailKey = (ref) => `${ref.plan}:${ref.id}`;
+var OpenTasks = class {
+  open = /* @__PURE__ */ new Set();
+  focus;
+  redraw;
+  /** How to read the goal of each open task, to read it again when a new reading arrives. */
+  readers = /* @__PURE__ */ new Map();
+  /** The goals read, by task; a task read with no goal is `''`. Cleared with each new reading. */
+  goals = /* @__PURE__ */ new Map();
+  reading = /* @__PURE__ */ new Set();
+  constructor(redraw = () => void 0) {
+    this.redraw = redraw;
+  }
+  /** The goal read for `ref`, when there is one. */
+  goal(ref) {
+    const goal2 = this.goals.get(keyOf(ref));
+    return goal2 === "" ? void 0 : goal2;
+  }
+  /** Reads the goal of the open task `key`, once: a read in course or a goal already read is not repeated. */
+  load(key, read) {
+    if (this.goals.has(key) || this.reading.has(key)) return;
+    this.reading.add(key);
+    read().then(
+      (goal2) => this.settle(key, goal2 ?? ""),
+      () => this.settle(key, "")
+    );
+  }
+  settle(key, goal2) {
+    this.reading.delete(key);
+    if (!this.open.has(key)) return;
+    this.goals.set(key, goal2);
+    if (goal2 !== "") this.redraw();
+  }
+  has(ref) {
+    return this.open.has(keyOf(ref));
+  }
+  /** How many details are open. */
+  get size() {
+    return this.open.size;
+  }
+  /**
+   * Opens the detail of `ref` below its line, or closes it when open; the others stay as they are. Opening reads the
+   * task's goal with `read` (from `goalReader`), once until the next reading.
+   */
+  toggle(ref, read) {
+    const key = keyOf(ref);
+    if (this.open.delete(key)) this.focus = { ref: key, on: "line" };
+    else {
+      this.open.add(key);
+      this.focus = { ref: key, on: "detail" };
+      if (read !== void 0) {
+        this.readers.set(key, read);
+        this.load(key, read);
+      }
+    }
+    this.redraw();
+  }
+  /** A new reading: the details of tasks no longer in it close, with no focus handed back. */
+  keep(plans) {
+    const present = new Set(plans.flatMap((p) => p.tasks.map((t) => keyOf({ plan: p.id, id: t.id }))));
+    for (const key of [...this.open]) if (!present.has(key)) this.open.delete(key);
+    this.goals.clear();
+    for (const key of [...this.readers.keys()]) if (!this.open.has(key)) this.readers.delete(key);
+    for (const [key, read] of this.readers) this.load(key, read);
+    if (this.focus !== void 0 && !present.has(this.focus.ref)) this.focus = void 0;
+  }
+  /** Whether the line of `ref` takes the focus on this draw: its detail was just closed. */
+  focusLine(ref) {
+    return this.focus?.on === "line" && this.focus.ref === keyOf(ref);
+  }
+  /** Whether the detail of `ref` takes the focus on this draw: it was just opened. */
+  focusDetail(ref) {
+    return this.focus?.on === "detail" && this.focus.ref === keyOf(ref);
+  }
+  /** A draw is over: the focus was handed, once. */
+  drawn() {
+    this.focus = void 0;
+  }
+};
+function goalReader(agent, p, t) {
+  return async () => {
+    const text3 = await modFiles(agent.fs).read(`${p.id.replace(/\/+$/, "")}/${t.file}`);
+    return text3 === void 0 ? void 0 : parseGoal(text3) ?? void 0;
+  };
+}
+function summary(x, t) {
+  const parts = [x.t(`detail.status-${t.group}`)];
+  if (t.type !== "") parts.push(t.type);
+  if (t.track !== "") parts.push(`${x.t("detail.track")} ${t.track}`);
+  parts.push(`${x.t("detail.tier")} ${t.tier}`);
+  if (t.pendingUnblocks > 0) parts.push(x.t("now.unblocks", String(t.pendingUnblocks)));
+  if (t.paused && t.pausedOn?.length) parts.push(x.t("now.paused", t.pausedOn.join(", ")));
+  if (t.owns?.length) parts.push(`${x.t("detail.owns")} ${t.owns.join(", ")}`);
+  if (t.role) parts.push(`${x.t("detail.role")} ${t.role}`);
+  return parts.join(SEPARATOR);
+}
+function outcome(x, t) {
+  if (t.group === "cancelled" && t.replacement) return x.t("panel.replacedBy", t.replacement);
+  if (t.group === "abandoned" && t.giveUpRoot) return x.t("panel.abandonedWith", t.giveUpRoot);
+  if (t.group === "abandoned" && t.ownerGiveUp) return x.t("panel.ownerGiveUp");
+  return void 0;
+}
+function taskDetail(c, p, t, depth = 0) {
+  const { Box, Text } = c.el;
+  const ref = { plan: p.id, id: t.id };
+  const k = detailKey(ref);
+  const step = t.nextStep && t.nextStep !== "\u2014" ? [Text({ key: `detail-next:${k}`, wrap: "wrap", children: `${c.x.t("detail.nextStep")}: ${t.nextStep}` })] : [];
+  const goal2 = c.details.goal(ref);
+  const aim = goal2 === void 0 ? [] : [Text({ key: `detail-goal:${k}`, wrap: "wrap", maxLines: GOAL_LINES2, children: goal2 })];
+  const said = outcome(c.x, t);
+  const out = said === void 0 ? [] : [Text({ key: `detail-outcome:${k}`, wrap: "wrap", children: said })];
+  const block = Box({
+    key: `detail:${k}`,
+    flexDirection: "column",
+    rowGap: 1,
+    backgroundColor: LIT_BACKGROUND,
+    paddingX: "sm",
+    children: [
+      Text({ key: `detail-summary:${k}`, dimColor: true, size: "caption", wrap: "wrap", children: summary(c.x, t) }),
+      ...aim,
+      ...step,
+      ...out,
+      ...taskActions({ el: c.el, x: c.x, agent: c.agent }, p, t, c.details.focusDetail(ref))
+    ]
+  });
+  const level = Math.min(depth, 2);
+  return level > 0 ? Box({ flexDirection: "column", paddingLeft: level * INDENT2, children: [block] }) : block;
 }
 
 // hosts/claude-mod/src/pane/now.ts
-var NOW_GROUPS = ["in-progress", "available", "owner", "blocked"];
-var ALL_PLANS = "*";
-var SEPARATOR = " \xB7 ";
-function nowSub(p, t, x) {
-  const sub = [];
-  if (t.group === "blocked" && t.waitingOn.length) sub.push(x.t("panel.waits", t.waitingOn.join(", ")));
-  if (t.pendingUnblocks > 0) sub.push(x.t("now.unblocks", String(t.pendingUnblocks)));
-  if (t.group === "in-progress") {
-    if (t.duration !== null) sub.push(minutesText(t.duration, x));
-    if (t.nextStep) sub.push(t.nextStep);
-  }
-  const phase = p.phases.find((f) => f.dir === t.phase)?.title ?? t.phase;
-  if (phase) sub.push(phase);
-  if (p.parallel.includes(t.id)) sub.push(x.t("now.parallel"));
-  return sub;
+var SCOPE = "";
+var SEPARATOR2 = " \xB7 ";
+function openedSections(s) {
+  return new Set(s.openPhases[nowKey(SCOPE)] ?? nowSectionsByDefault());
 }
-function taskRow({ Box, Button, Text }, p, t, x, act, back) {
-  const sub = nowSub(p, t, x);
-  const title = Button({
-    key: `title:${p.id}:${t.id}`,
-    label: `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`,
-    ...back?.plan === p.id && back.id === t.id ? { autoFocus: true } : {},
-    onPress: () => act((st) => ({ ...st, detail: { plan: p.id, id: t.id } }))
-  });
-  const line = sub.length ? [Text({ key: `sub:${p.id}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR) })] : [];
-  return Box({ key: `task:${p.id}:${t.id}`, flexDirection: "column", marginTop: 1, children: [title, ...line] });
+function right(r, parts, several) {
+  const all = several ? [r.plan.name, ...parts] : parts;
+  return all.length === 0 ? void 0 : all.join(SEPARATOR2);
 }
-function section(el, r, s, s0, x, act, back) {
-  const items = r[s.key];
-  if (items.length === 0) return void 0;
-  const p = r.plan;
-  const opened = new Set(s0.openPhases[nowKey(p.id)] ?? nowSectionsByDefault());
-  const open = activeNowFilters(s0.filters.now) || opened.has(s.group);
-  const head = el.Button({
-    key: `section:${p.id}:${s.group}`,
-    label: `${open ? OPEN_MARK : CLOSED_MARK} ${TASK_GLYPHS[s.group]} ${x.t(s.label)} (${items.length})`,
-    onPress: () => act((st) => toggleNowSection(st, p.id, s.group))
+function line(c, r, text3, nextStep) {
+  const { el, x } = c;
+  const t = r.item.task;
+  const ref = { plan: r.plan.id, id: t.id };
+  const key = `${r.plan.id}:${t.id}`;
+  const row3 = taskLine(el, {
+    key: `now-line:${key}`,
+    glyph: TASK_GLYPHS[t.group],
+    ...t.group === "in-progress" ? { glyphColor: "suggestion" } : {},
+    id: t.id,
+    title: t.title,
+    ...text3 === void 0 ? {} : { right: text3 },
+    ...c.details.focusLine(ref) ? { autoFocus: true } : {},
+    onPress: () => c.details.toggle(ref, goalReader(c.agent, r.plan, t))
   });
-  const rows = [];
-  if (open) {
-    const list = `now:${s.group}`;
-    const shown = Math.max(s0.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
-    rows.push(...items.slice(0, shown).map((i) => taskRow(el, p, i.task, x, act, back)));
-    const rest = items.length - shown;
-    if (rest > 0)
-      rows.push(
-        el.Button({
-          key: `more:${p.id}:${s.group}`,
-          label: x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
-          onPress: () => act((st) => showMore(st, p.id, list))
-        })
-      );
-  }
-  return el.Box({ key: `group:${p.id}:${s.group}`, flexDirection: "column", marginTop: 1, children: [head, ...rows] });
-}
-function card(el, r, s, x, act, back) {
-  const p = r.plan;
-  const marks = [];
-  if (p.badge !== void 0) marks.push(el.Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(p.badge, x) }));
-  if (p.runOpen && p.badge !== "run-open") marks.push(el.Text({ key: `run:${p.id}`, dimColor: true, children: x.t("panel.runOpen") }));
-  const head = el.Box({
-    key: `head:${p.id}`,
-    flexDirection: "row",
-    columnGap: 1,
-    children: [el.Text({ key: `name:${p.id}`, bold: true, children: p.name }), ...marks]
-  });
-  const sections = NOW_SECTIONS.map((def) => section(el, r, def, s, x, act, back)).filter((c) => c !== void 0);
-  return el.Box({
-    key: `card:${p.id}`,
-    flexDirection: "column",
-    borderStyle: "round",
-    paddingX: 1,
-    marginTop: 1,
-    children: [head, ...sections]
-  });
-}
-function planSelect(el, plans, chosen, x, act) {
-  const options = [{ value: ALL_PLANS, label: x.t("filter.allPlans") }, ...plans.map((p) => ({ value: p.id, label: p.name }))];
-  if (chosen !== "" && !plans.some((p) => p.id === chosen)) options.push({ value: chosen, label: chosen });
-  return el.Select({
-    key: "plan-filter",
-    label: x.t("filter.plan"),
-    options,
-    value: chosen === "" ? ALL_PLANS : chosen,
-    onSelect: (value) => act((st) => setField(st, "plan", value === ALL_PLANS ? "" : value))
-  });
-}
-function nowBody(el, s, layout, x, act) {
-  const { Box, Text, Button, Input } = el;
-  const plans = s.last?.plans ?? [];
-  if (plans.length === 0) return Box({ key: "now", flexDirection: "column", children: [] });
-  const back = takeTaskFocusBack();
-  const f = s.filters.now;
-  const active = activeNowFilters(f);
-  const ofPlan = f.plan === "" ? plans : plans.filter((p) => p.id === f.plan);
-  const bySearch = { q: f.q, groups: [], track: "", tier: "" };
-  const counts = countByState(
-    ofPlan.flatMap((p) => p.tasks),
-    bySearch
-  );
-  const chips = NOW_GROUPS.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
-    const on = f.groups.includes(g);
-    return Button({
-      key: `chip-${g}`,
-      label: `${on ? `${ACTIVE_MARK} ` : ""}${x.t(`group.${g}`)} (${counts[g] ?? 0})`,
-      ...on ? { variant: "primary" } : {},
-      onPress: () => act((st) => toggleChip(st, { group: g }))
-    });
-  });
-  const withFilter = { ...bySearch, groups: f.groups.length ? f.groups : [...NOW_GROUPS] };
-  const filtered = active ? ofPlan.map((p) => ({ ...p, tasks: filter(p.tasks, withFilter) })) : plans;
-  const ofNow = (ps) => ps.reduce((sum, p) => sum + p.tasks.filter((t) => NOW_GROUPS.includes(t.group)).length, 0);
-  const searchRow = [
-    Input({
-      key: "search",
-      placeholder: x.t("filter.searchNow"),
-      value: f.q,
-      onInput: (value) => act((st) => setField(st, "q", value)),
-      onSubmit: () => void 0
-    }),
-    ...plans.length > 1 ? [planSelect(el, plans, f.plan, x, act)] : []
-  ];
-  const clear = active ? [
-    Box({
-      key: "filter-state",
-      flexDirection: "row",
-      columnGap: 1,
-      children: [
-        Text({ key: "n-of-m", dimColor: true, children: x.t("filter.nOfM", ofNow(filtered), ofNow(plans)) }),
-        Button({ key: "clear", label: x.t("filter.clearLabel"), onPress: () => act(clearFilters) })
-      ]
+  const open = c.details.has(ref);
+  const sub = nextStep && !open ? [
+    el.Text({
+      key: `now-next:${key}`,
+      dimColor: true,
+      size: "caption",
+      wrap: "wrap",
+      maxLines: 2,
+      children: `${x.t("detail.nextStep")}: ${nextStep}`
     })
   ] : [];
-  const bar3 = Box({
-    key: "filters",
-    flexDirection: "column",
+  const detail = open ? [taskDetail(c, r.plan, t)] : [];
+  if (sub.length === 0 && detail.length === 0) return row3;
+  return el.Box({ key: `now-task:${key}`, flexDirection: "column", children: [row3, ...sub, ...detail] });
+}
+function section(el, s, group, title, rows, act, x) {
+  const open = openedSections(s).has(group);
+  const list = `now:${group}`;
+  const shown = Math.max(s.pages[pageKey(SCOPE, list)] ?? PER_PAGE, PER_PAGE);
+  const rest = rows.length - shown;
+  const body3 = open ? rows.slice(0, shown) : [];
+  const more = open && rest > 0 ? [
+    el.Button({
+      key: `more:${group}`,
+      plain: true,
+      label: x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
+      onPress: () => act((st) => showMore(st, SCOPE, list))
+    })
+  ] : [];
+  return card(el, {
+    key: `now-card:${group}`,
     children: [
-      Box({ key: "search-row", flexDirection: layout === "wide" ? "row" : "column", columnGap: 2, children: searchRow }),
-      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
-      ...clear
+      sectionRow(el, {
+        key: `section:${group}`,
+        open,
+        title,
+        count: String(rows.length),
+        onPress: () => act((st) => toggleNowSection(st, SCOPE, group))
+      }),
+      ...body3,
+      ...more
     ]
   });
-  const view = nowView(filtered);
-  if (active && view.plans.length === 0)
-    return Box({
-      key: "now",
-      flexDirection: "column",
-      children: [bar3, Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultNow") })]
-    });
-  let notice = [];
-  if (!active && view.empty !== null)
-    notice = [Text({ key: "notice", dimColor: true, children: x.t(view.empty === "done" ? "now.allDone" : "now.nothingFree") })];
+}
+function nowBody(el, s, x, act, agent, details = new OpenTasks()) {
+  const { Box, Text } = el;
+  const plans = s.last?.plans ?? [];
+  if (plans.length === 0) return Box({ key: "now", flexDirection: "column", children: [] });
+  const c = { el, x, agent, details };
+  const view = nowView(plans);
+  const several = plans.length > 1;
+  const flat = (pick) => view.plans.flatMap((r) => pick(r).map((item) => ({ plan: r.plan, item })));
+  const running = flat((r) => r.running);
+  const free = flat((r) => r.available).sort((a, b) => b.item.task.pendingUnblocks - a.item.task.pendingUnblocks);
+  const waiting = flat((r) => r.next);
+  const runningRows = running.map((r) => {
+    const t = r.item.task;
+    const parts = [
+      ...t.duration === null ? [] : [shortDuration(t.duration, x)],
+      ...t.paused && t.pausedOn?.length ? [x.t("now.paused", t.pausedOn.join(", "))] : []
+    ];
+    return line(c, r, right(r, parts, several), t.nextStep ?? void 0);
+  });
+  const nextRows = [
+    ...free.map((r) => {
+      const n = r.item.task.pendingUnblocks;
+      const parts = [x.t("now.freeTag"), ...n > 0 ? [x.t("now.unblocks", String(n))] : []];
+      return line(c, r, right(r, [parts.join(SEPARATOR2)], several), void 0);
+    }),
+    ...waiting.map((r) => {
+      const on = r.item.task.waitingOn;
+      return line(c, r, right(r, on.length > 0 ? [x.t("panel.waits", on.join(", "))] : [], several), void 0);
+    })
+  ];
+  const notice = view.empty === null ? [] : [Text({ key: "notice", dimColor: true, children: x.t(view.empty === "done" ? "now.allDone" : "now.nothingFree") })];
+  const cards = [
+    ...runningRows.length > 0 ? [section(el, s, "in-progress", x.t("now.inProgress"), runningRows, act, x)] : [],
+    ...nextRows.length > 0 ? [section(el, s, "blocked", x.t("now.next"), nextRows, act, x)] : []
+  ];
+  return Box({ key: "now", flexDirection: "column", rowGap: 1, marginTop: 1, children: [...notice, ...cards] });
+}
+
+// hosts/claude-mod/src/pane/plan-card.ts
+var SEPARATOR3 = " \xB7 ";
+var MORE_GLYPH = "\u22EF";
+var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
+var ATTENTION_STATES = ["owner", "in-progress", "available", "blocked"];
+var BADGE_LOOK = {
+  done: { glyph: TASK_GLYPHS.done, color: "success" },
+  "run-open": { glyph: TASK_GLYPHS["in-progress"], color: "suggestion" },
+  owner: { glyph: TASK_GLYPHS.owner, color: "warning" },
+  "in-progress": { glyph: TASK_GLYPHS["in-progress"], color: "suggestion" },
+  idle: { glyph: TASK_GLYPHS.available },
+  error: { glyph: ERROR_GLYPH, color: "error" }
+};
+function progressText(p, x) {
+  const n = countOf2(p);
+  const legend = LEGEND_STATES.filter((g) => (n[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n[g]} ${x.t(`group.${g}`)}`);
+  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR3);
+}
+function countOf2(p) {
+  const n = {};
+  for (const t of p.tasks) n[t.group] = (n[t.group] ?? 0) + 1;
+  return n;
+}
+var BADGE_BACKGROUND = "#8883";
+function badgeText(el, x, key, badge) {
+  const look = BADGE_LOOK[badge];
+  const tone = look.color === void 0 ? { dimColor: true } : { color: look.color };
+  const text3 = el.Text({ key, ...tone, size: "caption", children: `${look.glyph} ${badgeLabel(badge, x)}` });
+  if (!hasSvg(el)) return el.Box({ flexShrink: 0, children: [text3] });
+  return el.Box({ flexShrink: 0, backgroundColor: BADGE_BACKGROUND, paddingX: "xs", children: [text3] });
+}
+function head(c, p) {
+  const { Box, Button, Text } = c.el;
+  const badge = p.error !== void 0 ? "error" : p.badge;
+  const name = Button({
+    key: `card:${p.id}`,
+    plain: true,
+    onPress: () => c.act((st) => toggleCard(st, p.id)),
+    children: [
+      Text({ dimColor: true, children: c.expanded ? OPEN_MARK : CLOSED_MARK }),
+      " ",
+      Text({ size: "heading", weight: "semibold", wrap: "truncate-end", children: p.name })
+    ]
+  });
   return Box({
-    key: "now",
-    flexDirection: "column",
-    children: [bar3, ...notice, ...view.plans.map((r) => card(el, r, s, x, act, back))]
+    key: `head:${p.id}`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [name] }),
+      ...badge === void 0 ? [] : [badgeText(c.el, c.x, `badge:${p.id}`, badge)]
+    ]
+  });
+}
+function attention(c, p) {
+  const { Box, Text } = c.el;
+  const n = countOf2(p);
+  const shown = ATTENTION_STATES.filter((g) => (n[g] ?? 0) > 0);
+  const done = p.total > 0 && p.done >= p.total;
+  const parts = shown.flatMap((g, i) => {
+    const color = TASK_COLORS[g];
+    return [
+      ...i > 0 ? [Text({ dimColor: true, size: "caption", children: "\xB7" })] : [],
+      Box({
+        flexDirection: "row",
+        flexShrink: 0,
+        columnGap: 1,
+        children: [
+          color === void 0 ? Text({ dimColor: true, size: "caption", children: TASK_GLYPHS[g] }) : Text({ color, size: "caption", children: TASK_GLYPHS[g] }),
+          Text({ dimColor: true, size: "caption", children: `${n[g]} ${c.x.t(`group.${g}`)}` })
+        ]
+      })
+    ];
+  });
+  const children = parts.length > 0 || !done ? parts : [Text({ dimColor: true, size: "caption", children: c.x.t("plans.allDone") })];
+  return Box({ key: `attention:${p.id}`, flexDirection: "row", flexWrap: "wrap", columnGap: 1, children });
+}
+function planCard(c, p, below) {
+  const { Box, Button, Text } = c.el;
+  const second = p.error === void 0 ? planBar(c.el, c.x, {
+    key: `progress:${p.id}`,
+    counts: countOf2(p),
+    done: p.done,
+    total: p.total,
+    pct: p.pct,
+    text: progressText(p, c.x)
+  }) : Text({ key: `error-text:${p.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${p.error}` });
+  const actions = planActions({ el: c.el, x: c.x, agent: c.agent }, p);
+  const more = Button({
+    key: `menu:${p.id}`,
+    plain: true,
+    onPress: () => c.act((st) => toggleMenu(st, p.id)),
+    ...hasSvg(c.el) ? { label: c.x.t("panel.moreActions"), children: MORE_GLYPH } : { label: `${MORE_GLYPH} ${c.x.t("panel.moreActions")}` }
+  });
+  const buttons = actions.asked.length > 0 ? [] : [Box({ flexDirection: "row", alignItems: "center", columnGap: 1, flexShrink: 0, children: [...actions.primary, more] })];
+  const third = Box({
+    key: `actions-line:${p.id}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    columnGap: 1,
+    children: [Box({ width: 0, flexGrow: 1, flexShrink: 1, minWidth: 0, children: [attention(c, p)] }), ...buttons]
+  });
+  const under = actions.asked.length > 0 ? actions.asked : c.menuOpen ? actions.secondary : [];
+  return card(c.el, {
+    key: `plan:${p.id}`,
+    ...p.error === void 0 ? {} : { borderColor: "error" },
+    children: [head(c, p), second, third, ...under, ...below]
   });
 }
 
-// hosts/claude-mod/src/pane/plans.ts
-var SEPARATOR2 = " \xB7 ";
-var ALL = ALL_PLANS;
-var COUNTER_STATES = ["in-progress", "owner", "available", "blocked", "draft"];
-var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
-var INDENT = 2;
-function phaseGlyph(f) {
-  if (f.abandoned) return TASK_GLYPHS.abandoned;
-  if (phaseDone(f)) return TASK_GLYPHS.done;
-  if (f.inProgress > 0 || (f.counts["in-progress"] ?? 0) > 0) return TASK_GLYPHS["in-progress"];
-  if (f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft")) return TASK_GLYPHS.draft;
-  return TASK_GLYPHS.available;
+// hosts/claude-mod/src/pane/plans-toolbar.ts
+var ALL = "*";
+var FILTERS_HOTKEY = "f";
+var FINISHED = /* @__PURE__ */ new Set(["done", "cancelled", "abandoned"]);
+var PRESETS = {
+  all: [],
+  active: STATE_ORDER.filter((g) => !FINISHED.has(g)),
+  done: ["done"]
+};
+var PRESET_LABELS = {
+  all: "plans.showAll",
+  active: "plans.showActive",
+  done: "plans.showDone",
+  custom: "plans.showCustom"
+};
+function stateChoice(groups) {
+  const on = new Set(groups);
+  for (const [name, list] of Object.entries(PRESETS))
+    if (list.length === on.size && list.every((g) => on.has(g))) return name;
+  return "custom";
 }
-function taskSub(t, x) {
-  const sub = [];
-  if (t.group === "cancelled" && t.replacement) sub.push(`\u2192 ${t.replacement}`);
-  if (t.group === "abandoned") {
-    if (t.giveUpRoot) sub.push(x.t("panel.abandonedWith", t.giveUpRoot));
-    else if (t.ownerGiveUp) sub.push(x.t("panel.ownerGiveUp"));
-  }
-  if (t.group === "in-progress") {
-    if (t.duration !== null) sub.push(minutesText(t.duration, x));
-    if (t.nextStep) sub.push(t.nextStep);
-  }
-  if (t.group === "blocked" && t.waitingOn.length) sub.push(x.t("panel.waits", t.waitingOn.join(", ")));
-  return sub;
+function applyChoice(s, preset) {
+  const want = new Set(PRESETS[preset]);
+  let st = s;
+  for (const g of STATE_ORDER) if (want.has(g) !== st.filters.plans.groups.includes(g)) st = toggleChip(st, { group: g });
+  return st;
 }
-function taskRow2(c, plan, t, flat) {
-  const { Box, Button, Text } = c.el;
-  const sub = taskSub(t, c.x);
-  const label = flat ? `${t.id} ${t.title}` : `${TASK_GLYPHS[t.group]} ${t.id} ${t.title}`;
-  const button2 = Button({
-    key: `task:${plan}:${t.id}`,
-    label,
-    ...c.back?.plan === plan && c.back.id === t.id ? { autoFocus: true } : {},
-    onPress: () => c.act((st) => ({ ...st, detail: { plan, id: t.id } }))
+function filtersOn(s) {
+  const f = s.filters.plans;
+  return [stateChoice(f.groups) === "custom", f.track !== "", f.tier !== "", s.view === "status"].filter(Boolean).length;
+}
+function stateSelect(c) {
+  const chosen = stateChoice(c.s.filters.plans.groups);
+  const names = chosen === "custom" ? ["all", "active", "done", "custom"] : ["all", "active", "done"];
+  return c.el.Select({
+    key: "filter-state",
+    label: c.x.t("plans.show"),
+    options: names.map((v) => ({ value: v, label: c.x.t(PRESET_LABELS[v]) })),
+    value: chosen,
+    onSelect: (value) => {
+      if (value in PRESETS) c.act((st) => applyChoice(st, value));
+    }
   });
-  const line = sub.length ? [Text({ key: `sub:${plan}:${t.id}`, dimColor: true, wrap: "wrap", children: sub.join(SEPARATOR2) })] : [];
-  const depth = flat ? 0 : Math.min(t.depth, 2);
+}
+function toolRow(c) {
+  const { Box, Button, Input } = c.el;
+  const n = filtersOn(c.s);
   return Box({
-    key: `row:${plan}:${t.id}`,
-    flexDirection: "column",
-    ...depth > 0 ? { paddingLeft: depth * INDENT } : {},
-    children: [button2, ...line]
-  });
-}
-function taskList(c, plan, list, tasks2, flat) {
-  const shown = Math.max(c.s.pages[pageKey(plan, list)] ?? PER_PAGE, PER_PAGE);
-  const rows = tasks2.slice(0, shown).map((t) => taskRow2(c, plan, t, flat));
-  const rest = tasks2.length - shown;
-  if (rest > 0)
-    rows.push(
-      c.el.Button({
-        key: `more:${plan}:${list}`,
-        label: c.x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
-        onPress: () => c.act((st) => showMore(st, plan, list))
-      })
-    );
-  return rows;
-}
-function section2(c, key, open, text3, toggle, body2) {
-  const head = c.el.Button({ key, label: `${open ? OPEN_MARK : CLOSED_MARK} ${text3}`, onPress: () => c.act(toggle) });
-  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [head, ...open ? body2() : []] });
-}
-function phaseSection(c, p, f, opened, inBlock) {
-  const tasks2 = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
-  if (c.active && tasks2.length === 0) return void 0;
-  const counters = COUNTER_STATES.filter((g) => (f.counts[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]}${f.counts[g]}`).join(" ");
-  const num = f.abandoned ? c.x.t("panel.abandonedPhase") : `${f.done}/${f.total}`;
-  const text3 = [`${inBlock ? "" : `${phaseGlyph(f)} `}${f.title}`, ...counters ? [counters] : [], num].join(SEPARATOR2);
-  return section2(
-    c,
-    `phase:${p.id}:${f.dir}`,
-    c.active || opened.has(f.dir),
-    text3,
-    (st) => togglePhase(st, p.id, f.dir),
-    () => taskList(c, p.id, f.dir, tasks2, false)
-  );
-}
-function phaseBlock(c, p, block, phases, opened) {
-  if (phases.length === 0) return [];
-  const done = block === DONE_BLOCK;
-  const n = phases.reduce((sum, f) => sum + (done ? f.total : f.tasks.length), 0);
-  const title = c.x.t(done ? "panel.completedPhases" : "panel.abandonedPhases");
-  const glyph = TASK_GLYPHS[done ? "done" : "abandoned"];
-  return [
-    section2(
-      c,
-      `phase:${p.id}:${block}`,
-      opened.has(block),
-      `${glyph} ${title}${SEPARATOR2}${c.x.t("panel.nTasks", n)}`,
-      (st) => togglePhase(st, p.id, block),
-      () => phases.map((f) => phaseSection(c, p, f, opened, true)).filter((e) => e !== void 0)
-    )
-  ];
-}
-function planPhases(c, p) {
-  const opened = new Set(c.s.openPhases[p.id] ?? openPhasesByDefault(p));
-  const draw = (fs) => fs.map((f) => phaseSection(c, p, f, opened, false)).filter((e) => e !== void 0);
-  if (c.active) return draw(p.phases);
-  const ongoing = p.phases.filter((f) => !phaseDone(f) && !f.abandoned);
-  const completed = p.phases.filter(phaseDone);
-  const abandoned = p.phases.filter((f) => f.abandoned && !phaseDone(f));
-  return [...draw(ongoing), ...phaseBlock(c, p, DONE_BLOCK, completed, opened), ...phaseBlock(c, p, ABANDONED_BLOCK, abandoned, opened)];
-}
-function planGroups(c, p) {
-  const opened = new Set(c.s.openPhases[groupsKey(p.id)] ?? openGroupsByDefault());
-  const tasks2 = c.active ? filter(p.tasks, c.s.filters.plans) : p.tasks;
-  return STATE_ORDER.flatMap((g) => {
-    const ofGroup = tasks2.filter((t) => t.group === g);
-    if (ofGroup.length === 0) return [];
-    return [
-      section2(
-        c,
-        `group:${p.id}:${g}`,
-        c.active || opened.has(g),
-        `${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)} (${ofGroup.length})`,
-        (st) => toggleGroup(st, p.id, g),
-        () => taskList(c, p.id, `@${g}`, ofGroup, true)
-      )
-    ];
-  });
-}
-function progressText(p, x) {
-  const n = /* @__PURE__ */ new Map();
-  for (const t of p.tasks) n.set(t.group, (n.get(t.group) ?? 0) + 1);
-  const legend = LEGEND_STATES.filter((g) => (n.get(g) ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n.get(g)} ${x.t(`group.${g}`)}`);
-  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR2);
-}
-function card2(c, p) {
-  const { Box, Button, Text } = c.el;
-  const expanded = c.active || c.s.expanded.includes(p.id);
-  const badge = p.error !== void 0 ? "error" : p.badge;
-  const marks = [];
-  if (badge !== void 0) marks.push(Text({ key: `badge:${p.id}`, dimColor: true, children: badgeLabel(badge, c.x) }));
-  if (p.runOpen && badge !== "run-open") marks.push(Text({ key: `run:${p.id}`, dimColor: true, children: c.x.t("panel.runOpen") }));
-  const head = Box({
-    key: `head:${p.id}`,
+    key: "search-row",
     flexDirection: "row",
     flexWrap: "wrap",
+    alignItems: "center",
     columnGap: 1,
     children: [
-      Button({
-        key: `card:${p.id}`,
-        label: `${expanded ? OPEN_MARK : CLOSED_MARK} ${p.name}`,
-        onPress: () => c.act((st) => toggleCard(st, p.id))
+      Input({
+        key: "search",
+        placeholder: c.x.t(hasSvg(c.el) ? "filter.searchTasksShort" : "filter.search"),
+        value: c.s.filters.plans.q,
+        onInput: (value) => c.act((st) => setField(st, "q", value)),
+        onSubmit: () => void 0
       }),
-      ...marks
+      Box({ flexGrow: 1 }),
+      stateSelect(c),
+      Button({
+        key: "advanced",
+        label: n > 0 ? c.x.t("plans.filtersOn", n) : c.x.t("plans.filters"),
+        hotkey: FILTERS_HOTKEY,
+        onPress: () => c.act(toggleAdvanced)
+      })
     ]
-  });
-  const summary = p.error === void 0 ? Text({ key: `progress:${p.id}`, dimColor: true, wrap: "wrap", children: progressText(p, c.x) }) : Text({ key: `error-text:${p.id}`, color: "error", wrap: "wrap", children: `${ERROR_GLYPH} ${p.error}` });
-  const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
-  const actions = expanded ? planActions({ el: c.el, x: c.x, agent: c.agent }, p) : [];
-  return Box({
-    key: `plan:${p.id}`,
-    flexDirection: "column",
-    borderStyle: "round",
-    ...p.error === void 0 ? {} : { borderColor: "error" },
-    paddingX: 1,
-    marginTop: 1,
-    children: [head, ...actions, summary, ...tree]
   });
 }
 function fieldSelect(c, field, values, chosen) {
@@ -3847,88 +6681,378 @@ function fieldSelect(c, field, values, chosen) {
     onSelect: (value) => c.act((st) => setField(st, field, value === ALL ? "" : value))
   });
 }
-function advancedPart(c, all, f) {
-  const { Box, Button } = c.el;
-  const tracks = [...new Set(all.map((t) => t.track).filter(Boolean))].sort();
-  const tiers = [...new Set(all.map((t) => t.tier))].sort();
-  const viewButton = (v) => {
-    const on = c.s.view === v;
-    const name = c.x.t(v === "phase" ? "filter.byPhase" : "filter.byState");
-    return Button({
-      key: `view-${v}`,
-      label: `${on ? `${ACTIVE_MARK} ` : ""}${name}`,
-      ...on ? { variant: "primary" } : {},
-      onPress: () => c.act((st) => setView(st, v))
-    });
-  };
-  return Box({
-    key: "advanced-part",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2,
-    children: [fieldSelect(c, "track", tracks, f.track), fieldSelect(c, "tier", tiers, f.tier), viewButton("phase"), viewButton("status")]
-  });
+function panelLine(c, key, caption, children) {
+  const { Box, Text } = c.el;
+  const head2 = caption === void 0 ? [] : [Text({ dimColor: true, size: "caption", children: caption })];
+  return Box({ key, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 1, children: [...head2, ...children] });
 }
-function bar2(c, plans, layout) {
-  const { Box, Button, Input, Text } = c.el;
+function chips(c, all) {
   const f = c.s.filters.plans;
-  const all = plans.flatMap((p) => p.tasks);
   const counts = countByState(all, f);
-  const chips = STATE_ORDER.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
+  return STATE_ORDER.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
     const on = f.groups.includes(g);
-    return Button({
+    return c.el.Button({
       key: `chip-${g}`,
-      label: `${on ? `${ACTIVE_MARK} ` : ""}${c.x.t(`group.${g}`)} (${counts[g] ?? 0})`,
-      ...on ? { variant: "primary" } : {},
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)} ${counts[g] ?? 0}`,
+      ...on ? {} : { plain: true, dimColor: true },
       onPress: () => c.act((st) => toggleChip(st, { group: g }))
     });
   });
-  const advancedActive = f.track !== "" || f.tier !== "" || c.s.view === "status";
-  const searchRow = [
-    Input({
-      key: "search",
-      placeholder: c.x.t("filter.search"),
-      value: f.q,
-      onInput: (value) => c.act((st) => setField(st, "q", value)),
-      onSubmit: () => void 0
-    }),
-    Box({
-      key: "bar-actions",
-      flexDirection: "row",
-      columnGap: 1,
-      children: [
-        Button({
-          key: "advanced",
-          label: `${c.s.advanced ? OPEN_MARK : CLOSED_MARK} ${c.x.t(advancedActive ? "filter.moreActive" : "filter.more")}`,
-          onPress: () => c.act(toggleAdvanced)
-        }),
-        Button({ key: "collapse-all", label: c.x.t("panel.collapseAll"), onPress: () => c.act(collapseAll) })
-      ]
-    })
-  ];
-  const clear = c.active ? [
-    Box({
-      key: "filter-state",
-      flexDirection: "row",
-      columnGap: 1,
-      children: [
-        Text({ key: "n-of-m", dimColor: true, children: c.x.t("filter.nOfM", filter(all, f).length, all.length) }),
-        Button({ key: "clear", label: c.x.t("filter.clearLabel"), onPress: () => c.act(clearFilters) })
-      ]
-    })
-  ] : [];
-  return Box({
-    key: "filters",
-    flexDirection: "column",
+}
+function viewButton(c, v) {
+  const on = c.s.view === v;
+  const name = c.x.t(v === "phase" ? "filter.byPhase" : "filter.byState");
+  return c.el.Button({
+    key: `view-${v}`,
+    label: `${on ? `${ACTIVE_MARK} ` : ""}${name}`,
+    ...on ? { variant: "primary" } : {},
+    onPress: () => c.act((st) => setView(st, v))
+  });
+}
+function filterPanel(c, all) {
+  const { Box, Button } = c.el;
+  const f = c.s.filters.plans;
+  const tracks = [...new Set(all.map((t) => t.track).filter(Boolean))].sort();
+  const tiers = [...new Set(all.map((t) => t.tier))].sort();
+  return card(c.el, {
+    key: "filter-panel",
     children: [
-      Box({ key: "search-row", flexDirection: layout === "wide" ? "row" : "column", columnGap: 2, children: searchRow }),
-      Box({ key: "chips", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: chips }),
-      ...c.s.advanced ? [advancedPart(c, all, f)] : [],
-      ...clear
+      panelLine(c, "filter-states", c.x.t("plans.stateCaption"), chips(c, all)),
+      panelLine(c, "advanced-part", void 0, [fieldSelect(c, "track", tracks, f.track), fieldSelect(c, "tier", tiers, f.tier)]),
+      panelLine(c, "filter-group", c.x.t("plans.groupCaption"), [
+        viewButton(c, "phase"),
+        viewButton(c, "status"),
+        Box({ flexGrow: 1 }),
+        Button({ key: "clear", plain: true, label: c.x.t("filter.clearLabel"), onPress: () => c.act(clearFilters) }),
+        Button({ key: "filters-done", label: c.x.t("plans.filtersDone"), onPress: () => c.act(toggleAdvanced) })
+      ])
     ]
   });
 }
-function plansBody(el, s, layout, x, act, agent) {
+function resultLine(c, all) {
+  const { Box, Button, Text } = c.el;
+  const tasks2 = filter(all, c.s.filters.plans).length;
+  const text3 = c.shown === 1 ? c.x.t("plans.resultOne", tasks2, all.length) : c.x.t("plans.result", c.shown, tasks2, all.length);
+  return Box({
+    key: "result-line",
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      Box({
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: 0,
+        children: [Text({ key: "n-of-m", dimColor: true, size: "caption", children: text3 })]
+      }),
+      Box({
+        flexShrink: 0,
+        children: [Button({ key: "collapse-all", plain: true, label: c.x.t("panel.collapseAll"), onPress: () => c.act(collapseAll) })]
+      })
+    ]
+  });
+}
+function plansToolbar(c) {
+  const all = c.plans.flatMap((p) => p.tasks);
+  return c.el.Box({
+    key: "filters",
+    flexDirection: "column",
+    children: [toolRow(c), ...c.s.advanced ? [filterPanel(c, all)] : [], resultLine(c, all)]
+  });
+}
+
+// hosts/claude-mod/src/pane/run-review.ts
+var SEPARATOR4 = " \xB7 ";
+var SECTION = "run";
+function runKey(plan) {
+  return `${plan}\0run`;
+}
+var RESULT_GROUP = {
+  COMPLETED: "done",
+  INTERRUPTED: "in-progress",
+  BLOCKED: "blocked",
+  "WAITING-ON-OWNER": "owner",
+  UNKNOWN: "available"
+};
+function distinctTasks(rows) {
+  return new Set(rows.map((t) => t.taskId)).size;
+}
+function gained(x, review) {
+  const done = distinctTasks(review.tasks.filter((t) => t.result === "COMPLETED"));
+  const toReview = review.view.pendingDecisionsCount + review.view.needsReviewDecisionsCount;
+  const parts = [
+    ...done > 0 ? [x.t("run.gained", done)] : [],
+    ...toReview > 0 ? [x.t("run.toReview", toReview)] : [],
+    ...review.escalations.length > 0 ? [x.t("run.escalated", review.escalations.length)] : []
+  ];
+  return parts.length === 0 ? void 0 : parts.join(SEPARATOR4);
+}
+function summary2(x, review) {
+  const push = review.view.pendingPush.count;
+  const ran = distinctTasks(review.tasks);
+  return [
+    ...ran > 0 ? [x.t("run.ran", ran)] : [],
+    ...review.escalations.length > 0 ? [x.t("run.escalated", review.escalations.length)] : [],
+    ...push > 0 ? [x.t("run.toPush", push)] : []
+  ].join(SEPARATOR4);
+}
+function body(c, p, review) {
+  const { Box, Text } = c.el;
+  const { view } = review;
+  const line2 = (key, text4, dim = false) => Text({ key: `${key}:${p.id}`, wrap: "wrap", ...dim ? { dimColor: true } : {}, children: text4 });
+  const heading = (id, title) => Text({ key: `run-title:${id}:${p.id}`, size: "caption", dimColor: true, children: title });
+  const text3 = summary2(c.x, review);
+  const tasks2 = review.tasks.map((t, i) => {
+    const group = RESULT_GROUP[t.result];
+    const color = TASK_COLORS[group];
+    return taskLine(c.el, {
+      key: `run-task:${i}:${p.id}`,
+      glyph: TASK_GLYPHS[group],
+      ...color === void 0 ? {} : { glyphColor: color },
+      id: t.taskId,
+      title: [...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR4),
+      right: t.resultLabel,
+      // Read only: the line is a Button for the keyboard and the pointer, and pressing it changes nothing.
+      onPress: () => void 0
+    });
+  });
+  const decisions = view.decisions.map(
+    (d) => Box({
+      key: `run-decision:${d.id}:${p.id}`,
+      flexDirection: "column",
+      children: [
+        Box({
+          key: `run-decision-head:${d.id}:${p.id}`,
+          flexDirection: "row",
+          alignItems: "center",
+          columnGap: 1,
+          children: [
+            Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [line2(`run-decision-text:${d.id}`, `${d.taskId} \u2014 ${d.text}`)] }),
+            rightColumn(c.el, c.x.t(`run.review-${d.reviewStatus}`), d.reviewStatus === "needs-review" ? "warning" : void 0)
+          ]
+        }),
+        ...d.reviewNote ? [line2(`run-decision-note:${d.id}`, d.reviewNote, true)] : []
+      ]
+    })
+  );
+  const list = (id, title, items) => items.length === 0 ? [] : [heading(id, title), ...items];
+  return [
+    ...text3 === "" ? [] : [Text({ key: `run-recap:${p.id}`, size: "caption", dimColor: true, wrap: "wrap", children: text3 })],
+    ...tasks2,
+    ...list("decisions", c.x.t("run.decisions", view.decisions.length), decisions),
+    ...list(
+      "escalations",
+      c.x.t("run.escalations", review.escalations.length),
+      review.escalations.map((e, i) => line2(`run-escalation:${i}`, `${e.taskId}${SEPARATOR4}${e.text}`))
+    ),
+    ...list(
+      "conflicts",
+      c.x.t("run.conflicts", view.conflicts.length),
+      view.conflicts.map(
+        (k, i) => line2(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR4}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
+      )
+    ),
+    ...list(
+      "pushes",
+      c.x.t("run.pendingPush", view.pendingPush.count),
+      view.pendingPush.commits.map((k, i) => line2(`run-push:${i}`, k.message === null ? k.raw : `${k.hash} \u2014 ${k.message}`))
+    ),
+    ...screenRow(c, p)
+  ];
+}
+function screenRow(c, p) {
+  if (c.agent.surface !== "desktop") return [];
+  const keys = [`run-graph:${p.id}`, `run-summary:${p.id}`];
+  const shown = stateRows(c, keys);
+  if (shown.length > 0) return shown;
+  const button2 = (key, label, screen) => c.el.Button({
+    key,
+    label,
+    ...focusReturn() === key ? { autoFocus: true } : {},
+    onPress: () => askScreen(c.agent.submit, screen, p.name, c.x, reporter(key, c.agent.redraw))
+  });
+  return [
+    c.el.Box({
+      key: `run-screens:${p.id}`,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: 1,
+      children: [
+        button2(keys[0], c.x.t("mod.screenGraph"), "graph"),
+        button2(keys[1], c.x.t("mod.screenRunSummary"), "run-summary")
+      ]
+    })
+  ];
+}
+function runReviewRows(c, p, review) {
+  if (review === void 0) return [];
+  const { view } = review;
+  const open = (c.s.openPhases[runKey(p.id)] ?? []).includes(SECTION);
+  const right2 = gained(c.x, review);
+  const head2 = sectionRow(c.el, {
+    key: `run-toggle:${p.id}`,
+    open,
+    title: c.x.t("run.section", view.date ?? view.file, view.statusLabel),
+    ...right2 === void 0 ? {} : { count: right2 },
+    onPress: () => c.act((st) => togglePhase(st, runKey(p.id), SECTION))
+  });
+  return [
+    c.el.Box({
+      key: `run:${p.id}`,
+      flexDirection: "column",
+      children: [
+        head2,
+        ...open ? [c.el.Box({ key: `run-body:${p.id}`, flexDirection: "column", paddingLeft: 2, children: body(c, p, review) })] : []
+      ]
+    })
+  ];
+}
+
+// hosts/claude-mod/src/pane/plans.ts
+var NO_RUNS = /* @__PURE__ */ new Map();
+function phaseGlyph(f) {
+  if (f.abandoned) return TASK_GLYPHS.abandoned;
+  if (phaseDone(f)) return TASK_GLYPHS.done;
+  if (f.inProgress > 0 || (f.counts["in-progress"] ?? 0) > 0) return TASK_GLYPHS["in-progress"];
+  if (f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft")) return TASK_GLYPHS.draft;
+  return TASK_GLYPHS.available;
+}
+function rightText2(t, x) {
+  if (t.group === "in-progress" && t.duration !== null) return minutesText(t.duration, x);
+  if (t.group === "blocked" && t.waitingOn.length) return x.t("panel.waits", t.waitingOn.join(", "));
+  if (t.group === "cancelled" && t.replacement) return `\u2192 ${t.replacement}`;
+  if (t.group === "abandoned" && t.giveUpRoot) return x.t("panel.abandonedWith", t.giveUpRoot);
+  if (t.group === "abandoned" && t.ownerGiveUp) return x.t("panel.ownerGiveUp");
+  return x.t(`detail.status-${t.group}`);
+}
+function taskRow(c, p, t, flat, idWidth) {
+  const ref = { plan: p.id, id: t.id };
+  const depth = flat ? 0 : Math.min(t.depth, 2);
+  const color = TASK_COLORS[t.group];
+  const line2 = taskLine(c.el, {
+    key: `task:${p.id}:${t.id}`,
+    glyph: flat ? "" : TASK_GLYPHS[t.group],
+    ...color === void 0 || flat ? {} : { glyphColor: color },
+    id: t.id,
+    idWidth,
+    title: t.title,
+    right: rightText2(t, c.x),
+    ...t.group === "owner" ? { rightColor: "warning" } : {},
+    depth,
+    ...c.details.focusLine(ref) ? { autoFocus: true } : {},
+    onPress: () => c.details.toggle(ref, goalReader(c.agent, p, t))
+  });
+  return c.details.has(ref) ? [line2, taskDetail(c, p, t, depth)] : [line2];
+}
+function taskList(c, p, list, tasks2, flat) {
+  const shown = Math.max(c.s.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
+  const page = tasks2.slice(0, shown);
+  const idWidth = page.reduce((most, t) => Math.max(most, t.id.length), ID_COLUMN);
+  const rows = page.flatMap((t) => taskRow(c, p, t, flat, idWidth));
+  const rest = tasks2.length - shown;
+  if (rest > 0)
+    rows.push(
+      c.el.Button({
+        key: `more:${p.id}:${list}`,
+        plain: true,
+        label: c.x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
+        onPress: () => c.act((st) => showMore(st, p.id, list))
+      })
+    );
+  return rows;
+}
+function section2(c, key, head2, toggle, body3) {
+  const row3 = sectionRow(c.el, { key, ...head2, onPress: () => c.act(toggle) });
+  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [row3, ...head2.open ? body3() : []] });
+}
+function activePhases(p) {
+  const shared = openPhasesByDefault(p);
+  if (shared.includes(DONE_BLOCK)) return shared;
+  const working = /* @__PURE__ */ new Set(["in-progress", "available", "owner"]);
+  const active = p.phases.find((f) => !f.abandoned && !phaseDone(f) && f.tasks.some((t) => working.has(t.group)));
+  return active ? [active.dir] : [];
+}
+function openedPhases(s, p) {
+  return s.openPhases[p.id] ?? activePhases(p);
+}
+function togglePlanPhase(s, p, dir) {
+  const seeded = s.openPhases[p.id] === void 0 ? { ...s, openPhases: { ...s.openPhases, [p.id]: activePhases(p) } } : s;
+  return togglePhase(seeded, p.id, dir);
+}
+var onlyDrafts = (f) => f.tasks.length > 0 && f.tasks.every((t) => t.group === "draft");
+function phaseSection(c, p, f, opened) {
+  const tasks2 = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
+  if (c.active && tasks2.length === 0) return void 0;
+  const drafts = onlyDrafts(f);
+  let count = `${f.done}/${f.total}`;
+  if (f.abandoned) count = c.x.t("panel.abandonedPhase");
+  else if (drafts) count = `${TASK_GLYPHS.draft} ${f.tasks.length} ${c.x.t("detail.status-draft")}`;
+  return section2(
+    c,
+    `phase:${p.id}:${f.dir}`,
+    {
+      open: c.active || opened.has(f.dir),
+      title: f.title,
+      count,
+      lead: ringFigure(c.el, c.x, { done: f.done, total: f.total, glyph: phaseGlyph(f) }),
+      dim: drafts
+    },
+    (st) => togglePlanPhase(st, p, f.dir),
+    () => taskList(c, p, f.dir, tasks2, false)
+  );
+}
+function phaseBlock(c, p, block, phases, opened) {
+  if (phases.length === 0) return [];
+  const done = block === DONE_BLOCK;
+  const n = phases.reduce((sum, f) => sum + (done ? f.total : f.tasks.length), 0);
+  return [
+    section2(
+      c,
+      `phase:${p.id}:${block}`,
+      {
+        open: opened.has(block),
+        title: c.x.t(done ? "panel.completedPhases" : "panel.abandonedPhases"),
+        count: c.x.t("panel.nTasks", n),
+        dim: true
+      },
+      (st) => togglePlanPhase(st, p, block),
+      () => phases.map((f) => phaseSection(c, p, f, opened)).filter((e) => e !== void 0)
+    )
+  ];
+}
+function planPhases(c, p) {
+  const opened = new Set(openedPhases(c.s, p));
+  const draw = (fs) => fs.map((f) => phaseSection(c, p, f, opened)).filter((e) => e !== void 0);
+  if (c.active) return draw(p.phases);
+  const ongoing = p.phases.filter((f) => !phaseDone(f) && !f.abandoned);
+  const completed2 = p.phases.filter(phaseDone);
+  const abandoned = p.phases.filter((f) => f.abandoned && !phaseDone(f));
+  return [...draw(ongoing), ...phaseBlock(c, p, DONE_BLOCK, completed2, opened), ...phaseBlock(c, p, ABANDONED_BLOCK, abandoned, opened)];
+}
+function planGroups(c, p) {
+  const opened = new Set(c.s.openPhases[groupsKey(p.id)] ?? openGroupsByDefault());
+  const tasks2 = c.active ? filter(p.tasks, c.s.filters.plans) : p.tasks;
+  return STATE_ORDER.flatMap((g) => {
+    const ofGroup = tasks2.filter((t) => t.group === g);
+    if (ofGroup.length === 0) return [];
+    return [
+      section2(
+        c,
+        `group:${p.id}:${g}`,
+        { open: c.active || opened.has(g), title: `${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)}`, count: String(ofGroup.length) },
+        (st) => toggleGroup(st, p.id, g),
+        () => taskList(c, p, `@${g}`, ofGroup, true)
+      )
+    ];
+  });
+}
+function card2(c, p) {
+  const expanded = c.active || c.s.expanded.includes(p.id);
+  const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
+  const below = expanded ? [...tree, ...runReviewRows(c, p, c.runs.get(p.id))] : [];
+  return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
+}
+function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks()) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "plans", flexDirection: "column", children: [] });
   const plans = s.last.plans;
@@ -3938,71 +7062,101 @@ function plansBody(el, s, layout, x, act, agent) {
       flexDirection: "column",
       children: [Text({ key: "empty", dimColor: true, children: x.t("panel.empty", "agent_plans/") })]
     });
-  const c = { el, s, x, act, active: activeFilters(s.filters.plans), back: takeTaskFocusBack(), agent };
+  const c = { el, s, x, act, active: activeFilters(s.filters.plans), agent, runs, details };
   const visible = c.active ? plans.filter((p) => filter(p.tasks, s.filters.plans).length > 0) : plans;
   const noResult = c.active && visible.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResult") })] : [];
   return Box({
     key: "plans",
     flexDirection: "column",
-    children: [bar2(c, plans, layout), ...visible.map((p) => card2(c, p)), ...noResult]
+    rowGap: 1,
+    children: [plansToolbar({ el, s, x, act, plans, shown: visible.length }), ...visible.map((p) => card2(c, p)), ...noResult]
   });
 }
 
 // hosts/claude-mod/src/pane/shell.ts
 var TITLE = "Plan Relay";
-function tabText(label, count, ofOwner, active, x) {
-  const owner = ofOwner > 0 ? ` \xB7 ${x.t("tabs.ofOwner", ofOwner)}` : "";
-  return `${active ? `${ACTIVE_MARK} ` : ""}${label} (${count})${owner}`;
+var REFRESH_GLYPH = "\u21BB";
+var NO_RUNS2 = /* @__PURE__ */ new Map();
+var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
+function body2(el, s, x, actions, runs, inbox) {
+  const { act, agent, details, ideaDetails } = actions;
+  let row3;
+  if (s.tab === "plans") row3 = plansBody(el, s, x, act, agent, runs, details);
+  else if (s.tab === "now") {
+    row3 = el.Box({
+      key: "now-all",
+      flexDirection: "column",
+      children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)]
+    });
+  } else row3 = ideasBody(el, s, x, act, agent, ideaDetails);
+  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [...noticeRows(el), row3] });
 }
-function body(el, s, label, layout, x, actions) {
-  const title = el.Text({ key: "tab-title", bold: true, children: label });
-  const { act, agent } = actions;
-  const asked = confirmBody(el, x, agent.redraw);
-  const opened = s.tab === "ideas" ? void 0 : openedTask(s);
-  let row2;
-  if (asked) row2 = asked;
-  else if (opened) row2 = taskDetailBody(el, opened.plan, opened.task, x, act, agent);
-  else if (s.tab === "plans") row2 = plansBody(el, s, layout, x, act, agent);
-  else if (s.tab === "now") row2 = nowBody(el, s, layout, x, act);
-  else row2 = ideasBody(el, s, layout, x, act, agent);
-  return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [title, ...noticeRows(el), row2] });
-}
-function shell(el, s, layout, x, actions) {
+function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
   const { Box, Text, Button } = el;
   const labels = tabLabels(x);
   const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
+  const waiting = inbox?.total ?? ofOwner;
+  const ownerMark = (tab) => tab === "now" && waiting > 0 ? [" ", Text({ key: "owner-mark", color: "warning", children: `${TASK_GLYPHS.owner} ${waiting}` })] : [];
+  const graphical = hasSvg(el);
+  const look = (active) => {
+    if (!graphical) return active ? { variant: "primary", autoFocus: true } : {};
+    return active ? { autoFocus: true } : { plain: true, dimColor: true };
+  };
   const tabs = TABS.map(
     (tab) => Button({
       key: `tab-${tab}`,
-      label: tabText(labels[tab], counters[tab], tab === "now" ? ofOwner : 0, tab === s.tab, x),
-      ...tab === s.tab ? { variant: "primary", autoFocus: true } : {},
+      hotkey: TAB_KEYS[tab],
+      ...look(tab === s.tab),
       onPress: () => {
         dropConfirmation();
         clearNotice();
+        clearActionState();
         actions.selectTab(tab);
-      }
+      },
+      children: [
+        ...tab === s.tab && !graphical ? [`${ACTIVE_MARK} `] : [],
+        labels[tab],
+        " ",
+        Text({ dimColor: true, tabular: true, children: String(counters[tab]) }),
+        ...ownerMark(tab)
+      ]
     })
   );
+  const refreshWords = s.loading ? x.t("panel.refreshing") : x.t("panel.refresh");
   const refresh = Button({
     key: "refresh",
-    label: s.loading ? x.t("panel.refreshing") : x.t("panel.refresh"),
+    plain: true,
+    ...graphical ? { label: refreshWords, children: REFRESH_GLYPH } : { label: `${REFRESH_GLYPH} ${refreshWords}` },
     ...s.loading ? { dimColor: true } : {},
     onPress: () => {
       if (!s.loading) actions.refresh();
     }
   });
-  const updated = s.last ? [Text({ key: "updated", dimColor: true, children: x.t("panel.updatedAt", s.last.updated) })] : [];
+  const updated = s.last ? [Text({ key: "updated", dimColor: true, size: "caption", children: x.t("panel.updatedAt", s.last.updated) })] : [];
   const top = Box({
     key: "top",
-    flexDirection: layout === "wide" ? "row" : "column",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "center",
     columnGap: 2,
     children: [
-      Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, children: tabs }),
-      Box({ key: "actions", flexDirection: "row", columnGap: 1, children: [refresh, ...updated] })
+      Text({ key: "title", bold: true, children: TITLE }),
+      Box({ key: "actions", flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 1, children: [...updated, refresh] })
     ]
   });
-  const tree = Box({ key: "pane", flexDirection: "column", children: [top, body(el, s, labels[s.tab], layout, x, actions)] });
+  const tabRow = graphical ? Box({
+    key: "tabs",
+    flexDirection: "row",
+    backgroundColor: CARD_BACKGROUND,
+    padding: "xs",
+    marginTop: 1,
+    children: tabs.map((tab) => Box({ width: 0, flexGrow: 1, flexDirection: "row", justifyContent: "center", children: [tab] }))
+  }) : Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, marginTop: 1, children: tabs });
+  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body2(el, s, x, actions, runs, inbox)] });
   drawn();
+  actions.details?.drawn();
+  actions.ideaDetails?.drawn();
   return tree;
 }
 
@@ -4012,14 +7166,40 @@ function savedOf(s) {
   const { last: _last, ...saved } = toSaved(s);
   return saved;
 }
+function withoutFilters(saved) {
+  const initial = readSaved(void 0);
+  return { ...saved, filters: initial.filters, view: initial.view, advanced: initial.advanced };
+}
 var PaneStates = class {
   deps;
   states = /* @__PURE__ */ new Map();
   saved = readSaved(void 0);
   last;
+  lastInbox;
+  lastRuns = /* @__PURE__ */ new Map();
   loading = false;
+  open = /* @__PURE__ */ new Map();
+  openIdeas = /* @__PURE__ */ new Map();
   constructor(deps) {
     this.deps = deps;
+  }
+  /** The task details open in the pane `id`: the pane's own, never saved, and never in the PanelState the VS Code panel shares. */
+  details(id) {
+    let d = this.open.get(id);
+    if (!d) {
+      d = new OpenTasks(() => this.deps.invalidate());
+      this.open.set(id, d);
+    }
+    return d;
+  }
+  /** The idea details open in the pane `id`: the pane's own, never saved, and never in the PanelState the VS Code panel shares. */
+  ideaDetails(id) {
+    let d = this.openIdeas.get(id);
+    if (!d) {
+      d = new OpenIdeas(() => this.deps.invalidate());
+      this.openIdeas.set(id, d);
+    }
+    return d;
   }
   /** The state of the pane `id`; a pane not seen yet starts from the saved choices and the last reading. */
   of(id) {
@@ -4030,6 +7210,14 @@ var PaneStates = class {
     }
     return s;
   }
+  /** The inbox of the last reading, which every pane shows alike; none before the first one. */
+  inboxRead() {
+    return this.lastInbox;
+  }
+  /** The reviews of each plan's last run, from the last reading; none before the first one. */
+  runsOf() {
+    return this.lastRuns;
+  }
   /** The panes known, by id. */
   ids() {
     return [...this.states.keys()];
@@ -4037,15 +7225,21 @@ var PaneStates = class {
   /** What the store held: the UI choices of every pane come from it, the reading stays. Nothing held, nothing changes. */
   restore(raw) {
     if (raw === void 0) return;
-    this.saved = readSaved(raw);
+    const saved = withoutFilters(readSaved(raw));
+    const inboxTab = typeof raw === "object" && raw !== null && raw.inbox === true;
+    this.saved = inboxTab ? savedOf(selectTab(fromSaved(saved), "now")) : saved;
     for (const id of this.states.keys()) this.states.set(id, this.fresh());
     if (this.states.size > 0) this.deps.invalidate();
   }
-  /** A reading arrived: every pane receives it, the read is over, and the panes draw again once. */
-  status(message2) {
+  /** A reading arrived: every pane receives it, its inbox and its run reviews, the read is over, and the panes draw again once. */
+  status(message2, inbox, runs) {
     this.last = message2;
+    this.lastInbox = inbox;
+    this.lastRuns = runs ?? /* @__PURE__ */ new Map();
     this.loading = false;
     for (const [id, s] of this.states) this.states.set(id, receive(receive(s, message2), { type: "loading", active: false }));
+    for (const d of this.open.values()) d.keep(message2.plans);
+    for (const d of this.openIdeas.values()) d.keep(message2.ideas?.items ?? []);
     this.deps.invalidate();
   }
   /** A read started or ended without a reading; draws again only when asked (the button), so a read draws once. */
@@ -4054,12 +7248,15 @@ var PaneStates = class {
     for (const [id, s] of this.states) this.states.set(id, receive(s, { type: "loading", active }));
     if (redraw) this.deps.invalidate();
   }
+  /** Shows the panel's tab `tab` in the pane `id`. */
   selectTab(id, tab) {
     this.change(id, (s) => selectTab(s, tab));
   }
   /** The pane closed: its state goes; the saved choices stay for the next one. */
   forget(id) {
     this.states.delete(id);
+    this.open.delete(id);
+    this.openIdeas.delete(id);
   }
   /** Moves the pane `id` by a transition of the panel's state, saves its UI choices and draws again once. */
   change(id, transition) {
@@ -4076,15 +7273,12 @@ var PaneStates = class {
   }
 };
 
-// hosts/claude-mod/src/pane/width.ts
-var WIDE_FROM = 100;
-function layoutOf(viewport) {
-  return viewport !== void 0 && viewport.columns >= WIDE_FROM ? "wide" : "narrow";
-}
-
 // hosts/claude-mod/src/refresh.ts
 var POLL_MS = 6e4;
 var DEBOUNCE_MS = 500;
+var SIGNAL_MS = 2e3;
+var SIGNAL_FILE = "agent_plans/.plan-relay/changed";
+var POLL_TICKS = Math.max(1, Math.round(POLL_MS / SIGNAL_MS));
 function touchesPlans(call) {
   return Object.entries(call).some(
     ([name, value]) => name !== "tool" && name !== "tool_use_id" && typeof value === "string" && value.includes("agent_plans")
@@ -4095,37 +7289,50 @@ var Refresh = class {
   /** Bumped by start and stop: what an older run finishes with is dropped. */
   epoch = 0;
   started = false;
-  poll;
+  tick;
   debounce;
   loading = false;
   pending;
   /** The fingerprint taken with the last read. */
   baseline;
+  /** Ticks since the last fingerprint poll. */
+  ticks = 0;
+  /** A read of the stamp is under way: a tick meanwhile skips it. */
+  checking = false;
+  /** The stamp last read: undefined before the first read, null while the file is missing. */
+  stamp;
+  /** A new stamp arrived since the pane opened: the hook works, and the fingerprint poll stops. */
+  live = false;
   constructor(deps) {
     this.deps = deps;
   }
   get isStarted() {
     return this.started;
   }
-  /** The pane opened: reads at once and starts the poll. A second start does nothing. */
+  /** The pane opened: reads at once, takes the stamp already there, and starts the tick. A second start does nothing. */
   start() {
     if (this.started) return;
     this.started = true;
     this.epoch++;
-    this.poll = this.deps.clock.every(POLL_MS, () => void this.onPoll());
+    this.tick = this.deps.clock.every(SIGNAL_MS, () => this.onTick());
     this.run("open");
+    void this.checkSignal();
   }
-  /** The pane closed: the poll and the debounce stop, and requests do nothing until the next start. */
+  /** The pane closed: the tick and the debounce stop, and requests do nothing until the next start. */
   stop() {
     if (!this.started) return;
     this.started = false;
     this.epoch++;
-    this.poll?.cancel();
-    this.poll = void 0;
+    this.tick?.cancel();
+    this.tick = void 0;
     this.debounce?.cancel();
     this.debounce = void 0;
     this.loading = false;
     this.pending = void 0;
+    this.ticks = 0;
+    this.checking = false;
+    this.stamp = void 0;
+    this.live = false;
   }
   /** A session event: reads after the debounce, events close together giving one read. */
   request(reason) {
@@ -4142,6 +7349,35 @@ var Refresh = class {
     this.debounce?.cancel();
     this.debounce = void 0;
     this.run(reason);
+  }
+  onTick() {
+    if (!this.started) return;
+    this.ticks++;
+    if (this.ticks >= POLL_TICKS) {
+      this.ticks = 0;
+      if (!this.live) void this.onPoll();
+    }
+    void this.checkSignal();
+  }
+  /** Reads the stamp; a stamp other than the last one asks for a read, through the debounce that folds a burst. */
+  async checkSignal() {
+    const signal = this.deps.signal;
+    if (!signal || this.checking) return;
+    this.checking = true;
+    const epoch = this.epoch;
+    let text3;
+    try {
+      text3 = await signal();
+    } catch {
+      text3 = null;
+    }
+    if (epoch !== this.epoch) return;
+    this.checking = false;
+    const previous = this.stamp;
+    this.stamp = text3;
+    if (previous === void 0 || text3 === null || text3 === previous) return;
+    this.live = true;
+    this.request("event");
   }
   async onPoll() {
     if (!this.started || this.loading) return;
@@ -4190,15 +7426,25 @@ function debug($, text3) {
 function message(error) {
   return error instanceof Error ? error.message : String(error);
 }
-async function openPane($, trigger) {
+async function settleOpen(open, log, trigger) {
   let settled;
   try {
-    settled = { ok: true, value: await $.ui.open({ id: PANE_ID, title: TITLE }) };
+    settled = { ok: true, value: await open() };
   } catch (error) {
     settled = { ok: false, error };
   }
-  const outcome = outcomeOf(settled);
-  debug($, `pane (${trigger}): ${outcome.kind}${outcome.kind === "placed" ? "" : `, ${outcome.reason}`}`);
+  const outcome2 = outcomeOf(settled);
+  log(`pane (${trigger}): ${outcome2.kind}${outcome2.kind === "placed" ? "" : `, ${outcome2.reason}`}`);
+  return outcome2;
+}
+async function openPane($, trigger) {
+  return settleOpen(
+    () => $.ui.open({ id: PANE_ID, title: TITLE }),
+    (text3) => {
+      $.ui.log(text3, { to: "debug" });
+    },
+    trigger
+  );
 }
 async function hasPlans($) {
   try {
@@ -4208,8 +7454,20 @@ async function hasPlans($) {
     return false;
   }
 }
-async function openIfDue($, trigger, surface) {
-  if (shouldOpen({ trigger, surface, hasPlans: await hasPlans($) })) await openPane($, trigger);
+var PaneShown = class {
+  shown = false;
+  get isOpen() {
+    return this.shown;
+  }
+  set(shown, redraw) {
+    if (this.shown === shown) return;
+    this.shown = shown;
+    redraw();
+  }
+};
+async function openIfDue($, trigger, surface, shown) {
+  if (!shouldOpen({ trigger, surface, hasPlans: await hasPlans($) })) return;
+  if ((await openPane($, trigger)).kind === "placed") shown.set(true, () => $.ui.invalidate("ui.render"));
 }
 async function registerCommand($, strings2) {
   try {
@@ -4245,6 +7503,7 @@ function hostApi($) {
       $.ui.log(text3, { to: "debug" });
     },
     run: (input) => $.command.run(input),
+    submit: (input) => $.prompt.submit(input),
     exec: (argv, init) => $.process.run(argv, init),
     copy: (args) => $.ui.copy(args)
   };
@@ -4263,7 +7522,11 @@ function paneHost(strings2) {
     panes.setLoading(true, reason === "button");
     try {
       const reading = await readPlans(modFiles(host.fs), await host.root());
-      panes.status(statusMessage(reading, new Date(await host.now()), strings2));
+      panes.status(
+        statusMessage(reading, new Date(await host.now()), strings2),
+        inboxMessage(reading.inbox, strings2),
+        runMessage(reading.runs, strings2)
+      );
     } catch (error) {
       host.log(`read (${reason}): ${message(error)}`);
       panes.setLoading(false, true);
@@ -4285,6 +7548,8 @@ function paneHost(strings2) {
       refresh = new Refresh({
         clock: { after: host.after, every: host.every },
         fingerprint: async () => fingerprint(host.fs, await host.root()),
+        // The stamp of the plugin's FileChanged hook; the tick reads it, and a new one asks for a read.
+        signal: async () => host.fs.read(`${(await host.root()).replace(/\/+$/, "")}/${SIGNAL_FILE}`),
         read: (reason) => read(host, reason)
       });
       void restore(host);
@@ -4304,17 +7569,18 @@ function paneHost(strings2) {
 }
 function registerPane(on, strings2) {
   const host = paneHost(strings2);
+  const shown = new PaneShown();
   on("session.start", async ($, e, next) => {
-    void openIfDue($, "session.start", e.surface);
+    void openIfDue($, "session.start", e.surface, shown);
     await registerCommand($, strings2);
     return next(e);
   });
   on("session.attach", ($, e, next) => {
-    void openIfDue($, "session.attach", e.surface);
+    void openIfDue($, "session.attach", e.surface, shown);
     return next(e);
   });
   on("command.run", { command: "plan-relay-panel" }, async ($) => {
-    await openPane($, "command");
+    if ((await openPane($, "command")).kind === "placed") shown.set(true, () => $.ui.invalidate("ui.render"));
     return {};
   }).catch(($) => {
     debug($, `/${COMMAND}: the pane did not open in time`);
@@ -4324,25 +7590,64 @@ function registerPane(on, strings2) {
     if (e.requestId !== PANE_ID) return next(e);
     const api = hostApi($);
     host.start(api);
+    shown.set(true, () => void 0);
     const id = e.requestId;
-    return shell($.ui.resolve(e), host.panes.of(id), layoutOf(e.viewport), strings2, {
-      selectTab: (tab) => host.panes.selectTab(id, tab),
-      refresh: () => host.refreshNow(),
-      act: (transition) => host.panes.change(id, transition),
-      // The press handlers take this render's closures of `$.command.run`, `$.ui.copy` and `$.process.run`, never `$`.
-      agent: {
-        run: api.run,
-        copy: api.copy,
-        redraw: api.invalidate,
-        exec: api.exec,
-        root: api.root,
-        fs: api.fs,
-        reload: () => host.refreshNow()
-      }
-    });
+    return shell(
+      $.ui.resolve(e),
+      host.panes.of(id),
+      strings2,
+      {
+        selectTab: (tab) => host.panes.selectTab(id, tab),
+        refresh: () => host.refreshNow(),
+        act: (transition) => host.panes.change(id, transition),
+        details: host.panes.details(id),
+        ideaDetails: host.panes.ideaDetails(id),
+        // The press handlers take this render's closures of `$.command.run`, `$.prompt.submit`, `$.ui.copy` and
+        // `$.process.run`, never `$`, and the render's surface.
+        agent: {
+          run: api.run,
+          submit: api.submit,
+          surface: e.surface,
+          copy: api.copy,
+          redraw: api.invalidate,
+          exec: api.exec,
+          root: api.root,
+          fs: api.fs,
+          reload: () => host.refreshNow()
+        }
+      },
+      host.panes.inboxRead(),
+      host.panes.runsOf()
+    );
   });
-  on("ui.close", (_$, e, next) => {
-    if (e.id === PANE_ID) host.stop(e.id);
+  on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
+    const band = { surface: e.surface, isPaneOpen: shown.isOpen, hasSurvey: e.props.hasSurvey };
+    if (!showsReopen({ ...band, hasPlans: true }) || !showsReopen({ ...band, hasPlans: await hasPlans($) })) return next(e);
+    const open = () => $.ui.open({ id: PANE_ID, title: TITLE });
+    const log = (text3) => {
+      $.ui.log(text3, { to: "debug" });
+    };
+    const redraw = () => {
+      $.ui.invalidate("ui.render");
+    };
+    const { Box, Button } = $.ui.resolve(e);
+    return Box({
+      key: "plan-relay-reopen",
+      flexDirection: "row",
+      children: Button({
+        key: "plan-relay-reopen-button",
+        label: strings2.t("mod.reopen"),
+        onPress: async () => {
+          if ((await settleOpen(open, log, "button")).kind === "placed") shown.set(true, redraw);
+        }
+      })
+    });
+  }).catch((_$, e, next) => next(e));
+  on("ui.close", ($, e, next) => {
+    if (e.id === PANE_ID) {
+      host.stop(e.id);
+      shown.set(false, () => $.ui.invalidate("ui.render"));
+    }
     return next(e);
   });
   on("turn.complete", (_$, e, next) => {

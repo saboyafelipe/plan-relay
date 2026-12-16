@@ -48,7 +48,7 @@ const PT_BR_SHARE_JOURNAL = `# Piloto — agent_plans/demo — 2026-12-03
 - Conversa: [worker F1-01](conversation://conv-w1)
 - Nível: junior (flash_lite)
 - Feito: Criado módulo base e testes.
-- Decisões [autopilot]: Usar mapa imutável — evita mutação acidental; alternativa: objeto mutável.; Manter assinatura pura — facilita reuso em webview
+- Decisões [autopilot]: [autopilot] Usar mapa imutável — evita mutação acidental; alternativa: objeto mutável.; [autopilot] Manter assinatura pura — facilita reuso em webview
 - Espera do dono: —
 - Commits: a1b2c3d, e4f5a6b
 - Canceladas: —
@@ -175,6 +175,7 @@ describe('parseRunJournal', () => {
       parallel: 2,
       workspaceMode: 'share',
       decisionMode: 'decide',
+      runMode: null,
       conductor: { label: 'condutora', conversationId: 'conv-cond-1', uri: 'conversation://conv-cond-1' },
       progressStart: { done: 1, total: 6, pct: 17 },
       ownerBoundary: ['F1-04 — aprovar token'],
@@ -291,7 +292,7 @@ describe('parseRunJournal', () => {
 ## Tasks
 ### 11:00 F1-01 - COMPLETED
 - Tier: mid (flash)
-- Decisions [autopilot]: Use pure parser — avoids Node deps; Pick flat DTO — simpler IPC
+- Decisions [autopilot]: [autopilot] Use pure parser — avoids Node deps; [autopilot] Pick flat DTO — simpler IPC
 - Commits: 1234567
 
 <!-- pr-review: F1-01#1 approved -->
@@ -301,6 +302,314 @@ describe('parseRunJournal', () => {
     expect(parsed.decisions[0]?.reviewStatus).toBe('approved');
     expect(parsed.decisions[1]?.reviewStatus).toBe('needs-review');
     expect(parsed.decisions[1]?.reviewNote).toBe('check backward compat');
+  });
+
+  describe('decisions on one line', () => {
+    const read = (value: string): string[] =>
+      parseRunJournal(
+        `# Autopilot — demo — 2026-12-05\n\n## Tasks\n### 11:00 F1-01 - COMPLETED\n- Decisions [autopilot]: ${value}\n`,
+      ).decisions.map((d) => d.text);
+
+    it('keeps a line without marker as one decision, semicolon included', () => {
+      expect(
+        read('No new code commit: already committed in session 1; an empty commit was discarded because the last commit must stay'),
+      ).toEqual(['No new code commit: already committed in session 1; an empty commit was discarded because the last commit must stay']);
+    });
+
+    it('opens one decision per [autopilot] marker', () => {
+      expect(read('[autopilot] Use a map — immutable [autopilot] Keep it pure — reuse')).toEqual([
+        'Use a map — immutable',
+        'Keep it pure — reuse',
+      ]);
+    });
+
+    it('does not open a decision at a marker quoted in backticks or inside a word', () => {
+      expect(
+        read(
+          '[autopilot] Added the `[autopilot]` marker to each piece so the reader splits it — clearer [autopilot] Keep x[autopilot]y whole — safe',
+        ),
+      ).toEqual(['Added the `[autopilot]` marker to each piece so the reader splits it — clearer', 'Keep x[autopilot]y whole — safe']);
+    });
+
+    it('keeps a semicolon inside the text of a marked decision', () => {
+      expect(read('[autopilot] Use a map — immutable; alternative: a plain object; [autopilot] Keep it pure — reuse')).toEqual([
+        'Use a map — immutable; alternative: a plain object',
+        'Keep it pure — reuse',
+      ]);
+    });
+  });
+
+  it('reads the share conflict entry the workflow script of an adapter writes', () => {
+    // The entry as workflows/autopilot.js renders it after an aborted cherry-pick.
+    const journal = [
+      '# Autopilot — agent_plans/demo — 2026-12-04',
+      '',
+      '## Preflight',
+      '- Parallel: 3 · Workspace: share · Decisions: prepare',
+      '',
+      '## Tasks',
+      '### 11:18 F1-01 - BLOCKED',
+      '- Tier: junior (haiku)',
+      '- Done: Changed line 2 of notes.txt in the worktree and committed it.',
+      '- Decisions [autopilot]: —',
+      '- Waiting on owner: resolve conflict and integrate wf/demo/F1-01',
+      '- Commits: code 5529749 — Fill notes with alpha',
+      '- Cancelled: —',
+      '- Surprises: merge conflict in notes.txt (pending: wf/demo/F1-01)',
+      '- Escalation: —',
+      '',
+    ].join('\n');
+    const parsed = parseRunJournal(journal, 'notes/run-2026-12-04.md');
+    expect(parsed.preflight.workspaceMode).toBe('share');
+    expect(parsed.entries[0]).toMatchObject({
+      taskId: 'F1-01',
+      result: 'BLOCKED',
+      waitingOnOwner: 'resolve conflict and integrate wf/demo/F1-01',
+    });
+    expect(parsed.conflicts).toHaveLength(1);
+    expect(parsed.conflicts[0]).toMatchObject({ taskId: 'F1-01', branch: 'wf/demo/F1-01', files: ['notes.txt'], timestamp: '11:18' });
+    expect(parsed.conflicts[0]?.commits).toContain('5529749');
+  });
+
+  describe('run mode of the preflight', () => {
+    const modeOf = (line: string | null): unknown => {
+      const lines = ['# Run — 2026-12-08', '', '## Preflight', '- Parallelism: 1 · Workspace: inherit · Decisions: decide'];
+      if (line !== null) lines.push(line);
+      return parseRunJournal(lines.join('\n') + '\n', 'notes/run-2026-12-08.md').preflight.runMode;
+    };
+
+    it('reads Workflow from the Mode line, in English and in pt-BR', () => {
+      expect(modeOf('- Mode: Workflow (wf_ab12) · Review: phase · Smoke test: —')).toBe('workflow');
+      expect(modeOf('- Modo: Workflow (wf_ab12) · Revisão: off · Teste de fumaça: —')).toBe('workflow');
+    });
+
+    it('reads subagents from the Mode line, in English and in pt-BR', () => {
+      expect(modeOf("- Mode: subagents (the owner's choice)")).toBe('subagents');
+      expect(modeOf('- Modo: subagentes (escolha do dono)')).toBe('subagents');
+    });
+
+    it('is null without the line or with a value it does not know', () => {
+      expect(modeOf(null)).toBeNull();
+      expect(modeOf('- Mode: carrier pigeons (why not)')).toBeNull();
+      expect(modeOf('- Mode:')).toBeNull();
+    });
+  });
+
+  // A journal the subagent conductor wrote by hand (no Workflow tool): the relaunched run of F1-03 says its
+  // model outside the «<tier> (<model>)» shape, and the closing lists no decision though three entries have one.
+  const HAND_WRITTEN = [
+    '# Autopilot — agent_plans/exemplo — 2026-12-05',
+    '',
+    '## Preflight',
+    '- Parallelism: 3 · Workspace: inherit · Decisions: prepare · 5-hour window: no gate (off)',
+    '- Mode: subagents (Workflow turned off in the settings)',
+    '- Progress at the start: 0 of 5 (0 %)',
+    '',
+    '## Tasks',
+    '- 00:35 launched F1-01, F1-02, F1-03 (junior, haiku)',
+    '',
+    '### 00:36 F1-03 - INTERRUPTED',
+    '- Tier: junior (haiku)',
+    '- Done: gamma.txt created and committed; the gamma check failed once.',
+    '- Decisions [autopilot]: project code folder = repository root, branch plan/exemplo.',
+    '- Waiting on owner: —',
+    '- Commits: plan/exemplo d73a721 — Add gamma.txt',
+    '- Cancelled: —',
+    '- Surprises: check-gamma.sh needs a second session to pass.',
+    '- Escalation: escalated from junior: INTERRUPTED; relaunched in resume mode on opus at 00:37',
+    '',
+    '### 00:37 F1-02 - WAITING-ON-OWNER',
+    '- Tier: junior (haiku)',
+    '- Done: beta.txt created and committed.',
+    '- Decisions [autopilot]: commit by path, no trailer.',
+    '- Waiting on owner: choose (a) accept item 2 as verified at 9ae95e6; or (b) reword item 2.',
+    '- Commits: plan/exemplo 9ae95e6 — Add beta.txt',
+    '- Cancelled: —',
+    '- Surprises: the parallel-commit race flagged in the preflight happened.',
+    '- Escalation: — (WAITING-ON-OWNER does not escalate)',
+    '',
+    '### 00:37 F1-01 - BLOCKED',
+    '- Tier: junior (haiku)',
+    '- Done: alpha.txt created and committed.',
+    '- Decisions [autopilot]: alpha.txt with trailing newline; commit message without trailer.',
+    '- Waiting on owner: decide whether ce5ee83 satisfies item 2.',
+    '- Commits: plan/exemplo ce5ee83 — Add alpha.txt',
+    '- Cancelled: —',
+    '- Surprises: same parallel-commit race as F1-02.',
+    '- Escalation: — (BLOCKED with an owner action does not escalate)',
+    '',
+    '- 00:38 relaunched F1-03 in resume mode (opus); launched F1-04 (junior, haiku)',
+    '',
+    '### 00:39 F1-03 - COMPLETED',
+    '- Tier: junior, run 2 on opus (escalated)',
+    '- Done: gamma check rerun once and printed OK; task closed.',
+    '- Decisions [autopilot]: —',
+    '- Waiting on owner: —',
+    '- Commits: — (task commit is d73a721 from run 1)',
+    '- Cancelled: —',
+    '- Surprises: —',
+    '- Escalation: escalated from junior: INTERRUPTED in run 1 (gamma service needed a later session)',
+    '',
+    '## Closing',
+    '- Progress: 0 of 5 (0 %) → 2 of 5 (40 %)',
+    '',
+    '### For the owner',
+    '**Decisions [autopilot]**',
+    '- —',
+    '**Tasks waiting**',
+    '- F1-01 — tick item 2 or reword it.',
+    '**Commits waiting to be pushed**',
+    '- branch plan/exemplo: ce5ee83 Add alpha.txt, 9ae95e6 Add beta.txt, d73a721 Add gamma.txt',
+    '',
+    '### Surprises',
+    '- Parallel commits in one shared checkout made "the last commit is X" false for F1-01 and F1-02.',
+    '',
+  ].join('\n');
+
+  it('reads each commit waiting to be pushed on its own, also when one line holds several with their messages', () => {
+    const closing = (line: string) =>
+      [
+        '# Run',
+        '',
+        '## Closing',
+        '- Progress: 0 of 2 (0 %) → 2 of 2 (100 %)',
+        '',
+        '### For the owner',
+        '**Commits waiting to be pushed**',
+        line,
+        '',
+      ].join('\n');
+    const spaced = parseRunJournal(
+      closing('- branch plan/recipes: d4e5f6a Add style tokens and base layout 7f8e9d0 Render the recipe page skeleton'),
+      'notes/run-x.md',
+    );
+    expect(spaced.pendingPush.branch).toBe('plan/recipes');
+    expect(spaced.pendingPush.commits.map((c) => [c.hash, c.message])).toEqual([
+      ['d4e5f6a', 'Add style tokens and base layout'],
+      ['7f8e9d0', 'Render the recipe page skeleton'],
+    ]);
+    const commas = parseRunJournal(closing('- branch plan/recipes: d4e5f6a Add tokens, 7f8e9d0 Render page'), 'notes/run-x.md');
+    expect(commas.pendingPush.commits.map((c) => [c.hash, c.message])).toEqual([
+      ['d4e5f6a', 'Add tokens'],
+      ['7f8e9d0', 'Render page'],
+    ]);
+  });
+
+  it('reads the model of a relaunched run written as «<tier>, run 2 on <model> (escalated)»', () => {
+    const parsed = parseRunJournal(HAND_WRITTEN, 'notes/run-2026-12-05.md');
+    const second = parsed.entries.filter((e) => e.taskId === 'F1-03')[1];
+    expect(second).toMatchObject({ result: 'COMPLETED', tier: 'junior', model: 'opus' });
+    expect(second?.escalation).toMatchObject({ escalated: true, fromTier: 'junior' });
+    expect(summarizeRunTelemetry([parsed]).byModel).toEqual({ haiku: 3, opus: 1 });
+  });
+
+  it('times each run from its own launch line, also a launch line written after other entries', () => {
+    const parsed = parseRunJournal(HAND_WRITTEN, 'notes/run-2026-12-05.md');
+    const runs = parsed.entries.filter((e) => e.taskId === 'F1-03');
+    expect(runs.map((e) => [e.launchedAt, e.durationMinutes])).toEqual([
+      ['00:35', 1],
+      ['00:38', 1],
+    ]);
+    // The launch line ends the entry above it: its text is not that entry's field.
+    const f101 = parsed.entries.find((e) => e.taskId === 'F1-01');
+    expect(f101).toMatchObject({ launchedAt: '00:35', durationMinutes: 2, escalation: { escalated: false } });
+  });
+
+  it.each([
+    ['junior (escalated to opus)', 'opus'],
+    ['junior (escalada) em opus', 'opus'],
+    ['junior (relaunched), on model-x-5', null],
+    ['mid (sonnet)', 'sonnet'],
+    ['senior (model-x-5)', 'model-x-5'],
+  ])('never takes the word that says a run was relaunched as its model: «Tier: %s»', (line, model) => {
+    const parsed = parseRunJournal(
+      ['## Tasks', '### 10:00 F1-01 - COMPLETED', `- Tier: ${line}`, '- Done: x', '- Decisions [autopilot]: —', ''].join('\n'),
+      'notes/run-2026-12-05.md',
+    );
+    expect(parsed.entries[0]?.model).toBe(model);
+  });
+
+  it('gives the decisions of the entries even when the closing a conductor wrote by hand lists none', () => {
+    const parsed = parseRunJournal(HAND_WRITTEN, 'notes/run-2026-12-05.md');
+    expect(parsed.decisions.map((d) => d.taskId)).toEqual(['F1-03', 'F1-02', 'F1-01']);
+    expect(parsed.closing?.ownerDecisions).toEqual([]);
+  });
+
+  it.each([
+    [
+      'The "## Done when" items were checked by hand in the task file before close, which is expected.; merge conflict in notes.txt (pending: wf/exemplo/F1-04)',
+      'merge conflict in notes.txt (pending: wf/exemplo/F1-04)',
+    ],
+    [
+      'Itens marcados à mão; conflito em notes.txt (pending: wf/exemplo/F1-04); relaunched after BLOCKED',
+      'conflito em notes.txt (pending: wf/exemplo/F1-04)',
+    ],
+    ['merge conflict in notes.txt (pending: wf/exemplo/F1-04)', 'merge conflict in notes.txt (pending: wf/exemplo/F1-04)'],
+  ])('keeps only the conflict piece as the detail of «%s»', (surprises, detail) => {
+    const journal = [
+      '## Tasks',
+      '### 11:18 F1-04 - BLOCKED',
+      '- Waiting on owner: resolve conflict and integrate wf/exemplo/F1-04',
+      `- Surprises: ${surprises}`,
+      '',
+    ].join('\n');
+    const parsed = parseRunJournal(journal, 'notes/run-2026-12-04.md');
+    expect(parsed.conflicts).toHaveLength(1);
+    expect(parsed.conflicts[0]?.detail).toBe(detail);
+    expect(parsed.conflicts[0]?.files).toEqual(['notes.txt']);
+  });
+
+  it('cuts the conflict piece fast when «(pending:» repeats with no closing parenthesis', () => {
+    const surprises = `merge conflict in notes.txt ${'(pending:'.repeat(20_000)}`;
+    const journal = ['## Tasks', '### 11:18 F1-04 - BLOCKED', `- Surprises: ${surprises}`, ''].join('\n');
+    const start = Date.now();
+    const parsed = parseRunJournal(journal, 'notes/run-2026-12-04.md');
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(parsed.conflicts[0]?.detail).toBe(surprises);
+  });
+
+  it('keeps the review and smoke notes of the workflow script out of the task entries', () => {
+    // The notes as workflows/autopilot.js renders them: a #### heading, never a task entry.
+    const journal = [
+      '# Autopilot — agent_plans/demo — 2026-12-04',
+      '',
+      '## Tasks',
+      '### 10:02 F1-01 - COMPLETED',
+      '- Tier: junior (haiku)',
+      '- Done: Created a.txt.',
+      '- Decisions [autopilot]: —',
+      '- Waiting on owner: —',
+      '- Commits: code 1a2b3c4 — Add a.txt',
+      '- Cancelled: —',
+      '- Surprises: —',
+      '- Escalation: —',
+      '- Review: approved after 1 fix round(s) (both files present)',
+      '',
+      '#### 10:04 Phase review (phase-1-base)',
+      '- Review: approved after 1 fix round(s) (both files present)',
+      '- Findings: F1-01 → relaunch: b.txt is missing',
+      '- Fixes: round 1 F1-01: FIXED — added b.txt',
+      '- Commits: code 9f8e7d6 — Add b.txt',
+      '- Waiting on owner: —',
+      '',
+      '#### 10:06 Smoke test regression',
+      '- Commits: 5d4c3b2',
+      '- Surprises: `sh check.sh` — bad.txt must not exist',
+      '- Waiting on owner: investigate regression after integrating 5d4c3b2',
+      '',
+      '### 10:06 F1-02 - COMPLETED',
+      '- Tier: junior (haiku)',
+      '- Done: Created bad.txt.',
+      '- Commits: code 5d4c3b2 — Add bad.txt',
+      '- Surprises: —',
+      '',
+    ].join('\n');
+    const parsed = parseRunJournal(journal, 'notes/run-2026-12-04.md');
+    expect(parsed.entries.map((e) => e.taskId)).toEqual(['F1-01', 'F1-02']);
+    expect(parsed.entries[0]?.commits.map((c) => c.hash)).toEqual(['1a2b3c4']);
+    expect(parsed.entries[0]?.waitingOnOwner).toBe(null);
+    expect(parsed.entries[0]?.surprises).toBe(null);
+    expect(parsed.entries[1]?.commits.map((c) => c.hash)).toEqual(['5d4c3b2']);
   });
 
   it('tolerates empty, CRLF, partial, and in-progress entries without throwing', () => {
@@ -710,6 +1019,51 @@ describe('parseRunJournal: spacing, separators and malformed markers', () => {
   ])('reads the duration «%s»', (raw, minutes) => {
     // Without a duration of its own, the entry has none: it has no launch line to measure from.
     expect(entryWith(`- Duration: ${raw}`).durationMinutes).toBe(minutes);
+  });
+
+  it.each([
+    ['12345', 12345],
+    ['  987 ', 987],
+    ['0', 0],
+    ['12,345', 12345],
+    ['1.234.567', 1234567],
+    ['1_000', 1000],
+    ['44261 (two runs)', 44261],
+    ['12345 tokens', 12345],
+    ['—', undefined],
+    ['-', undefined],
+    ['', undefined],
+    ['about 12k', undefined],
+    ['12k', undefined],
+    ['12,34', undefined],
+    ['1,2345', undefined],
+    [',123', undefined],
+    ['123,', undefined],
+    ['-5', undefined],
+    ['1e5', undefined],
+    ['9'.repeat(20), undefined],
+  ])('reads the tokens «%s»', (raw, tokens) => {
+    const entry = entryWith(`- Tokens: ${raw}\n- Done: still read`);
+    expect(entry.tokens).toBe(tokens);
+    expect(entry.done).toBe('still read');
+  });
+
+  it('gives no tokens to an entry written before the line existed', () => {
+    const journal = parseRunJournal(
+      [
+        '## Tasks',
+        '### 09:30 F1-01 — COMPLETED',
+        '- Tier: mid (sonnet)',
+        '- Done: old entry',
+        '### 09:50 F1-02 — COMPLETED',
+        '- Tokens: 2048',
+        '### 10:10 F1-01 — COMPLETED',
+        '- Tokens: 100',
+        '- Tokens: 300',
+      ].join('\n'),
+    );
+    expect(journal.entries.map((e) => e.tokens)).toEqual([undefined, 2048, 300]);
+    expect('tokens' in journal.entries[0]!).toBe(false);
   });
 
   it.each([

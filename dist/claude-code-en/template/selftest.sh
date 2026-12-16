@@ -17,7 +17,8 @@ case "$msg_language" in
   x-test) MSG_TABLE='selftest.usage	x-test:selftest.usage
 selftest.fail	x-test:selftest.fail
 selftest.statusValid	x-test:selftest.statusValid
-selftest.mapNoCycle	x-test:selftest.mapNoCycle
+selftest.mapRefusesNothing	x-test:selftest.mapRefusesNothing
+selftest.mapOverlap	x-test:selftest.mapOverlap
 selftest.jsonNoJq	x-test:selftest.jsonNoJq
 selftest.jsonValid	x-test:selftest.jsonValid
 selftest.jsonConsistent	x-test:selftest.jsonConsistent {0}
@@ -43,7 +44,8 @@ selftest.failures	x-test:selftest.failures {0}
   pt-BR) MSG_TABLE='selftest.usage	Uso: sh selftest.sh <plan-dir> (a pasta precisa de status.sh)
 selftest.fail	FALHA
 selftest.statusValid	status.sh sem (?), estado inválido nem ID repetido
-selftest.mapNoCycle	map.sh sem ciclo
+selftest.mapRefusesNothing	map.sh sem recusa (ciclo, Owns:, Role:)
+selftest.mapOverlap	map.sh recusa Owns: sobrepostos sem caminho de bloqueio e os aceita com um
 selftest.jsonNoJq	status.sh --json: jq ausente, não há como provar
 selftest.jsonValid	status.sh --json válido com contract 1
 selftest.jsonConsistent	status.sh --json válido e coerente com o texto ({0} tasks)
@@ -64,12 +66,13 @@ selftest.releaseOk	release {0} volta a ready sem Started:
 selftest.giveupUntouched	giveup {0} sem --yes não muda nada
 selftest.giveupChanged	giveup {0} sem --yes mudou arquivos
 selftest.allGood	Selftest: tudo certo (cópia apagada; {0} intacta)
-selftest.failures	Selftest: {0} falha(s)
+selftest.failures	Selftest com falhas: {0}
 ' ;;
   *) MSG_TABLE='selftest.usage	Usage: sh selftest.sh <plan-dir> (the folder needs status.sh)
 selftest.fail	FAIL
 selftest.statusValid	status.sh without (?), an invalid state or a duplicated ID
-selftest.mapNoCycle	map.sh without a cycle
+selftest.mapRefusesNothing	map.sh refuses nothing (cycle, Owns:, Role:)
+selftest.mapOverlap	map.sh refuses Owns: that overlap without a blocker path and accepts them with one
 selftest.jsonNoJq	status.sh --json: jq missing, no way to prove it
 selftest.jsonValid	status.sh --json valid with contract 1
 selftest.jsonConsistent	status.sh --json valid and consistent with the text ({0} tasks)
@@ -90,7 +93,7 @@ selftest.releaseOk	release {0} goes back to ready without Started:
 selftest.giveupUntouched	giveup {0} without --yes changes nothing
 selftest.giveupChanged	giveup {0} without --yes changed files
 selftest.allGood	Selftest: all good (copy deleted; {0} untouched)
-selftest.failures	Selftest: {0} failure(s)
+selftest.failures	Selftest failures: {0}
 ' ;;
 esac
 # shellcheck disable=SC2090 # a table read by awk from the environment, never split by the shell
@@ -137,28 +140,58 @@ rm -rf .lock-*
 # scripts (headers, "for", "waits", "unchecked"), so the copy switches to the x-test language,
 # in which each string is its i18n key: the checks depend neither on the translation nor on the
 # package language. Each language's strings are proven by the template suite.
-if [ -f plan.json ]; then
-  awk '
-    !done && /"language"[ \t]*:[ \t]*"[^"]*"/ { sub(/"language"[ \t]*:[ \t]*"[^"]*"/, "\"language\": \"x-test\""); done = 1 }
-    { l[NR] = $0 }
-    END {
-      for (i = 1; i <= NR; i++) {
-        if (!done && sub(/\{[ \t]*\}/, "{\"language\": \"x-test\"}", l[i])) done = 1
-        if (!done && sub(/\{/, "{\"language\": \"x-test\", ", l[i])) done = 1
-        print l[i]
+# copy_language <language>: sets the language of the copy's plan.json (adds the key when missing).
+copy_language() {
+  if [ -f plan.json ]; then
+    awk -v lang="$1" '
+      !done && /"language"[ \t]*:[ \t]*"[^"]*"/ { sub(/"language"[ \t]*:[ \t]*"[^"]*"/, "\"language\": \"" lang "\""); done = 1 }
+      { l[NR] = $0 }
+      END {
+        for (i = 1; i <= NR; i++) {
+          if (!done && sub(/\{[ \t]*\}/, "{\"language\": \"" lang "\"}", l[i])) done = 1
+          if (!done && sub(/\{/, "{\"language\": \"" lang "\", ", l[i])) done = 1
+          print l[i]
+        }
       }
-    }
-  ' plan.json > plan.json.x && mv plan.json.x plan.json
-else
-  printf '%s\n' '{"language": "x-test"}' > plan.json
-fi
+    ' plan.json > plan.json.x && mv plan.json.x plan.json
+  else
+    printf '{"language": "%s"}\n' "$1" > plan.json
+  fi
+}
+copy_language x-test
 failures=0
 ok() { printf '  %-5s %s\n' ok "$1"; }
 ko() { printf '  %-5s %s\n' "$(msg selftest.fail)" "$1"; failures=$((failures + 1)); }
 
 out=$(sh status.sh)
 if echo "$out" | grep -q -e '(?)' -e 'x-test:status.invalidStatus' -e 'x-test:status.duplicateId'; then ko "$(msg selftest.statusValid)"; else ok "$(msg selftest.statusValid)"; fi
-if sh map.sh >/dev/null && ! grep -q 'x-test:map.cycle' MAP.md; then ok "$(msg selftest.mapNoCycle)"; else ko "$(msg selftest.mapNoCycle)"; fi
+# map.sh refuses a blocker cycle (in MAP.md) and, in a wide plan, a missing Role: or an Owns: overlap
+# (on stderr). On a refusal the reasons are shown in the package language: map.sh runs again on the
+# copy switched to that language, and the cycle line is the one at the same line of MAP.md (each
+# string is a single line, so the layout does not change with the language).
+sh map.sh >/dev/null 2>&1; map_rc=$?
+cycle_at=$(grep -n '^x-test:map.cycle' MAP.md 2>/dev/null | cut -d: -f1)
+if [ "$map_rc" -eq 0 ] && [ -z "$cycle_at" ]; then ok "$(msg selftest.mapRefusesNothing)"
+else
+  ko "$(msg selftest.mapRefusesNothing)"
+  copy_language "$msg_language"
+  reasons=$(sh map.sh 2>&1 >/dev/null)
+  [ -n "$cycle_at" ] && sed -n "${cycle_at}p" MAP.md | sed 's/^/        /'
+  [ -n "$reasons" ] && printf '%s\n' "$reasons" | sed 's/^/        /'
+  copy_language x-test
+  sh map.sh >/dev/null 2>&1
+fi
+
+# map.sh in a wide plan refuses two tasks whose Owns: overlap with no path of blockers between them, and
+# accepts them once one blocks the other (a throwaway plan of its own: the plan under test is not touched).
+mw="$tmp/mapwide"
+mkdir -p "$mw/phase-1-w" && cp map.sh "$mw/" || exit 1
+printf '%s\n' '{"contract": 1, "name": "mapwide", "source": null, "created": "2026-01-01T00:00Z", "language": "x-test", "shape": "wide"}' > "$mw/plan.json"
+printf 'Status: ready\nType: code\nTrack: t\nRole: leaf\nOwns: a/**\n\n# F1-01 - One\n' > "$mw/phase-1-w/F1-01-one.md"
+printf 'Status: ready\nType: code\nTrack: t\nRole: leaf\nOwns: a/b.txt\n\n# F1-02 - Two\n' > "$mw/phase-1-w/F1-02-two.md"
+refused=$(sh "$mw/map.sh" 2>&1 >/dev/null); refused_rc=$?
+printf 'Status: ready\nType: code\nTrack: t\nRole: leaf\nOwns: a/b.txt\nBlocked by: F1-01\n\n# F1-02 - Two\n' > "$mw/phase-1-w/F1-02-two.md"
+if [ "$refused_rc" -eq 1 ] && printf '%s\n' "$refused" | grep -q '^x-test:map.ownsOverlap F1-01 a/\*\* F1-02 a/b.txt$' && sh "$mw/map.sh" >/dev/null 2>&1; then ok "$(msg selftest.mapOverlap)"; else ko "$(msg selftest.mapOverlap)"; fi
 
 # --json valid and consistent with the text: progress, one entry per task, parallel sessions.
 if ! command -v jq >/dev/null; then ko "$(msg selftest.jsonNoJq)"

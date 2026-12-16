@@ -4,6 +4,7 @@
 // (conformance.test.ts) checks the two against the same cases.
 import type { Files } from './files';
 import { stripEnd } from './util';
+import { listsOverlap, validOwns } from './owns';
 import {
   readerError,
   tierOf,
@@ -28,6 +29,8 @@ interface Header {
   track: string;
   tier: Tier;
   repos: string[];
+  owns: string[];
+  role: string;
   blocked_by: string[];
   started: string;
   finished: string;
@@ -58,6 +61,8 @@ export function readHeader(text: string): Header {
     track: '',
     tier: 'senior',
     repos: [],
+    owns: [],
+    role: '',
     blocked_by: [],
     started: '',
     finished: '',
@@ -74,7 +79,9 @@ export function readHeader(text: string): Header {
       if (NEXT_STEP.test(line)) c.next_step = line.replace(NEXT_STEP, '');
       continue;
     }
-    const m = /^(Status|Type|Track|Tier|Repos|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(line);
+    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
+      line,
+    );
     if (m) {
       const v = line.slice(m[0].length);
       switch (m[1]) {
@@ -92,6 +99,12 @@ export function readHeader(text: string): Header {
           break;
         case 'Repos':
           c.repos = headerList(v);
+          break;
+        case 'Owns':
+          c.owns = headerList(v);
+          break;
+        case 'Role':
+          c.role = v;
           break;
         case 'Started':
           c.started = v;
@@ -319,9 +332,17 @@ export async function readStatus(files: Files, folder: string, filter?: string):
   const tasks: TaskStatus[] = filtered.map((t) => {
     let group: Group;
     let waiting_on: string[] = [];
+    let paused = false;
     const e = state(t);
-    if (['in-progress', 'done', 'cancelled', 'abandoned', 'draft'].includes(e)) group = e as Group;
-    else if (e !== 'ready') group = 'invalid';
+    if (['in-progress', 'done', 'cancelled', 'abandoned', 'draft'].includes(e)) {
+      group = e as Group;
+      // Paused: in progress while some blocker is not done (an id with no file, or cancelled, counts as not done).
+      if (e === 'in-progress')
+        paused = t.blocked_by.some((b) => {
+          const blocker = byId.get(b);
+          return !blocker || state(blocker) !== 'done';
+        });
+    } else if (e !== 'ready') group = 'invalid';
     else {
       waiting_on = t.blocked_by.flatMap((b) => {
         const blocker = byId.get(b);
@@ -346,6 +367,9 @@ export async function readStatus(files: Files, folder: string, filter?: string):
       finished: t.finished === '' ? null : t.finished,
       next_step: t.next_step,
       file: t.file,
+      ...(t.owns.length === 0 ? {} : { owns: t.owns }),
+      ...(t.role === '' ? {} : { role: t.role }),
+      ...(paused ? { paused: true as const } : {}),
       ...(t.replaced_by === '' ? {} : { replaced_by: t.replaced_by }),
       ...(t.given_up_by === '' ? {} : { given_up_by: t.given_up_by }),
       ...(t.given_up_with === '' ? {} : { given_up_with: t.given_up_with }),
@@ -371,22 +395,42 @@ export async function readStatus(files: Files, folder: string, filter?: string):
   }
   await Promise.all(phases.map(async (f) => (f.title = await phaseTitle(files, folder, f.dir))));
 
-  // Parallel: the available ones by unblocks (stable sort), without a busy repository.
-  const busy = new Set(tasks.filter((t) => t.group === 'in-progress').flatMap((t) => t.repos));
+  // Parallel: the available ones by unblocks (stable sort), without a busy repository or an overlapping glob.
+  // Occupied: the repositories and the globs of the valid `Owns:` of the in-progress tasks, paused ones included.
+  // A task with no globs (no `Owns:`, or an invalid one) collides with everything in a wide plan.
+  const wide = planField(planJson, 'shape', '') === 'wide';
+  const taken = new Set<string>();
+  const globs: string[] = [];
+  let everything = false;
+  const occupy = (t: TaskStatus) => {
+    for (const r of t.repos) taken.add(r);
+    const g = validOwns(t.owns ?? []);
+    if (g.length === 0 && wide) everything = true;
+    globs.push(...g);
+  };
+  const collides = (t: TaskStatus) => {
+    if (everything || t.repos.some((r) => taken.has(r))) return true;
+    const g = validOwns(t.owns ?? []);
+    if (g.length === 0) return wide && taken.size + globs.length > 0;
+    return listsOverlap(g, globs) !== undefined;
+  };
+  for (const t of tasks.filter((x) => x.group === 'in-progress')) occupy(t);
   const parallel: string[] = [];
   for (const t of tasks.filter((x) => x.group === 'available').sort((a, b) => b.unblocks - a.unblocks)) {
-    if (t.repos.some((r) => busy.has(r))) continue;
-    for (const r of t.repos) busy.add(r);
+    if (collides(t)) continue;
+    occupy(t);
     parallel.push(t.id);
   }
 
   const done = tasks.filter((t) => t.group === 'done').length;
   const total = tasks.filter((t) => !excluded(t.group)).length;
+  const shape = planField(planJson, 'shape', '');
   return {
     contract: 1,
     name: folderName(folder),
     language: planField(planJson, 'language', 'pt-BR'),
     profile: planField(planJson, 'profile', 'full'),
+    ...(shape === '' ? {} : { shape }),
     scripts_version: readStamp(statusSh),
     progress: {
       done,

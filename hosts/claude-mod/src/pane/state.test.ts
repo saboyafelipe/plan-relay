@@ -59,11 +59,79 @@ describe('PaneStates', () => {
     expect(s.panes.of('a').tab).toBe('plans');
   });
 
+  it('the store is the plugin’s, for every project: the filters, the grouping and the open filter panel do not come back from it', () => {
+    const s = setUp();
+    s.panes.restore({
+      version: 3,
+      tab: 'plans',
+      filters: { plans: { q: 'search', groups: ['owner'], track: 'host', tier: 'senior' }, now: {}, ideas: { states: ['open'] } },
+      view: 'status',
+      advanced: true,
+      expanded: ['/home/dev/project/agent_plans/alpha'],
+    });
+    const a = s.panes.of('a');
+    expect(a.filters.plans).toEqual({ q: '', groups: [], track: '', tier: '' });
+    expect(a.filters.ideas.states).toEqual([]);
+    expect([a.view, a.advanced]).toEqual(['phase', false]);
+    // What is keyed by the plan's absolute folder stays: it cannot reach another project.
+    expect([a.tab, a.expanded]).toEqual(['plans', ['/home/dev/project/agent_plans/alpha']]);
+  });
+
+  it('within the session, a filter chosen in one pane is what the next pane opens with', () => {
+    const s = setUp();
+    s.panes.change('a', (st) => ({ ...st, filters: { ...st.filters, plans: { ...st.filters.plans, groups: ['owner'] } } }));
+    expect(s.panes.of('b').filters.plans.groups).toEqual(['owner']);
+  });
+
   it('what the store held with no pane open waits for the first pane, and draws nothing', () => {
     const s = setUp();
     s.panes.restore({ version: 3, tab: 'now' });
     expect(s.redraws()).toBe(0);
     expect(s.panes.of('a').tab).toBe('now');
+  });
+
+  it('a store that held the old Inbox tab restores on Now, whatever tab it kept beside it', () => {
+    const s = setUp();
+    s.panes.of('a');
+    s.panes.restore({ version: 3, tab: 'plans', inbox: true });
+    expect([s.panes.of('a').tab, s.panes.of('b').tab]).toEqual(['now', 'now']);
+    s.panes.restore({ version: 3, tab: 'ideas', inbox: true });
+    expect(s.panes.of('a').tab).toBe('now');
+  });
+
+  it('a store without the inbox mark keeps its tab; anything but true is no mark', () => {
+    const s = setUp();
+    s.panes.of('a');
+    s.panes.restore({ version: 3, tab: 'ideas' });
+    expect(s.panes.of('a').tab).toBe('ideas');
+    s.panes.restore({ version: 3, tab: 'ideas', inbox: 'yes' });
+    expect(s.panes.of('a').tab).toBe('ideas');
+  });
+
+  it('what is saved never carries the inbox mark, even after restoring one', () => {
+    const s = setUp();
+    s.panes.restore({ version: 3, tab: 'plans', inbox: true });
+    s.panes.selectTab('a', 'ideas');
+    s.panes.selectTab('a', 'now');
+    expect(s.saved.map((x) => 'inbox' in x)).toEqual([false, false]);
+  });
+
+  it('the inbox of a reading reaches every pane alike', () => {
+    const s = setUp();
+    const inbox = { views: [], errors: [], total: 0, decisions: 0, humans: 0 };
+    expect(s.panes.inboxRead()).toBeUndefined();
+    s.panes.status(STATUS, inbox);
+    expect(s.panes.inboxRead()).toBe(inbox);
+  });
+
+  it('the run reviews of a reading are kept for every render, and a reading without any leaves none', () => {
+    const s = setUp();
+    const runs = new Map([['/p', { view: {} as never, tasks: [], escalations: [] }]]);
+    expect(s.panes.runsOf().size).toBe(0);
+    s.panes.status(STATUS, undefined, runs);
+    expect(s.panes.runsOf()).toBe(runs);
+    s.panes.status(STATUS);
+    expect(s.panes.runsOf().size).toBe(0);
   });
 
   it('a pane forgotten starts again from the saved choices', () => {

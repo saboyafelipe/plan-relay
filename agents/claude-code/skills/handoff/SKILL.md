@@ -10,9 +10,11 @@ A próxima sessão não vê esta conversa. Tudo o que ela precisa para continuar
 
 O argumento, se vier, é o **foco**: o que a próxima sessão deve continuar. Sem argumento, o foco é o trabalho em curso nesta sessão.
 
+O pedido pode vir do aviso de contexto do plan-relay, que estima o tamanho da conversa, ou da compactação: quando o harness compacta a conversa, o hook `PreCompact` do plugin pede ao resumo que guarde as tasks `in-progress` e as ideias em `refining`, e logo depois da compactação um lembrete lista esses arquivos. Nos dois casos, o que falta registrar vai para o destino da seção 2, da mesma forma.
+
 ## Comandos
 
-A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, e ele vale para cada comando dela. Na prática: cada chamada `Bash` é um comando só, copiado de um passo abaixo; um arquivo se lê com `Read`. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão; sem essa linha, seguir mesmo assim, com um comando literal por chamada: a passagem não espera pelo plugin.
+A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`, e ele vale para cada comando dela. Na prática: cada chamada `Bash` é um comando só, copiado de um passo abaixo; um arquivo se lê com `Read`. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão; sem essa linha, seguir mesmo assim, com um comando literal por chamada: a passagem não espera pelo plugin.
 
 ## 1. O que registrar
 
@@ -32,7 +34,7 @@ Escolher o primeiro caso que se aplica:
 
 1. **Condutora de um plano** (esta sessão roda o `{{AGENT_PLUGIN_SKILL_PREFIX}}run <pasta>`): no diário da corrida aberto, `<pasta>/notes/run-<AAAA-MM-DD>.md` (o mais recente sem `## Closing`; é o `run.log` do `sh <pasta>/status.sh --json` quando `run.open` é `true`), numa seção `## Handoff` no fim. Se o diário já tiver uma ou mais seções `## Handoff` (cada uma vai do título até o próximo `## ` ou o fim do arquivo), apagá-las todas e escrever uma só: vale só a passagem mais recente. Além dos itens acima: os trabalhadores ainda em curso e as respostas do pré-voo (paralelo, decisões, janela de 5 h). O diário sem `## Closing` é o que faz o próximo pré-voo retomar.
    - Retomada: `{{AGENT_PLUGIN_SKILL_PREFIX}}run <pasta>`.
-2. **Sessão de trabalho numa task de um plano** (esta sessão reclamou ou retomou uma task em `agent_plans/<nome>/`): na entrada desta sessão no `## Log` da própria task, no formato do `README.md` do plano, terminando em `- Next step: …`. O `Status:` continua `in-progress`; não rodar `task.sh close` nem `release`.
+2. **Sessão de trabalho numa task de um plano** (esta sessão reclamou ou retomou uma task em `agent_plans/<nome>/`): na entrada desta sessão no `## Log` da própria task, no formato do `README.md` do plano, terminando em `- Next step: …`. O `Status:` continua `in-progress`; não rodar `task.sh close` nem `release`. Numa task pausada (`paused` no `sh agent_plans/<nome>/status.sh --json`: um ID do `Blocked by:` dela não está `done`), o `Next step:` diz que ela espera o fix, pelo ID, e de onde continuar quando o fix fechar («Espera o fix <fix>; depois que ele fechar, reler os commits dele e <ação>»).
    - Retomada: `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <nome> <ID>`, a skill `plan` do plugin. Um trabalhador lançado pelo `{{AGENT_PLUGIN_SKILL_PREFIX}}run` não chega aqui: escreve o `Next step:` e devolve `RESULT: INTERRUPTED`.
 3. **Conversa sobre uma ideia** (um arquivo em `agent_plans/_ideas/`): numa seção `## Handoff` no fim do próprio arquivo da ideia. Se já existir uma, substituí-la: vale só a passagem mais recente.
    - Retomada: abrir uma sessão nova e pedir «continue a ideia `agent_plans/_ideas/<arquivo>.md` a partir da seção Handoff».

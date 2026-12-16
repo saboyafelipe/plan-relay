@@ -77,12 +77,12 @@ describe('core/panel ownerInboxView', () => {
     expect(enView.total).toBe(2);
     expect(enView.decisions).toBe(1);
     expect(enView.humans).toBe(1);
-    expect(enView.summaryLabel).toBe('2 item(s) waiting on you (1 decision, 1 checklist)');
+    expect(enView.summaryLabel).toBe('2 items waiting on you (1 decision, 1 checklist)');
     expect(enView.items[0]?.decision?.options[0]?.recommended).toBe(true);
     expect(enView.items[1]?.human?.progressLabel).toBe('1/2 checked');
 
     const ptView = ownerInboxView('/ws/p', 'demo', items, PT);
-    expect(ptView.summaryLabel).toBe('2 item(ns) esperando você (1 decisão, 1 checklist)');
+    expect(ptView.summaryLabel).toBe('2 itens esperando você (1 decisão, 1 checklist)');
     expect(ptView.items[1]?.human?.progressLabel).toBe('1/2 marcados');
     expect(checklistProgressLabel(2, 2, PT)).toBe('Pronta para fechar');
     expect(checklistProgressLabel(2, 2, EN)).toBe('Ready to close');

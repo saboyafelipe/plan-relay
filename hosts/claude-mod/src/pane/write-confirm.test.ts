@@ -9,7 +9,8 @@ import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
 import { PLAN, ROOT } from '../testing/dollar';
 import { memoryFs, type MemoryFs } from '../testing/fs';
-import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { ABANDONED_BLOCK, DONE_BLOCK } from '@plan-relay/panel/model';
+import { byKey, byType, fakeElements, isInside, nodeOf, press, terminalElements, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { clearNotice } from './notice';
 import { shell, type ShellActions } from './shell';
@@ -42,7 +43,10 @@ function planFiles(): Record<string, string> {
   };
 }
 
-async function setUp({ processed = { exitCode: 0, stdout: '', stderr: '' } }: { processed?: ProcessRunResult | Error } = {}) {
+async function setUp({
+  processed = { exitCode: 0, stdout: '', stderr: '' },
+  graphic = true,
+}: { processed?: ProcessRunResult | Error; graphic?: boolean } = {}) {
   dropConfirmation();
   clearNotice();
   const fs: MemoryFs = memoryFs(planFiles());
@@ -56,6 +60,7 @@ async function setUp({ processed = { exitCode: 0, stdout: '', stderr: '' } }: { 
     selectTab: (tab) => panes.selectTab('p', tab),
     refresh: () => undefined,
     act: (transition) => panes.change('p', transition),
+    details: panes.details('p'),
     agent: fakeAgent({
       fs: {
         exists: (path) => fs.exists(path),
@@ -70,8 +75,23 @@ async function setUp({ processed = { exitCode: 0, stdout: '', stderr: '' } }: { 
       reload: () => reloads.count++,
     }),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions));
-  const open = (id: string) => panes.change('p', (st) => ({ ...st, tab: 'plans', detail: { plan: PLAN, id } }));
+  const el = graphic ? fakeElements() : terminalElements();
+  const draw = () => nodeOf(shell(el, panes.of('p'), x, actions));
+  /** Opens the detail of `id` below its line, every phase open; the detail opened before closes. */
+  let opened: string | undefined;
+  const open = (id: string) => {
+    const phases = panes.of('p').last?.plans[0]?.phases.map((f) => f.dir) ?? [];
+    panes.change('p', (st) => ({
+      ...st,
+      tab: 'plans',
+      expanded: [PLAN],
+      openPhases: { [PLAN]: [...phases, DONE_BLOCK, ABANDONED_BLOCK] },
+    }));
+    const details = panes.details('p');
+    if (opened !== undefined && details.has({ plan: PLAN, id: opened })) details.toggle({ plan: PLAN, id: opened });
+    if (!details.has({ plan: PLAN, id })) details.toggle({ plan: PLAN, id });
+    opened = id;
+  };
   /** Presses the button of `key` and lets the read of the plan settle. */
   const pressed = async (key: string) => {
     press(draw(), key);
@@ -88,7 +108,9 @@ async function setUp({ processed = { exitCode: 0, stdout: '', stderr: '' } }: { 
 }
 
 const text = (tree: UiNode, key: string) => textOf(byKey(tree, key) ?? '');
-const reasonField = (tree: UiNode) => byType(tree, 'Input')[0] as UiNode;
+/** The fields of the tree but the Plans tab's search, which stays in view above the detail. */
+const fields = (tree: UiNode) => byType(tree, 'Input').filter((i) => i.props.key !== 'search');
+const reasonField = (tree: UiNode) => fields(tree)[0] as UiNode;
 const type = (tree: UiNode, value: string) => (reasonField(tree).props.onInput as (v: string) => void)(value);
 
 describe('the buttons in a task’s footer', () => {
@@ -96,7 +118,7 @@ describe('the buttons in a task’s footer', () => {
     const pane = await setUp();
     const footer = (id: string) => {
       pane.open(id);
-      return textOf(byKey(pane.draw(), 'task-actions') ?? '');
+      return textOf(byKey(pane.draw(), `task-actions:${PLAN}:${id}`) ?? '');
     };
     expect(footer('F0-01')).toBe('RunCopy commandGive up');
     expect(footer('F1-02')).toBe('Give up');
@@ -112,7 +134,7 @@ describe('Give up', () => {
   it('confirms with the whole cascade across phases, the phases left abandoned, the reason, and «Go back» focused', async () => {
     const pane = await setUp();
     pane.open('F0-01');
-    const tree = await pane.pressed('giveup:F0-01');
+    const tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     expect(text(tree, 'confirm-text')).toBe('Giving up F0-01 abandons 3 tasks');
     expect(text(tree, 'confirm-detail')).toBe('To undo it, use “Reopen” on F0-01.');
     expect(text(tree, 'abandoned-phase:phase-0-base')).toBe('Phase “Phase 0 - Base” is abandoned as a whole.');
@@ -122,25 +144,52 @@ describe('Give up', () => {
     expect(byKey(tree, 'fall:F1-01')?.props.paddingLeft).toBe(2);
     expect(text(tree, 'fall:F1-02')).toBe('◌ F1-02 — Salad · phase-1-more · draft · also depends on F2-01');
     expect(byKey(tree, 'fall:F1-02')?.props.paddingLeft).toBe(4);
-    expect(reasonField(tree).props.label).toBe('Why give up? The reason goes to the ## Log of F0-01.');
-    expect(byKey(tree, `confirm-back:${GIVE_UP}`)?.props.autoFocus).toBe(true);
+    // A graphical surface: the question as a line of its own above the field, no label beside it, no raw «## Log».
+    expect(text(tree, 'giveup-question:F0-01')).toBe('Why give up? The reason goes to the task log of F0-01.');
+    expect(reasonField(tree).props.label).toBeUndefined();
+    expect(reasonField(tree).props.placeholder).toBe('Reason (required)');
+    // The reason's field takes the focus, not «Go back».
+    expect(reasonField(tree).props.autoFocus).toBe(true);
+    expect(byKey(tree, `confirm-back:${GIVE_UP}`)?.props.autoFocus).toBeUndefined();
     expect(byKey(tree, `confirm-ok:${GIVE_UP}`)?.props.label).toBe('Abandon 3 tasks');
+  });
+
+  it('on the terminal, the question stays the label of the field, as before', async () => {
+    const pane = await setUp({ graphic: false });
+    pane.open('F0-01');
+    const tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
+    expect(byKey(tree, 'giveup-question:F0-01')).toBeUndefined();
+    expect(reasonField(tree).props.label).toBe('Why give up? The reason goes to the ## Log of F0-01.');
+    expect(reasonField(tree).props.placeholder).toBeUndefined();
+  });
+
+  it('opens inside the task’s detail, in place of its buttons, with the error border; the rest of the body stays', async () => {
+    const pane = await setUp();
+    pane.open('F0-01');
+    const tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
+    expect(isInside(tree, `confirm:${GIVE_UP}`, `detail:${PLAN}:F0-01`)).toBe(true);
+    expect(byKey(tree, `task-actions:${PLAN}:F0-01`)).toBeUndefined();
+    expect(byKey(tree, `detail-summary:${PLAN}:F0-01`)).toBeDefined();
+    expect(byKey(tree, `task:${PLAN}:F0-01`)).toBeDefined();
+    expect(byKey(tree, 'tabs')).toBeDefined();
+    expect(byKey(tree, 'tab-plans')).toBeDefined();
+    expect(byKey(tree, `confirm:${GIVE_UP}`)?.props.borderColor).toBe('error');
   });
 
   it('«Go back» writes nothing and hands the focus back to Give up', async () => {
     const pane = await setUp();
     pane.open('F0-01');
-    await pane.pressed('giveup:F0-01');
+    await pane.pressed(`giveup:${PLAN}:F0-01`);
     const tree = await pane.pressed(`confirm-back:${GIVE_UP}`);
     expect(byKey(tree, `confirm:${GIVE_UP}`)).toBeUndefined();
-    expect(byKey(tree, 'giveup:F0-01')?.props.autoFocus).toBe(true);
+    expect(byKey(tree, `giveup:${PLAN}:F0-01`)?.props.autoFocus).toBe(true);
     expect(pane.processes).toEqual([]);
   });
 
   it('an invalid reason leaves «Confirm» dim, and pressing it says why and runs nothing', async () => {
     const pane = await setUp();
     pane.open('F0-01');
-    let tree = await pane.pressed('giveup:F0-01');
+    let tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     expect(byKey(tree, `confirm-ok:${GIVE_UP}`)?.props.dimColor).toBe(true);
     type(tree, '- aaa');
     tree = await pane.pressed(`confirm-ok:${GIVE_UP}`);
@@ -160,7 +209,7 @@ describe('Give up', () => {
   it('exit 0: runs the plan’s task.sh once with the exact argv, closes the block, says what fell and reads again', async () => {
     const pane = await setUp();
     pane.open('F0-01');
-    let tree = await pane.pressed('giveup:F0-01');
+    let tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     type(tree, 'the "soup" moved; see $HOME');
     tree = pane.draw();
     press(tree, `confirm-ok:${GIVE_UP}`);
@@ -183,7 +232,7 @@ describe('Give up', () => {
   it('a plan that changed since the confirmation opened refuses without running', async () => {
     const pane = await setUp();
     pane.open('F0-01');
-    let tree = await pane.pressed('giveup:F0-01');
+    let tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     type(tree, 'no longer needed');
     pane.fs.write(`${PLAN}/phase-1-more/F1-03-tea.md`, task('F1-03', 'Tea', 'Status: ready\nBlocked by: F1-01'));
     tree = await pane.pressed(`confirm-ok:${GIVE_UP}`);
@@ -196,7 +245,7 @@ describe('Give up', () => {
   it('a task of the cascade that started since refuses with the reader’s words, without running', async () => {
     const pane = await setUp();
     pane.open('F0-01');
-    let tree = await pane.pressed('giveup:F0-01');
+    let tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     type(tree, 'no longer needed');
     pane.fs.write(`${PLAN}/phase-1-more/F1-01-soup.md`, task('F1-01', 'Soup', 'Status: in-progress\nBlocked by: F0-01'));
     tree = await pane.pressed(`confirm-ok:${GIVE_UP}`);
@@ -207,7 +256,7 @@ describe('Give up', () => {
   it('the script’s refusal shows its stderr in the block, and nothing else changes; a later press runs again', async () => {
     const pane = await setUp({ processed: { exitCode: 1, stdout: '', stderr: 'Another session holds the lock.\n' } });
     pane.open('F0-01');
-    let tree = await pane.pressed('giveup:F0-01');
+    let tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     type(tree, 'no longer needed');
     tree = await pane.pressed(`confirm-ok:${GIVE_UP}`);
     expect(text(tree, 'confirm-error')).toBe('Another session holds the lock.');
@@ -222,7 +271,7 @@ describe('Give up', () => {
   it('a script that could not run says so, and that the agent can do it', async () => {
     const pane = await setUp({ processed: new Error('spawn sh ENOENT') });
     pane.open('F0-01');
-    let tree = await pane.pressed('giveup:F0-01');
+    let tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     type(tree, 'no longer needed');
     tree = await pane.pressed(`confirm-ok:${GIVE_UP}`);
     expect(text(tree, 'confirm-error')).toBe(
@@ -233,7 +282,7 @@ describe('Give up', () => {
   it('a block left with «Go back» while the script ran shows its end as a notice', async () => {
     const pane = await setUp({ processed: { exitCode: 1, stdout: '', stderr: 'refused' } });
     pane.open('F0-01');
-    let tree = await pane.pressed('giveup:F0-01');
+    let tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     type(tree, 'no longer needed');
     tree = pane.draw();
     press(tree, `confirm-ok:${GIVE_UP}`);
@@ -245,7 +294,7 @@ describe('Give up', () => {
   it('a reason typed invalid again keeps its refusal shown', async () => {
     const pane = await setUp();
     pane.open('F0-01');
-    let tree = await pane.pressed('giveup:F0-01');
+    let tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     tree = await pane.pressed(`confirm-ok:${GIVE_UP}`);
     type(tree, 'a');
     expect(text(pane.draw(), 'confirm-error')).toBe('The reason is not valid.');
@@ -254,7 +303,7 @@ describe('Give up', () => {
   it('a plan that cannot be read on «Confirm» says so in the block, without running', async () => {
     const pane = await setUp();
     pane.open('F0-01');
-    let tree = await pane.pressed('giveup:F0-01');
+    let tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     type(tree, 'no longer needed');
     pane.breakReads();
     tree = await pane.pressed(`confirm-ok:${GIVE_UP}`);
@@ -265,7 +314,7 @@ describe('Give up', () => {
   it('a block left with «Go back» while a write that worked ran still says so and reads again', async () => {
     const pane = await setUp();
     pane.open('F0-01');
-    const tree = await pane.pressed('giveup:F0-01');
+    const tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     type(tree, 'no longer needed');
     press(pane.draw(), `confirm-ok:${GIVE_UP}`);
     press(pane.draw(), `confirm-back:${GIVE_UP}`);
@@ -278,7 +327,7 @@ describe('Give up', () => {
     const pane = await setUp();
     pane.open('F1-01');
     pane.fs.write(`${PLAN}/phase-1-more/F1-02-salad.md`, task('F1-02', 'Salad', 'Status: done\nBlocked by: F1-01'));
-    const tree = await pane.pressed('giveup:F1-01');
+    const tree = await pane.pressed(`giveup:${PLAN}:F1-01`);
     expect(byKey(tree, `confirm:giveup:${PLAN}:F1-01`)).toBeUndefined();
     expect(text(tree, 'notice')).toContain('F1-02 (done)');
   });
@@ -287,7 +336,7 @@ describe('Give up', () => {
     const pane = await setUp();
     pane.open('F0-01');
     for (const path of Object.keys(planFiles())) pane.fs.remove(path);
-    const tree = await pane.pressed('giveup:F0-01');
+    const tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     expect(text(tree, 'notice')).toMatch(/^Could not write \(/);
   });
 
@@ -295,7 +344,7 @@ describe('Give up', () => {
     const pane = await setUp();
     pane.open('F0-01');
     pane.breakReads();
-    const tree = await pane.pressed('giveup:F0-01');
+    const tree = await pane.pressed(`giveup:${PLAN}:F0-01`);
     expect(text(tree, 'notice')).toBe('Could not write (EACCES); no task changed.');
   });
 });
@@ -306,12 +355,12 @@ describe('Reopen', () => {
   it('confirms with what comes back, without a reason, and runs reopen with the exact argv', async () => {
     const pane = await setUp();
     pane.open('F2-02');
-    let tree = await pane.pressed('reopen:F2-02');
+    let tree = await pane.pressed(`reopen:${PLAN}:F2-02`);
     expect(text(tree, 'confirm-text')).toBe('Reopen F2-02 and 1 more task?');
     expect(text(tree, 'confirm-detail')).toBe('Back to ready or draft:');
     expect(text(tree, 'back-row:F2-02')).toBe('F2-02 — Cake');
     expect(text(tree, 'back-row:F2-03')).toBe('F2-03 — Pie');
-    expect(byType(tree, 'Input')).toEqual([]);
+    expect(fields(tree)).toEqual([]);
     expect(byKey(tree, `confirm-ok:${REOPEN}`)?.props.label).toBe('Reopen 2 tasks');
     tree = await pane.pressed(`confirm-ok:${REOPEN}`);
     expect(pane.processes.map((p) => p.argv)).toEqual([['sh', TASK_SH, 'reopen', 'F2-02']]);
@@ -321,7 +370,7 @@ describe('Reopen', () => {
   it('what comes back changed since it opened: refuses without running', async () => {
     const pane = await setUp();
     pane.open('F2-02');
-    await pane.pressed('reopen:F2-02');
+    await pane.pressed(`reopen:${PLAN}:F2-02`);
     pane.fs.write(`${PLAN}/phase-2-end/F2-03-pie.md`, task('F2-03', 'Pie', 'Status: ready\nBlocked by: F2-02'));
     const tree = await pane.pressed(`confirm-ok:${REOPEN}`);
     expect(text(tree, 'confirm-error')).toContain('What falls is no longer the same');
@@ -331,7 +380,7 @@ describe('Reopen', () => {
   it('a root no longer abandoned refuses with the reader’s words', async () => {
     const pane = await setUp();
     pane.open('F2-02');
-    await pane.pressed('reopen:F2-02');
+    await pane.pressed(`reopen:${PLAN}:F2-02`);
     pane.fs.write(`${PLAN}/phase-2-end/F2-02-cake.md`, task('F2-02', 'Cake', 'Status: ready'));
     const tree = await pane.pressed(`confirm-ok:${REOPEN}`);
     expect(text(tree, 'confirm-error')).toContain('F2-02');
@@ -343,7 +392,7 @@ describe('Reopen, the other counts and the press', () => {
   it('a root alone: its own title, button and notice', async () => {
     const pane = await setUp();
     pane.open('F2-04');
-    let tree = await pane.pressed('reopen:F2-04');
+    let tree = await pane.pressed(`reopen:${PLAN}:F2-04`);
     expect(text(tree, 'confirm-text')).toBe('Reopen F2-04?');
     expect(byKey(tree, `confirm-ok:reopen:${PLAN}:F2-04`)?.props.label).toBe('Reopen the task');
     tree = await pane.pressed(`confirm-ok:reopen:${PLAN}:F2-04`);
@@ -353,7 +402,7 @@ describe('Reopen, the other counts and the press', () => {
   it('a root with two more: counted', async () => {
     const pane = await setUp();
     pane.open('F2-05');
-    let tree = await pane.pressed('reopen:F2-05');
+    let tree = await pane.pressed(`reopen:${PLAN}:F2-05`);
     expect(text(tree, 'confirm-text')).toBe('Reopen F2-05 and 2 more tasks?');
     tree = await pane.pressed(`confirm-ok:reopen:${PLAN}:F2-05`);
     expect(text(tree, 'notice')).toBe('F2-05 reopened, with 2 more tasks');
@@ -363,19 +412,19 @@ describe('Reopen, the other counts and the press', () => {
     const pane = await setUp();
     pane.open('F2-02');
     pane.fs.write(`${PLAN}/phase-2-end/F2-02-cake.md`, task('F2-02', 'Cake', 'Status: ready'));
-    let tree = await pane.pressed('reopen:F2-02');
+    let tree = await pane.pressed(`reopen:${PLAN}:F2-02`);
     expect(byKey(tree, `confirm:reopen:${PLAN}:F2-02`)).toBeUndefined();
     expect(text(tree, 'notice')).toContain('F2-02');
     pane.open('F2-04');
     pane.breakReads();
-    tree = await pane.pressed('reopen:F2-04');
+    tree = await pane.pressed(`reopen:${PLAN}:F2-04`);
     expect(text(tree, 'notice')).toBe('Could not write (EACCES); no task changed.');
   });
 
   it('a give-up of one task: its own title and button', async () => {
     const pane = await setUp();
     pane.open('F1-02');
-    const tree = await pane.pressed('giveup:F1-02');
+    const tree = await pane.pressed(`giveup:${PLAN}:F1-02`);
     expect(byKey(tree, `confirm-ok:giveup:${PLAN}:F1-02`)?.props.label).toBe('Abandon the task');
     type(tree, 'no longer needed');
     expect(text(await pane.pressed(`confirm-ok:giveup:${PLAN}:F1-02`), 'notice')).toBe('F1-02 abandoned');
@@ -384,7 +433,7 @@ describe('Reopen, the other counts and the press', () => {
   it('a give-up of two: with 1 more task', async () => {
     const pane = await setUp();
     pane.open('F1-01');
-    const tree = await pane.pressed('giveup:F1-01');
+    const tree = await pane.pressed(`giveup:${PLAN}:F1-01`);
     type(tree, 'no longer needed');
     expect(text(await pane.pressed(`confirm-ok:giveup:${PLAN}:F1-01`), 'notice')).toBe('F1-01 abandoned, with 1 more task');
   });

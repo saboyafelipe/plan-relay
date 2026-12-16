@@ -1,16 +1,27 @@
-// The pane's accessibility, by the four checks of testing/a11y.ts over the tree each view draws. Each view adds its
-// cases here.
+// The pane's accessibility, by the checks of testing/a11y.ts over the tree each view draws and over the pieces screen,
+// on a graphical table of elements and on the terminal's, which has no Svg. Each view adds its cases here.
 import { stringsFor } from '@plan-relay/i18n';
-import type { Tab } from '@plan-relay/panel/model';
-import type { Dollar } from './mod-api';
+import type { Dollar, Elements } from './mod-api';
 import { IDEA_GLYPHS, TASK_GLYPHS } from './pane/glyphs';
+import { phaseRing, planBar } from './pane/progress';
+import type { Tab } from '@plan-relay/panel/model';
 import { DEBOUNCE_MS, POLL_MS } from './refresh';
 import { PANE_ID, registerPane } from './register';
-import { actionProblems, clockProblems, colorless, colorOnlyProblems, themeProblems } from './testing/a11y';
+import {
+  actionProblems,
+  clockProblems,
+  colorless,
+  colorOnlyProblems,
+  hoverProblems,
+  imageProblems,
+  rowProblems,
+  themeProblems,
+} from './testing/a11y';
 import { settle } from './testing/clock';
 import { fakeDollar, fakeNext, fakeOn, PLAN, ROOT, smallPlan } from './testing/dollar';
 import { memoryFs } from './testing/fs';
-import { byKey, byType, fakeElements, nodeOf, press, textOf, type UiNode } from './testing/ui';
+import { piecesScreen } from './testing/pieces-screen';
+import { byKey, byType, fakeElements, nodeOf, press, terminalElements, textOf, type UiNode } from './testing/ui';
 
 /** The module hooked with the fakes and its pane drawn once, the first read done. */
 async function mounted(files: Record<string, string>) {
@@ -30,7 +41,7 @@ function hang($: Dollar): void {
 }
 
 function allChecks(tree: UiNode): string[] {
-  return [...actionProblems(tree), ...themeProblems(tree)];
+  return [...actionProblems(tree), ...themeProblems(tree), ...imageProblems(tree), ...hoverProblems(tree), ...rowProblems(tree)];
 }
 
 const broken = { ...smallPlan(), [`${PLAN.replace('recipes', 'broken')}/plan.json`]: '{ not json' };
@@ -39,6 +50,23 @@ describe('the shell', () => {
   it('with a plan read: actions are keyed Buttons, colors are theme keys', async () => {
     const pane = await mounted(smallPlan());
     expect(allChecks(await pane.draw())).toEqual([]);
+  });
+
+  it('draws the same tree at 60, 98 and 144 columns: the width does not pick the structure', async () => {
+    const pane = await mounted(twoPlans());
+    const at = async (columns: number) =>
+      JSON.stringify(
+        nodeOf(
+          await pane.hookOf('ui.render')(
+            pane.$,
+            { surface: 'desktop', component: 'Pane', requestId: PANE_ID, viewport: { columns, rows: 30 }, props: {} },
+            fakeNext({}).next,
+          ),
+        ),
+      );
+    const narrow = await at(60);
+    expect(await at(98)).toBe(narrow);
+    expect(await at(144)).toBe(narrow);
   });
 
   it('with a plan that could not be read: the same, and the error reads without its color', async () => {
@@ -130,31 +158,71 @@ describe('the Now tab', () => {
     return { pane, drawAt };
   };
 
-  it.each(['narrow', 'wide'] as const)('%s, with and without a filter: actions are keyed Buttons, colors are theme keys', async (width) => {
-    const { drawAt } = await nowTab(width);
-    const plain = await drawAt();
-    expect(textOf(plain)).toContain('Waiting on you');
-    expect(allChecks(plain)).toEqual([]);
-    press(plain, 'chip-owner');
-    const filtered = await drawAt();
-    expect(allChecks(filtered)).toEqual([]);
-    expect(textOf(filtered)).toContain('Clear filters');
-  });
+  it.each(['narrow', 'wide'] as const)(
+    '%s, open and with a section closed: actions are keyed Buttons, colors are theme keys',
+    async (width) => {
+      const { drawAt } = await nowTab(width);
+      const plain = await drawAt();
+      expect(textOf(plain)).toContain('Waiting on you');
+      expect(allChecks(plain)).toEqual([]);
+      const section = byType(plain, 'Button').find((b) => String(b.props.key).startsWith('section:'));
+      press(plain, String(section?.props.key));
+      expect(allChecks(await drawAt())).toEqual([]);
+    },
+  );
 
-  it('each state reads apart without color: chips off and on, a section closed, nothing found', async () => {
+  it('each state reads apart without color: a section open and closed', async () => {
     const { pane, drawAt } = await nowTab('wide');
     const states: Record<string, UiNode> = { plain: await drawAt() };
-    press(states.plain as UiNode, 'chip-owner');
-    states['chip on'] = await drawAt();
-    press(states['chip on'], 'clear');
-    const closed = await drawAt();
-    const section = byType(closed, 'Button').find((b) => String(b.props.key).startsWith('section:'));
-    press(closed, String(section?.props.key));
+    const section = byType(states.plain as UiNode, 'Button').find((b) => String(b.props.key).startsWith('section:'));
+    press(states.plain as UiNode, String(section?.props.key));
     states['section closed'] = await drawAt();
-    const search = byKey(states['section closed'], 'search');
-    (search?.props.onInput as (v: string) => void)('zzz');
-    states['nothing found'] = await drawAt();
     expect(pane.redraws.count).toBeGreaterThan(0);
+    expect(colorOnlyProblems(states)).toEqual([]);
+  });
+});
+
+describe('the cards that wait on you, in the Now tab', () => {
+  /** Two plans with a decision and a human task waiting on you, and a plan that could not be read. */
+  const owner = () => ({
+    ...twoPlans(),
+    ...broken,
+    [`${PLAN}/phase-0-base/F0-05-keys.md`]:
+      'Status: in-progress\nType: human\nTrack: base\n\n# F0-05 - Keys\n\n## Steps\n\n1. Make them.\n\n## Done when\n\n- [x] Made\n- [ ] Stored\n',
+    [`${PLAN}/phase-0-base/F0-03-serve.md`]:
+      'Status: ready\nType: decision\nTrack: base\n\n# F0-03 - Serve\n\n## Options\n\n- **Hot** (recommended): now.\n- **Cold**: later.\n',
+  });
+
+  it.each(['narrow', 'wide'] as const)('%s: no action to key, theme colors only, and the error reads without color', async (width) => {
+    const pane = await mounted(owner());
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await pane.hookOf('ui.render')(
+          pane.$,
+          { surface: 'terminal', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    press(await drawAt(), 'tab-now');
+    const tree = await drawAt();
+    expect(textOf(tree)).toContain('F0-03 Serve');
+    expect(textOf(tree)).toContain('F0-05 Keys');
+    expect(textOf(colorless(byKey(tree, 'inbox') as UiNode))).toContain('⚠ broken');
+    expect(allChecks(tree)).toEqual([]);
+  });
+
+  it('each state reads apart without color: empty, with cards, with a plan in error', async () => {
+    const states: Record<string, UiNode> = {};
+    for (const [name, files] of [
+      ['empty', smallPlan()],
+      ['cards', twoPlans()],
+      ['error', owner()],
+    ] as const) {
+      const pane = await mounted(files);
+      press(await pane.draw(), 'tab-now');
+      states[name] = await pane.draw();
+    }
     expect(colorOnlyProblems(states)).toEqual([]);
   });
 });
@@ -202,7 +270,7 @@ describe('the Plans tab', () => {
 });
 
 describe('the task detail', () => {
-  /** Plans with a task of each branch; the detail of each is drawn after opening it from its row in the by-state view. */
+  /** Plans with a task of each branch; the detail of each is drawn below its row in the by-state view, opened and closed by the row. */
   const details = async (width: 'narrow' | 'wide') => {
     const pane = await mounted(twoPlans());
     const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
@@ -222,38 +290,25 @@ describe('the task detail', () => {
     const list = await drawAt();
     const rows = byType(list, 'Button').filter((b) => String(b.props.key).startsWith(`task:${PLAN}:`));
     for (const row of rows.slice(0, 4)) {
-      press(await drawAt(), row.props.key as string);
-      const detail = await drawAt();
-      // One tree per task shown: the same task drawn twice is the same state, not two to tell apart.
-      const seen = (tree: UiNode) => {
-        const head = textOf(byKey(tree, 'task-head') ?? '');
-        if (!(head in out)) out[head] = tree;
-      };
-      seen(detail);
-      // Follow the first dependency or link, if any, to see a detail reached from another detail.
-      const next = byType(detail, 'Button').find((b) => /^(dep|unblock|link):/.test(String(b.props.key)));
-      if (next) {
-        press(detail, next.props.key as string);
-        seen(await drawAt());
-      }
-      // Back walks the dependency followed first, then leaves for the list.
-      for (let tree = await drawAt(); byType(tree, 'Button').some((b) => String(b.props.key).startsWith('back:')); tree = await drawAt())
-        press(tree, byType(tree, 'Button').find((b) => String(b.props.key).startsWith('back:'))?.props.key as string);
+      const key = row.props.key as string;
+      press(await drawAt(), key);
+      out[key] = await drawAt();
+      press(out[key], key);
     }
+    // Every one open at once, side by side.
+    for (const row of rows.slice(0, 4)) press(await drawAt(), row.props.key as string);
+    out['all open'] = await drawAt();
     return out;
   };
 
-  it.each(['narrow', 'wide'] as const)(
-    '%s, each detail and a followed dependency: actions are keyed Buttons, colors are theme keys',
-    async (width) => {
-      const all = await details(width);
-      expect(Object.keys(all).length).toBeGreaterThan(0);
-      for (const tree of Object.values(all)) {
-        expect(textOf(tree)).toContain('Go back');
-        expect(allChecks(tree)).toEqual([]);
-      }
-    },
-  );
+  it.each(['narrow', 'wide'] as const)('%s, each detail and all open: actions are keyed Buttons, colors are theme keys', async (width) => {
+    const all = await details(width);
+    expect(Object.keys(all).length).toBeGreaterThan(1);
+    for (const tree of Object.values(all)) {
+      expect(byType(tree, 'Box').some((b) => String(b.props.key).startsWith(`detail:${PLAN}:`))).toBe(true);
+      expect(allChecks(tree)).toEqual([]);
+    }
+  });
 
   it('each detail reads apart without color', async () => {
     expect(colorOnlyProblems(await details('wide'))).toEqual([]);
@@ -289,19 +344,19 @@ describe('the Ideas tab', () => {
     return { pane, drawAt };
   };
 
-  /** The list, a chip on, a section closed, nothing found and the detail of an idea. */
+  /** The list, a section closed, the mapped one open, nothing found and the detail of an idea. */
   const states = async (width: 'narrow' | 'wide') => {
     const { drawAt } = await ideasTab(width);
     const out: Record<string, UiNode> = { list: await drawAt() };
-    press(out.list as UiNode, 'chip-ready');
-    out['chip on'] = await drawAt();
-    press(out['chip on'], 'clear');
-    const plain = await drawAt();
-    press(plain, 'ideas-section:open');
+    press(out.list as UiNode, 'ideas-section:mapped');
+    out['mapped open'] = await drawAt();
+    press(out['mapped open'], 'ideas-section:open');
     out['section closed'] = await drawAt();
-    (byKey(out['section closed'], 'search')?.props.onInput as (v: string) => void)('zzz');
+    press(out['section closed'], 'ideas-section:open');
+    const plain = await drawAt();
+    (byKey(plain, 'search')?.props.onInput as (v: string) => void)('zzz');
     out['nothing found'] = await drawAt();
-    press(out['nothing found'], 'clear');
+    (byKey(out['nothing found'], 'search')?.props.onInput as (v: string) => void)('');
     const again = await drawAt();
     press(again, byType(again, 'Button').find((b) => String(b.props.key).startsWith('idea:'))?.props.key as string);
     out.detail = await drawAt();
@@ -313,8 +368,8 @@ describe('the Ideas tab', () => {
     async (width) => {
       const all = await states(width);
       expect(textOf(all.list as UiNode)).toContain('Open one');
-      expect(textOf(all['chip on'] as UiNode)).toContain('Clear filters');
-      expect(textOf(all.detail as UiNode)).toContain('Go back');
+      expect(textOf(all['nothing found'] as UiNode)).toContain('No idea matches');
+      expect(textOf(all.detail as UiNode)).toContain('Refine');
       for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
     },
   );
@@ -325,7 +380,7 @@ describe('the Ideas tab', () => {
 });
 
 describe('the idea detail', () => {
-  /** The detail of one idea of each state, each opened from its row and left by Back. */
+  /** The detail of one idea of each state, each opened from its line and closed by pressing it again; the mapped idea whose plan exists goes to Plans instead. */
   const details = async (width: 'narrow' | 'wide') => {
     const pane = await mounted(someIdeas());
     const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
@@ -341,24 +396,21 @@ describe('the idea detail', () => {
     press(await drawAt(), 'ideas-section:mapped');
     const rows = byType(await drawAt(), 'Button')
       .map((b) => String(b.props.key))
-      .filter((k) => k.startsWith('idea:'));
+      .filter((k) => k.startsWith('idea:') && !k.includes('d-mapped'));
     const out: Record<string, UiNode> = {};
     for (const row of rows) {
       press(await drawAt(), row);
       const detail = await drawAt();
-      out[textOf(byKey(detail, 'idea-head') ?? '')] = detail;
-      press(detail, 'back');
+      out[textOf(byKey(detail, `idea-head:${row.slice('idea:'.length)}`) ?? '')] = detail;
+      press(detail, row);
     }
     return out;
   };
 
   it.each(['narrow', 'wide'] as const)('%s, an idea of each state: actions are keyed Buttons, colors are theme keys', async (width) => {
     const all = await details(width);
-    expect(Object.keys(all)).toHaveLength(5);
-    for (const tree of Object.values(all)) {
-      expect(textOf(tree)).toContain('Go back');
-      expect(allChecks(tree)).toEqual([]);
-    }
+    expect(Object.keys(all)).toHaveLength(4);
+    for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
   });
 
   it('the detail of each state reads apart without color', async () => {
@@ -398,7 +450,7 @@ describe('the action buttons and the inline confirmation', () => {
     out['card actions'] = await drawAt();
     press(out['card actions'], `task:${PLAN}:F0-01`);
     const task = await drawAt();
-    press(task, 'copy:F0-01');
+    press(task, `copy:${PLAN}:F0-01`);
     await settle();
     out['task actions, not copied'] = await drawAt();
     press(out['task actions, not copied'], 'tab-ideas');
@@ -437,6 +489,44 @@ describe('the action buttons and the inline confirmation', () => {
   });
 });
 
+describe('the screen buttons on the Desktop', () => {
+  /** The open card's actions on the Desktop, before and after View graph (its notice), narrow and wide. */
+  const states = async (width: 'narrow' | 'wide') => {
+    const { on, hookOf } = fakeOn();
+    registerPane(on, stringsFor('en'));
+    const fake = fakeDollar({ fs: memoryFs(someIdeas()) });
+    const viewport = { columns: width === 'wide' ? 120 : 70, rows: 30 };
+    const drawAt = async () =>
+      nodeOf(
+        await hookOf('ui.render')(
+          fake.$,
+          { surface: 'desktop', component: 'Pane', requestId: PANE_ID, viewport, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    await drawAt();
+    await settle();
+    const out: Record<string, UiNode> = {};
+    press(await drawAt(), `menu:${PLAN}`);
+    out['card actions'] = await drawAt();
+    press(out['card actions'], `screen-graph:${PLAN}`);
+    await settle();
+    out['graph asked'] = await drawAt();
+    return out;
+  };
+
+  it.each(['narrow', 'wide'] as const)('%s: View graph is a keyed Button with its text, its state is text', async (width) => {
+    const all = await states(width);
+    expect(byKey(all['card actions'] as UiNode, `screen-graph:${PLAN}`)?.props.label).toBe('View graph');
+    expect(textOf(all['graph asked'] as UiNode)).toContain('Sent');
+    for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
+  });
+
+  it('each reads apart without color', async () => {
+    expect(colorOnlyProblems(await states('wide'))).toEqual([]);
+  });
+});
+
 describe('the confirmations of Give up and Reopen', () => {
   let timers: Timers = [];
   const files = () => ({
@@ -461,18 +551,20 @@ describe('the confirmations of Give up and Reopen', () => {
     const giveUp = `giveup:${PLAN}:F0-01`;
     press(await draw(), `card:${PLAN}`);
     press(await draw(), `task:${PLAN}:F0-01`);
-    press(await draw(), 'giveup:F0-01');
+    press(await draw(), giveUp);
     await settle();
     out['give up'] = await draw();
     press(out['give up'], `confirm-ok:${giveUp}`);
     out['give up, reason refused'] = await draw();
-    (byType(out['give up, reason refused'], 'Input')[0]?.props.onInput as (v: string) => void)('not needed');
+    (byKey(out['give up, reason refused'], 'giveup-reason:F0-01')?.props.onInput as (v: string) => void)('not needed');
     press(await draw(), `confirm-ok:${giveUp}`);
     await settle();
     out['give up, script refused'] = await draw();
     press(out['give up, script refused'], `confirm-back:${giveUp}`);
-    press(await draw(), 'unblock:F1-01');
-    press(await draw(), 'reopen:F1-01');
+    press(await draw(), `phase:${PLAN}:@abandoned`);
+    press(await draw(), `phase:${PLAN}:phase-1-end`);
+    press(await draw(), `task:${PLAN}:F1-01`);
+    press(await draw(), `reopen:${PLAN}:F1-01`);
     await settle();
     out.reopen = await draw();
     // Leave it, and draw once: the next pane must start with no confirmation and no focus to hand back.
@@ -481,13 +573,14 @@ describe('the confirmations of Give up and Reopen', () => {
     return out;
   };
 
-  it('are keyed Buttons with the reason an Input, colors are theme keys, «Go back» focused', async () => {
+  it('are keyed Buttons with the reason an Input, colors are theme keys, the reason or «Go back» focused', async () => {
     const all = await states();
     expect(textOf(all['give up'] as UiNode)).toContain('Giving up F0-01 abandons 2 tasks');
     expect(textOf(all['give up, reason refused'] as UiNode)).toContain('The reason is not valid.');
     expect(textOf(all['give up, script refused'] as UiNode)).toContain('Another session holds the lock.');
     expect(textOf(all.reopen as UiNode)).toContain('Reopen F1-01?');
-    expect(byKey(all['give up'] as UiNode, `confirm-back:giveup:${PLAN}:F0-01`)?.props.autoFocus).toBe(true);
+    expect(byKey(all['give up'] as UiNode, 'giveup-reason:F0-01')?.props.autoFocus).toBe(true);
+    expect(byKey(all.reopen as UiNode, `confirm-back:reopen:${PLAN}:F1-01`)?.props.autoFocus).toBe(true);
     for (const tree of Object.values(all)) expect(allChecks(tree)).toEqual([]);
   });
 
@@ -525,7 +618,7 @@ describe('the confirmations of Delete plan and Delete and map again', () => {
     await settle();
     const out: Record<string, UiNode> = {};
     const remove = `delete:${PLAN}`;
-    press(await draw(), `card:${PLAN}`);
+    press(await draw(), `menu:${PLAN}`);
     press(await draw(), `delete-plan:${PLAN}`);
     await settle();
     out.delete = await draw();
@@ -565,6 +658,60 @@ describe('the confirmations of Delete plan and Delete and map again', () => {
   });
 });
 
+describe('every tab, on a graphical table and on the terminal one', () => {
+  it.each(['desktop', 'terminal'] as const)('%s: each tab passes every check', async (surface) => {
+    const { on, hookOf } = fakeOn();
+    registerPane(on, stringsFor('en'));
+    const fake = fakeDollar({ fs: memoryFs(someIdeas()) });
+    const draw = async () =>
+      nodeOf(
+        await hookOf('ui.render')(
+          fake.$,
+          { surface, component: 'Pane', requestId: PANE_ID, viewport: { columns: 98, rows: 30 }, props: {} },
+          fakeNext({}).next,
+        ),
+      );
+    await draw();
+    await settle();
+    for (const tab of ['now', 'ideas', 'plans'] as Tab[]) {
+      press(await draw(), `tab-${tab}`);
+      const tree = await draw();
+      expect(byKey(tree, `tab-${tab}`)).toBeDefined();
+      expect(allChecks(tree)).toEqual([]);
+    }
+  });
+});
+
+describe('the pieces screen', () => {
+  const tables = { graphic: fakeElements(), terminal: terminalElements() };
+
+  it.each(['graphic', 'terminal'] as const)('%s table: every check passes', (table) => {
+    const tree = nodeOf(piecesScreen(tables[table], () => undefined));
+    expect(byType(tree, 'Svg').length > 0).toBe(table === 'graphic');
+    expect(allChecks(tree)).toEqual([]);
+  });
+
+  it.each(['graphic', 'terminal'] as const)('%s table: the progress of none, part and all done reads apart without color', (table) => {
+    const tree = nodeOf(piecesScreen(tables[table], () => undefined));
+    const states = (prefix: string) => Object.fromEntries(['none', 'part', 'all'].map((k) => [k, byKey(tree, `${prefix}:${k}`) as UiNode]));
+    expect([...colorOnlyProblems(states('bar')), ...colorOnlyProblems(states('ring'))]).toEqual([]);
+  });
+
+  it('falls back to text on the terminal: no Svg, and the ring keeps its glyph and count, the bar its numbers', () => {
+    const x = stringsFor('en');
+    const ring = { key: 'ring', done: 2, total: 4, glyph: TASK_GLYPHS['in-progress'] };
+    const bar = { key: 'bar', counts: { done: 2, available: 2 }, done: 2, total: 4, pct: 50, text: x.t('panel.progress', 50, 2, 4) };
+    const both = (el: Elements) => nodeOf(el.Box({ flexDirection: 'column', children: [phaseRing(el, x, ring), planBar(el, x, bar)] }));
+    const graphic = both(tables.graphic);
+    const terminal = both(tables.terminal);
+    expect(byType(graphic, 'Svg')).toHaveLength(2);
+    expect(byType(terminal, 'Svg')).toEqual([]);
+    expect(textOf(byKey(terminal, 'ring') as UiNode)).toBe(`${TASK_GLYPHS['in-progress']}2/4`);
+    expect(textOf(byKey(terminal, 'bar') as UiNode)).toBe('50% · 2/4');
+    expect(allChecks(terminal)).toEqual([]);
+  });
+});
+
 describe('the checks themselves', () => {
   const { Box, Text, Button } = fakeElements();
   const onPress = () => undefined;
@@ -591,10 +738,88 @@ describe('the checks themselves', () => {
   });
 
   it('flag a hex color, and states told apart only by color', () => {
-    expect(themeProblems(nodeOf(Text({ color: '#ff0000' as 'error', children: 'x' })))).toEqual(['Text: color #ff0000 is not a theme key']);
+    expect(themeProblems(nodeOf(Text({ color: '#ff0000', children: 'x' })))).toEqual(['Text: color #ff0000 is not a theme key']);
     const ok = nodeOf(Text({ color: 'success', children: 'state' }));
     const failed = nodeOf(Text({ color: 'error', children: 'state' }));
     expect(colorOnlyProblems({ ok, failed })).toEqual(['ok and failed: the same text without color']);
+  });
+
+  it('let the card’s translucent background through, and only as a background', () => {
+    expect(themeProblems(nodeOf(Box({ backgroundColor: '#8881', children: 'x' })))).toEqual([]);
+    expect(themeProblems(nodeOf(Box({ backgroundColor: '#8882', children: 'x' })))).toEqual([
+      'Box: backgroundColor #8882 is not a theme key',
+    ]);
+    expect(themeProblems(nodeOf(Text({ color: '#8881', children: 'x' })))).toEqual(['Text: color #8881 is not a theme key']);
+  });
+
+  it('let the two raw grays through only as the background of a Box, the lit one also under hover', () => {
+    expect(
+      themeProblems(nodeOf(Box({ key: 'line:a', hover: { backgroundColor: '#8883' }, backgroundColor: '#8883', children: 'x' }))),
+    ).toEqual([]);
+    expect(themeProblems(nodeOf(Text({ backgroundColor: '#8881', children: 'x' })))).toEqual([
+      'Text: backgroundColor #8881 is not a theme key',
+    ]);
+    expect(themeProblems(nodeOf(Box({ borderColor: '#8881', children: 'x' })))).toEqual(['Box: borderColor #8881 is not a theme key']);
+    expect(themeProblems(nodeOf(Box({ key: 'line:b', hover: { backgroundColor: '#ff0000' }, children: 'x' })))).toEqual([
+      'Box#line:b: hover backgroundColor #ff0000 is not a theme key',
+    ]);
+    expect(themeProblems(nodeOf(Box({ key: 'k', children: [Text({ hover: { color: '#8883' }, children: 'x' })] })))).toEqual([
+      'Text: hover color #8883 is not a theme key',
+    ]);
+  });
+
+  it('let raw colors through inside the source of an Svg, which draws as an image', () => {
+    const { Svg } = fakeElements();
+    const source = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#7fb685"/></svg>';
+    expect(themeProblems(nodeOf(Svg({ source, alt: 'all done', width: 4, height: 4 })))).toEqual([]);
+  });
+
+  it('flag an Svg without a text alternative', () => {
+    const { Svg } = fakeElements();
+    const source = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+    expect(imageProblems(nodeOf(Svg({ source, alt: '3 of 5 done', width: 4, height: 4 })))).toEqual([]);
+    expect(
+      imageProblems(
+        nodeOf(Box({ children: [Svg({ key: 'blank', source, alt: '  ', width: 4, height: 4 }), Svg({ source, width: 4, height: 4 })] })),
+      ),
+    ).toEqual(['Svg#blank: no alt', 'Svg: no alt']);
+  });
+
+  it('flag a Box revealed on hover that has a key, which the engine refuses', () => {
+    const reveal = (key?: string) =>
+      Box({ ...(key === undefined ? {} : { key }), display: 'none', hover: { display: 'flex' }, children: [Text({ children: 'Open ›' })] });
+    expect(hoverProblems(nodeOf(Box({ key: 'line:a', children: [reveal()] })))).toEqual([]);
+    expect(hoverProblems(nodeOf(Box({ key: 'line:a', children: [reveal('open')] })))).toEqual([
+      'Box#open: revealed on hover and keyed, which the engine refuses',
+    ]);
+  });
+
+  it('let a Box revealed on hover hold decoration, never a Button', () => {
+    const line = (child: UiNode) =>
+      nodeOf(
+        Box({
+          key: 'line:t',
+          children: [
+            Button({ key: 't', plain: true, label: 'F1-01 Task', onPress }),
+            Box({ display: 'none', hover: { display: 'flex' }, children: [child] }),
+          ],
+        }),
+      );
+    expect(actionProblems(line(nodeOf(Text({ color: 'claude', children: 'Open ›' }))))).toEqual([]);
+    expect(actionProblems(line(nodeOf(Button({ key: 'open', label: 'Open ›', onPress }))))).toEqual([
+      'Button#open: inside a Box shown only on hover',
+    ]);
+  });
+
+  it('flag a task or section line with other than one Button: one Tab stop per line', () => {
+    const line = (children: UiNode[]) => nodeOf(Box({ children: [Box({ key: 'line:t', children })] }));
+    const button = (key: string) => nodeOf(Button({ key, plain: true, label: key, onPress }));
+    expect(rowProblems(line([button('t'), nodeOf(Text({ children: '2/5' }))]))).toEqual([]);
+    expect(rowProblems(line([button('t'), button('u')]))).toEqual(['Box#line:t: 2 Tab stops in one line, not one Button']);
+    expect(rowProblems(line([nodeOf(Text({ children: 'F1-01' }))]))).toEqual(['Box#line:t: 0 Tab stops in one line, not one Button']);
+    expect(rowProblems(line([button('t'), nodeOf({ type: 'Input', props: { key: 'i' }, children: [] })]))).toEqual([
+      'Box#line:t: 2 Tab stops in one line, not one Button',
+    ]);
   });
 
   it('flag a timer that animates and two polls at once', () => {

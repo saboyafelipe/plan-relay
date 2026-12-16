@@ -22,7 +22,7 @@ function withoutStamp(x: unknown): unknown {
 // The version of the scripts that the reader tracks: a case with a since file above it is left out,
 // as in run.sh with a status.sh of a lower stamp. It rises with what the case asks for (9 since
 // abandoned and the cancel and giveUp keys; 22 since CRLF, a space in a file name and a duplicated id).
-const READER_VERSION = 22;
+const READER_VERSION = 26;
 
 function since(caseName: string): number {
   try {
@@ -41,7 +41,7 @@ const isShellOnly = (c: string) => existsSync(join(CASES, c, 'expected.tsv'));
 const cases = all.filter((c) => since(c) <= READER_VERSION && !isShellOnly(c));
 
 describe('reader conformance (core/contract/conformance/cases)', () => {
-  it('finds the twenty-five cases, one of them for the shell only', () => {
+  it('finds the thirty-one cases, one of them for the shell only', () => {
     expect(all.filter(isShellOnly)).toStrictEqual(['options']);
     expect(all).toStrictEqual([
       'abandoned-chain',
@@ -58,7 +58,12 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'groups',
       'next-step',
       'options',
+      'owns-narrow',
+      'owns-wide',
+      'owns-wide-busy',
+      'owns-wide-unowned',
       'parallel',
+      'paused',
       'phase-order',
       'repeated-key',
       'replaced',
@@ -66,6 +71,7 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'run-handoff',
       'run-handoff-text',
       'run-open',
+      'shape-unknown',
       'status-not-first',
       'tier',
       'title-prefix',
@@ -164,6 +170,8 @@ function argumentsOf(caseName: string): { verb: string; id: string; reason: stri
     if (lines[i] === '--reason') r.reason = lines[++i] ?? '';
     else if (lines[i] === '--replaced-by') r.replacement = lines[++i];
     else if (lines[i] === '--yes') r.yes = true;
+    // The folder of the checked close: close is a verb of the shell only, so its cases are skipped here.
+    else if (lines[i] === '--cwd') i++;
     // task.sh refuses an option it does not know with the usage; a case with one would run differently here.
     else if (lines[i] !== '--json') throw new Error(`${caseName}: argument ${lines[i]} that this runner does not read`);
   }
@@ -179,9 +187,9 @@ const SHELL_ONLY_VERBS = ['claim', 'close', 'release'];
 const editCases = allEditCases.filter((c) => !SHELL_ONLY_VERBS.includes(argumentsOf(c).verb));
 
 describe('edit conformance (core/contract/conformance/edits)', () => {
-  it('finds the forty-seven cases, skips the thirteen of claim, close and release, and has the texts of the others in the table', () => {
-    expect(allEditCases).toHaveLength(47);
-    expect(allEditCases.length - editCases.length).toBe(13);
+  it('finds the fifty cases, skips the sixteen of claim, close and release, and has the texts of the others in the table', () => {
+    expect(allEditCases).toHaveLength(50);
+    expect(allEditCases.length - editCases.length).toBe(16);
     expect(Object.keys(X_TEST_TABLE)).toHaveLength(15);
   });
 

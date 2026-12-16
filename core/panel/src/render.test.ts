@@ -2,6 +2,7 @@
 import type { PhaseView, TaskView, PlanView } from './view';
 import { within } from '@testing-library/dom';
 import { attributeOf, elementOf, hasElement, parseHtml, textOf } from './testing/panel-dom';
+import { detailDialog, type DialogHead } from './render-shared';
 import { pathToTask, pageKey, nowKey, taskDetail, escapeHtml, openPhasesByDefault, render as renderIn } from './render';
 import type { RenderInput } from './render';
 import ptBR from '@plan-relay/i18n/pt-BR.json';
@@ -145,7 +146,7 @@ describe('render — phases in an accordion', () => {
     expect(html.indexOf('data-phase="p2"')).toBeLessThan(html.indexOf('data-phase="@done"'));
     expect(html).toContain('class="sec done-block group-done"');
     expect(html).toContain('<span class="sec-title">Fases concluídas</span>');
-    expect(html).toContain('<span class="sec-num pc status-done">1 tasks</span>');
+    expect(html).toContain('<span class="sec-num pc status-done">1 task</span>');
     expect(html).not.toContain('Concluída');
   });
 
@@ -611,6 +612,16 @@ describe('render', () => {
       expect(available.outerHTML.match(/ic-play/g)).toHaveLength(1);
     });
 
+    it('a paused task stays in progress and its subline says it is paused and what it waits on', () => {
+      const tasks = [
+        taskView('F0-02', 'in-progress', { paused: true, pausedOn: ['F0-03', 'F0-04'], duration: 90, nextStep: 'esperar o fix' }),
+        taskView('F0-05', 'in-progress', { duration: 5 }),
+      ];
+      const a = nowTab([plan({ tasks })]);
+      expect(a).toMatch(/<div class="sub"[^>]*>há 1 h 30 min · esperar o fix · pausada, espera F0-03, F0-04 · Fase 0<\/div>/);
+      expect(a.match(/pausada/g)).toHaveLength(1);
+    });
+
     it('the row executes through the ▶ and the body opens the detail, including on the blocked one', () => {
       const tasks = [taskView('F0-02', 'in-progress'), taskView('F1-03', 'blocked', { waitingOn: ['X'] })];
       const a = nowTab([plan({ tasks })]);
@@ -982,6 +993,14 @@ describe('task detail', () => {
     expect(html).toContain('<div class="box">rodar os testes</div>');
   });
 
+  it('the dialog escapes the status color of its header, which comes from the status read from the plan', () => {
+    const color = 'status-x"><img src=x onerror=alert(1)>' as DialogHead['color'];
+    const head = { icon: '', id: 'F1-01', color, status: 's', title: 't' };
+    const html = detailDialog(head, '', [], stringsFor('pt-BR'));
+    expect(html).not.toContain('<img');
+    expect(html).toContain('<i class="status-x&quot;&gt;&lt;img src=x onerror=alert(1)&gt;"></i>');
+  });
+
   it('what is empty becomes «—» and the next step «—» or absent does not appear', () => {
     for (const nextStep of [null, '—', '']) {
       const html = taskDetail(withFilters([taskView('F1-01', 'draft', { nextStep })]), 'F1-01', stringsFor('pt-BR'));
@@ -1007,6 +1026,18 @@ describe('task detail', () => {
     expect(attributeOf(html, 'button[class="dep missing"][data-action="detail"][data-id="F1-02"]', 'title')).toBe('falta');
     expect(textOf(html, 'span[class="dep nonexistent"][title="não existe neste plano"]')).toBe('F9-99');
     expect(html).not.toMatch(/data-id="F9-99"/);
+  });
+
+  it('the detail shows Owns (a list) and Role only when the task has them, and the paused mark with what it waits on', () => {
+    const plain = taskDetail(withFilters([taskView('F1-01', 'in-progress')]), 'F1-01', stringsFor('pt-BR'));
+    expect(plain).not.toContain('<dt>Owns</dt>');
+    expect(plain).not.toContain('<dt>Role</dt>');
+    expect(plain).not.toContain('pausada');
+    const t = taskView('F1-02', 'in-progress', { paused: true, pausedOn: ['F1-03'], owns: ['core/**', 'docs/a.md'], role: 'fix' });
+    const html = taskDetail(withFilters([t]), 'F1-02', stringsFor('pt-BR'));
+    expect(html).toContain('<dt>Owns</dt><dd>core/**, docs/a.md</dd>');
+    expect(html).toContain('<dt>Role</dt><dd>fix</dd>');
+    expect(html).toContain('pausada, espera F1-03');
   });
 
   it('«Destrava» lists the tasks that wait on this one, clickable', () => {
@@ -1302,7 +1333,7 @@ describe('render — accessible tree', () => {
     const h = ofPlan(html('status'));
     const group = elementOf(h, '.sec-head[role="treeitem"][data-action="group"][tabindex="0"]');
     expect(group.getAttribute('aria-level')).toBe('1');
-    expect(group.getAttribute('aria-label')).toMatch(/, 1 tasks$/);
+    expect(group.getAttribute('aria-label')).toMatch(/, 1 task$/);
     expect(attributeOf(h, '[role="treeitem"][data-id="F1-02"]', 'aria-level')).toBe('2');
   });
 });

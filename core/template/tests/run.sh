@@ -209,6 +209,70 @@ check "order: the text lists the available ones in numeric order" "$(sh "$o/stat
 sh "$o/map.sh" >/dev/null
 check "order: MAP.md with phases and tasks in numeric order" "$(sed -n 's/^| \[\([^]]*\)\].*/\1/p;s/^## \(.*\)/\1/p' "$o/MAP.md" | tr '\n' ' ')" "phase-1-um F1-01 phase-2-dois F2-9 F2-10 F2-10.2 F2-10.10 Fase 10 F10-01 "
 
+# Owns:, Role:, parallel by files and the paused task (scripts version 26)
+ow="$tmp/owns-plan/agent_plans/o"
+mkdir -p "$ow/phase-1-work" && cp "$template/status.sh" "$ow/"
+# task <id> <status> <header lines…>: a task file in the plan, with a log line when it is in progress
+task() {
+  tid=$1; tst=$2; shift 2
+  { printf 'Status: %s\nType: code\nTrack: t\n' "$tst"; for hl in "$@"; do printf '%s\n' "$hl"; done; printf '\n# %s - Task %s\n\n## Log\n\n- Next step: go on\n' "$tid" "$tid"; } > "$ow/phase-1-work/$tid-x.md"
+}
+par() { sh "$ow/status.sh" --json | jq -r '.parallel | join(" ")'; }
+task F1-01 in-progress 'Owns: core/reader/**' 'Role: leaf'
+task F1-02 ready 'Owns:  core/reader/src/a.ts , ,	docs/x.md,'
+task F1-03 ready 'Owns: core/panel/**'
+task F1-04 ready 'Owns: core/panel/src/*.css'
+task F1-05 ready
+task F1-06 ready 'Owns: DOCS/**'
+check "owns: --json passes the list with spaces and empty items cleaned" "$(sh "$ow/status.sh" --json | jq -c '.tasks[1].owns')" '["core/reader/src/a.ts","docs/x.md"]'
+check "owns: only on the tasks whose header has it" "$(sh "$ow/status.sh" --json | jq -r '[.tasks[] | has("owns")] | join(" ")')" "true true true true false true"
+check "role: passed as written, only when present" "$(sh "$ow/status.sh" --json | jq -r '[.tasks[] | .role // "-"] | join(" ")')" "leaf - - - - -"
+check "owns: a narrow plan skips the overlapping ones and keeps the task without Owns:" "$(par)" "F1-03 F1-05 F1-06"
+check "owns: no shape key without shape in plan.json" "$(sh "$ow/status.sh" --json | jq 'has("shape")')" "false"
+task F1-02 ready 'Owns: '
+check "owns: an empty Owns: is no Owns: (no key)" "$(sh "$ow/status.sh" --json | jq '.tasks[1] | has("owns")')" "false"
+task F1-02 ready 'Owns: a/[b]'
+check "owns: an invalid glob is passed through and the task is not invalid" "$(sh "$ow/status.sh" --json | jq -c '.tasks[1] | [.group, .owns]')" '["available",["a/[b]"]]'
+check "owns: a narrow plan lets a task with an invalid Owns: join" "$(par)" "F1-02 F1-03 F1-05 F1-06"
+printf '{"language": "en", "shape": "wide"}\n' > "$ow/plan.json"
+check "shape: passed through at the top" "$(sh "$ow/status.sh" --json | jq -r .shape)" "wide"
+check "owns: a wide plan with a task in progress keeps out the invalid and the unowned" "$(par)" "F1-03 F1-06"
+task F1-01 in-progress
+check "owns: a wide in-progress task without Owns: holds everything" "$(par)" ""
+task F1-01 'done'
+for t in F1-02 F1-04 F1-05 F1-06; do rm "$ow/phase-1-work/$t-x.md"; done
+check "owns: a wide plan lets a task without Owns: join alone" "$(par)" "F1-03"
+task F1-03 ready
+task F1-07 ready 'Owns: core/**'
+check "owns: in a wide plan the first task without Owns: takes everything" "$(par)" "F1-03"
+printf '{"language": "en", "shape": "wide"}\n' > "$ow/plan.json"
+task F1-03 ready 'Owns: a/**'
+check "owns: a wide plan, two disjoint owners and no unowned one" "$(par)" "F1-03 F1-07"
+task F1-07 ready 'Owns: a/b/*.ts'
+check "owns: a wide plan skips the overlap" "$(par)" "F1-03"
+printf '{"language": "en", "shape": "odd"}\n' > "$ow/plan.json"
+check "shape: a value outside the set is passed through and the plan is narrow" "$(sh "$ow/status.sh" --json | jq -r '"\(.shape) \(.parallel | join(" "))"')" "odd F1-03"
+rm "$ow/plan.json"
+
+# paused: in progress with a blocker that is not done
+for t in F1-03 F1-07; do rm "$ow/phase-1-work/$t-x.md"; done
+task F1-01 'done'
+task F1-02 in-progress 'Blocked by: F1-01' 'Owns: core/**'
+task F1-03 in-progress 'Blocked by: F1-04, F1-09'
+task F1-04 ready
+task F1-05 ready 'Owns: core/x/*.ts'
+task F1-06 in-progress
+printf '{"language": "en"}\n' > "$ow/plan.json"
+pj=$(sh "$ow/status.sh" --json)
+check "paused: only an in-progress task with a blocker that is not done" "$(printf '%s\n' "$pj" | jq -r '[.tasks[] | .paused // false] | join(" ")')" "false false true false false false"
+check "paused: the group stays in-progress and waiting_on stays empty" "$(printf '%s\n' "$pj" | jq -c '.tasks[2] | [.group, .waiting_on]')" '["in-progress",[]]'
+check "paused: the task still holds its files (a ready task that overlaps is skipped)" "$(printf '%s\n' "$pj" | jq -r '.parallel | join(" ")')" "F1-04"
+check "paused: the text says what it waits on" "$(sh "$ow/status.sh" | sed -n 's/^  F1-03 .*\((paused: .*)\)$/\1/p')" "(paused: waiting on F1-04, F1-09(?))"
+check "paused: a task that is not paused has no suffix" "$(sh "$ow/status.sh" | grep -c 'F1-06.*paused')" "0"
+printf '{"language": "pt-BR"}\n' > "$ow/plan.json"
+check "paused: the text in pt-BR" "$(sh "$ow/status.sh" | sed -n 's/^  F1-03 .*\((pausada: .*)\)$/\1/p')" "(pausada: espera F1-04, F1-09(?))"
+rm "$ow/plan.json"
+
 # plan without tasks: --json is still a valid object
 mkdir -p "$tmp/agent_plans/empty" && cp "$template/status.sh" "$tmp/agent_plans/empty/"
 check "empty plan: JSON with total 0" "$(sh "$tmp/agent_plans/empty/status.sh" --json | jq -r '"\(.contract) \(.progress.total) \(.tasks | length)"')" "1 0 0"
@@ -235,6 +299,85 @@ while [ "$n" -lt 10 ]; do
 done
 check "map.sh: two at once both exit 0" "$map_race" "ok"
 check "map.sh: two at once leave a whole MAP.md and no temporary" "$(grep -c '^| \[F1-01\]' "$mp/MAP.md") $(find "$mp" -name 'MAP.md.*' | wc -l | tr -d ' ')" "1 0"
+
+# map.sh in a wide plan: Role: and Owns: are checked, in a narrow plan nothing is. wide_plan <name> <shape-json> makes
+# an empty x-test plan; wide_task <plan> <ID> <header lines…> writes one task of phase 1.
+wide_plan() {
+  wp="$tmp/wide/$1/agent_plans/$1"
+  mkdir -p "$wp/phase-1-w" && cp "$template/map.sh" "$wp/" || exit 1
+  printf '{"contract": 1, "name": "%s", "source": null, "created": "2026-12-15T09:00Z", "language": "x-test"%s}\n' "$1" "$2" > "$wp/plan.json"
+}
+wide_task() {
+  wt_plan=$1 wt_id=$2
+  shift 2
+  { printf 'Status: ready\nType: code\nTrack: t\n'; for h in "$@"; do printf '%s\n' "$h"; done; printf '\n# %s - Task\n' "$wt_id"; } > "$tmp/wide/$wt_plan/agent_plans/$wt_plan/phase-1-w/$wt_id-task.md"
+}
+map_run() { sh "$tmp/wide/$1/agent_plans/$1/map.sh" 2>"$tmp/wide/$1/err" >"$tmp/wide/$1/out"; map_rc=$?; map_err=$(cat "$tmp/wide/$1/err"); }
+
+wide_plan ov ', "shape": "wide"'
+wide_task ov F1-01 'Role: leaf' 'Owns: core/a/**'
+wide_task ov F1-02 'Role: leaf' 'Owns: core/a/b.ts'
+map_run ov
+check "map.sh wide: two tasks with overlapping Owns: and no edge exit 1" "$map_rc" "1"
+check "map.sh wide: the overlap is named with the pair of globs" "$map_err" "x-test:map.ownsOverlap F1-01 core/a/** F1-02 core/a/b.ts"
+check "map.sh wide: MAP.md is rewritten and lists the problem" "$(grep -c -e '^| \[F1-02\]' -e 'x-test:map.ownsOverlap F1-01 core/a/\*\* F1-02 core/a/b.ts' "$tmp/wide/ov/agent_plans/ov/MAP.md")" "2"
+wide_task ov F1-02 'Role: leaf' 'Owns: core/a/b.ts' 'Blocked by: F1-01'
+map_run ov
+check "map.sh wide: an edge between the two accepts them (exit 0, stderr empty)" "$map_rc|$map_err" "0|"
+check "map.sh wide: a clean map has no problems section" "$(grep -c 'x-test:map.problems' "$tmp/wide/ov/agent_plans/ov/MAP.md")" "0"
+
+wide_plan chain ', "shape": "wide"'
+wide_task chain F1-01 'Role: leaf' 'Owns: core/**'
+wide_task chain F1-02 'Role: leaf' 'Owns: docs/**' 'Blocked by: F1-01'
+wide_task chain F1-03 'Role: leaf' 'Owns: core/x.ts' 'Blocked by: F1-02'
+map_run chain
+check "map.sh wide: A, B, C with A and C overlapping is accepted (a path counts, not only a direct edge)" "$map_rc|$map_err" "0|"
+
+wide_plan sub ', "shape": "wide"'
+wide_task sub F1-01 'Role: leaf' 'Owns: core/a/**'
+wide_task sub F1-01.1 'Role: leaf' 'Owns: core/a/x.ts'
+map_run sub
+check "map.sh wide: a subtask that overlaps its parent with no edge is refused" "$map_rc $map_err" "1 x-test:map.ownsOverlap F1-01 core/a/** F1-01.1 core/a/x.ts"
+
+wide_plan gone ', "shape": "wide"'
+wide_task gone F1-01 'Role: leaf' 'Owns: core/a/**'
+wide_task gone F1-02 'Role: leaf' 'Owns: core/a/b.ts' 'Status: cancelled'
+wide_task gone F1-03 'Role: leaf' 'Owns: core/a/c.ts' 'Status: abandoned'
+map_run gone
+check "map.sh wide: a cancelled or abandoned task is left out of the overlap check" "$map_rc|$map_err" "0|"
+
+wide_plan inv ', "shape": "wide"'
+wide_task inv F1-01 'Role: leaf' 'Owns: core/[ab].ts, core/a/**'
+wide_task inv F1-02 'Role: leaf' 'Owns: core/a/b.ts'
+map_run inv
+check "map.sh wide: an invalid glob is refused with its reason, and the task is left out of the overlap check" "$map_rc $map_err" "1 x-test:map.ownsInvalid F1-01 core/[ab].ts unsupported-character"
+
+wide_plan role ', "shape": "wide"'
+wide_task role F1-01 'Owns: core/a.ts'
+wide_task role F1-02 'Role: Leaf'
+wide_task role F1-03 'Role: verify'
+map_run role
+check "map.sh wide: a missing Role: and one outside the set are refused" "$map_rc $map_err" "1 x-test:map.roleMissing F1-01
+x-test:map.roleInvalid F1-02 Leaf"
+
+wide_plan narrow ''
+wide_task narrow F1-01 'Role: anything' 'Owns: core/**'
+wide_task narrow F1-02 'Owns: core/[x'
+map_run narrow
+check "map.sh narrow: Role: and Owns: are not checked" "$map_rc|$map_err" "0|"
+
+wide_plan en ', "shape": "wide"'
+printf '{"contract": 1, "name": "en", "source": null, "created": "2026-12-15T09:00Z", "language": "en", "shape": "wide"}\n' > "$tmp/wide/en/agent_plans/en/plan.json"
+wide_task en F1-01 'Role: leaf' 'Owns: core/a/**'
+wide_task en F1-02 'Role: leaf' 'Owns: core/a/b.ts'
+map_run en
+check "map.sh wide: the problem is in the plan language (en)" "$(printf '%s' "$map_err" | grep -c 'F1-01.*F1-02')" "1"
+printf '{"contract": 1, "name": "en", "source": null, "created": "2026-12-15T09:00Z", "language": "pt-BR", "shape": "wide"}\n' > "$tmp/wide/en/agent_plans/en/plan.json"
+map_run en
+check "map.sh wide: the problem is in the plan language (pt-BR)" "$(printf '%s' "$map_err" | grep -c 'sem')" "1"
+
+# the contract cases of the map, the same way CI runs them
+check "map.sh: the contract map cases" "$(sh "$template/../contract/conformance/maps.sh" "$template/map.sh" 2>&1 | tail -1 | cut -c1-25)" "maps: 7 case(s), all good"
 
 # the header is read up to the title, whatever its length, and the run log by name, in a long folder name
 long="$tmp/long/agent_plans/a-plan-with-a-folder-name-a-good-deal-longer-than-the-usual-one"
@@ -453,7 +596,7 @@ while [ "$r" -le "$rounds" ]; do
   sh "$race/task.sh" giveup F1-02 --reason "race two" --yes > "$tmp/race-2" 2>&1 &
   b=$!
   wait "$a"; wait "$b"
-  counts=$(sed -n 's/.* com \([0-9][0-9]*\) task(s) no total$/\1/p' "$tmp/race-1" "$tmp/race-2" | sort | tr '\n' ' ')
+  counts=$(sed -n 's/.*; tasks no total: \([0-9][0-9]*\)$/\1/p' "$tmp/race-1" "$tmp/race-2" | sort | tr '\n' ' ')
   logs=$(grep -c '^- ' "$race/phase-1-x/F1-03-c.md")
   case "$counts:$logs" in "1 2 :1"|"2 :1") ;; *) wrong="$wrong r$r:[$counts]logs=$logs" ;; esac
   r=$((r + 1))
@@ -502,8 +645,8 @@ check "lean: «Níveis» without the end-of-phase review (only map and whoever c
 # shellcheck disable=SC2016 # the backtick is README text, not an expansion
 check "full: the end-of-phase review writes the Tier: of the draft it details" "$(grep -F 'Toda fase fecha com um `review`' "$tmp/full-README.md" 2>/dev/null | grep -c 'Tier:')" "1"
 check "full: _template.md equal to lean's (no blocks)" "$(cksum < "$tmp/full-_template.md" 2>/dev/null)" "$(cksum < "$tmp/lean-_template.md" 2>/dev/null)"
-check "full: README with the template lines outside the lean blocks" \
-  "$(sed '/^{{#lean}}$/,/^{{\/lean}}$/d; /^{{[#/]full}}$/d' "$template/README.md" | cksum)" "$(cksum < "$tmp/full-README.md" 2>/dev/null)"
+check "full: README with the template lines outside the lean and wide blocks" \
+  "$(sed '/^{{#lean}}$/,/^{{\/lean}}$/d; /^{{#wide}}$/,/^{{\/wide}}$/d; /^{{[#/]full}}$/d; /^{{[#/]narrow}}$/d' "$template/README.md" | cksum)" "$(cksum < "$tmp/full-README.md" 2>/dev/null)"
 check "full: PHASE.md with \"Fecha com\"" "$(count_of "$tmp/full-PHASE.md" 'Fecha com')" "1"
 check "lean: PHASE.md without \"Fecha com\"" "$(count_of "$tmp/lean-PHASE.md" 'Fecha com')" "0"
 if sh "$pf" medio "$template/README.md" "$tmp/x.md" 2>/dev/null || [ -f "$tmp/x.md" ]; then ko "profile.sh refuses an unknown profile without writing"; else ok "profile.sh refuses an unknown profile without writing"; fi
@@ -511,6 +654,82 @@ printf 'a\n{{#full}}\nb\n' > "$tmp/unclosed.md"
 if sh "$pf" lean "$tmp/unclosed.md" "$tmp/y.md" 2>/dev/null || [ -f "$tmp/y.md" ]; then ko "profile.sh refuses an unclosed block"; else ok "profile.sh refuses an unclosed block"; fi
 printf '{{#full}}\n{{#lean}}\nb\n{{/lean}}\n{{/full}}\n' > "$tmp/nested.md"
 if sh "$pf" full "$tmp/nested.md" "$tmp/z.md" 2>/dev/null || [ -f "$tmp/z.md" ]; then ko "profile.sh refuses a block inside a block"; else ok "profile.sh refuses a block inside a block"; fi
+
+# The shape is a second axis, orthogonal to the profile: --shape wide|narrow resolves the
+# {{#wide}}…{{/wide}} and {{#narrow}}…{{/narrow}} blocks, which may hold profile blocks or sit
+# inside one. Without --shape, narrow: the plans and skills of today do not change.
+printf 'a\n{{#wide}}\nb\n{{#full}}\nc\n{{/full}}\n{{#lean}}\nd\n{{/lean}}\n{{/wide}}\n{{#narrow}}\ne\n{{/narrow}}\n{{#lean}}\n{{#wide}}\nf\n{{/wide}}\n{{/lean}}\n' > "$tmp/shape.md"
+for c in "full wide:a b c" "lean wide:a b d f" "full narrow:a e" "lean narrow:a e"; do
+  args=${c%%:*} want=${c#*:}
+  sp=${args% *} ss=${args#* }
+  rm -f "$tmp/shape-out.md"
+  if sh "$pf" "$sp" --shape "$ss" "$tmp/shape.md" "$tmp/shape-out.md" 2>/dev/null; then
+    check "profile.sh $sp --shape $ss: kept lines" "$(tr '\n' ' ' < "$tmp/shape-out.md" | sed 's/ $//')" "$want"
+  else ko "profile.sh $sp --shape $ss writes the file"; fi
+done
+rm -f "$tmp/shape-out.md"
+sh "$pf" lean "$tmp/shape.md" "$tmp/shape-out.md" 2>/dev/null
+check "profile.sh without --shape is narrow" "$(tr '\n' ' ' < "$tmp/shape-out.md" 2>/dev/null | sed 's/ $//')" "a e"
+for md in README.md PHASE.md _template.md; do
+  for l in "" en/; do
+    for profile in full lean; do
+      rm -f "$tmp/def.md" "$tmp/nar.md" "$tmp/wid.md"
+      sh "$pf" "$profile" "$template/$l$md" "$tmp/def.md" 2>/dev/null
+      sh "$pf" "$profile" --shape narrow "$template/$l$md" "$tmp/nar.md" 2>/dev/null
+      check "$l$md $profile: no --shape equals --shape narrow" "$(cksum < "$tmp/def.md" 2>/dev/null)" "$(cksum < "$tmp/nar.md" 2>/dev/null)"
+      if sh "$pf" "$profile" --shape wide "$template/$l$md" "$tmp/wid.md" 2>/dev/null; then
+        check "$l$md $profile wide: no block marker left" "$(grep -c '{{[#/]' "$tmp/wid.md")" "0"
+      else ko "profile.sh $profile --shape wide $l$md writes the file"; fi
+      cp "$tmp/wid.md" "$tmp/$profile-wide-${l%/}$md" 2>/dev/null
+      cp "$tmp/nar.md" "$tmp/$profile-narrow-${l%/}$md" 2>/dev/null
+    done
+  done
+done
+# what each shape says: Owns:, Role:, the test pyramid, the verification that absorbs the review
+for profile in full lean; do
+  # shellcheck disable=SC2016 # the backticks are README text, not an expansion
+  for x in '- **Owns:**' '- **Role:**' '`contract`' '`leaf`' '`assembly`' '`verify`' 'dependência real' 'captura de tela'; do
+    if [ "$(count_of "$tmp/$profile-wide-README.md" "$x")" -gt 0 ] 2>/dev/null; then ok "$profile wide: README mentions \"${x}\""; else ko "$profile wide: README mentions \"${x}\""; fi
+    check "$profile narrow: README without \"${x}\"" "$(count_of "$tmp/$profile-narrow-README.md" "$x")" "0"
+  done
+  check "$profile wide: README with the «Pirâmide de testes» section" "$(grep -c '^## Pirâmide de testes$' "$tmp/$profile-wide-README.md" 2>/dev/null)" "1"
+  check "$profile narrow: README without the «Pirâmide de testes» section" "$(grep -c '^## Pirâmide de testes$' "$tmp/$profile-narrow-README.md" 2>/dev/null)" "0"
+  check "$profile wide: en README with the «Test pyramid» section" "$(grep -c '^## Test pyramid$' "$tmp/$profile-wide-enREADME.md" 2>/dev/null)" "1"
+  check "$profile wide: _template.md with the Owns: line" "$(grep -c '^Owns:' "$tmp/$profile-wide-_template.md" 2>/dev/null)" "1"
+  check "$profile wide: _template.md with the Role: line" "$(grep -c '^Role:' "$tmp/$profile-wide-_template.md" 2>/dev/null)" "1"
+  check "$profile wide: en _template.md with Owns: and Role:" "$(grep -c -e '^Owns:' -e '^Role:' "$tmp/$profile-wide-en_template.md" 2>/dev/null)" "2"
+  check "$profile narrow: _template.md without Owns: nor Role:" "$(grep -c -e '^Owns:' -e '^Role:' "$tmp/$profile-narrow-_template.md" 2>/dev/null)" "0"
+  check "$profile wide: PHASE.md with the four roles" "$(grep -c -e 'Role: contract' -e 'Role: leaf' -e 'Role: assembly' -e 'Role: verify' "$tmp/$profile-wide-PHASE.md" 2>/dev/null)" "4"
+  check "$profile wide: en PHASE.md with the four roles" "$(grep -c -e 'Role: contract' -e 'Role: leaf' -e 'Role: assembly' -e 'Role: verify' "$tmp/$profile-wide-enPHASE.md" 2>/dev/null)" "4"
+  check "$profile narrow: PHASE.md without Role:" "$(grep -c 'Role:' "$tmp/$profile-narrow-PHASE.md" 2>/dev/null)" "0"
+done
+# shellcheck disable=SC2016 # the backtick is README text, not an expansion
+check "full wide: README without the narrow end-of-phase review rule" "$(count_of "$tmp/full-wide-README.md" 'Toda fase fecha com um `review`')" "0"
+# both shapes: the form of a Done when item that close runs, and the .pause in «Estrutura»
+for f in full-narrow full-wide lean-narrow lean-wide; do
+  check "$f: README with .pause in «Estrutura»" "$(sed -n '/^## Estrutura$/,/^## /p' "$tmp/$f-README.md" 2>/dev/null | grep -c -F '.pause')" "1"
+  # shellcheck disable=SC2016 # the backtick is README text, not an expansion
+  check "$f: README says close runs a Done when item that is only a command" "$(count_of "$tmp/$f-README.md" 'o `task.sh close` roda')" "1"
+  check "$f: en README with .pause in «Layout»" "$(sed -n '/^## Layout$/,/^## /p' "$tmp/$f-enREADME.md" 2>/dev/null | grep -c -F '.pause')" "1"
+done
+# the shape errors: unknown shape, --shape without a value, a block inside one of the same axis,
+# blocks that cross, an unclosed shape block; none of them writes the destination
+if sh "$pf" full --shape tall "$template/README.md" "$tmp/s1.md" 2>/dev/null || [ -f "$tmp/s1.md" ]; then ko "profile.sh refuses an unknown shape without writing"; else ok "profile.sh refuses an unknown shape without writing"; fi
+check "profile.sh: unknown shape exits 2" "$(sh "$pf" full --shape tall "$template/README.md" "$tmp/s1.md" >/dev/null 2>&1; echo $?)" "2"
+check "profile.sh: --shape without a value exits 2" "$(sh "$pf" full --shape >/dev/null 2>&1; echo $?)" "2"
+check "profile.sh: --shape with a missing destination exits 2" "$(sh "$pf" full --shape wide "$template/README.md" >/dev/null 2>&1; echo $?)" "2"
+printf '{{#wide}}\n{{#narrow}}\nb\n{{/narrow}}\n{{/wide}}\n' > "$tmp/s-same.md"
+check "profile.sh refuses a shape block inside a shape block" "$(sh "$pf" full --shape wide "$tmp/s-same.md" "$tmp/s2.md" >/dev/null 2>&1; echo "$?"; test -f "$tmp/s2.md" && echo written)" "1"
+printf '{{#wide}}\n{{#full}}\nb\n{{/wide}}\n{{/full}}\n' > "$tmp/s-cross.md"
+check "profile.sh refuses blocks that cross" "$(sh "$pf" full --shape wide "$tmp/s-cross.md" "$tmp/s3.md" >/dev/null 2>&1; echo "$?"; test -f "$tmp/s3.md" && echo written)" "1"
+printf 'a\n{{#narrow}}\nb\n' > "$tmp/s-open.md"
+check "profile.sh refuses an unclosed shape block" "$(sh "$pf" lean "$tmp/s-open.md" "$tmp/s4.md" >/dev/null 2>&1; echo "$?"; test -f "$tmp/s4.md" && echo written)" "1"
+printf 'a\n{{/wide}}\n' > "$tmp/s-close.md"
+check "profile.sh refuses a shape close without an opening" "$(sh "$pf" lean "$tmp/s-close.md" "$tmp/s5.md" >/dev/null 2>&1; echo "$?"; test -f "$tmp/s5.md" && echo written)" "1"
+# in place, the way map resolves the _template.md that copy.sh put in the plan
+cp "$template/_template.md" "$tmp/inplace.md"
+sh "$pf" full --shape wide "$tmp/inplace.md" "$tmp/inplace.md" 2>/dev/null
+check "profile.sh resolves in place (source = destination)" "$(cksum < "$tmp/inplace.md")" "$(cksum < "$tmp/full-wide-_template.md" 2>/dev/null)"
 
 # copy.sh copies the template files into the plan byte for byte, called with sh,
 # because a cp from outside the project is refused by the agent's permissions.
@@ -523,7 +742,9 @@ for s in status.sh task.sh map.sh; do
   check "copy.sh: $s byte for byte" "$(cmp "$template/$s" "$cp_dest/$s" >/dev/null 2>&1 && echo same)" "same"
 done
 check "copy.sh: _template.md becomes _template.md" "$(cmp "$template/_template.md" "$cp_dest/_template.md" >/dev/null 2>&1 && echo same)" "same"
-check "copy.sh: only the four files" "$(find "$cp_dest" -mindepth 1 2>/dev/null | sed 's|.*/||' | sort | tr '\n' ' ')" "_template.md map.sh status.sh task.sh "
+check "copy.sh: plan.gitignore becomes .gitignore" "$(cmp "$template/plan.gitignore" "$cp_dest/.gitignore" >/dev/null 2>&1 && echo same)" "same"
+check "copy.sh: the plan's .gitignore keeps .pause out of git" "$(grep -c -x '.pause' "$cp_dest/.gitignore" 2>/dev/null)" "1"
+check "copy.sh: only the five files" "$(find "$cp_dest" -mindepth 1 2>/dev/null | sed 's|.*/||' | LC_ALL=C sort | tr '\n' ' ')" ".gitignore _template.md map.sh status.sh task.sh "
 printf 'mine\n' > "$cp_dest/task.sh"
 rm "$cp_dest/status.sh"
 if sh "$cs" "$cp_dest" >/dev/null 2>&1; then ko "copy.sh refuses to overwrite (exits 1)"; else ok "copy.sh refuses to overwrite (exits 1)"; fi
@@ -556,8 +777,10 @@ for profile in full lean; do
   sh "$pf" "$profile" "$template/en/README.md" "$pe/README.md" 2>/dev/null || ko "en $profile: profile.sh en/README.md"
   sh "$pf" "$profile" "$template/en/PHASE.md" "$pe/phase-1-all/PHASE.md" 2>/dev/null || ko "en $profile: profile.sh en/PHASE.md"
   cp "$here"/fixture/agent_plans/lean-plan/phase-1-all/F1-0*.md "$pe/phase-1-all/"
+  sh "$pf" "$profile" "$pe/_template.md" "$pe/_template.md" 2>/dev/null || ko "en $profile: profile.sh on the plan's _template.md"
   sed "s/\"language\": \"[^\"]*\"/\"language\": \"en\"/; s/\"lean\"/\"$profile\"/" "$here/fixture/agent_plans/lean-plan/plan.json" > "$pe/plan.json"
-  check "en $profile: _template.md is en/_template.md" "$(cmp "$template/en/_template.md" "$pe/_template.md" >/dev/null 2>&1 && echo same)" "same"
+  check "en $profile: _template.md is en/_template.md resolved" "$(cksum < "$pe/_template.md" 2>/dev/null)" "$(cksum < "$tmp/$profile-narrow-en_template.md" 2>/dev/null)"
+  check "en $profile: the plan's .gitignore" "$(cat "$pe/.gitignore" 2>/dev/null)" ".pause"
   for f in README.md phase-1-all/PHASE.md _template.md; do
     check "en $profile: $f without pt-BR text (accents, «»)" "$(accents "$pe/$f" 2>/dev/null)" "0"
     check "en $profile: $f without block markers" "$(grep -c '{{[#/]' "$pe/$f" 2>/dev/null)" "0"
@@ -604,8 +827,26 @@ check "selftest: full plan without spec/ passes (full does not require the folde
 cyc=$(ls "$st"/agent_plans/site-de-receitas/phase-1-*/F1-01-*.md)
 cp "$cyc" "$tmp/cycle-orig.md"
 sed 's/^Blocked by: .*/&, F1-03/' "$tmp/cycle-orig.md" > "$cyc"
-if sh "$template/selftest.sh" "$st/agent_plans/site-de-receitas" >/dev/null 2>&1; then ko "selftest: a blocker cycle fails"; else ok "selftest: a blocker cycle fails"; fi
+if out_cyc=$(sh "$template/selftest.sh" "$st/agent_plans/site-de-receitas" 2>&1); then ko "selftest: a blocker cycle fails"; else ok "selftest: a blocker cycle fails"; fi
+check "selftest: the cycle comes under the map step in the package language" "$(printf '%s\n' "$out_cyc" | grep -A1 '^  FAIL  map.sh refuses nothing (cycle, Owns:, Role:)$' | grep -c '^        \*\*Blocker cycle\*\* through:')" "1"
 cp "$tmp/cycle-orig.md" "$cyc"
+# a wide plan whose map.sh refuses fails the map step, named by what it checks, with each reason
+# in the package language (English in the source, pt-BR in a pt-BR package), never as a raw test-language key
+wd="$st/agent_plans/wide-refused"
+cp -R "$st/agent_plans/lean-plan" "$wd" || exit 1
+sed 's/"profile"/"shape": "wide", "profile"/' "$here/fixture/agent_plans/lean-plan/plan.json" > "$wd/plan.json"
+out_wd=$(sh "$template/selftest.sh" "$wd" 2>&1)
+check "selftest wide: a Role: missing fails the map step, named by what it checks" "$(printf '%s\n' "$out_wd" | grep -c '^  FAIL  map.sh refuses nothing (cycle, Owns:, Role:)$')" "1"
+# shellcheck disable=SC2016 # the backtick is map.sh text, not an expansion
+check "selftest wide: the reason in the package language, under the step" "$(printf '%s\n' "$out_wd" | grep -c '^        F1-02: no `Role:` (contract, leaf, assembly or verify)$')" "1"
+check "selftest wide: no raw test-language key" "$(printf '%s\n' "$out_wd" | grep -c 'x-test:')" "0"
+check "selftest wide: the real plan.json keeps its language" "$(jq -r .language "$wd/plan.json")" "pt-BR"
+mkdir -p "$tmp/ptm"
+sed "s/^language='{{PACKAGE_LANGUAGE}}'\$/language='pt-BR'/" "$template/selftest.sh" > "$tmp/ptm/selftest.sh"
+out_wdp=$(sh "$tmp/ptm/selftest.sh" "$wd" 2>&1)
+# shellcheck disable=SC2016 # the backtick is map.sh text, not an expansion
+check "selftest wide in pt-BR: the step and the reason in pt-BR" "$(printf '%s\n' "$out_wdp" | grep -c -e '^  FALHA map.sh sem recusa (ciclo, Owns:, Role:)$' -e '^        F1-02: sem `Role:` (contract, leaf, assembly ou verify)$')" "2"
+rm -rf "$wd"
 # selftest.sh, copy.sh and profile.sh speak the package language, which the build
 # writes in place of the placeholder. A copy with the placeholder replaced by x-test proves nothing is hard-coded.
 xm="$tmp/xm"
@@ -630,6 +871,9 @@ printf '{{#full}}\nx\n' > "$tmp/xm-unclosed.md"
 check "x-test: profile.sh: unclosed block in the test language" "$(sh "$xm/profile.sh" full "$tmp/xm-unclosed.md" "$tmp/xm-out.md" 2>&1)" "x-test:profile.noClose $tmp/xm-unclosed.md full"
 printf '{{#full}}\n{{#lean}}\n' > "$tmp/xm-inside.md"
 check "x-test: profile.sh: block inside a block in the test language" "$(sh "$xm/profile.sh" full "$tmp/xm-inside.md" "$tmp/xm-out.md" 2>&1)" "x-test:profile.openInside $tmp/xm-inside.md 2 full"
+check "x-test: profile.sh: unknown shape in the test language" "$(sh "$xm/profile.sh" full --shape tall "$template/PHASE.md" "$tmp/xm-phase.md" 2>&1)" "x-test:profile.unknownShape tall"
+printf '{{#wide}}\n{{#full}}\n{{/wide}}\n' > "$tmp/xm-cross.md"
+check "x-test: profile.sh: crossing close in the test language" "$(sh "$xm/profile.sh" full --shape wide "$tmp/xm-cross.md" "$tmp/xm-out.md" 2>&1)" "x-test:profile.closeWithoutOpen $tmp/xm-cross.md 3 {{/wide}}"
 
 # the text output of status.sh and the messages of task.sh and map.sh (MAP.md included)
 # follow the plan.json language, with the strings from core/i18n; --json and --options
@@ -688,6 +932,11 @@ txt_en=$(sh "$li/en/test-plan/status.sh" --all)
 check "en: status.sh without pt-BR text" "$(with_ptbr_en status "$txt_en")" ""
 check "en: status.sh without accents, « or »" "$(printf '%s\n' "$txt_en" | grep -v -E '^ {2}F[0-9]|^ {12}' | grep -c -E 'á|à|â|ã|é|ê|í|ó|ô|õ|ú|ç|Á|É|Í|Ó|Ú|Ç|«|»')" "0"
 check "en: status.sh with the English headings" "$(printf '%s\n' "$txt_en" | grep -c -e '^PROGRESS: ' -e '^IN PROGRESS (' -e '^AVAILABLE FOR A SESSION (' -e '^DONE (')" "4"
+# the parallel sessions are kept apart by Owns: too, and the heading says so in both languages
+# shellcheck disable=SC2016 # the backtick is status.sh text, not an expansion
+check "en: the parallel sessions heading cites Owns:" "$(printf '%s\n' "$txt_en" | grep -c '^SUGGESTED PARALLEL SESSIONS .*repos.*`Owns:`')" "1"
+# shellcheck disable=SC2016 # the backtick is status.sh text, not an expansion
+check "languages: the parallel sessions heading cites Owns: in pt-BR" "$(printf '%s\n' "$txt_pt" | grep -c '^SESSÕES PARALELAS SUGERIDAS .*repos.*`Owns:`')" "1"
 check "en: without a plan, status.sh in en" "$(mkdir -p "$li/empty-en" && cp "$template/status.sh" "$li/en/test-plan/plan.json" "$li/empty-en/" && sh "$li/empty-en/status.sh")" "$(jq -r '.["status.noTasks"]' "$i18n/en.json" | sed 's/{0}/empty-en/')"
 check "en: --json equal to pt-BR, except language" "$(sh "$li/en/test-plan/status.sh" --json | jq -c 'del(.language)')" "$(sh "$li/pt/test-plan/status.sh" --json | jq -c 'del(.language)')"
 check "en: --json names the language" "$(sh "$li/en/test-plan/status.sh" --json | jq -r .language)" "en"
@@ -884,6 +1133,95 @@ check "trash: a plan outside agent_plans/ is refused with task.trashOutside, not
   "$rc_tr|$out_tr|$(test -d "$tmp/outside-tp/tp" && echo kept)|$(test -e "$tmp/outside-tp/_trash" && echo trash)" "1|x-test:task.trashOutside tp|kept|"
 out_tr=$(sh "$trashed/tp-20261117T093100Z/task.sh" trash --yes 2>&1); rc_tr=$?
 check "trash: a plan already in _trash/ is refused the same way" "$rc_tr|$out_tr" "1|x-test:task.trashOutside tp-20261117T093100Z"
+
+# The checked close: task.sh close runs again each Done when item that is only a command between
+# backticks, in --cwd (or the caller's folder), under a time limit, and refuses to close when one fails.
+# The tests shorten the limit through TASK_TEST_LIMIT, which is for tests only: there is no public flag.
+# shellcheck disable=SC2016,SC2009 # the items in single quotes are text for the task file; ps -A -o args= is the POSIX way to list processes
+{
+cc_root="$tmp/checked-close"
+cc_plan="$cc_root/agent_plans/cc"
+cc_work="$cc_root/work"
+mkdir -p "$cc_plan/phase-1-a" "$cc_work/sub" "$cc_root/elsewhere" || exit 2
+printf '{"contract": 1, "name": "cc", "source": null, "created": "2026-11-15T09:00Z", "language": "x-test"}\n' > "$cc_plan/plan.json"
+cp "$template/task.sh" "$cc_plan/" || exit 2
+cc_file="$cc_plan/phase-1-a/F1-01-only.md"
+# cc_write <Done when line>…: an in-progress task whose Done when section has the given lines
+cc_write() {
+  { printf 'Status: in-progress\nType: code\nStarted: 2026-11-15T09:00Z\n\n# F1-01 - Only\n\n## Done when\n\n'
+    for cc_line do printf '%s\n' "$cc_line"; done
+    printf '\n## Log\n'; } > "$cc_file"
+  cp "$cc_file" "$cc_root/before.md"
+}
+# cc_close [args…]: closes F1-01 from the work folder; stderr in $cc_root/err, exit code in $cc_rc
+cc_close() {
+  (cd "$cc_work" && sh "$cc_plan/task.sh" close F1-01 "$@" > "$cc_root/out" 2> "$cc_root/err")
+  cc_rc=$?
+}
+cc_unchanged() { if cmp -s "$cc_file" "$cc_root/before.md"; then echo unchanged; else echo changed; fi; }
+
+# 1. a command that passes closes the task, and it ran in the caller's folder, not in the plan's
+rm -f "$cc_work/ran" "$cc_plan/ran"
+cc_write '- [x] `touch ran`' '- [x] `test -f ran`'
+cc_close
+check "checked close: commands that pass close the task, run in the caller's folder" \
+  "$cc_rc|$(sed -n 1p "$cc_file")|$(test -f "$cc_work/ran" && echo caller)|$(test -f "$cc_plan/ran" && echo plan)" "0|Status: done|caller|"
+
+# 2. a command that fails refuses: the id, the code, the command and the last 20 lines; the file does not change
+cc_write '- [x] `true`' '- [x] `i=1; while [ $i -le 25 ]; do echo "n $i"; i=$((i + 1)); done; echo oops >&2; exit 3`' '- [x] `touch never`'
+cc_close
+check "checked close: a failing command refuses with code 3, the command and the last 20 lines of output" \
+  "$cc_rc|$(sed -n 1p "$cc_root/err")|$(sed -n 2p "$cc_root/err")|$(sed -n '$p' "$cc_root/err")|$(wc -l < "$cc_root/err" | tr -d ' ')" \
+  '1|x-test:task.doneWhenFailed F1-01 3 i=1; while [ $i -le 25 ]; do echo "n $i"; i=$((i + 1)); done; echo oops >&2; exit 3|n 7|oops|21'
+check "checked close: a refusal leaves the task as it was and runs no later command" \
+  "$(cc_unchanged)|$(test -f "$cc_work/never" && echo ran)" "unchanged|"
+
+# 3. a command past the limit: 124, and the whole process tree is stopped
+cc_write '- [x] `sleep 31 & sleep 32`'
+cc_start=$(date +%s)
+TASK_TEST_LIMIT=1; export TASK_TEST_LIMIT
+cc_close
+unset TASK_TEST_LIMIT
+cc_secs=$(($(date +%s) - cc_start))
+check "checked close: a command past the limit refuses with 124" \
+  "$cc_rc|$(sed -n 1p "$cc_root/err")|$(cc_unchanged)|$([ "$cc_secs" -le 8 ] && echo in-time)" \
+  "1|x-test:task.doneWhenFailed F1-01 124 sleep 31 & sleep 32|unchanged|in-time"
+sleep 1
+check "checked close: the processes of a command past the limit are gone" "$(ps -A -o args= | grep -c '[s]leep 3[12]')" "0"
+
+# 4. an item with text beyond the command does not run
+cc_write '- [x] proved by hand; `false` would fail' '- [x] `false` or `false`' '- [x] ```false```' '  - [x] `false`' '- [X] `false`'
+cc_close
+check "checked close: items that are not only one code span do not run" "$cc_rc|$(sed -n 1p "$cc_file")" "0|Status: done"
+
+# 5. --cwd: an absolute and a relative folder (taken from the caller's), and one that does not exist
+: > "$cc_root/elsewhere/marker"
+: > "$cc_work/sub/relative"
+cc_write '- [x] `test -f marker`'
+cc_close --cwd "$cc_root/elsewhere"
+check "checked close: --cwd with an absolute folder" "$cc_rc|$(sed -n 1p "$cc_file")" "0|Status: done"
+cc_write '- [x] `test -f relative`'
+cc_close --cwd sub
+check "checked close: --cwd with a folder relative to the caller's" "$cc_rc|$(sed -n 1p "$cc_file")" "0|Status: done"
+cc_write '- [x] `true`'
+cc_close --cwd "$cc_root/no-such-folder"
+check "checked close: --cwd that is not a folder refuses with task.cwdNotFound" \
+  "$cc_rc|$(cat "$cc_root/err")|$(cc_unchanged)" "1|x-test:task.cwdNotFound $cc_root/no-such-folder|unchanged"
+cc_write '- [x] `true`'
+cc_close --cwd
+check "checked close: --cwd without a value is a usage error" "$cc_rc|$(sed -n 1p "$cc_root/err" | cut -c1-26)|$(cc_unchanged)" "1|x-test:task.usage agent_pl|unchanged"
+check "checked close: --cwd belongs to close only" "$(cd "$cc_work" && sh "$cc_plan/task.sh" release F1-01 --cwd . 2>&1 | cut -c1-26)" "x-test:task.usage agent_pl"
+
+# 6. the open box is refused before any command runs, and without the lock held past the commands
+cc_write '- [ ] `touch never-box`' '- [x] `touch never-box`'
+cc_close
+check "checked close: an open box refuses before any command runs" \
+  "$cc_rc|$(sed -n 1p "$cc_root/err")|$(test -f "$cc_work/never-box" && echo ran)" "1|x-test:task.doneWhenUnchecked F1-01|"
+
+# 7. the limit function under the shell of the system (dash on Ubuntu)
+if sh "$here/check-timeout.sh" /bin/sh > "$tmp/check-timeout.out" 2>&1; then ok "checked close: the time limit under /bin/sh"
+else ko "checked close: the time limit under /bin/sh"; sed 's/^/        /' "$tmp/check-timeout.out"; fi
+}
 
 # text and --options equal to the old status.sh's
 if [ -n "$old" ]; then

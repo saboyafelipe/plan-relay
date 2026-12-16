@@ -1,4 +1,4 @@
-import { outcomeOf, shouldOpen } from './open';
+import { outcomeOf, shouldOpen, showsReopen } from './open';
 
 describe('shouldOpen: when the pane opens by itself', () => {
   it('terminal, session.start, with agent_plans/: opens', () => {
@@ -33,6 +33,34 @@ describe('shouldOpen: when the pane opens by itself', () => {
   it('the reopen command: opens on request, with or without agent_plans/', () => {
     expect(shouldOpen({ trigger: 'command', surface: null, hasPlans: true })).toBe(true);
     expect(shouldOpen({ trigger: 'command', surface: null, hasPlans: false })).toBe(true);
+  });
+
+  it("the band's button: opens on request", () => {
+    expect(shouldOpen({ trigger: 'button', surface: 'desktop', hasPlans: false })).toBe(true);
+  });
+});
+
+describe('showsReopen: when the band above the prompt shows the reopen button', () => {
+  const closed = { surface: 'desktop' as const, isPaneOpen: false, hasSurvey: false, hasPlans: true };
+
+  it('Desktop, pane closed, with agent_plans/, no survey: shows', () => {
+    expect(showsReopen(closed)).toBe(true);
+  });
+
+  it('the pane already open: does not show', () => {
+    expect(showsReopen({ ...closed, isPaneOpen: true })).toBe(false);
+  });
+
+  it('a survey holds the band: yields to it', () => {
+    expect(showsReopen({ ...closed, hasSurvey: true })).toBe(false);
+  });
+
+  it('without agent_plans/: does not show (the command still opens the pane)', () => {
+    expect(showsReopen({ ...closed, hasPlans: false })).toBe(false);
+  });
+
+  it('terminal, VS Code and a phone: never show', () => {
+    for (const surface of ['terminal', 'vscode', 'mobile'] as const) expect(showsReopen({ ...closed, surface })).toBe(false);
   });
 });
 

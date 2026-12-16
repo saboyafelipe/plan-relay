@@ -1,0 +1,769 @@
+/* The pane's visual language for the screens the MCP server serves (`graph.html`, `run-summary.html` and the ones after
+   them): the card, the section row, the task line with its right column, the state badge with its glyph, the progress
+   bar and ring, in the pane's colors, sizes and spaces.
+
+   Every rule sits under `:root[data-look='pane']`, which only this package's HTML template puts on <html>. The
+   Antigravity panel embeds inline-cards.css and boots the same screens without this file and without the attribute, so
+   it keeps drawing as before.
+
+   The values copy the Claude Code pane and its preview. The state colors read the host's `--color-text-*` first and
+   fall back to the pane's theme keys; the theme comes from the host in `data-theme`, light when absent. */
+
+:root[data-look='pane'] {
+  /* Theme keys as colors, with the host's own as the first choice. */
+  --pl-success: var(--color-text-success, #2c7a39);
+  --pl-warning: var(--color-text-warning, #966c1e);
+  --pl-suggestion: var(--color-text-info, #5769f7);
+  --pl-error: var(--color-text-danger, #ab2b3f);
+  --pl-dim: var(--color-text-secondary, #6b6962);
+  --pl-line: rgba(0, 0, 0, 0.09);
+  /* The pane's accent, which draws the critical path. */
+  --pl-accent: #c15f3c;
+
+  /* One color per task group, as the pane draws its glyph: the open and closed states that wait on nothing are dim. */
+  --pl-state-in-progress: var(--pl-suggestion);
+  --pl-state-available: var(--pl-dim);
+  --pl-state-owner: var(--pl-warning);
+  --pl-state-blocked: var(--pl-dim);
+  --pl-state-draft: var(--pl-dim);
+  --pl-state-done: var(--pl-success);
+  --pl-state-cancelled: var(--pl-dim);
+  --pl-state-abandoned: var(--pl-dim);
+  --pl-state-invalid: var(--pl-error);
+
+  /* Raw translucent gray, so the same value reads on both themes: weaker on the card, stronger on a lit row. */
+  --pl-card-bg: #8881;
+  --pl-lit-bg: #8883;
+  /* The card's tint laid over the page color, which makes it opaque: a graph node hides the edges under it. */
+  --pl-node-bg: color-mix(in srgb, #888 7%, var(--color-background-primary, #ffffff));
+  --pl-radius: 10px;
+
+  /* Progress: a thin bar stacked by state on a plan, a ring on a phase. */
+  --pl-progress-done: #7fb685;
+  --pl-progress-run: #7aa7d9;
+  --pl-progress-owner: #e0ad4e;
+  --pl-bar-track: #8883;
+  --pl-ring-track: #8884;
+  --pl-bar-width: 160px;
+  --pl-bar-height: 6px;
+  --pl-ring-size: 14px;
+
+  --pl-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  --pl-size-caption: 11.5px;
+  --pl-size-body: 13px;
+  --pl-size-heading: 13.5px;
+  --pl-size-title: 15px;
+
+  --pl-space-xs: 4px;
+  --pl-space-sm: 8px;
+  --pl-space-md: 12px;
+  --pl-space-lg: 16px;
+  --pl-space-xl: 24px;
+}
+
+:root[data-look='pane'][data-theme='dark'] {
+  --pl-success: var(--color-text-success, #4eba65);
+  --pl-warning: var(--color-text-warning, #ffc107);
+  --pl-suggestion: var(--color-text-info, #b1b9f9);
+  --pl-error: var(--color-text-danger, #ff6b80);
+  --pl-dim: var(--color-text-secondary, #a09e96);
+  --pl-line: rgba(255, 255, 255, 0.08);
+  --pl-accent: #d97757;
+  --pl-node-bg: color-mix(in srgb, #888 7%, var(--color-background-primary, #1f1e1d));
+}
+
+/* Text sizes and the dim text. */
+:root[data-look='pane'] .pl-caption {
+  font-size: var(--pl-size-caption);
+}
+
+:root[data-look='pane'] .pl-heading {
+  font-size: var(--pl-size-heading);
+  font-weight: 600;
+}
+
+:root[data-look='pane'] .pl-title {
+  font-size: var(--pl-size-title);
+  font-weight: 600;
+}
+
+:root[data-look='pane'] .pl-dim {
+  color: var(--pl-dim);
+}
+
+/* The card: a rounded box with the line's border, the weakest background and padding. */
+:root[data-look='pane'] .pl-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-sm);
+  padding: var(--pl-space-md);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius);
+  background: var(--pl-card-bg);
+  font-size: var(--pl-size-body);
+}
+
+:root[data-look='pane'] .pl-card.pl-card-error {
+  border-color: var(--pl-error);
+}
+
+/* A section row and a task line share the flat row: a growing part and a right column that never shrinks. */
+:root[data-look='pane'] .pl-section,
+:root[data-look='pane'] .pl-task {
+  display: flex;
+  align-items: center;
+  gap: var(--pl-space-sm);
+  min-width: 0;
+  padding: 2px var(--pl-space-xs);
+  border-radius: 6px;
+}
+
+:root[data-look='pane'] .pl-section:hover,
+:root[data-look='pane'] .pl-task:hover,
+:root[data-look='pane'] .pl-lit {
+  background: var(--pl-lit-bg);
+}
+
+/* The row's press target: drawn as text, the open or closed mark and the title inside it. */
+:root[data-look='pane'] .pl-row-main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--pl-space-sm);
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root[data-look='pane'] .pl-mark {
+  flex-shrink: 0;
+  width: 1em;
+  color: var(--pl-dim);
+}
+
+:root[data-look='pane'] .pl-section .pl-row-title {
+  font-size: var(--pl-size-heading);
+  font-weight: 600;
+}
+
+/* The task's title cuts on one line. */
+:root[data-look='pane'] .pl-row-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-glyph {
+  flex-shrink: 0;
+  width: 1em;
+  text-align: center;
+}
+
+:root[data-look='pane'] .pl-id {
+  flex-shrink: 0;
+  font-family: var(--pl-mono);
+  font-size: 12px;
+}
+
+/* Counts, age and state at the right edge, with tabular figures, never wrapped. */
+:root[data-look='pane'] .pl-right {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--pl-dim);
+  font-size: var(--pl-size-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A state badge: the glyph and the state's word side by side, in the state's color, never the color alone. */
+:root[data-look='pane'] .pl-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pl-space-xs);
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-state-in-progress {
+  color: var(--pl-state-in-progress);
+}
+
+:root[data-look='pane'] .pl-state-available {
+  color: var(--pl-state-available);
+}
+
+:root[data-look='pane'] .pl-state-owner {
+  color: var(--pl-state-owner);
+}
+
+:root[data-look='pane'] .pl-state-blocked {
+  color: var(--pl-state-blocked);
+}
+
+:root[data-look='pane'] .pl-state-draft {
+  color: var(--pl-state-draft);
+}
+
+:root[data-look='pane'] .pl-state-done {
+  color: var(--pl-state-done);
+}
+
+:root[data-look='pane'] .pl-state-cancelled {
+  color: var(--pl-state-cancelled);
+}
+
+:root[data-look='pane'] .pl-state-abandoned {
+  color: var(--pl-state-abandoned);
+}
+
+:root[data-look='pane'] .pl-state-invalid {
+  color: var(--pl-state-invalid);
+}
+
+/* The progress bar (an SVG of rects) and the phase ring (an SVG of circles). */
+:root[data-look='pane'] .pl-bar {
+  display: block;
+  flex-shrink: 0;
+  width: var(--pl-bar-width);
+  height: var(--pl-bar-height);
+  border-radius: calc(var(--pl-bar-height) / 2);
+  overflow: hidden;
+}
+
+:root[data-look='pane'] .pl-bar-track {
+  fill: var(--pl-bar-track);
+}
+
+:root[data-look='pane'] .pl-ring {
+  display: block;
+  flex-shrink: 0;
+  width: var(--pl-ring-size);
+  height: var(--pl-ring-size);
+}
+
+:root[data-look='pane'] .pl-ring-track {
+  fill: none;
+  stroke: var(--pl-ring-track);
+}
+
+:root[data-look='pane'] .pl-ring-done {
+  fill: none;
+  stroke: var(--pl-progress-done);
+}
+
+:root[data-look='pane'] .pl-progress-done {
+  fill: var(--pl-progress-done);
+}
+
+:root[data-look='pane'] .pl-progress-run {
+  fill: var(--pl-progress-run);
+}
+
+:root[data-look='pane'] .pl-progress-owner {
+  fill: var(--pl-progress-owner);
+}
+
+/* The plan graph. The screen has no box of its own: its pieces are the cards. */
+:root[data-look='pane'] .pl-screen {
+  padding: 0;
+  border: none;
+  background: none;
+  gap: var(--pl-space-sm);
+  font-size: var(--pl-size-body);
+}
+
+:root[data-look='pane'] .pl-head-text {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+:root[data-look='pane'] .pl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pl-space-xs) 14px;
+}
+
+:root[data-look='pane'] .pl-legend b {
+  margin-right: var(--pl-space-xs);
+  font-weight: 400;
+}
+
+:root[data-look='pane'] .pl-legend .pl-state-critical {
+  color: var(--pl-accent);
+}
+
+:root[data-look='pane'] .pl-legend-mark.pl-state-available {
+  color: inherit;
+}
+
+/* The graph sits in a card: the weakest background, the round line border. The scrollbar takes the theme's colors
+   (the color scheme and the thumb and track), so the track is no light strip under a dark graph. */
+:root[data-look='pane'] .pl-graph-canvas {
+  color-scheme: light;
+  scrollbar-color: var(--pl-dim) transparent;
+  padding: var(--pl-space-sm);
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius);
+  background: var(--pl-card-bg);
+}
+
+:root[data-look='pane'][data-theme='dark'] .pl-graph-canvas {
+  color-scheme: dark;
+}
+
+:root[data-look='pane'] .ag-dag-phase-band {
+  fill: none;
+  stroke: var(--pl-line);
+}
+
+:root[data-look='pane'] .ag-dag-phase-title {
+  fill: var(--pl-dim);
+  font-size: var(--pl-size-caption);
+}
+
+:root[data-look='pane'] .ag-dag-edge {
+  stroke: var(--pl-dim);
+  stroke-opacity: 0.5;
+  stroke-width: 1.2;
+}
+
+:root[data-look='pane'] .ag-dag-edge.is-critical {
+  stroke: var(--pl-accent);
+  stroke-opacity: 1;
+  stroke-width: 2.4;
+}
+
+:root[data-look='pane'] .ag-dag-edge.is-related {
+  stroke: var(--pl-suggestion);
+  stroke-width: 2.4;
+}
+
+:root[data-look='pane'] .ag-dag-arrow {
+  fill: var(--pl-dim);
+}
+
+:root[data-look='pane'] .ag-dag-arrow-critical {
+  fill: var(--pl-accent);
+}
+
+:root[data-look='pane'] .ag-dag-arrow-active {
+  fill: var(--pl-suggestion);
+}
+
+/* Opaque, so an edge that runs under a node disappears behind it instead of striking its text. */
+:root[data-look='pane'] .ag-dag-node-box {
+  fill: var(--pl-node-bg);
+  stroke: var(--pl-line);
+  stroke-width: 1;
+}
+
+:root[data-look='pane'] .ag-dag-node.is-critical .ag-dag-node-box {
+  stroke: var(--pl-accent);
+  stroke-width: 1.6;
+}
+
+:root[data-look='pane'] .ag-dag-node.is-selected .ag-dag-node-box {
+  stroke: var(--pl-suggestion);
+  stroke-width: 2;
+}
+
+:root[data-look='pane'] .ag-dag-node-id {
+  fill: var(--pl-dim);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+:root[data-look='pane'] .ag-dag-node-title {
+  fill: currentColor;
+  font-size: 11px;
+}
+
+:root[data-look='pane'] .pl-node-glyph {
+  font-size: 14px;
+}
+
+:root[data-look='pane'] .pl-node-in-progress .pl-node-glyph {
+  fill: var(--pl-state-in-progress);
+}
+
+:root[data-look='pane'] .pl-node-available .pl-node-glyph {
+  fill: var(--pl-state-available);
+}
+
+:root[data-look='pane'] .pl-node-owner .pl-node-glyph {
+  fill: var(--pl-state-owner);
+}
+
+:root[data-look='pane'] .pl-node-blocked .pl-node-glyph {
+  fill: var(--pl-state-blocked);
+}
+
+:root[data-look='pane'] .pl-node-draft .pl-node-glyph {
+  fill: var(--pl-state-draft);
+}
+
+:root[data-look='pane'] .pl-node-done .pl-node-glyph {
+  fill: var(--pl-state-done);
+}
+
+:root[data-look='pane'] .pl-node-cancelled .pl-node-glyph {
+  fill: var(--pl-state-cancelled);
+}
+
+:root[data-look='pane'] .pl-node-abandoned .pl-node-glyph {
+  fill: var(--pl-state-abandoned);
+}
+
+:root[data-look='pane'] .pl-node-invalid .pl-node-glyph {
+  fill: var(--pl-state-invalid);
+}
+
+/* A badge in the accent color, as «critical path» on the node card. */
+:root[data-look='pane'] .pl-badge {
+  margin-left: auto;
+  padding: 0 var(--pl-space-sm);
+  border-radius: 7px;
+  background: var(--pl-lit-bg);
+  color: var(--pl-accent);
+  font-size: var(--pl-size-caption);
+  white-space: nowrap;
+}
+
+/* The card's head: glyph, id, title and badge on one line; the actions sit together at the right and, when they do not fit
+   beside the title, drop together to a row of their own. */
+:root[data-look='pane'] .pl-card .ag-inspector-head {
+  flex-wrap: wrap;
+}
+
+:root[data-look='pane'] .pl-card .ag-inspector-title-wrap {
+  flex: 1 1 14em;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+:root[data-look='pane'] .pl-card .ag-inspector-title-wrap .pl-heading {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-card .ag-inspector-title-wrap .pl-badge {
+  flex-shrink: 0;
+  margin-left: 0;
+}
+
+:root[data-look='pane'] .pl-card .ag-inspector-actions {
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+
+/* Inline Markdown of a task's line: code in the mono face on the lit background. */
+:root[data-look='pane'] .pl-md code {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--pl-lit-bg);
+  font-family: var(--pl-mono);
+  font-size: 0.92em;
+}
+
+:root[data-look='pane'] .pl-md a {
+  color: var(--pl-suggestion);
+}
+
+/* The human task screen: the head with the progress badge at the right, then the cards. */
+:root[data-look='pane'] .pl-human-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-human-head-text {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root[data-look='pane'] .pl-human-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pl-space-sm);
+  min-width: 0;
+}
+
+/* The checklist's progress: an outlined pill in the text color, not the accent of «critical path». */
+:root[data-look='pane'] .pl-human-badge {
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  background: none;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look='pane'] .pl-human-card {
+  padding: 10px var(--pl-space-md);
+  gap: var(--pl-space-xs);
+}
+
+:root[data-look='pane'] .pl-human-steps {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+
+:root[data-look='pane'] .pl-human-steps li + li {
+  margin-top: var(--pl-space-xs);
+}
+
+/* A step's command: a block in the mono face on the lit background, scrolling sideways rather than wrapping. */
+:root[data-look='pane'] .pl-human-code {
+  margin: var(--pl-space-xs) 0 0;
+  padding: 6px var(--pl-space-sm);
+  border-radius: 6px;
+  background: var(--pl-lit-bg);
+  font-family: var(--pl-mono);
+  font-size: 0.92em;
+  line-height: 1.4;
+  overflow-x: auto;
+}
+
+:root[data-look='pane'] .pl-human-code code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+:root[data-look='pane'] .pl-human-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-human-count {
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look='pane'] .pl-human-checks {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A checklist item: a flat row the person presses; the box is a character, so the state never rests on the color. */
+:root[data-look='pane'] .pl-human-check {
+  display: flex;
+  align-items: baseline;
+  gap: var(--pl-space-sm);
+  padding: 2px var(--pl-space-xs);
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+:root[data-look='pane'] .pl-human-check:hover {
+  background: var(--pl-lit-bg);
+}
+
+:root[data-look='pane'] .pl-human-checked {
+  color: var(--pl-dim);
+}
+
+:root[data-look='pane'] .pl-human-checked .pl-human-box {
+  color: var(--pl-success);
+}
+
+:root[data-look='pane'] .pl-human-indented {
+  padding-left: var(--pl-space-lg);
+}
+
+:root[data-look='pane'] .pl-human-actions {
+  justify-content: flex-end;
+}
+
+/* The run summary, in the shape of the Desktop's workflow screen: the head with the journal's state badge, the totals,
+   «For you», a card of phases with their task tables, and the closed sections at the end. */
+:root[data-look='pane'] .pl-run-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-run-head .pl-head-text {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root[data-look='pane'] .pl-run-badge {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 99px;
+  font-size: var(--pl-size-caption);
+}
+
+:root[data-look='pane'] .pl-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-kpi {
+  min-width: 0;
+  padding: var(--pl-space-sm) 10px;
+  border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius);
+  background: var(--pl-card-bg);
+}
+
+:root[data-look='pane'] .pl-kpi-label {
+  overflow: hidden;
+  color: var(--pl-dim);
+  font-size: var(--pl-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The caption's footer wraps to a second line instead of cutting. */
+:root[data-look='pane'] .pl-kpi-caption {
+  color: var(--pl-dim);
+  font-size: var(--pl-size-caption);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+:root[data-look='pane'] .pl-kpi-value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A card of section rows: no gap of its own, a line between the sections. */
+:root[data-look='pane'] .pl-run-card {
+  gap: 0;
+  padding: var(--pl-space-xs);
+}
+
+:root[data-look='pane'] .pl-run-section + .pl-run-section {
+  border-top: 1px solid var(--pl-line);
+}
+
+:root[data-look='pane'] .pl-run-section > .pl-section {
+  padding: 6px var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-run-section-body {
+  padding: 0 var(--pl-space-sm) var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-run-empty {
+  margin: 0;
+  padding: var(--pl-space-sm);
+}
+
+:root[data-look='pane'] .pl-for-you {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-look='pane'] .pl-for-you-cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-for-you li + li {
+  margin-top: var(--pl-space-xs);
+}
+
+:root[data-look='pane'] .pl-for-you-actions {
+  display: inline-flex;
+  gap: var(--pl-space-xs);
+  margin-left: var(--pl-space-sm);
+  vertical-align: middle;
+}
+
+/* The task table: the columns size to their content and never cut, so the title is the one that yields and cuts with
+   «…»; the numbers sit right with tabular figures, «—» stays dim. */
+:root[data-look='pane'] .pl-run-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+:root[data-look='pane'] .pl-run-table th {
+  padding: var(--pl-space-xs) var(--pl-space-sm);
+  border-bottom: 1px solid var(--pl-line);
+  color: var(--pl-dim);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-run-table td {
+  padding: 5px var(--pl-space-sm);
+  border-bottom: 1px solid var(--pl-line);
+  white-space: nowrap;
+}
+
+/* A zero max-width with a full width makes the title cell take what the other columns leave and cut inside it. */
+:root[data-look='pane'] .pl-run-table td.pl-col-task {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root[data-look='pane'] .pl-run-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+:root[data-look='pane'] .pl-run-table tbody tr:hover {
+  background: var(--pl-lit-bg);
+}
+
+:root[data-look='pane'] .pl-run-table .pl-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look='pane'] .pl-run-table .pl-col-result,
+:root[data-look='pane'] .pl-run-table .pl-col-tier,
+:root[data-look='pane'] .pl-run-table .pl-col-time,
+:root[data-look='pane'] .pl-run-table .pl-col-tokens {
+  width: 1%;
+  white-space: nowrap;
+}
+
+:root[data-look='pane'] .pl-run-table .pl-col-esc {
+  width: 1%;
+  padding-left: 0;
+  text-align: center;
+}
+
+:root[data-look='pane'] .pl-run-escalated {
+  color: var(--pl-accent);
+}
+
+:root[data-look='pane'] .pl-run-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pl-space-xs);
+}
+
+:root[data-look='pane'] .pl-run-foot .ag-inline-actions {
+  justify-content: flex-end;
+}

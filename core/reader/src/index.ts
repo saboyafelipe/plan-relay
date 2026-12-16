@@ -23,6 +23,7 @@ export {
   type DiscoveredIdea,
 } from './ideas';
 export { readStatus, readHeader, readStamp } from './status';
+export { globCheck, globsOverlap, listsOverlap, ownsOverlap, validOwns, type GlobReason } from './owns';
 export {
   environmentOf,
   findOnPath,
@@ -50,6 +51,7 @@ export {
 export { appendToLog, cancel, giveUp, rewriteHeader, reopen, type LogKey, type Write, type EditResult, type TaskTexts } from './edit';
 export {
   compareRunLogNames,
+  minutesBetweenIsoUtc,
   parseRunJournal,
   parseRunLogFilename,
   readPlanJournalsFromFiles,
@@ -77,6 +79,7 @@ export {
   type RunTelemetry,
   type ShareConflict,
   type TaskDurationMetric,
+  type RunMode,
   type TelemetryTaskInput,
   type TierCounts,
   type WaveDurationMetric,
@@ -84,6 +87,7 @@ export {
 } from './journal';
 export {
   parseDecisionDetails,
+  parseGoal,
   parseHumanDetails,
   parseOwnerTask,
   readPlanInboxFromFiles,

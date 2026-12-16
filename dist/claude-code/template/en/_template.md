@@ -3,6 +3,10 @@ Type: code
 Track: <track>
 Tier: <junior, mid or senior, by the criteria in the "Tiers" section of README.md — delete the line on human tasks>
 Repos: <changed repositories, comma-separated — delete the line if the task changes none>
+{{#wide}}
+Role: <contract, leaf, assembly or verify, by the "Roles" section of README.md — required on every task>
+Owns: <globs of the files the task changes, comma-separated, in the dialect of README.md — no overlap with a task that has no edge with this one>
+{{/wide}}
 Blocked by: <comma-separated IDs — delete the line if there are none>
 
 # <ID> - <title>
@@ -33,7 +37,7 @@ Delete the section if there are none.>
 
 ## Done when
 
-- [ ] <objective check: command + expected result, or artifact + checkable property>
+- [ ] <objective check: only a command between backticks, which task.sh close runs again (see the README.md); or artifact + checkable property>
 - [ ] `## Log` filled in; created subtasks show up in `MAP.md` (`sh agent_plans/<plan>/map.sh`).
 
 ## Log

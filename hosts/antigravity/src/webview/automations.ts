@@ -1,4 +1,5 @@
-import type barEn from './i18n/en.json';
+import type barEn from '../../../mcp-app/src/webview/i18n/en.json';
+import { fill } from '../../../mcp-app/src/webview/fill.ts';
 
 export type AutomationsStrings = typeof barEn;
 export type SidecarPreset = 'digest' | 'overnight' | 'custom';
@@ -141,8 +142,7 @@ function renderSidecarItem(doc: Document, item: AutomationSidecarView, strings: 
 
   const grantsEl = doc.createElement('span');
   grantsEl.className = 'ag-auto-meta-text';
-  grantsEl.textContent =
-    item.grantCount > 0 ? strings['auto.grantsCount'].replace('{0}', String(item.grantCount)) : strings['auto.grantsEmpty'];
+  grantsEl.textContent = item.grantCount > 0 ? fill(strings, 'auto.grantsCount', item.grantCount) : strings['auto.grantsEmpty'];
   meta.appendChild(grantsEl);
 
   li.appendChild(meta);
@@ -230,7 +230,7 @@ export function createAutomationsManager(options: AutomationsManagerOptions): Au
     titleEl.textContent = strings['auto.title'];
     titleWrap.appendChild(titleEl);
 
-    titleWrap.appendChild(makePill(doc, strings['auto.count'].replace('{0}', String(items.length)), 'neutral'));
+    titleWrap.appendChild(makePill(doc, fill(strings, 'auto.count', items.length), 'neutral'));
 
     const actions = doc.createElement('div');
     actions.className = 'ag-auto-actions';

@@ -8,10 +8,34 @@ Claude Code plugin.
 
 ### Added
 
-- A "Plan Relay" pane inside Claude Code, in the terminal and in the Code tab of the Desktop app, with the Now, Plans and Ideas tabs of the VS Code panel. It opens by itself when the project has `agent_plans/` (in the terminal, from 144 columns), and the `/plan-relay-panel` command reopens it on any surface. Its documentation is in `docs/claude-code-pane.md`.
+- A "Plan Relay" pane inside Claude Code, in the terminal and in the Code tab of the Desktop app, with the Now, Plans and Ideas tabs of the VS Code panel. It opens by itself when the project has `agent_plans/` (in the terminal, from 144 columns), and the `/plan-relay-panel` command reopens it on any surface. In the Desktop app, an «Open Plan Relay» button in the band above the prompt reopens the closed pane with a click. Its documentation is in `docs/claude-code-pane.md`.
+- The pane is drawn in the look of the Desktop: three tabs (the keys 1, 2 and 3 switch them, with a count of what waits on you beside Now), cards with a progress bar and ring, a task's detail right below its line, confirmations inside the card that asked for them, a line that lights up under the pointer, and the key F for the filters. `npm run preview` draws the pane in a browser and `npm run test:drawing` compares each screen with its reference.
+- A line `- Tokens: <n>` in the autopilot journal, which the run summary reads for the tokens of each task. The run with background subagents copies it from each worker's notification; in Workflow mode, a new `SubagentStop` hook reads the last usage in the transcript of each workflow agent and records only the task ID and the count, in a `.tokens/` folder of the plan that git ignores.
 - Actions in the pane: the buttons run the skills in the current session; giving up a task, reopening it and deleting a plan are done by the pane after a confirmation, with the plan's own `task.sh`.
 - `task.sh trash --yes` (scripts version 24): moves a plan to `agent_plans/_trash/<plan>-<UTC stamp>` and puts a `.gitignore` with `*` in `_trash/`.
-- `/plan-relay:check` warns when the installed Claude Code is older than the one the pane needs (2.1.325), and says that only the pane is left out.
+- `/plan-relay:check` warns when the installed Claude Code is older than the version the pane was tested on (2.1.337), and says that only the pane is left out.
+- In the Claude Desktop app, a read-only MCP server (`plan-relay`) that draws three screens in the conversation, in the look of the pane and in the language of the plan: the plan graph with the pane's legend, the run summary in the shape of a workflow screen (totals, phases with the time and tokens of each task, and what is left for you) and the full steps and checklist of a `human` task. It needs `node` on the PATH and registers its tools only when the app can draw screens. The pane has "View graph", "View run summary" and "Full steps ›" buttons for them.
+- A "Waiting on you" section at the top of Now, with the `decision` and `human` tasks that wait on you, whose answers go to the agent through the `plan` skill after a confirmation, and a "Last run" section in the plan card, read from the newest autopilot journal.
+- Workflow mode of `/plan-relay:run`: when the session has the `Workflow` tool, the autopilot runs as a deterministic script, one worker per free task in its own git worktree, with one relaunch on a stronger model and a reviewer per phase. Without the tool the run keeps using background subagents.
+- `/plan-relay:plan` can open a task in a new Desktop session; `/plan-relay:map` submits its design through plan mode and `map` and `refine` show previews in their questions, each when the session has the feature.
+- `/plan-relay:schedule` creates, after your confirmation, the Desktop scheduled task that writes the daily summary of your plans.
+- New hooks: a guard that refuses writing a task's `Status:` outside `task.sh`, a stop check that asks for the `Next step:` of a task in progress, a `PreCompact` handoff, a check of each worker's report and a `FileChanged` signal that makes the pane refresh when a plan file changes.
+- `/plan-relay:check` tests each native feature (the scripts see `node` and a turned-off Workflow, the agent sees the session's tools) and says which one is missing and what falls back. The README has a section on it.
+
+- The wide plan shape (scripts version 26): `/plan-relay:map` asks «time or cost», and «time» cuts the plan for many agents at once, with `"shape": "wide"` in `plan.json`, the header keys `Owns:` and `Role:` on every task, and a foundation, leaves, an assembly and a verification in each phase. `map.sh` refuses two tasks whose `Owns:` overlap with no `Blocked by:` path between them, and `status.sh` suggests tasks to run together by their files, not only by `Repos:`.
+- A paused task (scripts version 26): an `in-progress` task whose `Blocked by:` has a fix that is not done is shown as paused, in `status.sh`, the panel and the pane.
+- `task.sh close` runs the command of each `## Done when` item that is a single command between backticks, with a limit of 300 seconds, and refuses to close when it fails (scripts version 26). `--cwd` says where it runs.
+- A contract error pauses the tasks it affects on autopilot: the worker reports `CONTRACT-BREAK` and `OUTSIDE-OWNS`, the conductor writes a `.pause` marker, a hook warns each worker of the run, and the paused tasks are relaunched after the fix. Documented in `docs/autopilot.md`.
+- The `run` preflight suggests the parallelism from the widest layer of the plan, up to 16, and warns when `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS` is not set.
+
+### Changed
+
+- Counts agree with their number in English and in Portuguese («1 task run», «2 tasks run») in the pane, the MCP screens and the panels, instead of writing «task(s)». The "Last run" section counts a relaunched task once. The give-up, reopen and selftest messages of the plan scripts put the count after a label (scripts version 25).
+
+### Fixed
+
+- The context warning now reaches a worker of a Workflow run: the hook measures the worker by its own transcript, not the conductor's.
+- The Antigravity context warning now reaches the agent: its `PreInvocation` step no longer carries a `metadata` string, which made Antigravity drop the whole injection.
 
 ## [claude-code-v0.1.0] - 2026-11-16
 

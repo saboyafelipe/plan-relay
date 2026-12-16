@@ -11,10 +11,5 @@
     "install-plugin": "node esbuild.mjs && node install-plugin.mjs",
     "install-plugin:en": "node esbuild.mjs && node install-plugin.mjs --lang en",
     "install-plugin:pt-br": "node esbuild.mjs && node install-plugin.mjs --lang pt-BR"
-  },
-  "dependencies": {
-    "@modelcontextprotocol/ext-apps": "^1.0.0",
-    "@modelcontextprotocol/sdk": "^1.12.0",
-    "zod": "^3.24.0"
   }
 }

@@ -9,7 +9,7 @@ Turn a plan or idea into a **task map**: a folder `agent_plans/<name>/` in the p
 
 The template is in `<plugin>/template/` (pt-BR) and `<plugin>/template/en/` (English).
 
-**The contract.** File and folder names, the header keys (`Status:`, `Type:`, `Track:`, `Tier:`, `Repos:`, `Blocked by:`), the values (`ready`, `draft`, `code`, `decision`…), the markers (`## Done when`, `## Log`, `Next step:`) and the `plan.json` keys stay always in English. The rest follows the language of the plan.
+**The contract.** File and folder names, the header keys (`Status:`, `Type:`, `Track:`, `Tier:`, `Repos:`, `Role:`, `Owns:`, `Blocked by:`), the values (`ready`, `draft`, `code`, `decision`…), the markers (`## Done when`, `## Log`, `Next step:`) and the `plan.json` keys stay always in English. The rest follows the language of the plan.
 
 ## Commands
 
@@ -35,29 +35,35 @@ Advance `update_steps` (discovery `done`, design `in_progress`) and `update_focu
 - **Phases:** in order of priority; phase 0 is foundation (decisions, research, dependencies).
 - **Tasks:** fit in 1–2 sessions, with `Type:` (`code`, `research`, `prototype`, `decision`, `human`, `review`), `Track:`, `Tier:` (`junior`, `mid`, `senior`, except `human`), `Repos:` when crossing repos, and `Blocked by:` only for genuine blockers.
 - **Profile (`full` or `lean`):** propose `lean` when there are up to 2 phases, up to 10 tasks and no `research`/`prototype`; otherwise `full`.
+- **Shape (`shape`: `wide` or `narrow`):** the answer to the question «time or cost» of step 3, independent of the profile: time gives `wide`, cost gives `narrow`. Propose `wide` when the plan puts time first (a deadline, many agents at once) and the design has leaves that run together (two or more tasks of one phase with no edge and with disjoint `Owns:`); otherwise `narrow`.
+- **Structural phases** (only in `wide`): foundation (`Role: contract`: contracts, contract tests in red, slots, test levels) → leaves (`Role: leaf`, in parallel, turn the contract tests green and write the unit tests) → assembly (`Role: assembly`, owner of what cannot be split) → verification (`Role: verify`, `Type: review`: integration, screen capture against the mockup when there is a UI, a destination for each finding, the detailing of the next phase's `draft` with the `Tier:`, in place of the closing `review`). Every task has `Role:` (`contract`, `leaf`, `assembly` or `verify`); every task that changes files has `Owns:` (comma-separated globs, dialect of the "Header" section of the plan's `README.md`), and two tasks with no `Blocked by:` path between them never have overlapping `Owns:` (`map.sh` refuses). Edges to the next phase by real dependency, not by the whole verification.
+- **Slots** (only in `wide`): each file that 3 or more leaves would change becomes pieces in the foundation when the build accepts pieces (CSS per module with a prefix or `@layer`, i18n per namespace, CHANGELOG per fragment, registries and routes per file loaded by a glob); otherwise, or with fewer than 3, it stays with the assembly. `package.json` and the lockfile: the foundation installs the dependencies, or the assembly owns them.
+- **Test pyramid** (only in `wide`): levels contract, unit, integration and load/e2e, with command and cadence. In an existing project, discover instead of imposing: the test scripts of `package.json` (or `Makefile`, `pyproject.toml`…), test folders and tags, by reading files and listing folders. With a single suite, a task runs the tests of the files it changed and the verification runs the whole suite; a slow command never goes into a leaf's `## Done when`.
 - **Language:** `pt-BR` for Portuguese, `en` for English or other languages.
 
 ## 3. Submit the design
 
 Mark design `done` and approval `in_progress` in `update_steps` and update `update_focus`. When `<Artifact Directory Path>` is present in the session context, create an Artifact at `<Artifact Directory Path>/plan-map-<name>.md` via `write_file` (`Overwrite: true`, `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: "Proposed plan map for <name> with phases, critical path, and DAG diagram" }`) containing:
-- target folder (`agent_plans/<name>/`), language, proposed profile, and remaining open questions (if from an idea);
-- table of phases and deliverables, plus the task list per phase (ID, title, type, tier, `Blocked by:`, and drafts);
+- target folder (`agent_plans/<name>/`), language, proposed profile, the question «time or cost» with the proposed shape and the reason, and remaining open questions (if from an idea);
+- table of phases and deliverables, plus the task list per phase (ID, title, type, tier, `Blocked by:`, and drafts; in `wide`, also `Role:` and `Owns:`), and, in `wide`, the slots and the test levels found;
 - critical path and a Mermaid `flowchart LR` diagram of the `Blocked by:` dependencies (quoting node labels that contain parentheses or brackets, with no HTML tags).
 
-Keep the chat reply concise pointing to the Artifact, highlighting only items that need input (proposed profile, drafts, or open questions), and ask for approval via the **"Proceed"** button or an explicit reply (without `<Artifact Directory Path>`, present those details directly in chat). **Stop here until explicit approval.**
+Keep the chat reply concise pointing to the Artifact, highlighting only items that need input (proposed profile, «time or cost», drafts, or open questions), and ask for approval via the **"Proceed"** button or an explicit reply (without `<Artifact Directory Path>`, present those details directly in chat). **Stop here until explicit approval.**
 
 ## 4. Write the folder
 
 Once approved, mark approval `done` and generation `in_progress` in `update_steps` and update `update_focus` before generating files. `<language>` is `pt-BR` or `en`; `<template>` is `<plugin>/template` (`pt-BR`) or `<plugin>/template/en` (`en`).
 
-1. Copy scripts and `_template.md`:
+1. Copy scripts, `_template.md` and the plan's `.gitignore` (line `.pause`: the autopilot's pause marker stays out of git):
    `sh <plugin>/template/copy.sh --lang <language> agent_plans/<name>`
-2. Generate `README.md` with the confirmed profile (`full` or `lean`):
-   `sh <plugin>/template/profile.sh <profile> <template>/README.md agent_plans/<name>/README.md`
-   Replace `{{PLAN_NAME}}`, `{{PLAN_PATH}}` and `{{CONVENTIONS}}` with `edit_file`.
+   Then resolve the blocks of `_template.md` in the file itself:
+   `sh <plugin>/template/profile.sh <profile> --shape <shape> agent_plans/<name>/_template.md agent_plans/<name>/_template.md`
+2. Generate `README.md` with the confirmed profile (`full` or `lean`) and shape (`wide` or `narrow`):
+   `sh <plugin>/template/profile.sh <profile> --shape <shape> <template>/README.md agent_plans/<name>/README.md`
+   Replace `{{PLAN_NAME}}`, `{{PLAN_PATH}}` and `{{CONVENTIONS}}` with `edit_file`; in `wide`, also `{{TEST_CONTRACT}}`, `{{TEST_UNIT}}`, `{{TEST_INTEGRATION}}` and `{{TEST_LOAD}}`, by the command of each level in backticks, or `—`.
 3. Write `PLAN.md` (link to the source, principles, table of phases, critical path, out of scope; in `lean`, also "Decisions").
 4. Only in `full`: `spec/decisions.md` + `spec/`, `research/README.md`, `prototypes/README.md`. In both: `notes/README.md`.
-5. Per phase: `mkdir -p agent_plans/<name>/phase-<N>-<slug>`, generate `PHASE.md` with `sh <plugin>/template/profile.sh <profile> <template>/PHASE.md agent_plans/<name>/phase-<N>-<slug>/PHASE.md`, fill in and create the `<ID>-<slug>.md` files with `write_file`.
+5. Per phase: `mkdir -p agent_plans/<name>/phase-<N>-<slug>`, generate `PHASE.md` with `sh <plugin>/template/profile.sh <profile> --shape <shape> <template>/PHASE.md agent_plans/<name>/phase-<N>-<slug>/PHASE.md`, fill in and create the `<ID>-<slug>.md` files with `write_file`.
 6. Create `plan.json` (using `date -u +%Y-%m-%dT%H:%MZ` and the `# scripts_version:` from the copied `status.sh`):
    ```json
    {
@@ -67,10 +73,12 @@ Once approved, mark approval `done` and generation `in_progress` in `update_step
      "created": "<YYYY-MM-DDTHH:MMZ>",
      "language": "<pt-BR or en>",
      "profile": "<full or lean>",
+     "shape": "<wide or narrow>",
      "scripts_version": 1
    }
    ```
-7. Run `sh agent_plans/<name>/map.sh`.
+   `shape` always goes in, `narrow` included.
+7. Run `sh agent_plans/<name>/map.sh`: no refusal — in a `wide` plan, no `Owns:` overlap without an edge nor a missing `Role:`.
 
 ## 5. Prove it on a copy
 

@@ -223,6 +223,30 @@ describe('planView', () => {
       expect(v.phases[1]?.counts).toEqual({ abandoned: 1 });
     });
 
+    it('a paused task carries the blockers that are not done; owns and role come through; a plan without them gets no field', () => {
+      const status: StatusInput = {
+        ...STATUS,
+        tasks: [
+          task('F0-01', 'done'),
+          task('F0-02', 'in-progress'),
+          task('F0-03', 'in-progress', {
+            paused: true,
+            blocked_by: ['F0-01', 'F0-02', 'F9-99'],
+            owns: ['core/**', 'docs/x.md'],
+            role: 'fix',
+          }),
+          task('F0-04', 'in-progress', { blocked_by: ['F0-01'] }),
+        ],
+        parallel: [],
+      };
+      const v = planView({ ...PLAN, status }, NOW);
+      const byId = (id: string) => v.tasks.find((t) => t.id === id);
+      expect(byId('F0-03')).toMatchObject({ paused: true, pausedOn: ['F0-02', 'F9-99'], owns: ['core/**', 'docs/x.md'], role: 'fix' });
+      for (const id of ['F0-01', 'F0-02', 'F0-04']) {
+        for (const key of ['paused', 'pausedOn', 'owns', 'role']) expect(byId(id)).not.toHaveProperty(key);
+      }
+    });
+
     it('the abandoned tasks ask for no action: they stay out of Now', () => {
       const status: StatusInput = { ...STATUS, tasks: [task('F0-03', 'abandoned', { given_up_by: 'owner' })], parallel: [] };
       expect(nowView([planView({ ...PLAN, status }, NOW)])).toEqual({ plans: [], empty: 'done' });

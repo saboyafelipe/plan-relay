@@ -10,7 +10,7 @@ import { fakeAgent } from '../testing/agent';
 import { settle } from '../testing/clock';
 import { PLAN, ROOT } from '../testing/dollar';
 import { memoryFs } from '../testing/fs';
-import { byKey, fakeElements, nodeOf, press, textOf, type UiNode } from '../testing/ui';
+import { byKey, fakeElements, isInside, nodeOf, press, textOf, type UiNode } from '../testing/ui';
 import { dropConfirmation } from './confirm';
 import { TRASH_SCRIPTS_VERSION } from './delete-confirm';
 import { clearNotice } from './notice';
@@ -67,6 +67,7 @@ async function setUp(o: Plan = {}) {
     selectTab: (tab) => panes.selectTab('p', tab),
     refresh: () => undefined,
     act: (transition) => panes.change('p', transition),
+    ideaDetails: panes.ideaDetails('p'),
     agent: fakeAgent({
       fs,
       run: async (input) => {
@@ -81,9 +82,13 @@ async function setUp(o: Plan = {}) {
       reload: () => reloads.count++,
     }),
   };
-  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), 'wide', x, actions));
-  const openCard = () => panes.change('p', (st) => ({ ...st, tab: 'plans', expanded: [PLAN] }));
-  const openIdea = () => panes.change('p', (st) => ({ ...st, tab: 'ideas', detail: { idea: IDEA } }));
+  const draw = () => nodeOf(shell(fakeElements(), panes.of('p'), x, actions));
+  /** Plans, with the card's «⋯» open: Delete plan is a secondary action. */
+  const openCard = () => panes.change('p', (st) => ({ ...st, tab: 'plans', expanded: [PLAN], menuOpen: PLAN }));
+  const openIdea = () => {
+    panes.change('p', (st) => ({ ...st, tab: 'ideas' }));
+    if (!panes.ideaDetails('p').has(IDEA)) panes.ideaDetails('p').toggle(IDEA);
+  };
   const pressed = async (key: string) => {
     press(draw(), key);
     await settle();
@@ -98,11 +103,11 @@ async function setUp(o: Plan = {}) {
 const text = (tree: UiNode, key: string) => textOf(byKey(tree, key) ?? '');
 const TRASH_ARGV = ['sh', `${PLAN}/task.sh`, 'trash', '--yes'];
 
-describe('Delete plan, on the open card', () => {
-  it('is the last button of the card’s row, and a plan that could not be read has it alone', async () => {
+describe('Delete plan, behind the card’s «⋯»', () => {
+  it('is the last button of the secondary row, and a plan that could not be read has it alone', async () => {
     const pane = await setUp();
     pane.openCard();
-    expect(text(pane.draw(), `plan-actions:${PLAN}`)).toBe('Run planCopy run commandDelete plan…');
+    expect(text(pane.draw(), `plan-actions:${PLAN}`)).toBe('Copy run commandDelete plan…');
     const broken = await setUp({ broken: true });
     broken.openCard();
     expect(text(broken.draw(), `plan-actions:${PLAN}`)).toBe('Delete plan…');
@@ -116,6 +121,17 @@ describe('Delete plan, on the open card', () => {
     expect(text(tree, 'confirm-detail')).toBe(x.t('mod.trash', 'recipes'));
     expect(byKey(tree, `confirm-back:${DELETE}`)?.props.autoFocus).toBe(true);
     expect(byKey(tree, `confirm-ok:${DELETE}`)?.props.label).toBe('Delete');
+  });
+
+  it('opens inside the card, in place of its row, with the error border; the card and the tab stay', async () => {
+    const pane = await setUp();
+    pane.openCard();
+    const tree = await pane.pressed(`delete-plan:${PLAN}`);
+    expect(isInside(tree, `confirm:${DELETE}`, `plan:${PLAN}`)).toBe(true);
+    expect(byKey(tree, `plan-actions:${PLAN}`)).toBeUndefined();
+    expect(byKey(tree, `card:${PLAN}`)).toBeDefined();
+    expect(byKey(tree, 'tabs')).toBeDefined();
+    expect(byKey(tree, `confirm:${DELETE}`)?.props.borderColor).toBe('error');
   });
 
   it('the warning is strong with a task in progress, with an open run, and with a state not read', async () => {
@@ -235,6 +251,10 @@ describe('Create tasks of an idea that already produced a plan', () => {
     expect(text(tree, 'confirm-detail')).toBe(x.t('mod.trash', 'recipes'));
     expect(text(tree, 'confirm-buttons')).toBe('Go backOpen the existing oneDelete and map again');
     expect(byKey(tree, 'confirm-questions')).toBeUndefined();
+    // In the idea's detail, in place of its footer, with the error border.
+    expect(isInside(tree, `confirm:${DELETE_AND_MAP}`, `idea-detail:${IDEA}`)).toBe(true);
+    expect(byKey(tree, 'idea-actions')).toBeUndefined();
+    expect(byKey(tree, `confirm:${DELETE_AND_MAP}`)?.props.borderColor).toBe('error');
     tree = await pane.pressed(`confirm-back:${DELETE_AND_MAP}`);
     expect(byKey(tree, `map:${IDEA}`)?.props.autoFocus).toBe(true);
     expect(pane.processes).toEqual([]);
@@ -261,7 +281,7 @@ describe('Create tasks of an idea that already produced a plan', () => {
     expect(pane.panes.of('p').tab).toBe('plans');
     expect(pane.panes.of('p').expanded).toContain(PLAN);
     expect(byKey(tree, `confirm:${DELETE_AND_MAP}`)).toBeUndefined();
-    expect(byKey(tree, `plan-actions:${PLAN}`)).toBeDefined();
+    expect(byKey(tree, `actions-line:${PLAN}`)).toBeDefined();
     expect(pane.processes).toEqual([]);
     expect(pane.commands).toEqual([]);
   });

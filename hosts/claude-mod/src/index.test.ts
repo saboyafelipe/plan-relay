@@ -34,7 +34,16 @@ describe('the hooks module entry', () => {
       events.push(event);
       return registration;
     });
-    expect(events).toEqual(['session.start', 'session.attach', 'command.run', 'ui.render', 'ui.close', 'turn.complete', 'tool.call']);
+    expect(events).toEqual([
+      'session.start',
+      'session.attach',
+      'command.run',
+      'ui.render',
+      'ui.render',
+      'ui.close',
+      'turn.complete',
+      'tool.call',
+    ]);
   });
 
   it('gives each language its own table, English by default', async () => {

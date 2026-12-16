@@ -10,6 +10,8 @@ export interface MemoryFs extends ModFs {
   remove(path: string): void;
   /** The calls made so far, by kind. */
   readonly calls: { list: number; read: number; exists: number };
+  /** The path of each read, in order. */
+  readonly readPaths: readonly string[];
 }
 
 function missing(path: string): Error {
@@ -27,6 +29,7 @@ export function memoryFs(
   const texts = new Map<string, { text: string; mtimeMs: number }>();
   let clock = 1;
   const calls = { list: 0, read: 0, exists: 0 };
+  const readPaths: string[] = [];
   const links = new Set(options.links ?? []);
   const failures = options.failures ?? {};
   for (const [path, text] of Object.entries(files)) texts.set(path, { text, mtimeMs: clock++ });
@@ -39,6 +42,7 @@ export function memoryFs(
 
   return {
     calls,
+    readPaths,
     write(path, text, mtimeMs) {
       texts.set(path, { text, mtimeMs: mtimeMs ?? clock++ });
     },
@@ -51,6 +55,7 @@ export function memoryFs(
     },
     read: async (path) => {
       calls.read++;
+      readPaths.push(path);
       const failure = failures[path];
       if (failure) throw failure;
       const found = texts.get(path);

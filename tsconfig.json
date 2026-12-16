@@ -13,6 +13,8 @@
     { "path": "hosts/vscode" },
     { "path": "hosts/claude-mod" },
     { "path": "hosts/claude-mod/tsconfig.test.json" },
+    { "path": "hosts/claude-mod/preview" },
+    { "path": "hosts/mcp-app" },
     { "path": "hosts/antigravity" }
   ]
 }

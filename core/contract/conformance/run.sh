@@ -4,7 +4,11 @@
 #
 # Usage: sh core/contract/conformance/run.sh [--out <dir>] <status.sh> [case…]
 #   --out <dir>  keeps each case's output in <dir>/<case>.json (validate.sh uses it)
-#   case…        only these cases (folder names in cases/); with none, all of them
+#   case…        only these cases (folder names in cases/, or "overlap" for the table); with none, all of them
+#
+# Besides the cases, the table overlap.json (pairs of Owns: lists and whether they overlap) runs as the
+# pseudo-case "overlap", through the parallel of two-task plans written on the fly; its since key
+# works as a case's since file.
 #
 # Each case is a folder cases/<case>/ with:
 #   agent_plans/<plan>/…  a single plan, without the scripts
@@ -146,6 +150,58 @@ for dir in "$here"/cases/*/; do
     failures=$((failures + 1))
   fi
 done
+
+# The overlap table (overlap.json), the pseudo-case "overlap": each pair goes through parallel, in a
+# plan of two tasks written here (core/contract/contract.md, "Conformance").
+# overlap_run <shape> <status of F1-01> <Owns: of F1-01> <Owns: of F1-02>: prints the parallel, compact
+overlap_run() {
+  rm -rf "$tmp/o"
+  mkdir -p "$tmp/o/phase-1-work" || exit 2
+  printf '{"contract": 1, "name": "o", "source": null, "created": "2026-12-15T09:00Z", "shape": "%s"}\n' "$1" > "$tmp/o/plan.json"
+  printf 'Status: %s\nType: code\nOwns: %s\n\n# F1-01 - First\n' "$2" "$3" > "$tmp/o/phase-1-work/F1-01-first.md"
+  printf 'Status: ready\nType: code\nOwns: %s\n\n# F1-02 - Second\n' "$4" > "$tmp/o/phase-1-work/F1-02-second.md"
+  cp "$target" "$tmp/o/status.sh" || exit 2
+  sh "$tmp/o/status.sh" --json 2>/dev/null | jq -c '.parallel' 2>/dev/null
+}
+want_overlap=1
+if [ $# -gt 0 ]; then
+  want_overlap=0
+  for c in "$@"; do [ "$c" = overlap ] && want_overlap=1; done
+fi
+if [ "$want_overlap" = 1 ]; then
+  osince=$(jq -r '.since // 0' "$here/overlap.json") || exit 2
+  if [ -n "$stamp" ] && [ "$stamp" -lt "$osince" ]; then
+    echo "  skip  overlap (since $osince, status.sh with stamp $stamp)"
+    skipped=$((skipped + 1))
+  else
+    n=$((n + 1))
+    total=$(jq '.pairs | length' "$here/overlap.json") || exit 2
+    i=0
+    bad=0
+    while [ "$i" -lt "$total" ]; do
+      left=$(jq -r ".pairs[$i].left" "$here/overlap.json")
+      right=$(jq -r ".pairs[$i].right" "$here/overlap.json")
+      want=$(jq -r ".pairs[$i].overlap" "$here/overlap.json")
+      case "$want" in
+        yes) expected='["F1-01"]' ;;
+        no) expected='["F1-01","F1-02"]' ;;
+        *) expected='[]' ;;
+      esac
+      if [ "$want" = invalid ]; then
+        # A wide plan where something is busy: an Owns: that counts as missing cannot join.
+        got=$(overlap_run wide in-progress 'zz-elsewhere/**' "$left")
+        [ "$got" = "$expected" ] || { printf "%s\n" "  FAIL  overlap: \"$left\" is invalid, so parallel should be $expected (got ${got:-nothing})"; bad=$((bad + 1)); }
+      else
+        got=$(overlap_run narrow ready "$left" "$right")
+        [ "$got" = "$expected" ] || { printf "%s\n" "  FAIL  overlap: \"$left\" against \"$right\" should be $want: parallel $expected (got ${got:-nothing})"; bad=$((bad + 1)); }
+        got=$(overlap_run narrow ready "$right" "$left")
+        [ "$got" = "$expected" ] || { printf "%s\n" "  FAIL  overlap: \"$right\" against \"$left\" should be $want: parallel $expected (got ${got:-nothing})"; bad=$((bad + 1)); }
+      fi
+      i=$((i + 1))
+    done
+    if [ "$bad" -eq 0 ]; then echo "  ok    overlap ($total pairs)"; else failures=$((failures + 1)); fi
+  fi
+fi
 
 [ "$n" -gt 0 ] || { echo "run.sh: no case found" >&2; exit 2; }
 skip_note=""

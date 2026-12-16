@@ -1,0 +1,17 @@
+{
+  // Runs in the MCP server (Node): no DOM.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "allowImportingTsExtensions": true,
+    "rootDir": "src/server",
+    "outDir": "out/server",
+    "tsBuildInfoFile": "out/server.tsbuildinfo",
+    "lib": ["ES2022"],
+    "types": ["node"]
+  },
+  "include": ["src/server/**/*.ts"],
+  "exclude": ["src/server/**/*.test.ts", "src/server/**/*.suite.ts"],
+  "references": [{ "path": "../../core/i18n" }, { "path": "../../core/reader" }, { "path": "../../core/panel" }]
+}

@@ -1,14 +1,16 @@
 #!/bin/sh
-# Tests the scripts of the Claude Code adapter: window.sh and literal-commands.sh; checks that
+# Tests the scripts of the Claude Code adapter: window.sh, integrated.sh and literal-commands.sh; checks that
 # no skill cites an agent variable in its body, that the command rule lives only in
 # COMMANDS.md and the map scenario outside the skills (the checks on the skill text run on
 # skills/ and en/skills/, through language-neutral anchors), that no skill cites a design
 # decision number or a task ID outside an example; and runs the suites of context-hook.sh
-# (tests/context-hook.sh), of plugin-path.sh (tests/plugin-path.sh) and of the package
-# check.sh, core's one with the check-agent.sh next door (tests/check.sh).
+# (tests/context-hook.sh), of plugin-path.sh (tests/plugin-path.sh), of watch-plans.sh
+# (tests/watch-plans.sh), of the workflow script of the run skill (workflows/tests/autopilot.mjs,
+# with Node) and of the package check.sh, core's one with the check-agent.sh next door
+# (tests/check.sh).
 # All the state lives in a temporary folder; nothing is read from or written to the real $HOME.
 # Usage: sh agents/claude-code/agent-scripts/tests/run.sh
-# Needs jq. Never calls claude: a fake claude in PATH records any probe attempt and the test
+# Needs jq and node. Never calls claude: a fake claude in PATH records any probe attempt and the test
 # fails. Exits 0 and prints "all good" when everything passes.
 # shellcheck disable=SC2016 # the literal-commands.sh cases carry literal $, $( ) and backticks
 
@@ -16,7 +18,7 @@ here=$(cd "$(dirname "$0")" && pwd) || exit 2
 scripts=$(dirname "$here")
 # shellcheck source=tools/tests/lib.sh
 . "$here/../../../../tools/tests/lib.sh"
-suite_start agents/claude-code/agent-scripts/tests/run.sh 180 jq git
+suite_start agents/claude-code/agent-scripts/tests/run.sh 180 jq git node
 # A new case that forgets HOME or --data lands here, never in the $HOME of whoever runs it;
 # nor in the plugin data folder, if the suite runs inside a session.
 HOME="$tmp/home"; export HOME
@@ -254,9 +256,76 @@ printf '%s\n' "context-hook.sh"
 if sh "$here/context-hook.sh" >"$tmp/context-hook.out" 2>&1; then ok "context-hook.sh suite (tests/context-hook.sh)"
 else ko "context-hook.sh suite (tests/context-hook.sh):"; sed -n '/FAIL/p' "$tmp/context-hook.out"; fi
 
+printf '%s\n' "guard-task-status.sh"
+if sh "$here/guard-task-status.sh" >"$tmp/guard-task-status.out" 2>&1; then ok "guard-task-status.sh suite (tests/guard-task-status.sh)"
+else ko "guard-task-status.sh suite (tests/guard-task-status.sh):"; sed -n '/FAIL/p' "$tmp/guard-task-status.out"; fi
+
+printf '%s\n' "stop-check-next-step.sh"
+if sh "$here/stop-check-next-step.sh" >"$tmp/stop-check-next-step.out" 2>&1; then ok "stop-check-next-step.sh suite (tests/stop-check-next-step.sh)"
+else ko "stop-check-next-step.sh suite (tests/stop-check-next-step.sh):"; sed -n '/FAIL/p' "$tmp/stop-check-next-step.out"; fi
+
+printf '%s\n' "precompact-handoff.sh"
+if sh "$here/precompact-handoff.sh" >"$tmp/precompact-handoff.out" 2>&1; then ok "precompact-handoff.sh suite (tests/precompact-handoff.sh)"
+else ko "precompact-handoff.sh suite (tests/precompact-handoff.sh):"; sed -n '/FAIL/p' "$tmp/precompact-handoff.out"; fi
+
+printf '%s\n' "worker-report-check.sh"
+if sh "$here/worker-report-check.sh" >"$tmp/worker-report-check.out" 2>&1; then ok "worker-report-check.sh suite (tests/worker-report-check.sh)"
+else ko "worker-report-check.sh suite (tests/worker-report-check.sh):"; sed -n '/FAIL/p' "$tmp/worker-report-check.out"; fi
+
+printf '%s\n' "workflow-tokens.sh"
+if sh "$here/workflow-tokens.sh" >"$tmp/workflow-tokens.out" 2>&1; then ok "workflow-tokens.sh suite (tests/workflow-tokens.sh)"
+else ko "workflow-tokens.sh suite (tests/workflow-tokens.sh):"; sed -n '/FAIL/p' "$tmp/workflow-tokens.out"; fi
+
+printf '%s\n' "integrated.sh"
+# A repository with a worker branch whose commit is cherry-picked onto the plan branch: the hash
+# the task log cites is the one of the worker branch until integrated.sh rewrites it.
+ig="$tmp/integrated"; mkdir -p "$ig"
+git -C "$ig" init -q
+git -C "$ig" config user.email dev@example.com
+git -C "$ig" config user.name dev
+printf 'a\n' > "$ig/a.txt"; git -C "$ig" add a.txt; git -C "$ig" commit -q -m base
+git -C "$ig" checkout -q -b wf
+printf 'b\n' > "$ig/b.txt"; git -C "$ig" add b.txt; git -C "$ig" commit -q -m "Add b"
+ig_old=$(git -C "$ig" rev-parse HEAD)
+git -C "$ig" checkout -q -
+printf 'c\n' > "$ig/c.txt"; git -C "$ig" add c.txt; git -C "$ig" commit -q -m "Add c"
+ig_base=$(git -C "$ig" rev-parse HEAD)
+git -C "$ig" cherry-pick "$ig_old" >/dev/null 2>&1
+ig_new=$(git -C "$ig" rev-parse HEAD)
+o7=$(printf '%s' "$ig_old" | cut -c1-7); o10=$(printf '%s' "$ig_old" | cut -c1-10)
+n7=$(printf '%s' "$ig_new" | cut -c1-7); n10=$(printf '%s' "$ig_new" | cut -c1-10)
+# ig_task: a task whose goal, Done when and log all cite the worker hash
+ig_task() {
+  printf '%s\n' "Status: in-progress" "" "# F1-01 - x" "" "The goal cites $o7 too." "" "## Done when" "" "- [x] one" "- [ ] two" "- [ ] three" "" "## Log" "" "- [ ] not an item of Done when" "- Commits: repo $o7 — Add b; repo $o10 again (\`$o7\`); x${o7}y; abcdef0" > "$ig/task.md"
+}
+ig_task
+check "integrated.sh commit: says how many citations changed" "$(sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" "$ig_old")" "integrated.sh: 3 citation(s) of $o7 now $n7 in $ig/task.md"
+check "… every abbreviation in the log becomes the new hash, same length; a longer word and another hash stay" "$(sed -n '$p' "$ig/task.md")" "- Commits: repo $n7 — Add b; repo $n10 again (\`$n7\`); x${o7}y; abcdef0"
+check "… and nothing above the log changes" "$(sed -n '5p' "$ig/task.md")" "The goal cites $o7 too."
+check "… a second run changes nothing" "$(sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" "$ig_old")" "integrated.sh: 0 citation(s) of $o7 now $n7 in $ig/task.md"
+ig_task
+sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" "$ig_old" "$ig_base" >/dev/null
+check "integrated.sh commit: a new commit that is not the pick (another subject) changes nothing" "$(grep -c "$o7 — Add b" "$ig/task.md")" "1"
+sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" "$ig_old" "$n7" >/dev/null
+check "integrated.sh commit: the new hash can be given, also abbreviated" "$(grep -c "$n7 — Add b" "$ig/task.md")" "1"
+ig_task
+check "integrated.sh commit: a hash git does not know → nothing changed, exit 0" "$(sh "$scripts/integrated.sh" commit "$ig" "$ig/task.md" 0123456789abcdef >/dev/null; printf '%s' $?) $(grep -c "$o7 — Add b" "$ig/task.md")" "0 1"
+check "integrated.sh checked: says how many items it marked" "$(sh "$scripts/integrated.sh" checked "$ig/task.md")" "integrated.sh: 2 item(s) of Done when marked in $ig/task.md"
+check "… every item of Done when is marked, and a line of the log that looks like one is not" "$(grep -c '^- \[x\]' "$ig/task.md") $(grep -c '^- \[ \]' "$ig/task.md")" "3 1"
+check "integrated.sh: a file that does not exist → exit 1" "$(sh "$scripts/integrated.sh" checked "$ig/none.md" >/dev/null 2>&1; printf '%s' $?)" "1"
+check "integrated.sh: another verb or no argument → usage, exit 1" "$(sh "$scripts/integrated.sh" picked x >/dev/null 2>&1; printf '%s' $?) $(sh "$scripts/integrated.sh" >/dev/null 2>&1; printf '%s' $?)" "1 1"
+
+printf '%s\n' "workflows/autopilot.js"
+if node "$scripts/../workflows/tests/autopilot.mjs" >"$tmp/autopilot.out" 2>&1; then ok "workflow script suite (workflows/tests/autopilot.mjs)"
+else ko "workflow script suite (workflows/tests/autopilot.mjs):"; sed -n '/FAIL/p' "$tmp/autopilot.out"; tail -n 5 "$tmp/autopilot.out"; fi
+
 printf '%s\n' "plugin-path.sh"
 if sh "$here/plugin-path.sh" >"$tmp/plugin-path.out" 2>&1; then ok "plugin-path.sh suite (tests/plugin-path.sh)"
 else ko "plugin-path.sh suite (tests/plugin-path.sh):"; sed -n '/FAIL/p' "$tmp/plugin-path.out"; fi
+
+printf '%s\n' "watch-plans.sh"
+if sh "$here/watch-plans.sh" >"$tmp/watch-plans.out" 2>&1; then ok "watch-plans.sh suite (tests/watch-plans.sh)"
+else ko "watch-plans.sh suite (tests/watch-plans.sh):"; sed -n '/FAIL/p' "$tmp/watch-plans.out"; fi
 
 printf '%s\n' "scenarios and agent.conf (once, outside the skill languages)"
 adapter=$(dirname "$scripts")
@@ -275,6 +344,7 @@ done
 # has <file> <text>: yes when some line has the text
 has() { grep -c -F -e "$2" "$1" 2>/dev/null | sed 's/^[1-9][0-9]*$/yes/'; }
 check "the map scenario checks the Tier: of the ready tasks" "$(has "$here/scenario-map.md" 'Tier:')" "yes"
+check "the map scenario has a time run: shape wide, Role: and Owns:" "$(has "$here/scenario-map.md" 'shape: wide')$(has "$here/scenario-map.md" 'Role:')$(has "$here/scenario-map.md" 'Owns:')" "yesyesyes"
 # the tier → model map belongs to agent.conf
 for k in JUNIOR MID SENIOR; do
   check "agent.conf has AGENT_TIER_${k}" "$(grep -c "^AGENT_TIER_${k}=." "$adapter/agent.conf")" "1"
@@ -316,8 +386,8 @@ check_skills() {
 
   printf '%s\n' "skills $l (one plan skill; the skill names)"
   # Real folders only: a temporary symbolic link outside git is not an adapter skill.
-  check "$l: the skills are check, handoff, idea, map, plan, refine and run" "$(find "$sk" -mindepth 1 -maxdepth 1 -type d | sed 's|.*/||' | sort | tr '\n' ' ')" "check handoff idea map plan refine run "
-  for n in check handoff idea map plan refine run; do
+  check "$l: the skills are check, handoff, idea, map, plan, refine, run and schedule" "$(find "$sk" -mindepth 1 -maxdepth 1 -type d | sed 's|.*/||' | sort | tr '\n' ' ')" "check handoff idea map plan refine run schedule "
+  for n in check handoff idea map plan refine run schedule; do
     check "$l: skills/$n/SKILL.md with name: $n" "$(sed -n '2,/^---$/p' "$sk/$n/SKILL.md" 2>/dev/null | grep -c "^name: $n\$")" "1"
   done
   check "$l: no skill cites the old names (mapear, conduzir)" "$(grep -rn -e 'plan-relay:''mapear' -e 'plan-relay:''conduzir' -e 'PREFIX}}''mapear' -e 'PREFIX}}''conduzir' "$sk" | wc -l | tr -d ' ')" "0"
@@ -327,7 +397,7 @@ check_skills() {
   check "$l: no skill says cp from the plugin nor copying by hand from <plugin>/template/" "$(copy_from_plugin "$sk")" ""
   # copy.sh receives the language; profile.sh reads the text from the language folder.
   check "$l: map copies the template with sh <plugin>/template/copy.sh --lang" "$(grep -c "sh <plugin>/template/copy.sh --lang $ph agent_plans/$ph" "$m")" "1"
-  check "$l: map generates README.md and PHASE.md from the language's <template>" "$(grep -c "profile.sh $ph $ph/" "$m")" "2"
+  check "$l: map generates README.md and PHASE.md from the language's <template>" "$(grep -c "profile.sh $ph --shape $ph $ph/" "$m")" "2"
   # idea copies the idea template and leaves the count to the script, not to the template.
   check "$l: idea copies the template with sh <plugin>/template/copy.sh --lang … idea.md" "$(grep -c "sh <plugin>/template/copy.sh --lang $ph idea.md agent_plans/_ideas/<slug>.md" "$id")" "1"
   check "$l: idea counts with sh <plugin>/scripts/idea.sh sync" "$(grep -c 'sh <plugin>/scripts/idea.sh sync agent_plans/_ideas/<slug>.md' "$id")" "1"
@@ -351,6 +421,14 @@ check_skills() {
   check "$l: map refuses an idea already mapped and gives the Plan:" "$(grep -c 'Status: mapped.*Plan:' "$m" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   check "$l: map warns about the open questions and suggests refine" "$(grep -c 'Open questions:.*{{AGENT_PLUGIN_SKILL_PREFIX}}refine' "$m" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   check "$l: map goes on with the idea open, refining or ready (does not refuse over questions)" "$(grep -c '`open`, `refining`.*`ready`' "$m")" "1"
+  # The card shows only the preview of the marked option and renders it as markdown: a tree,
+  # an indented structure or a file excerpt keeps its shape only in a fenced code block, and
+  # each preview is read alone.
+  for f_ in map refine plan; do
+    check "$l: $f_/SKILL.md: the preview puts trees and file excerpts in a fenced code block" "$(grep -F '`preview`' "$sk/$f_/SKILL.md" | grep -c -e 'bloco de código cercado' -e 'fenced code block' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+    check "$l: $f_/SKILL.md: the preview is seen one at a time, under the marked option" "$(grep -F '`preview`' "$sk/$f_/SKILL.md" | grep -c -e 'uma de cada vez' -e 'one at a time' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  done
+  check "$l: no skill says to compare the options side by side" "$(grep -rn -e 'lado a lado' -e 'side by side' "$sk" | wc -l | tr -d ' ')" "0"
   rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
   printf '\ncp <plugin>/template/status.sh agent_plans/x/\n' >> "$tmp/skills-red/map/SKILL.md"
   check "$l: a cp from the plugin put back in a skill is caught" "$(copy_from_plugin "$tmp/skills-red" | wc -l | tr -d ' ')" "1"
@@ -364,6 +442,15 @@ check_skills() {
   check "$l: run/SKILL.md sends the research task to general-purpose" "$(grep 'subagent_type: general-purpose' "$ru" | grep -c '`research`')" "1"
   check "$l: run/SKILL.md launches with subagent_type: {{PLUGIN_NAME}}:worker" "$(grep -c 'subagent_type: {{PLUGIN_NAME}}:worker' "$ru")" "1"
   check "$l: run/WORKER.md cites the {{PLUGIN_NAME}}:worker agent" "$(has "$tr_" '{{PLUGIN_NAME}}:worker')" "yes"
+  # The conductor by subagents launches with a short prompt: the worker reads WORKER.md itself, so
+  # the text of the file is not copied into each Agent call of the conductor's context.
+  check "$l: run/SKILL.md: the launch prompt gives the six marks of WORKER.md, one per line" "$(grep -c -e '^ *{{PLAN}} = ' -e '^ *{{FOLDER}} = ' -e '^ *{{PLUGIN}} = ' -e '^ *{{ID}} = ' -e '^ *{{DECISION_MODE}} = ' -e '^ *{{RESUME}} = ' "$ru")" "6"
+  check "$l: run/SKILL.md: the launch prompt sends the worker to <plugin>/skills/run/WORKER.md" "$(grep -c '^ *\(Leia\|Read\) <plugin>/skills/run/WORKER.md' "$ru")" "1"
+  check "$l: run/SKILL.md: the conductor neither reads nor copies WORKER.md" "$(grep -c -e 'não lê nem copia o `WORKER.md`' -e 'neither reads nor copies `WORKER.md`' "$ru")" "1"
+  check "$l: run/SKILL.md no longer passes the filled prompt" "$(grep -c -e 'WORKER.md` preenchido' -e 'WORKER.md` filled in' "$ru")" "0"
+  check "$l: run/SKILL.md has the resume sentence the launch prompt carries" "$(grep -c -e 'Esta é uma retomada: o `## Log` já tem sessões' -e 'This is a resume: the `## Log` already has sessions' "$ru")" "1"
+  check "$l: run/WORKER.md says the worker reads the file itself" "$(grep -c -e 'o próprio trabalhador lê este arquivo' -e 'the worker reads this file itself' "$tr_")" "1"
+  check "$l: agents/worker.md: a prompt that names WORKER.md is read first, whole" "$(grep -c 'skills/run/WORKER.md' "$a/agents/worker.md")" "1"
   rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
   printf '\nDepois `Agent` com `subagent_type: general-purpose`.\n' >> "$tmp/skills-red/run/SKILL.md"
   check "$l: general-purpose put back in run is caught" "$(grep -rn 'general-purpose' "$tmp/skills-red/run" | grep -vc 'research')" "1"
@@ -394,6 +481,65 @@ check_skills() {
   check "$l: plan/SKILL.md: branch 4 writes the new task's Tier:, by the tiers section" "$(sed -n '/^## [^ ]* 4 /,$p' "$sk/plan/SKILL.md" | grep 'Tier:' | grep -c -i -F "$tiers" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   check "$l: run does not write Tier: (the autopilot does not change the field)" "$(grep -rn '`Tier:`' "$sk/run" | wc -l | tr -d ' ')" "0"
 
+  printf '%s\n' "session per task $l (no sidebar group; the card in the language of the conversation)"
+  # The app moves a nested session only together with its parent: the group stayed empty.
+  pl="$sk/plan/SKILL.md"
+  check "$l: plan/SKILL.md creates and moves no sidebar group" "$(grep -c -e 'create_group' -e 'move_sessions' -e 'mcp__ccd_sidebar' "$pl")" "0"
+  check "$l: plan/SKILL.md does not promise the plan's group" "$(grep -c -i -e "plan's group" -e 'grupo do plano' "$pl")" "0"
+  # The labels quoted in the package language came out literal in a conversation in another one.
+  case $l in
+    en) lang_rule='in the language of the conversation' ;;
+    *) lang_rule='na língua da conversa' ;;
+  esac
+  check "$l: plan/SKILL.md branch 1 step 3: header, question and labels in the language of the conversation" "$(sed -n '/^## [^ ]* 1 /,/^## /p' "$pl" | sed -n '/^3\. /,/^4\. /p' | grep -c -F "$lang_rule")" "1"
+
+  printf '%s\n' "wide plan $l (the paused task, Owns: and Role: in a new task, the files of a manual session)"
+  # A paused task is in-progress with paused: true; the manual session follows the same rules
+  # as the run worker: no change outside Owns:, and the same three classes of contract error.
+  case $l in
+    en) w_paused='paused: waiting on'; w_wait='is not resumed while'; w_out="outside the task's \`Owns:\`"; w_doubt='When in doubt, it breaks.'; w_hand='waits on the fix'
+        w_sentence='The contract changed in commit <hashes> (fix <ID>): reread <files> before following the `Next step:`.' ;;
+    *) w_paused='pausada: espera'; w_wait='não se retoma enquanto'; w_out='fora do `Owns:` da task'; w_doubt='Na dúvida, quebra.'; w_hand='espera o fix'
+       w_sentence='O contrato mudou no commit <hashes> (fix <ID>): releia <arquivos> antes de seguir o `Next step:`.' ;;
+  esac
+  branch_of() { sed -n "/^## [^ ]* $2 /,/^## /p" "$1"; }
+  check "$l: plan/SKILL.md: the state reads shape, paused, owns and role" "$(for k in shape paused owns role; do has "$pl" "\`$k\`"; done | tr '\n' ' ')" "yes yes yes yes "
+  check "$l: plan/SKILL.md branch 1: a paused task stays in progress, with its label" "$(branch_of "$pl" 1 | grep -F '`paused`' | grep -c -F "$w_paused")" "1"
+  check "$l: plan/SKILL.md branch 2: a paused task is not resumed before its fix" "$(branch_of "$pl" 2 | grep -c -F "$w_wait")" "1"
+  check "$l: plan/SKILL.md branch 2: the resume after the fix uses the sentence of the run" "$(branch_of "$pl" 2 | grep -c -F "$w_sentence"):$(grep -c -F "$w_sentence" "$ru")" "1:1"
+  check "$l: plan/SKILL.md branch 4: a new task in a wide plan gets Role: and Owns:" "$(branch_of "$pl" 4 | grep -F '`Role:`' | grep -F '`Owns:`' | grep -c -F '`wide`')" "1"
+  check "$l: plan/SKILL.md branch 4: an overlap with the parent needs an edge or a narrower Owns:" "$(branch_of "$pl" 4 | grep -F '`Blocked by:`' | grep -c -F 'map.sh')" "1"
+  check "$l: plan/SKILL.md: a manual session changes nothing outside Owns: and classifies a contract error" "$(has "$pl" "$w_out")$(has "$pl" "$w_doubt")" "yesyes"
+  check "$l: handoff/SKILL.md case 2: a paused task's Next step waits on the fix" "$(grep '^2\. ' "$sk/handoff/SKILL.md" | grep -c -F "$w_hand")" "1"
+  # The run worker sorts a contract error into the same three classes, and the preflight of a
+  # wide plan suggests the widest layer up to the Workflow's ceiling of 16.
+  case $l in
+    en) w_adds='- **Only adds:**'; w_breaks='- **Breaks:**'; w_wdoubt='**In doubt, it breaks.**'; w_sugg='The suggestion is the smaller of `widest_layer`' ;;
+    *) w_adds='- **Só acrescenta:**'; w_breaks='- **Quebra:**'; w_wdoubt='**Na dúvida, quebra.**'; w_sugg='A sugestão é o menor entre `widest_layer`' ;;
+  esac
+  wk="$sk/run/WORKER.md"
+  check "$l: run/WORKER.md: three classes of contract error, and a doubt breaks" "$(has "$wk" '- **Local:**')$(has "$wk" "$w_adds")$(has "$wk" "$w_breaks")$(has "$wk" "$w_wdoubt")" "yesyesyesyes"
+  check "$l: run/SKILL.md preflight: a wide plan suggests the widest layer, capped at 16" "$(grep -F "$w_sugg" "$ru" | grep -c -F ' 16')" "1"
+  check "$l: run/SKILL.md preflight: above 16, the queue warning reads the Workflow variable" "$(has "$ru" 'printenv CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS')" "yes"
+
+  printf '%s\n' "wide map $l (the time or cost question, structural phases, slots, the test pyramid)"
+  # The labels of the new design lines and the question can only be proven by the sentence.
+  case $l in
+    en) w_q='«time or cost»'; w_slots='- **Slots'; w_pyr='- **Test pyramid' ;;
+    *) w_q='«tempo ou custo»'; w_slots='- **Encaixes'; w_pyr='- **Pirâmide de testes' ;;
+  esac
+  map_step() { sed -n "/^## $1\. /,/^## /p" "$m"; }
+  check "$l: map step 2: the shape line proposes wide or narrow by the question" "$(map_step 2 | grep -F '`shape`' | grep -F '`wide`' | grep -F '`narrow`' | grep -c -F "$w_q")" "1"
+  check "$l: map step 2: Role: with the four values on every task of a wide plan" "$(map_step 2 | grep -F '`Role:`' | grep -F '`contract`' | grep -F '`leaf`' | grep -F '`assembly`' | grep -c -F '`verify`' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: map step 2: Owns: without overlap unless there is an edge" "$(map_step 2 | grep -F '`Owns:`' | grep -c -F '`Blocked by:`' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: map step 2: the slots line (3 leaves; piece in the foundation or the assembly owns it)" "$(map_step 2 | grep -F -e "$w_slots" | grep -c -F '3')" "1"
+  check "$l: map step 2: the test pyramid line discovers the levels (package.json)" "$(map_step 2 | grep -F -e "$w_pyr" | grep -c -F '`package.json`')" "1"
+  check "$l: map step 3: the card asks time or cost next to the profile" "$(map_step 3 | grep -F '`AskUserQuestion`' | grep -c -F "$w_q" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: map step 4: _template.md, README.md and PHASE.md through profile.sh --shape" "$(grep -c "profile.sh $ph --shape $ph agent_plans/$ph/_template.md agent_plans/$ph/_template.md" "$m"):$(grep -c "profile.sh $ph --shape $ph $ph/" "$m")" "1:2"
+  check "$l: map step 4: the four test pyramid markers are filled" "$(for k in CONTRACT UNIT INTEGRATION LOAD; do has "$m" "{{TEST_$k}}"; done | tr '\n' ' ')" "yes yes yes yes "
+  check "$l: map step 4: plan.json always has shape" "$(grep -c '^ *"shape": "' "$m")" "1"
+  check "$l: map step 4: ready when map.sh finds no Owns: overlap nor a missing Role:" "$(map_step 4 | grep -F '`map.sh`' | grep -F '`Owns:`' | grep -c -F '`Role:`')" "1"
+
   printf '%s\n' "model per tier and escalation $l (the tier → model map belongs to agent.conf)"
   check "$l: step 3 launches with model through the three markers" "$(step "$ru" 3 | grep -o '{{AGENT_TIER_[A-Z]*}}' | sort -u | tr '\n' ' ')" "{{AGENT_TIER_JUNIOR}} {{AGENT_TIER_MID}} {{AGENT_TIER_SENIOR}} "
   check "$l: step 3: without the tier key, senior" "$(step "$ru" 3 | grep -c '{{AGENT_TIER_SENIOR}}`; [^;]*`tier`[^;]*`senior`[);]')" "1"
@@ -409,12 +555,138 @@ check_skills() {
   check "$l: step 3 without model is caught" "$(step "$tmp/skills-red/run/SKILL.md" 3 | grep -c '{{AGENT_TIER_')" "0"
   rm -rf "$tmp/skills-red"
 
+  printf '%s\n' "workflow mode $l (the Workflow tool when the session has it, the subagent conductor as the fallback)"
+  wf="$sk/run/WORKFLOW.md"
+  check "$l: run/SKILL.md looks for the Workflow tool with ToolSearch (select:Workflow)" "$(grep -c 'select:Workflow' "$ru" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: run/SKILL.md sends the Workflow mode to <plugin>/skills/run/WORKFLOW.md" "$(grep -c '<plugin>/skills/run/WORKFLOW.md' "$ru" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  # The fallback lives in the same step as the call: a call that fails or is refused goes on
+  # with the cycle of section 2, in one line, without a new try.
+  check "$l: run/WORKFLOW.md falls back to section 2 of run/SKILL.md" "$(grep -c -e '«2\. ' -e '"2\. ' "$wf" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: run/WORKFLOW.md calls the plugin workflow by name ({{PLUGIN_NAME}}:autopilot)" "$(grep -c '`name`: `{{PLUGIN_NAME}}:autopilot`' "$wf")" "1"
+  for k in plan folder plugin decisionMode parallel workerTemplate window git workspace root reviewMode profile maxReviewRounds smokeCommand; do
+    check "$l: run/WORKFLOW.md passes args.$k" "$(grep -c "^   - \`$k\`" "$wf")" "1"
+  done
+  check "$l: run/WORKFLOW.md resumes with resumeFromRunId" "$(has "$wf" '`resumeFromRunId`')" "yes"
+  # Every stop the script can return has its line in the skill.
+  grep -o -e "stop = '[a-z-]*'" -e "stop: '[a-z-]*'" -e "halt || '[a-z-]*'" -e "halt = '[a-z-]*'" "$root/agents/claude-code/workflows/autopilot.js" | sed "s/.*'\([a-z-]*\)'/\1/" | sort -u > "$tmp/stops"
+  check "$l: the workflow script has stop values" "$(grep -c . "$tmp/stops")" "8"
+  while IFS= read -r s_; do
+    check "$l: run/WORKFLOW.md says what to do on stop $s_" "$(grep -c "^- \`$s_\`" "$wf")" "1"
+  done < "$tmp/stops"
+  check "$l: run/WORKFLOW.md removes only the removable worktrees, with git worktree remove and git branch -D" "$(grep -c '`removable`' "$wf" | sed 's/^[1-9][0-9]*$/yes/')$(has "$wf" '`git worktree remove <path>`')$(has "$wf" '`git branch -D <branch>`')" "yesyesyes"
+  check "$l: run/WORKFLOW.md never removes a worktree with --force" "$(grep -c -e '--force' "$wf")" "0"
+  check "$l: run/WORKFLOW.md commits the plan files in share by path" "$(grep -c '`git status --porcelain <folder>`\|`git status --porcelain <pasta>`' "$wf")" "1"
+  check "$l: run/WORKFLOW.md checks Replaced by: of each cancelled task" "$(has "$wf" '`Replaced by:`')" "yes"
+  check "$l: run/WORKER.md: the request of agent() prevails over the main session" "$(has "$tr_" '`agent()`')" "yes"
+  check "$l: run/WORKER.md: the two paths of a worktree (git -C and the plan folder of the root)" "$(has "$tr_" '`git -C <worktree>`')$(has "$tr_" '`<root>/{{FOLDER}}`')" "yesyes"
+  # Workers in the same root share one git index: a bare git commit takes what another worker staged.
+  check "$l: run/WORKER.md: the commit names its files in git commit itself (shared index)" "$(grep -c -e '`git commit -m "<message>" -- <file>…`' -e '`git commit -m "<mensagem>" -- <arquivo>…`' "$tr_")" "1"
+  check "$l: run/JOURNAL.md: the workspace in the preflight line (Workspace: inherit|share)" "$(grep -c '· Workspace: inherit|share' "$sk/run/JOURNAL.md")" "1"
+  check "$l: run/JOURNAL.md: the review and smoke notes (#### <HH:MM>) and the - Review: line" "$(grep -c '^#### <HH:MM> ' "$sk/run/JOURNAL.md")$(grep -c -e '^- Review: <[^>]*> · ' -e '^- Revisão: <[^>]*> · ' "$sk/run/JOURNAL.md")" "21"
+  # The closing lists under the headings the reader looks for (core/reader parseClosingLines), in either language: a
+  # closing written as free bullets leaves the decisions, waiting tasks, push and surprises of the review empty.
+  check "$l: run/JOURNAL.md: the closing with the headings the reader reads" "$(grep -c -e '^- Progress: ' -e '^- Progresso: ' -e '^\*\*Decisions \[autopilot\]\*\*$' -e '^\*\*Decisões \[autopilot\]\*\*$' -e '^\*\*Tasks waiting\*\*$' -e '^\*\*Tasks à espera\*\*$' -e '^\*\*Commits waiting to be pushed\*\*$' -e '^\*\*Commits por fazer push\*\*$' -e '^### Surprises$' -e '^### Imprevistos$' "$sk/run/JOURNAL.md")" "5"
+  check "$l: run/SKILL.md: the closing step writes the shape of run/JOURNAL.md" "$(grep -e '^2\. Write `## Closing`' -e '^2\. Escrever `## Closing`' "$ru" | grep -c '<plugin>/skills/run/JOURNAL.md')" "1"
+  check "$l: run/OPTIONAL.md: no session per task in the Workflow mode either" "$(sed -n '/^## /,$p' "$sk/run/OPTIONAL.md" | grep -c 'Workflow' | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
+  grep -v "^- \`window\`" "$wf" > "$tmp/skills-red/run/WORKFLOW.md"
+  check "$l: a stop without its line is caught" "$(grep -c "^- \`window\`" "$tmp/skills-red/run/WORKFLOW.md")" "0"
+  rm -rf "$tmp/skills-red"
+
+  printf '%s\n' "native resources $l (the check looks for each tool the skills use, and says the fallback)"
+  ck="$sk/check/SKILL.md"
+  # select_names <file>…: every tool name inside a select:<a>,<b> query, one per line
+  select_names() { grep -h -o 'select:[A-Za-z0-9_{}.,-]*' "$@" | sed 's/^select://' | tr ',' '\n' | grep . | sort -u; }
+  select_names "$ck" > "$tmp/check-tools"
+  check "$l: check/SKILL.md looks for at least six tools with select:" "$(grep -c 'select:' "$ck" | awk '{ print ($1 >= 6) ? "yes" : $1 }')" "yes"
+  for t in mcp__ccd_session__start_session EnterPlanMode ExitPlanMode AskUserQuestion Workflow 'mcp__plugin_{{PLUGIN_NAME}}_plan-relay__show_plan_graph' 'mcp__plugin_{{PLUGIN_NAME}}_plan-relay__show_run_summary' mcp__scheduled-tasks__create_scheduled_task PushNotification; do
+    check "$l: check/SKILL.md looks for $t" "$(grep -c -x -F "$t" "$tmp/check-tools")" "1"
+  done
+  # Every tool another skill loads with select: has its line in the check: a resource the
+  # skills start using without a line in the check is caught here.
+  select_names "$sk"/*/*.md > "$tmp/skill-tools"
+  check "$l: every select: tool of the other skills is in check/SKILL.md" "$(grep -v -x -F -f "$tmp/check-tools" "$tmp/skill-tools" | tr '\n' ' ')" ""
+  check "$l: check/SKILL.md finds the screens by suffix too" "$(has "$ck" '`__show_plan_graph`')$(has "$ck" '`__show_run_summary`')" "yesyes"
+  check "$l: check/SKILL.md reads the preview field of AskUserQuestion" "$(has "$ck" '`preview`')" "yes"
+  for h in PreCompact FileChanged Stop PreToolUse SubagentStop; do
+    check "$l: check/SKILL.md says the $h hook is always declared" "$(has "$ck" "\`$h\`")" "yes"
+  done
+  check "$l: check/SKILL.md has a row for the script ids node and workflow-disabled" "$(grep -c -e '^| `node`' -e '^| `workflow-disabled`' "$ck")" "2"
+  case $l in
+    en) g1='**Missing, and something does not work'; g2='**Missing, with a fallback' ;;
+    *) g1='**Falta e algo não funciona'; g2='**Falta e há reserva' ;;
+  esac
+  check "$l: check/SKILL.md answers with two groups: something does not work, and a fallback" "$(has "$ck" "$g1")$(has "$ck" "$g2")" "yesyes"
+  # Workflow turned off (check.sh's workflow-disabled): the run preflight says it in the
+  # briefing and uses subagent mode without the second card, with the tool or without it.
+  check "$l: run/WORKFLOW.md: workflow-disabled in warning counts as absent, said in the briefing" "$(grep '`workflow-disabled`' "$wf" | grep -c '`warning`' | awk '{ print ($1 >= 2) ? "yes" : $1 }')" "yes"
+  check "$l: run/SKILL.md: without the tool, workflow-disabled in warning still goes in the briefing" "$(grep 'select:Workflow' "$ru" | grep -c '`workflow-disabled`')" "1"
+  rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
+  printf '\nLoad it with `ToolSearch` `select:NewNativeTool`.\n' >> "$tmp/skills-red/run/SKILL.md"
+  select_names "$tmp/skills-red"/*/*.md > "$tmp/skill-tools"
+  check "$l: a tool another skill loads without a line in the check is caught" "$(grep -v -x -F -f "$tmp/check-tools" "$tmp/skill-tools" | tr '\n' ' ')" "NewNativeTool "
+  rm -rf "$tmp/skills-red"
+
+  printf '%s\n' "schedule $l (the daily summary as a Desktop scheduled task, created only after the yes)"
+  sc="$sk/schedule/SKILL.md"
+  # schedule_prompt <file>: the prompt of the scheduled task, the ```text block of the skill
+  schedule_prompt() { sed -n '/^```text$/,/^```$/p' "$1"; }
+  case $l in
+    en) s_yes='only after the yes'; s_mode='permission mode'; s_never='never removes'; s_desktop='only in the Claude Desktop app' ;;
+    *) s_yes='só depois do sim'; s_mode='modo de permissão'; s_never='nunca remove'; s_desktop='só no app Claude Desktop' ;;
+  esac
+  check "$l: schedule/SKILL.md only by the user (disable-model-invocation: true)" "$(sed -n '2,/^---$/p' "$sc" 2>/dev/null | grep -cx 'disable-model-invocation: true')" "1"
+  check "$l: schedule/SKILL.md looks for the tool with ToolSearch (select:mcp__scheduled-tasks__create_scheduled_task)" "$(has "$sc" '`select:mcp__scheduled-tasks__create_scheduled_task`')" "yes"
+  check "$l: schedule/SKILL.md finds the tool by suffix too" "$(has "$sc" '`__create_scheduled_task`')" "yes"
+  check "$l: schedule/SKILL.md asks through {{AGENT_ASK_TOOL}}, without the tool name by hand" "$(has "$sc" '{{AGENT_ASK_TOOL}}')$(grep -c 'AskUserQuestion' "$sc")" "yes0"
+  check "$l: schedule/SKILL.md creates the task only after the yes" "$(grep '`create_scheduled_task`' "$sc" | grep -c "$s_yes" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+  check "$l: schedule/SKILL.md passes taskId, title, description, prompt and cronExpression" "$(for k in taskId title description prompt cronExpression; do has "$sc" "\`$k\`"; done | tr '\n' ' ')" "yes yes yes yes yes "
+  check "$l: schedule/SKILL.md says the permission mode the task was saved in" "$(has "$sc" "$s_mode")" "yes"
+  check "$l: schedule/SKILL.md says how to list and remove, and never removes by itself" "$(has "$sc" '`list_scheduled_tasks`')$(has "$sc" '`delete_scheduled_task`')$(has "$sc" "$s_never")" "yesyesyes"
+  check "$l: schedule/SKILL.md without the tool: Desktop only, and the summary by hand" "$(has "$sc" "$s_desktop")$(sed '/^```text$/,/^```$/d' "$sc" | grep -c "sh <plugin>/scripts/summary.sh agent_plans/$ph" | sed 's/^[1-9][0-9]*$/yes/')" "yesyes"
+  schedule_prompt "$sc" > "$tmp/schedule-prompt"
+  check "$l: schedule/SKILL.md has the task prompt in a text block" "$(grep -c . "$tmp/schedule-prompt" | awk '{ print ($1 >= 5) ? "yes" : $1 }')" "yes"
+  check "$l: the task prompt finds the plugin by the plan-relay plugin root: line" "$(has "$tmp/schedule-prompt" 'plan-relay plugin root:')" "yes"
+  check "$l: the task prompt runs summary.sh, and the plan's status.sh --json without the line" "$(grep -c "sh <plugin>/scripts/summary.sh agent_plans/$ph" "$tmp/schedule-prompt" | sed 's/^[1-9][0-9]*$/yes/')$(grep -c "sh agent_plans/$ph/status.sh --json" "$tmp/schedule-prompt" | sed 's/^[1-9][0-9]*$/yes/')" "yesyes"
+  check "$l: the task prompt calls no user-only skill (map, run)" "$(grep -c -e 'PREFIX}}run' -e 'PREFIX}}map' "$tmp/schedule-prompt")" "0"
+  check "$l: schedule/SKILL.md without an installed plugin path nor a machine path" "$(grep -c -e '\.claude/plugins' -e '/Users/' -e '/home/' "$sc")" "0"
+  rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
+  awk '{ print } /^```text$/ { print "Run {{AGENT_PLUGIN_SKILL_PREFIX}}run first." }' "$sc" > "$tmp/skills-red/schedule/SKILL.md"
+  check "$l: a user-only skill put in the task prompt is caught" "$(schedule_prompt "$tmp/skills-red/schedule/SKILL.md" | grep -c -e 'PREFIX}}run' -e 'PREFIX}}map')" "1"
+  rm -rf "$tmp/skills-red"
+
   printf '%s\n' "COMMANDS.md $l (the command rule in a single file)"
   check "$l: the text of the rule is only in COMMANDS.md" "$(rule_in "$a" "$a/COMMANDS.md" "$sk"/*/*.md)" "COMMANDS.md "
-  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md; do
+  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
     check "$l: skills/$f cites <plugin>/COMMANDS.md" "$(has "$sk/$f" '<plugin>/COMMANDS.md')" "yes"
   done
+  # A skill that only says "read COMMANDS.md" got it read inside a compound command (cat, then the
+  # first script, in one Bash call): the rule broken by the call that reads it. Every skill makes the
+  # first call a Read of the file, alone, before any Bash.
+  case $l in
+    en) first_read='The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`' ;;
+    *) first_read='A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`' ;;
+  esac
+  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
+    check "$l: skills/$f: the first call is a Read of COMMANDS.md, alone" "$(grep -c -F "$first_read" "$sk/$f")" "1"
+  done
+  # The check once went straight to the card of step 5 (reinstall the cached copy) and never wrote the
+  # answer of step 4: the answer is text, whole, before the card, and the card does not replace it.
+  case $l in
+    en) ans_before='before the card of step 5'; ans_card='The card does not replace it'; ans_after='Only after the answer of step 4 is written' ;;
+    *) ans_before='antes do cartão do passo 5'; ans_card='O cartão não a substitui'; ans_after='Só depois de escrita a resposta do passo 4' ;;
+  esac
+  check "$l: check/SKILL.md writes the answer of step 4 before the card, which does not replace it" "$(grep '^4\. ' "$sk/check/SKILL.md" | grep -F "$ans_before" | grep -c -F "$ans_card")$(grep '^5\. ' "$sk/check/SKILL.md" | grep -c -F "$ans_after")" "11"
   check "$l: skills/run/WORKER.md cites {{PLUGIN}}/COMMANDS.md" "$(grep -c '{{PLUGIN}}/COMMANDS.md' "$tr_")" "1"
+  # A worker that reads COMMANDS.md with cat gets it refused before it has read why, and one refusal
+  # was taken for "every Bash call is refused": the worker reads it with Read, and a refusal is only
+  # the command refused.
+  check "$l: skills/run/WORKER.md: COMMANDS.md is read with the Read tool, not cat" "$(grep '{{PLUGIN}}/COMMANDS.md' "$tr_" | grep '`Read`' | grep -c '`cat`')" "1"
+  case $l in
+    en) scope='only that command' ;;
+    *) scope='só aquele comando' ;;
+  esac
+  check "$l: skills/run/WORKER.md: a refusal covers only that command" "$(grep '{{PLUGIN}}/COMMANDS.md' "$tr_" | grep -c "$scope")" "1"
   # the red case: the rule put back in a skill is caught
   rm -rf "$tmp/skills-red"; cp -R "$sk" "$tmp/skills-red"
   printf '\nCada comando sem `$VAR`, `$(…)`, crases.\n' >> "$tmp/skills-red/map/SKILL.md"
@@ -445,12 +717,17 @@ check_skills() {
   printf '\nOne skill per plan (decision 7), as F3-04 asked.\n' >> "$tmp/skills-red/plan/SKILL.md"
   check "$l: a decision number and a task ID put back in a skill are caught" "$(internal_refs "$tmp/skills-red" | wc -l | tr -d ' ')" "1"
   rm -rf "$tmp/skills-red"
+  # a checkout in a folder named like a task ID (a worktree of the autopilot) is not a finding
+  rm -rf "$tmp/F9-09.9"; mkdir "$tmp/F9-09.9"; cp -R "$sk" "$tmp/F9-09.9/skills"
+  check "$l: skills under a folder named like a task ID have no finding" "$(internal_refs "$tmp/F9-09.9/skills")" ""
+  rm -rf "$tmp/F9-09.9"
 }
 
 # internal_refs <skills folder>: the lines that cite a design decision by number or a task ID
 # outside an example. An example is quoted (`…`, «…», "…") or ends in an ellipsis (F1-03…).
+# The paths are relative to the folder, so a folder named like a task ID is not a finding.
 internal_refs() {
-  grep -rn . "$1" \
+  (cd "$1" && grep -rn . .) \
     | sed -E -e 's/`[^`]*`//g' -e 's/«[^»]*»//g' -e 's/"[^"]*"//g' -e 's/[A-Z][0-9]+-[0-9]+(\.[0-9]+)*…//g' \
     | grep -E -e 'decis(ão|ion) [0-9]+' -e '(^|[^A-Za-z0-9])[A-Z][0-9]+-[0-9]+(\.[0-9]+)*([^0-9A-Za-z]|$)'
 }
@@ -473,7 +750,7 @@ for g in "$root/dist/claude-code/skills" "$root/dist/claude-code-en/skills"; do
 done
 
 printf '%s\n' "literal-commands.sh"
-check "skills map, plan, run, handoff, check, idea and refine without compound commands" "$(sh "$here/literal-commands.sh" >/dev/null 2>&1; printf '%s' $?)" "0"
+check "skills map, plan, run, handoff, check, idea, refine and schedule without compound commands" "$(sh "$here/literal-commands.sh" >/dev/null 2>&1; printf '%s' $?)" "0"
 m="$tmp/skill.md"
 printf '# t\n\nTexto `status=ok|stop` e `sh <plugin>/scripts/a.sh --read 85`.\n\n```json\n{"a": "$(x)"}\n```\n' > "$m"
 check "literals, NAME=x output and a json block → passes" "$(sh "$here/literal-commands.sh" "$m" >/dev/null 2>&1; printf '%s' $?)" "0"

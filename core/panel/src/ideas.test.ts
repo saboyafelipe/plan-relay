@@ -155,7 +155,7 @@ describe('render: «Ideias» tab as a card', () => {
 
   it('one question, none and unknown count', () => {
     expect(html(ideasView([idea('a', 'open', { openQuestions: 1 })], [...ALL]))).toContain('1 pergunta em aberto');
-    expect(html(ideasView([idea('a', 'ready', { openQuestions: 0 })], [...ALL]))).toContain('0 perguntas em aberto');
+    expect(html(ideasView([idea('a', 'ready', { openQuestions: 0 })], [...ALL]))).toContain('0 pergunta em aberto');
     expect(html(ideasView([idea('a', 'open', { openQuestions: null })], [...ALL]))).toContain('perguntas em aberto: não se sabe');
   });
 

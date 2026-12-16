@@ -25,12 +25,16 @@ agents/                                 ← the adapter for each coding agent
     skills/plan/SKILL.md                ← /plan-relay:plan <plan> [ID]: briefing, execution or resumption of a task
     skills/run/SKILL.md                 ← /plan-relay:run: autopilot for a plan
     skills/run/WORKER.md                ← prompt and autonomy boundary of each worker
+    skills/run/WORKFLOW.md              ← the run's Workflow mode: preflight choices, the call of plan-relay:autopilot, the journal, the worktree cleanup, the fallback to the subagent cycle and the resume
+    workflows/autopilot.js              ← the run's workflow script (Workflow tool): each wave an agent reads the plan state, the script launches one worker per free task at its tier's model, checks the structured report and relaunches once on senior; the plugin serves it as `plan-relay:autopilot`; in tests/, its Node suite, left out of the package
     skills/handoff/SKILL.md             ← /plan-relay:handoff: hands over the baton
     skills/check/SKILL.md               ← /plan-relay:check: checks the environment through check.sh and says how to fix each gap
     skills/idea/SKILL.md                ← /plan-relay:idea: an idea in agent_plans/_ideas/<slug>.md, counted by scripts/idea.sh
     skills/refine/SKILL.md              ← /plan-relay:refine: sharpens an idea by questioning, in rounds, until it is ready
-    hooks/hooks.json                    ← SessionStart and SubagentStart → scripts/plugin-path.sh; PostToolUse → scripts/context-hook.sh; `modules` → the Claude Code mod bundle that tools/build.sh puts beside it
-    agent-scripts/                      ← window.sh, context-hook.sh, plugin-path.sh, check-agent.sh; in tests/, the suites, scenario-map.md and scenario-idea.md (validation scenarios for the map, idea and refine skills), left out of the package
+    skills/schedule/SKILL.md            ← /plan-relay:schedule: creates, after the owner's yes, the Claude Desktop scheduled task that writes the daily summary of the plans (read only)
+    hooks/hooks.json                    ← SessionStart and SubagentStart → scripts/plugin-path.sh; PostToolUse → scripts/context-hook.sh; PreToolUse → scripts/guard-task-status.sh; Stop → scripts/stop-check-next-step.sh; PreCompact and SessionStart `compact` → scripts/precompact-handoff.sh; SubagentStop → scripts/worker-report-check.sh and scripts/workflow-tokens.sh; SessionStart and FileChanged → scripts/watch-plans.sh; `modules` → the Claude Code mod bundle that tools/build.sh puts beside it
+    agent-scripts/                      ← window.sh, context-hook.sh, guard-task-status.sh, stop-check-next-step.sh, precompact-handoff.sh, worker-report-check.sh, workflow-tokens.sh (SubagentStop: records the tokens of each agent of a Workflow run under the task its label names, in a ledger of the plan that git ignores; with --read, the total per task for the workflow reader), watch-plans.sh, plugin-path.sh, check-agent.sh, integrated.sh (run by the workflow after a share integration: rewrites the worktree hashes in a task log and marks the Done when items proven in the root); in tests/, the suites, scenario-map.md and scenario-idea.md (validation scenarios for the map, idea and refine skills), left out of the package
+    .mcp.json                           ← declares the `plan-relay` MCP server: `node ${CLAUDE_PLUGIN_ROOT}/mcp/plan-relay-mcp.mjs`, the bundle that tools/build.sh puts in mcp/
   antigravity/                          ← what Antigravity uses
     agent.conf                          ← values of the {{AGENT_…}} markers for Antigravity
     agents/worker.md                    ← background worker role definition
@@ -52,11 +56,18 @@ tools/claude-cli/                       ← package.json and package-lock.json w
 tools/ci-tools.sh                       ← installs the CI linters (shellcheck, actionlint, zizmor, lychee) at fixed versions, each checked by sha256
 tools/tests/                            ← the suites of tools/ (build, languages, versions, release, pt-BR, internal pointers, header, CI gates), shellcheck.sh, links.sh (local Markdown links, with lychee) and linux.sh (the suites in an Ubuntu container)
 hosts/                                  ← one package per panel host (editor or app)
-  antigravity/                          ← Antigravity MCP App + unified plugin installer (own package-lock.json outside root workspaces)
-    package.json, package-lock.json     ← build, vitest, and install-plugin{,:en,:pt-br} scripts + MCP SDK/ext-apps runtime dependencies
+  mcp-app/                              ← the shared MCP App server that app hosts build on (own package-lock.json outside root workspaces); imports from no other host
+    package.json, package-lock.json     ← vitest script + MCP SDK/ext-apps/zod runtime dependencies, the only copy the app hosts bundle
+    tsconfig*.json, vitest.config.mts   ← solution project references (server, webview without Node types, tests)
+    src/server/                         ← createMcpAppServer and its extension hooks, plan-relay:// resources, watcher, plan edits, graph, run summary and human task, and generic-server.suite.ts (the contract tests each host runs on its composed server); main.ts is the stdio entry of the Claude Code plugin (profile `screens`: only show_plan_graph, show_run_summary and show_human_task, and only for a client that announces the MCP Apps extension)
+    src/webview/                        ← the browser side; sdk.ts reexports the MCP Apps SDK for the hosts' webviews
+    esbuild.mjs                         ← `node hosts/mcp-app/esbuild.mjs` bundles main.ts and the three screens into dist/ (versioned); `--check` rebuilds in memory and fails when a file is stale, which `sh tools/build.sh --check` runs when `npm ci` and `npm ci --prefix hosts/mcp-app` have been done
+    dist/                               ← plan-relay-mcp.mjs, graph.html, run-summary.html and human-task.html, copied by tools/build.sh into mcp/ of each Claude Code package
+  antigravity/                          ← Antigravity MCP App + unified plugin installer (own package-lock.json outside root workspaces, with no dependency of its own)
+    package.json, package-lock.json     ← build, vitest, and install-plugin{,:en,:pt-br} scripts; the MCP SDK comes through hosts/mcp-app
     tsconfig*.json, vitest.config.mts   ← solution project references (server, webview without Node types, tests)
     esbuild.mjs, install-plugin.mjs     ← bundles dist/{server.mjs,panel.html,graph.html,run-summary.html} and installs the Antigravity plugin (--lang auto|en|pt-BR; defaults to unified multilingual auto)
-    src/                                ← TypeScript of the MCP server, FIFO bridge, ConversationService client, plan edits and webview/
+    src/                                ← TypeScript of the server extension (FIFO bridge, ConversationService client, sidecars, diagnostics, the Google-only tools) and webview/
     media/                              ← webview-specific CSS layered over core/panel
   vscode/                               ← the `plan-relay` extension for VS Code (and compatible forks)
     package.json                        ← manifest and scripts of the extension (build, watch, test:integration, package); imports the core by the @plan-relay/* names
@@ -70,8 +81,10 @@ hosts/                                  ← one package per panel host (editor o
     esbuild.mjs                         ← `npm run build --workspace=hosts/claude-mod` bundles one self-contained file per language into dist/ (versioned); `--check` rebuilds in memory and fails when a bundle is stale, which `sh tools/build.sh --check` runs when `npm ci` has been done
     dist/                               ← plan-relay-mod.<language>.js, copied by tools/build.sh into hooks/ of each package, next to plan-relay-mod.min-version (the engines["claude-code"] number, one line)
     kit/                                ← the `claude plugin test` tests (`claude-code/testing` only exists inside the binary), outside vitest, tsconfig and dist/
-package.json, package-lock.json         ← root npm workspaces (core/i18n, core/reader, core/panel, hosts/vscode, hosts/claude-mod) and shared scripts (typecheck, lint, format, test, coverage, build, test:integration, package); hosts/antigravity stays outside workspaces so root npm audit only audits .vsix runtime dependencies, while root typecheck/lint/format include hosts/antigravity
-tsconfig.json, tsconfig.base.json       ← the `tsc -b` solution (references across core/, hosts/vscode, hosts/claude-mod and hosts/antigravity) and the shared options; each core package has its own composite tsconfig.json and a tsconfig.test.json for the tests
+    preview/                            ← a development tool outside the bundle: draws the pane's element tree as HTML per surface (render.ts, css.ts; measures and colors in theme.ts), drives the mod's own hooks without Claude Code (session.ts, page.ts) and serves the page on the loopback (server/, the only part on Node), with its vitest tests; drawings/ holds the drawing test's references ("The drawing test")
+    preview.mjs                         ← `npm run preview` bundles preview/src/server/ into preview/out/ (ignored by git) and starts it ("Preview the pane in a browser")
+package.json, package-lock.json         ← root npm workspaces (core/i18n, core/reader, core/panel, hosts/vscode, hosts/claude-mod) and shared scripts (typecheck, lint, format, test, coverage, build, test:integration, package); hosts/mcp-app and hosts/antigravity stay outside workspaces so root npm audit only audits .vsix runtime dependencies, while root typecheck/lint/format include them
+tsconfig.json, tsconfig.base.json       ← the `tsc -b` solution (references across core/, hosts/vscode, hosts/claude-mod, hosts/mcp-app and hosts/antigravity) and the shared options; each core package has its own composite tsconfig.json and a tsconfig.test.json for the tests
 eslint.config.mjs, vitest.config.mts    ← ESLint (typescript-eslint and the import boundary of each layer) and root vitest
 docs/                                   ← this guide, the autopilot guide (autopilot.md, with its pt-BR pair) and the panel screenshots of the READMEs
 fixtures/demo-project/                  ← test fixture: a project with a plan, used by the tests and opened by the Extension Development Host
@@ -129,6 +142,8 @@ Edit the source (`core/`, `agents/claude-code/`), never `dist/`, and generate bo
 sh tools/build.sh
 ```
 
+The two bundles the build copies are versioned, so the build needs no Node. After a change in their sources, rebuild them first: `npm run build --workspace=hosts/claude-mod` for the mod (`hosts/claude-mod/src/`, `core/`), and `node hosts/mcp-app/esbuild.mjs` for the MCP server and its screens (`hosts/mcp-app/src/`, `core/`); `sh tools/build.sh --check` names the stale one.
+
 The installed plugin reads its package (`dist/claude-code-en/` or `dist/claude-code/`) straight from the folder: after the build, the change reaches the next Claude Code session without `plugin update`. A session that is already open does not see the change; open a new one. CI rejects an outdated package (`sh tools/build.sh --check`).
 
 Validate before testing, at the repository root:
@@ -145,7 +160,7 @@ Tests of the core scripts (`boundary.sh`, `summary.sh`, `idea.sh`, the general p
 sh core/scripts/tests/run.sh
 ```
 
-Tests of the Claude Code adapter scripts (`window.sh`, the `context-hook.sh` and `plugin-path.sh` hooks, `check.sh` with `check-agent.sh`), of the skill bodies free of agent variables and of the shape of the commands in them (no `$VAR`, `$(…)`, `;`, `&&`), without calling `claude`:
+Tests of the Claude Code adapter scripts (`window.sh`, `integrated.sh`, the `context-hook.sh`, `plugin-path.sh`, `precompact-handoff.sh`, `worker-report-check.sh`, `workflow-tokens.sh` and `watch-plans.sh` hooks, `check.sh` with `check-agent.sh`), of the run's workflow script (`workflows/tests/autopilot.mjs`, with Node: the script runs as the body of an async function with fake `agent`, `parallel`, `phase`, `log` and `args`), of the skill bodies free of agent variables and of the shape of the commands in them (no `$VAR`, `$(…)`, `;`, `&&`), without calling `claude`:
 
 ```sh
 sh agents/claude-code/agent-scripts/tests/run.sh
@@ -164,7 +179,37 @@ Test of the build (generated tree, `--check`, equal `# scripts_version:` stamps,
 sh tools/tests/build.sh
 ```
 
-The four end in `all good`. The contract conformance suite is `sh core/contract/conformance/run.sh core/template/status.sh` and the edit cases are `sh core/contract/conformance/edit.sh core/template/task.sh`; with `--self-test` in front of the script path, each one also proves it fails on copies broken on purpose, which is how CI runs them. Shellcheck over every `.sh` is `sh tools/tests/shellcheck.sh`, and the local links of every versioned `.md` are `sh tools/tests/links.sh` (offline: links to the web are not followed); both exit 2 when the tool is not installed. CI also lints the workflows with `actionlint` and `zizmor --offline .github/workflows`. CI takes shellcheck, actionlint, zizmor and lychee from `tools/ci-tools.sh`, at the versions written there; locally, the same versions avoid a finding that only one side sees.
+The four end in `all good`. The contract conformance suite is `sh core/contract/conformance/run.sh core/template/status.sh` the edit cases are `sh core/contract/conformance/edit.sh core/template/task.sh` and the map cases are `sh core/contract/conformance/maps.sh core/template/map.sh`; with `--self-test` in front of the script path, each one also proves it fails on copies broken on purpose, which is how CI runs them. Shellcheck over every `.sh` is `sh tools/tests/shellcheck.sh`, and the local links of every versioned `.md` are `sh tools/tests/links.sh` (offline: links to the web are not followed); both exit 2 when the tool is not installed. CI also lints the workflows with `actionlint` and `zizmor --offline .github/workflows`. CI takes shellcheck, actionlint, zizmor and lychee from `tools/ci-tools.sh`, at the versions written there; locally, the same versions avoid a finding that only one side sees.
+
+### Preview the pane in a browser
+
+The pane of Claude Code, drawn from the mod's own tree, in a browser, without opening Claude Code:
+
+```sh
+npm run preview -- fixtures/demo-project
+```
+
+It prints the address, `http://127.0.0.1:<port>/`; Ctrl+C stops it. Without a folder it shows the plans of the working folder; `--port <n>` fixes the port and `--lang pt-BR` draws the texts in pt-BR. The bar at the top picks the surface (Desktop, VS Code, terminal), the pane's width in cells (98, the Desktop's, by default; 60 and 144 are the other two it is checked at) and the theme. A press, a text typed, an Enter, a choice in a select and a key that is a Button's `hotkey` (with the focus on the pane) reach the mod's handlers, and the page draws the pane again. The bar's «Screen», or `/?screen=pieces` in the address (with the same `surface`, `columns` and `theme`), shows the pieces the tabs are drawn from instead of the pane: the card, the section row and the task line, each in its states; a press there only goes to the debug log.
+
+The preview reads the folder's files and writes nothing. What the pane would send to the agent (`$.command.run`, `$.prompt.submit`), a process (`$.process.run`, the plan's `task.sh`) or the clipboard (`$.ui.copy`) goes to the strip beside the pane instead, and each call waits there for an answer the page gives: ran or refused, taken or dropped, exit 0 or exit 1. That is how a notice, a refusal in a confirmation or the end of a give-up can be seen. The chosen tab and filters live while the server runs. The pane reads the plans again on its «Refresh» button, on the stamp of the plugin's `FileChanged` hook when it exists in the folder, and on the minute poll, as in Claude Code; nothing else of the session (turn ends, tool calls) reaches it.
+
+The server listens on `127.0.0.1` only and answers only requests from the loopback that name it (`127.0.0.1` or `localhost` with its port) as the host; an event also has to come from its own page. The finish of each surface is an approximation (`hosts/claude-mod/preview/src/theme.ts`); the structure is the tree Claude Code receives.
+
+### The drawing test
+
+Each screen of the pane (Now, Plans with the card closed and open, with its last run, a task's detail, a confirmation, Ideas and the idea's detail), and the pieces screen too, has a reference in `hosts/claude-mod/preview/drawings/`, one file per screen and surface: the Desktop at 98 and 60 columns and the terminal at 112: the HTML the preview draws for an example plan held in memory, one element per line with its attributes in order. The test draws each screen again and compares:
+
+```sh
+npm run test:drawing
+```
+
+It runs apart from `npm test`, as its own CI step. The clock is still, the time zone UTC and the language English, so a reference changes only when the drawing does. A failure shows the lines that changed. When the new drawing is the point of the commit, rewrite the references and commit them with the change, so the pull request's diff shows the drawing:
+
+```sh
+npm run test:drawing -- -u
+```
+
+Never rewrite them to make an unintended change pass. A screen with no reference yet gets one from the first local run; CI never writes one, so a reference left out of the commit fails there. A reference whose screen was removed fails the test until it is deleted.
 
 ### The sh test harness
 
@@ -198,7 +243,7 @@ Quick check, in a new session of the project where it is installed: `/plan-relay
 
 The single list of what CI runs (`.github/workflows/ci.yml`), job by job, each command as the workflow runs it from the repository root. `sh tools/tests/gates.sh` fails when the workflow runs a command that is not here or this list names one it does not run; the pull request template points here. Before a pull request, run what your change touches; CI runs it all.
 
-To run the whole list in one go, after `npm ci --ignore-scripts` and `npm ci --ignore-scripts --prefix hosts/antigravity`:
+To run the whole list in one go, after `npm ci --ignore-scripts`, `npm ci --ignore-scripts --prefix hosts/mcp-app` and `npm ci --ignore-scripts --prefix hosts/antigravity`:
 
 ```
 sh tools/gates.sh
@@ -207,16 +252,18 @@ sh tools/gates.sh
 It runs each command below from the repository root, in order, and prints one line per gate, with the seconds it took: `ok`, `FAILED` (with the end of its output) or `skipped` (with the missing tool and how to get it). It exits 0 only when every gate passed. A missing shellcheck, actionlint, zizmor or lychee is fetched with `tools/ci-tools.sh` (the pinned version, checked by sha256, for Linux x86-64 and macOS) into a temporary folder, so nothing is installed; on macOS, or with a display already set, the integration run goes without `xvfb-run`. Any other missing tool (`claude`, for example) skips its gates, and a skip fails the run unless you pass `--allow-skip`.
 
 ```sh
-# Extension (typecheck, tests, .vsix), after npm ci --ignore-scripts and npm ci --ignore-scripts --prefix hosts/antigravity
+# Extension (typecheck, tests, .vsix), after npm ci --ignore-scripts and npm ci --ignore-scripts --prefix hosts/{mcp-app,antigravity}
 npm run typecheck                       # tsc -b over the project references
 npm run lint                            # ESLint, with the import boundary of each layer
 npm run format:check                    # Prettier
 npm test                                # vitest
+npm run test:drawing                    # each screen of the Claude Code pane against its reference
 npm run coverage                        # the same suite with the coverage floors
 npm audit --omit=dev --audit-level=low  # advisories in what the .vsix bundles
 npm run package                         # the .vsix, kept as a workflow artifact
 
-# Antigravity (tests, bundle), after npm ci --ignore-scripts and npm ci --ignore-scripts --prefix hosts/antigravity
+# Antigravity (tests, bundle), after npm ci --ignore-scripts and npm ci --ignore-scripts --prefix hosts/{mcp-app,antigravity}
+npm test --prefix hosts/mcp-app         # shared MCP App server vitest suite
 npm test --prefix hosts/antigravity     # Antigravity vitest suite (server, bridge, webview)
 npm run build --prefix hosts/antigravity # esbuild bundle -> dist/{server.mjs,panel.html}
 npm run package --prefix hosts/antigravity # unified portable multilingual plugin tarball, kept as a workflow artifact
@@ -244,6 +291,7 @@ sh tools/tests/no-pt-in-en.sh --self-test     # the English package gate fails o
 sh tools/tests/gates.sh --self-test     # this list and ci.yml agree
 sh core/contract/conformance/run.sh --self-test core/template/status.sh
 sh core/contract/conformance/edit.sh --self-test core/template/task.sh
+sh core/contract/conformance/maps.sh --self-test core/template/map.sh
 sh agents/antigravity/agent-scripts/tests/antigravity.sh
 sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh  # JSON Schema, after npm ci --ignore-scripts
 
@@ -342,9 +390,9 @@ On macOS it opens a window for a few seconds; on a Linux without a display, `xvf
 
 **The core boundary.** `core/i18n`, `core/reader` and `core/panel` are npm workspaces (`@plan-relay/i18n`, `@plan-relay/reader`, `@plan-relay/panel`): the extension imports each by name, and the `exports` of each `package.json` says what is public (`@plan-relay/reader/node` is the Node side of the reader; `@plan-relay/reader/testing`, the test fixture; `@plan-relay/panel/model` is the panel view model and state without the HTML render or the DOM, a boundary `core/panel/src/model.test.ts` holds). Each package is a `composite` project with references only to the packages it depends on, so a core file that imports from `hosts/` or from an undeclared package does not compile (TS6307), and `core/panel` and `core/i18n` compile without the Node types.
 
-`eslint.config.mjs` completes it with `no-restricted-imports` per layer: `vscode` forbidden in all of core and `hosts/antigravity/src/`; Node modules (`node:*` and the bare built-ins) and `@plan-relay/reader/node` forbidden in the code of `core/panel`, `core/i18n`, and `hosts/antigravity/src/webview/` (the tests run in Node and may read files); in `core/reader`, Node modules only in `src/node.ts` and the test fixture in `src/testing/`, so the rest of the reader stays importable in the browser. `hosts/vscode/src/architecture.test.ts` proves the rule with refused and accepted cases, and covers what it does not see: `import('vscode')` and `require('vscode')`, as well as dynamic/relative boundary checks in `core/` and `hosts/antigravity/src/webview/`.
+`eslint.config.mjs` completes it with `no-restricted-imports` per layer: `vscode` forbidden in all of core, `hosts/mcp-app/src/` and `hosts/antigravity/src/`; `hosts/antigravity` forbidden in `hosts/mcp-app/src/`, which other hosts build on; Node modules (`node:*` and the bare built-ins) and `@plan-relay/reader/node` forbidden in the code of `core/panel`, `core/i18n`, `hosts/mcp-app/src/webview/` and `hosts/antigravity/src/webview/` (the tests run in Node and may read files); in `core/reader`, Node modules only in `src/node.ts` and the test fixture in `src/testing/`, so the rest of the reader stays importable in the browser. `hosts/vscode/src/architecture.test.ts` proves the rule with refused and accepted cases, and covers what it does not see: `import('vscode')` and `require('vscode')`, as well as dynamic/relative boundary checks in `core/` and `hosts/antigravity/src/webview/`.
 
-Lint and format cover `hosts/vscode/src`, `hosts/antigravity/src`, `hosts/antigravity/*.{mjs,mts}`, `hosts/antigravity/media` and the core's TypeScript, running from the root; Prettier reads the root `.prettierrc.json` and `.prettierignore` (code only: `.md` and `.json` stay out). CI runs both in the `extension` job (which installs `hosts/antigravity/node_modules` alongside root `node_modules`). Style belongs to Prettier alone; ESLint has no style rule.
+Lint and format cover `hosts/vscode/src`, `hosts/mcp-app/src`, `hosts/mcp-app/*.mts`, `hosts/antigravity/src`, `hosts/antigravity/*.{mjs,mts}`, `hosts/antigravity/media` and the core's TypeScript, running from the root; Prettier reads the root `.prettierrc.json` and `.prettierignore` (code only: `.md` and `.json` stay out). CI runs both in the `extension` job (which installs `hosts/mcp-app/node_modules`, the MCP SDK the Antigravity code imports through it, alongside root `node_modules`). Style belongs to Prettier alone; ESLint has no style rule.
 
 - **Two TypeScripts.** `typecheck` uses TypeScript 7 (the `typescript-7` package, an alias of `typescript@7`). The name `typescript` points to `@typescript/typescript6`, because `typescript-eslint` still needs the TypeScript 6 JavaScript API, which 7 does not have (its peer range is `typescript >=4.8.4 <6.1.0`, rechecked with `npm view typescript-eslint peerDependencies` at 8.72.2; the type-aware lint runs on that 6); that is why `npx tsc` gives 6. When `typescript-eslint` accepts 7, the alias goes away and `typescript` becomes 7 again.
 - **CLI version in CI.** The `plugin-validate` job installs `@anthropic-ai/claude-code` from its own lockfile, `tools/claude-cli/`, with `npm ci --ignore-scripts`, and puts the folder of the Linux x86-64 native binary on the `PATH`: the package's install script only links that binary over a stub, so skipping it loses nothing. Dependabot opens the PR that raises the version; before merging it, run `claude plugin validate --strict .`, `claude plugin validate --strict dist/claude-code` and `claude plugin validate --strict dist/claude-code-en` with the new version (locally: `npm ci --ignore-scripts --prefix tools/claude-cli`, then the `claude` in the `@anthropic-ai/claude-code-<platform>` folder of `tools/claude-cli/node_modules/`). The version is exact so that a new `--strict` warning does not break CI without a change in the repository.
@@ -363,7 +411,7 @@ With the normal profile, a folder already open in another window does not open i
 
 The Antigravity MCP App host (`hosts/antigravity/`) and adapter (`agents/antigravity/`) package the interactive panel (`ui://plan-relay/panel.html`), stdio MCP server (`dist/server.mjs`), skills (`idea`, `refine`, `map`, `plan`, `run`, `check`, `handoff`), `worker` agent, lifecycle hooks, and optional `run_workflow` script into one unified plugin folder (default `~/.gemini/config/plugins/plan-relay/`).
 
-`hosts/antigravity` keeps its own `package-lock.json` outside the root `workspaces` so `npm audit --omit=dev --audit-level=low` continues auditing only the `.vsix` runtime closure, while root `tsconfig.json`, `eslint.config.mjs`, `lint`, and `format`/`format:check` validate its server, webview, and tests together with `core/`. See [hosts/antigravity/README.md](../hosts/antigravity/README.md) for install and development commands.
+`hosts/antigravity` builds its server on the shared `hosts/mcp-app` (`createMcpAppServer` with an extension that adds the bridge, the ConversationService client, the sidecars and the Google-only tools) and takes the MCP SDK through it. Both keep their own `package-lock.json` outside the root `workspaces` so `npm audit --omit=dev --audit-level=low` continues auditing only the `.vsix` runtime closure, while root `tsconfig.json`, `eslint.config.mjs`, `lint`, and `format`/`format:check` validate their server, webview, and tests together with `core/`. See [hosts/antigravity/README.md](../hosts/antigravity/README.md) for install and development commands.
 
 ## Publish a version
 
@@ -421,12 +469,12 @@ The call is killed after 60 seconds (`PLAN_RELAY_WINDOW_TIMEOUT`, in seconds) an
 
 ## State of the scripts
 
-`window.sh` and `context-hook.sh` keep their state in the directory given by `--data <dir>`, otherwise in `CLAUDE_PLUGIN_DATA`, otherwise in the default folder `${XDG_STATE_HOME:-~/.local/state}/plan-relay/`. The hook receives the variable in its environment and writes to `~/.claude/plugins/data/plan-relay-plan-relay/`; a skill's `Bash` calls do not inherit it, and the skill runs `window.sh` without `--data`, which is why the window cache lives in the default folder.
+`window.sh`, `context-hook.sh` and `precompact-handoff.sh` (its `context-<session>-precompact` mark, which silences the estimate of `context-hook.sh` for that session) keep their state in the directory given by `--data <dir>`, otherwise in `CLAUDE_PLUGIN_DATA`, otherwise in the default folder `${XDG_STATE_HOME:-~/.local/state}/plan-relay/`. The hook receives the variable in its environment and writes to `~/.claude/plugins/data/plan-relay-plan-relay/`; a skill's `Bash` calls do not inherit it, and the skill runs `window.sh` without `--data`, which is why the window cache lives in the default folder.
 
 No skill cites `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` or `${CLAUDE_SKILL_DIR}` in its body: Claude Code substitutes them, but another agent (ZCode, see [ARCHITECTURE.md](../ARCHITECTURE.md)) leaves them literal. The plugin path arrives through the `plugin-path.sh` hook, which runs on `SessionStart` (also after a compaction) and on `SubagentStart` and puts the line `plan-relay plugin root: <path>` in the context; the skills write `<plugin>` where that path goes. Without the line, `map`, `run`, `check`, `idea` and `refine` stop and ask for a new session with the plugin enabled; `plan` and `handoff` go on anyway, one literal command per call, because they only need the scripts the plan carries.
 
 - `window.sh`: cache in `<data>/window.json`.
-- `context-hook.sh`: only acts in a project with `agent_plans/` (in the session's `cwd` or in `CLAUDE_PROJECT_DIR`); in the others it exits right away, without reading the transcript or creating a file. Marks `<data>/context-<session>-<level>`, with the level `near` or `over-<n>`, and those older than 7 days are deleted when the hook writes a new one.
+- `context-hook.sh`: only acts in a project with `agent_plans/` (in the session's `cwd` or in `CLAUDE_PROJECT_DIR`); in the others it exits right away, without reading the transcript or creating a file. Marks `<data>/context-<session>-<level>`, with the level `near` or `over-<n>`, and those older than 7 days are deleted when the hook writes a new one. It also passes on the run conductor's pauses: when a plan folder has a `.pause` file (one line per pause, `<fix ID> <affected IDs by comma> <fix commit or ->`, kept out of git), every subagent gets each line once as «Pause requested by <fix> for <IDs>», in the same `additionalContext` as the context warning, and the hook writes `<data>/pause-<session>-<agent_id>-<fix>`, deleted with the `context-*` marks. The main session gets nothing, and without a `.pause` file the check costs one glob. The Antigravity `context-hook.sh` does the same in `PreInvocation`, through `injectSteps` without `metadata`: a worker is a conversation whose `rootConversationId` is not its own `conversationId`, and its mark is `<data>/pause-<root>-<conversation>-<fix>`.
 
   The limit in tokens comes from `PLAN_RELAY_CONTEXT_LIMIT`, 150000 by default, which fits a 200k window; warning at 90 % and then every 50k above. With a 1M window, set the variable in the Claude Code environment, for example `"env": {"PLAN_RELAY_CONTEXT_LIMIT": "500000"}` in `settings.json`. The hook's JSON is read with `jq`, and with `sed` when there is no `jq`.
 

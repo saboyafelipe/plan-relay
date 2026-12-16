@@ -1,0 +1,13 @@
+{
+  "contract": 1, "name": "broken", "language": "en", "profile": "full", "scripts_version": 26,
+  "progress": {"done": 0, "total": 1, "pct": 0, "in_progress": 1, "draft": 0},
+  "phases": [{"dir": "phase-1-work", "title": "Work", "done": 0, "total": 1, "in_progress": 1}],
+  "tasks": [
+    {"id": "F1-01", "title": "Not paused", "status": "in-progress", "type": "code", "track": "", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "in-progress", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-01-not-paused.md",
+     "paused": false}
+  ],
+  "parallel": [],
+  "run": null
+}

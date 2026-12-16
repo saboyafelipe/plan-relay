@@ -6,7 +6,8 @@
 # when the cwd that the hook receives has none either.
 # Reads the size of the last request to the model (input + cache) from the Claude Code
 # transcript (the lines with message.usage; another agent will have another format).
-# Warns once at 90 % of the limit and then every 50k above it.
+# Warns once at 90 % of the limit and then every 50k above it. Silent for the rest of a session
+# (or subagent) once precompact-handoff.sh left its context-<session><key>-precompact mark.
 # Limit: PLAN_RELAY_CONTEXT_LIMIT (tokens), else 150000, which fits a 200k window. Neither
 # stdin nor the transcript tells the window size; whoever uses a 1M one sets the variable.
 # Marks in <data>/context-<session>-<level>, and context-<session>-<agent>-<level> in a
@@ -17,6 +18,9 @@
 # than 7 days, and the state files of older releases of that age too.
 # The stdin JSON and the usage are read with jq; without jq, or if it fails, with sed and grep.
 # The session id is cut to A-Za-z0-9_- before it names a mark.
+# It also passes on the pauses of the run conductor: with an agent_plans/<plan>/.pause file, every
+# subagent gets each pause line once (mark pause-<session>-<agent>-<fix>), in the same
+# additionalContext as the context warning when both fall on the same call.
 # The warning comes out in the package language, with the name of the run skill's section in
 # that language.
 
@@ -32,12 +36,15 @@ esac
 case "$msg_language" in
   x-test) MSG_TABLE='contextHook.near	x-test:contextHook.near {0} {1}
 contextHook.over	x-test:contextHook.over {0} {1}
+contextHook.pause	x-test:contextHook.pause {0} {1}
 ' ;;
   pt-BR) MSG_TABLE='contextHook.near	Contexto em {0}k tokens, perto do limite de {1}k. Feche o passo em curso sem abrir outro grande.
 contextHook.over	Contexto em {0}k tokens, acima do limite de {1}k. Passe o bastão agora: termine o passo em curso, registre o «Next step:» e siga /plan-relay-pt-br:handoff. Trabalhador do /plan-relay-pt-br:run: devolva RESULT: INTERRUPTED. Condutora: siga a seção «Bastão» da skill.
+contextHook.pause	Pausa pedida por {0} para {1}. Trabalhador do /plan-relay-pt-br:run cuja task está na lista: termine o passo em curso, registre o «Next step:» e devolva RESULT: INTERRUPTED, com {0} em SURPRISES:. Uma task fora da lista segue.
 ' ;;
   *) MSG_TABLE='contextHook.near	Context at {0}k tokens, near the {1}k limit. Finish the current step without starting another big one.
 contextHook.over	Context at {0}k tokens, above the {1}k limit. Hand off the baton now: finish the current step, record the Next step: line and follow /plan-relay-pt-br:handoff. /plan-relay-pt-br:run worker: return RESULT: INTERRUPTED. Conductor: follow the Baton section of the skill.
+contextHook.pause	Pause requested by {0} for {1}. /plan-relay-pt-br:run worker whose task is on that list: finish the current step, record the Next step: line and return RESULT: INTERRUPTED, with {0} in SURPRISES:. A task not on the list goes on.
 ' ;;
 esac
 # shellcheck disable=SC2090 # a table read by awk from the environment, never split by the shell
@@ -108,24 +115,86 @@ fi
 # conductor keeps context-<session>-<level>.
 # The hooks documentation guarantees agent_id in a subagent's PostToolUse, but
 # agent_transcript_path only in SubagentStop; without it, the subagent's transcript is
-# <transcript without .jsonl>/subagents/agent-<agent_id>.jsonl.
+# <transcript without .jsonl>/subagents/agent-<agent_id>.jsonl, or, for a Workflow worker,
+# <transcript without .jsonl>/subagents/workflows/<wf_id>/agent-<agent_id>.jsonl.
 agent_id=$(printf '%s' "$agent_id" | tr -cd 'A-Za-z0-9_-')
-if [ -z "$agent" ] && [ -n "$agent_id" ] && [ -f "${transcript%.jsonl}/subagents/agent-$agent_id.jsonl" ]; then
-  agent=${transcript%.jsonl}/subagents/agent-$agent_id.jsonl
+if [ -z "$agent" ] && [ -n "$agent_id" ]; then
+  if [ -f "${transcript%.jsonl}/subagents/agent-$agent_id.jsonl" ]; then
+    agent=${transcript%.jsonl}/subagents/agent-$agent_id.jsonl
+  else
+    for candidate in "${transcript%.jsonl}"/subagents/workflows/*/agent-"$agent_id".jsonl; do
+      [ -f "$candidate" ] && { agent=$candidate; break; }
+    done
+  fi
 fi
 key=$agent_id
 if [ -n "$agent" ]; then
   transcript=$agent
   [ -n "$key" ] || key=$(basename "$agent" .jsonl | tr -cd 'A-Za-z0-9_-')
 fi
+worker=$key
 [ -n "$key" ] && key=-$key
 # The session id names the mark: only the characters of a file name stay.
 session=$(printf '%s' "$session" | tr -cd 'A-Za-z0-9_-')
-[ -n "$session" ] && [ -f "$transcript" ] || exit 0
+[ -n "$data" ] || data=${CLAUDE_PLUGIN_DATA:-${XDG_STATE_HOME:-$HOME/.local/state}/plan-relay}
+
+# What the hook says goes out in one additionalContext: the pause warnings, then the context
+# one. emit prints it (nothing when both are empty) and ends the hook; every exit below the
+# pause reading goes through it, so a pause reaches the worker whatever the context says.
+pause=''; warning=''; wrote=''
+emit() {
+  # -mtime +6: age, in whole days, above 6, that is, 7 days or more.
+  [ -z "$wrote" ] || find "$data" -type f \( -name 'context-*' -o -name 'pause-*' \) -mtime +6 -exec rm -f {} + 2>/dev/null
+  out=$pause
+  [ -n "$warning" ] && out="$out${out:+
+
+}$warning"
+  [ -n "$out" ] || exit 0
+  # the text goes in a JSON string: backslash and double quotes escaped, line breaks as \n
+  out=$(printf '%s\n' "$out" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }')
+  printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}}\n' "$out"
+  exit 0
+}
+
+# Pause: agent_plans/<plan>/.pause, one line per pause, "<fix> <affected IDs by comma> <commit
+# or ->", written by the run conductor. Every worker (a subagent: it has a key) gets "Pause
+# requested by <fix> for <IDs>" once per pause, with the mark pause-<session>-<agent>-<fix>;
+# the worker checks whether its own task is on the list. The conductor gets nothing. Without a
+# .pause file this costs one glob, no process. A line whose fix or IDs have characters outside
+# an ID's is skipped.
+if [ -n "$session" ] && [ -n "$worker" ]; then
+  root=$cwd
+  has_plan "$CLAUDE_PROJECT_DIR" && root=$CLAUDE_PROJECT_DIR
+  found=''
+  for pause_file in "$root"/agent_plans/*/.pause; do
+    [ -f "$pause_file" ] && { found=yes; break; }
+  done
+  if [ -n "$found" ]; then
+    pause_lines=$(awk '{ sub(/\r$/, "") }
+      NF >= 2 && $1 ~ /^[A-Za-z0-9][A-Za-z0-9._-]*$/ && $2 ~ /^[A-Za-z0-9][A-Za-z0-9._,-]*$/ {
+        ids = $2; gsub(/,/, ", ", ids); print $1 " " ids
+      }' "$root"/agent_plans/*/.pause 2>/dev/null)
+    while read -r fix ids; do
+      [ -n "$fix" ] || continue
+      pause_mark="$data/pause-$session$key-$fix"
+      [ -e "$pause_mark" ] && continue
+      mkdir -p "$data" 2>/dev/null
+      : > "$pause_mark" 2>/dev/null || continue
+      wrote=yes
+      text=$(msg contextHook.pause "$fix" "$ids")
+      pause="$pause${pause:+
+
+}$text"
+    done <<EOF
+$pause_lines
+EOF
+  fi
+fi
+
+[ -n "$session" ] && [ -f "$transcript" ] || emit
 
 limit=${PLAN_RELAY_CONTEXT_LIMIT:-}
 case $limit in ''|0*|*[!0-9]*) limit=150000 ;; esac
-[ -n "$data" ] || data=${CLAUDE_PLUGIN_DATA:-${XDG_STATE_HOME:-$HOME/.local/state}/plan-relay}
 
 # With jq, the usage is read by its key path (.message.usage), so the order of the keys and
 # the objects nested inside it do not matter; a line cut by tail or not JSON is skipped.
@@ -145,25 +214,25 @@ case $total in ''|*[!0-9]*)
     print s
   }') ;;
 esac
-[ -n "$total" ] || exit 0
+[ -n "$total" ] || emit
 
 near=$((limit * 9 / 10))
-[ "$total" -ge "$near" ] || exit 0
+[ "$total" -ge "$near" ] || emit
 if [ "$total" -lt "$limit" ]; then
   level=near
-  warning=$(msg contextHook.near $((total / 1000)) $((limit / 1000)))
+  text=$(msg contextHook.near $((total / 1000)) $((limit / 1000)))
 else
   level=over-$(((total - limit) / 50000))
-  warning=$(msg contextHook.over $((total / 1000)) $((limit / 1000)))
+  text=$(msg contextHook.over $((total / 1000)) $((limit / 1000)))
 fi
-# the text goes in a JSON string: backslash and double quotes escaped
-warning=$(printf '%s' "$warning" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
 
 mkdir -p "$data" 2>/dev/null
+# precompact-handoff.sh leaves this mark when the PreCompact hook already told this session (or
+# subagent) where its work is: the harness has PreCompact, and this estimate is only its fallback.
+[ -e "$data/context-$session$key-precompact" ] && emit
 mark="$data/context-$session$key-$level"
-[ -e "$mark" ] && exit 0
+[ -e "$mark" ] && emit
 : > "$mark"
-# -mtime +6: age, in whole days, above 6, that is, 7 days or more.
-find "$data" -type f -name 'context-*' -mtime +6 -exec rm -f {} + 2>/dev/null
-
-printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}}\n' "$warning"
+wrote=yes
+warning=$text
+emit

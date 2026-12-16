@@ -11,6 +11,8 @@
 # the arguments of args (one per line) under LC_ALL=C and checks the exit code (exit), the plan tree
 # (after/, or before/ when there is no after/; without task.sh and without any .lock-*), stderr (if the
 # case has stderr) and stdout as JSON (if the case has preview.json, compared with jq -S).
+# A case with a since file above the stamp of task.sh is skipped (and says so), as in run.sh; a
+# task.sh without a stamp runs them all.
 # For each reason in reasons.json: in a single-task plan, "cancel F1-01 --reason <input>" must
 # refuse with x-test:task.invalidReason and leave the plan tree byte for byte as it was (valid
 # false), or leave a tree where only the task changed, to "Status: cancelled" and the line
@@ -87,9 +89,19 @@ run_task() (
   sh "$plan/task.sh" "$@" > "$tmp/stdout" 2> "$tmp/stderr"
 )
 
+# The stamp of the task.sh under test decides which cases it already implements (a case's since file;
+# the cases older than scripts version 26 have none and always run).
+stamp=$(sed -n 's/^# scripts_version: \([0-9][0-9]*\)$/\1/p' "$target" | head -1)
+skipped=0
+
 for dir in "$here"/edits/*/; do
   cname=$(basename "$dir")
   wants "$cname" || continue
+  if [ -n "$stamp" ] && [ -f "$dir/since" ] && [ "$stamp" -lt "$(cat "$dir/since")" ]; then
+    echo "  skip  $cname (since $(cat "$dir/since"), task.sh with stamp $stamp)"
+    skipped=$((skipped + 1))
+    continue
+  fi
   n=$((n + 1))
   rm -rf "$tmp/case"
   mkdir "$tmp/case" || exit 2
@@ -175,4 +187,6 @@ if wants reasons; then
 fi
 
 [ "$n" -gt 0 ] || { echo "edit.sh: no case found" >&2; exit 2; }
-if [ "$failures" -eq 0 ]; then echo "edits: $n case(s), all good"; else echo "edits: $failures failure(s) in $n case(s)"; exit 1; fi
+skip_note=""
+[ "$skipped" -eq 0 ] || skip_note=" ($skipped skipped by since)"
+if [ "$failures" -eq 0 ]; then echo "edits: $n case(s), all good$skip_note"; else echo "edits: $failures failure(s) in $n case(s)$skip_note"; exit 1; fi

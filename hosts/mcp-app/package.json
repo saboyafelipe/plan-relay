@@ -1,0 +1,15 @@
+{
+  "name": "@plan-relay/mcp-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared MCP App server for plan-relay hosts.",
+  "scripts": {
+    "test": "../../node_modules/.bin/vitest run --config vitest.config.mts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^4.6.7"
+  }
+}

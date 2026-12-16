@@ -37,6 +37,7 @@ Na raiz do repositório, instale as dependências e rode o instalador na língua
 
 ```sh
 npm ci --ignore-scripts
+npm ci --ignore-scripts --prefix hosts/mcp-app
 npm ci --ignore-scripts --prefix hosts/antigravity
 npm run install-plugin --prefix hosts/antigravity
 ```

@@ -72,6 +72,7 @@ export async function askTrash(c: ActionCtx, target: TargetPlan, origin: string,
     confirm: o.confirm,
     plan: target.name,
     needsReason: false,
+    destructive: true,
     rows: (el) => o.rows?.(el) ?? [],
     ...(o.buttons ? { buttons: o.buttons } : {}),
     check: async () =>

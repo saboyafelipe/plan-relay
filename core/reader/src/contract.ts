@@ -105,6 +105,14 @@ export interface TaskStatus {
   replaced_by?: string;
   given_up_by?: string;
   given_up_with?: string;
+  /**
+   * `Owns:` as written (invalid globs included) and `Role:` as written, only on a task whose header has them
+   * with an item or a value (since scripts version 26); absent reads as no `Owns:` and no role.
+   */
+  owns?: string[];
+  role?: string;
+  /** Only present, and true, on an `in-progress` task with a `Blocked by:` that is not `done` (since scripts version 26); absent reads as false. */
+  paused?: true;
 }
 
 export interface Run {
@@ -123,6 +131,8 @@ export interface PlanStatus {
   name: string;
   language: string;
   profile: string;
+  /** `shape` of plan.json, passed through as written; only present when plan.json has it (since scripts version 26); absent reads as `narrow`. */
+  shape?: string;
   scripts_version: number | null;
   progress: Progress;
   phases: PhaseStatus[];
@@ -211,7 +221,10 @@ function readTask(x: unknown, where: string): TaskStatus {
     finished: textOrNull(t, 'finished', where),
     next_step: textOrNull(t, 'next_step', where),
     file: text(t, 'file', where),
-    ...optionals(t, where, ['replaced_by', 'given_up_by', 'given_up_with'] as const),
+    ...optionals(t, where, ['replaced_by', 'given_up_by', 'given_up_with', 'role'] as const),
+    // Since scripts version 26: owns only with an item, paused only when true.
+    ...(t.owns === undefined ? {} : { owns: textList(t, 'owns', where) }),
+    ...(t.paused === undefined ? {} : boolean(t, 'paused', where) ? { paused: true as const } : {}),
   };
 }
 
@@ -269,6 +282,7 @@ export function validateStatus(x: unknown): PlanStatus | Failure {
       name: text(o, 'name', 'status'),
       language: text(o, 'language', 'status'),
       profile: text(o, 'profile', 'status'),
+      ...optionals(o, 'status', ['shape'] as const),
       scripts_version: version as number | null,
       progress: {
         done: number(p, 'done', 'progress'),

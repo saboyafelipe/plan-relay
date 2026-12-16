@@ -1,13 +1,15 @@
 ---
 name: run
-description: Runs a plan from agent_plans/ on autopilot: a preflight with the owner, one task per subagent, non-critical decisions recorded for review, a stop on the 5-hour window and a handoff near the context limit. Only the user calls it, with {{AGENT_PLUGIN_SKILL_PREFIX}}run <plan>.
+description: Runs a plan from agent_plans/ on autopilot: a preflight with the owner, one task per subagent or per agent of the plugin's workflow, non-critical decisions recorded for review, a stop on the 5-hour window and a handoff near the context limit. Only the user calls it, with {{AGENT_PLUGIN_SKILL_PREFIX}}run <plan>.
 disable-model-invocation: true
 argument-hint: "<plan> (e.g. recipe-site)"
 ---
 
 # Run — drive a plan
 
-This session is the **conductor**: it chooses, claims, launches, collects and records. It never executes a task itself — each one runs in a background subagent, with its own context, and only the report comes back to the conductor. That is what keeps it small through a whole plan.
+This session is the **conductor**: it chooses, claims, launches, collects and records. It never executes a task itself — each one runs in a background subagent, with its own context, and only the report comes back to the conductor. That is what keeps it small through a whole plan. Nor does it open an app session per task, as the `plan` skill does where there are session tools: a separate session returns only a summary, and the conductor needs the report (`<plugin>/skills/run/OPTIONAL.md`, "Session per task").
+
+There are two modes. With the `Workflow` tool in the session, the cycle runs in the plugin's workflow script, and this session keeps the preflight, the journal, the cleanup and the closing (`<plugin>/skills/run/WORKFLOW.md`). Without it, or when the call fails or is refused, this session conducts the subagents itself (section "2. Cycle"), which is also the fallback.
 
 **The project root** is the one defined in `<plugin>/COMMANDS.md`, which the "Commands" section below says to read. The paths below are relative to it; the "Commands" section says how they are written.
 
@@ -17,16 +19,17 @@ The plugin's pieces: `summary.sh` (the state), `boundary.sh` (where the autopilo
 
 ## Commands
 
-Before the first command, read `<plugin>/COMMANDS.md` and follow it in every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, stop before any command and tell the user: "The `plan-relay plugin root:` line is not in this session's context: the plugin's `SessionStart` hook did not run. Check that the plugin is installed and enabled, and open a new session."
+The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`, and it holds for every command of this skill. `<plugin>` is the absolute path on the line that starts with `plan-relay plugin root:` in the session context. Without that line, stop before any command and tell the user: "The `plan-relay plugin root:` line is not in this session's context: the plugin's `SessionStart` hook did not run. Check that the plugin is installed and enabled, and open a new session."
 
 ## The state
 
-The plan's state comes from `sh <plugin>/scripts/summary.sh <folder>`: the `status.sh --json` object, with the same keys, but with only the tasks of the groups `in-progress`, `available`, `owner` and `invalid`, in that order and, within each group, from the one that unblocks most to the one that unblocks least. The conductor reads the keys; the text output of `status.sh` is for people and is not interpreted.
+The plan's state comes from `sh <plugin>/scripts/summary.sh <folder>`: the `status.sh --json` object, with the same keys plus `widest_layer`, but with only the tasks of the groups `in-progress`, `available`, `owner` and `invalid`, in that order and, within each group, from the one that unblocks most to the one that unblocks least. The conductor reads the keys; the text output of `status.sh` is for people and is not interpreted.
 
 - **Progress:** `progress` (`done`, `total`, `pct`, `in_progress`, `draft`) and `phases[]`. Written as "`done` of `total` (`pct` %)".
 - **In progress:** `tasks[]` with `group` `in-progress` — `id`, `title`, `started`, `next_step`.
 - **Available:** `group` `available` (for a worker) and `owner` (`decision` or `human`: the owner's, or a worker's when it is a `decision`, in `prepare` mode as in `decide`).
-- **Parallel sessions:** `parallel`, the `available` IDs that can run together with no repos in common among themselves or with those in progress.
+- **Parallel sessions:** `parallel`, the `available` IDs that can run together with no repos or `Owns:` in common among themselves or with those in progress.
+- **Widest layer:** `widest_layer`, the only key `summary.sh` adds to `status.sh --json`: among the tasks that are not `done`, `cancelled` or `abandoned`, how many fit together, with no collision on `Owns:`/`Repos:`, at the widest depth of `Blocked by:`. It gives the preflight's parallelism suggestion.
 - **Journal:** `run` — `null` without a journal; otherwise `log` (the path of the most recent journal) and `open` (`true` while it has no `## Closing`).
 - **Invalid:** `group` `invalid` — header outside the contract; they go into the briefing and into the journal as a surprise.
 
@@ -51,21 +54,25 @@ After the preflight the owner is away: a command refused during the run follows 
    - `sh <plugin>/scripts/window.sh --read`
    - `sh <plugin>/scripts/check.sh --json`
 
-   With `run.open` set to `true`, it is an open run: read the `run.log` journal, resume with the answers its `## Preflight` keeps, and go straight to step 5.
+   With `run.open` set to `true`, it is an open run: read the `run.log` journal, resume with the answers its `## Preflight` keeps, and go straight to step 5. With `Mode: Workflow` in that `## Preflight`, the run resumes by the "Resume" section of `<plugin>/skills/run/WORKFLOW.md`.
 
    Read `check.sh`:
    - **With `"ok": false`,** something required is missing. Stop here and show the owner the `detail` of each check with `required: true` and a status other than `ok` (that is what to install). Do not write the journal or launch anything until they fix it and call again.
    - **Optional gaps** go into the briefing. With any piece missing, read `<plugin>/skills/run/OPTIONAL.md`, which gives the sentence for each. These are missing pieces:
      - the 5-hour window other than `ok`;
-     - the session not in auto mode;
+     - the session not in auto mode (with the `check.sh` `read-plugin-dir`, when not `ok`);
      - no `PushNotification`;
      - `agent-cli` or `plugin` other than `ok` in `check.sh`.
    - **Notifications:** in the same response, `ToolSearch` with `select:PushNotification` tells whether there are any.
+   - **Workflow:** in the same response, `ToolSearch` with `select:Workflow`, unless the tool is already loaded. With it, read `<plugin>/skills/run/WORKFLOW.md` and follow its "Preflight" in steps 2 to 5 (the shared workspace, the briefing lines, the second card, the journal header); without it, the subagent mode, with nothing in the briefing — unless `workflow-disabled` in `check.sh` is `warning`: then one briefing line says Workflow is turned off, with that item's `detail`.
 
    Read the tasks available now (`available`: the first wave) and those on the owner's boundary, looking in their steps for the actions the boundary reserves for the owner.
 3. Write the briefing as text in the answer and, after it, in the same answer, ask in a single `AskUserQuestion`. The card does not replace the briefing: some hosts show only the question and each option's label, without the description or "Other" (the VS Code Agents window). So each option's label stands on its own, and a task goes into it with its ID and a short title.
    - **Briefing:** the progress; what the autopilot reaches on its own; each owner task available now, with the concrete action; where the run will stop (those that become available during the run); those in progress that are not from this run; first-wave tasks that will hit the boundary, and at which step; the `invalid` ones; the 5-hour window (the line step 2 read); whether the context hook is active through the plugin; and the sentence for each optional piece that is missing.
-   - **Parallelism:** how many workers at the same time — 1, 2 (recommended), 3.
+   - **Parallelism:** how many workers at the same time — 1, 2 (recommended), 3. When the workers would share one checkout, the options are 1 (recommended), 2, 3, and the briefing says why. That is the case when the `available` tasks have empty `repos`, as in a plan of a single root, and the run has no worktree per worker: subagent mode, or Workflow without `share` eligible. Then `parallel` lists every free task, but the workers commit on the same branch and the same git index. Their commits interleave on the branch, a check on "the last commit" reads another worker's, and a `git commit` can meet another's `index.lock`. 2 and 3 stay possible.
+     - **Wide plan** (`shape` `wide` in `summary.sh`): `Owns:` guarantees that the tasks running together do not touch the same files, and parallelism can go above 3. The suggestion is the smaller of `widest_layer` (the widest layer of the plan, which `summary.sh` computes) and 16, at least 1; the options are that suggestion (recommended) and, without repeating it, 1, 2 and 3, up to four. It holds with a single checkout too, because the files do not cross. The briefing gives the width and says the owner can lower or raise the number in "Other" (or, where the card lacks it, in the conversation).
+     - **Above 16:** 16 is the Workflow's default ceiling of agents at the same time. When `widest_layer` is above 16, or the owner picks more than 16, run `printenv CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`: with no value (the command exits with code 1), the briefing, or the journal for an answer above 16, warns that the workers beyond 16 wait in the queue until the variable is set before the session opens.
+     - **Narrow plan** (no `shape`, or another value): never more than 3, as above.
    - **Decisions:** tasks of type `decision` that become available — `prepare` (recommended: the worker lays out options and a recommendation, the owner chooses in a batch at the end) or `decide` (the worker chooses the recommendation and records it as `[autopilot]`).
    - **Now:** which owner tasks available now they want to settle in this session, before letting go (multiSelect).
      - Options: the owner tasks available now, up to three, and last "None now — leave them for the end". The others are named in the briefing, to pick under "Other" or, where the card has none, by ID in the chat.
@@ -81,13 +88,13 @@ After the preflight the owner is away: a command refused during the run follows 
 
 ## 2. Cycle
 
-Repeat until the stop condition:
+In Workflow mode, this cycle runs in the script: follow "The call" and "The result" of `WORKFLOW.md` instead, and come back here only through its fallback. In subagent mode, repeat until the stop condition:
 
 1. **Gates**, before each launch:
    - `sh <plugin>/scripts/window.sh --read <threshold>`: `status=stop` → launch nothing more (go to step 4 when no workers are running); `no-data` or `timeout` → launch and record the warning in the journal once; `unknown-format`, `off` or `no-subscription` → launch, record it in the journal once and do not call `window.sh` again in this run. With the window turned off in the preflight, this gate does not run.
    - A context warning from the hook above the limit → the "Baton" section.
    - The owner said "stop" → launch nothing more.
-2. **Choose.** Run `sh <plugin>/scripts/summary.sh <folder>` and take, from `parallel`, the first IDs until the slots are full (parallelism minus the workers running). That list already avoids repositories in common among themselves and with those in progress. In `prepare` mode as in `decide`, add the `owner` tasks of `type` `decision`: they touch no repositories.
+2. **Choose.** First, the end of the open pauses (step 6). Run `sh <plugin>/scripts/summary.sh <folder>` and take, from `parallel`, the first IDs until the slots are full (parallelism minus the workers running). That list already avoids repositories and `Owns:` in common among themselves and with those in progress. In `prepare` mode as in `decide`, add the `owner` tasks of `type` `decision`: they touch no repositories.
 3. **Claim and launch**, one by one:
    - `sh <folder>/task.sh claim <ID>`; if it refuses, note the reason in the journal and move to the next.
    - Then, `Agent` with:
@@ -95,7 +102,20 @@ Repeat until the stop condition:
      - `model` by the task's `tier` in `summary.sh`: `junior` → `{{AGENT_TIER_JUNIOR}}`, `mid` → `{{AGENT_TIER_MID}}`, `senior` → `{{AGENT_TIER_SENIOR}}`; without the `tier` key, from a plan with old scripts, `senior`;
      - `run_in_background: true`;
      - description `<ID> autopilot`;
-     - the prompt of `<plugin>/skills/run/WORKER.md` filled in.
+     - the launch prompt: only the lines below, with each value written out. The conductor neither reads nor copies `WORKER.md`: the worker reads it, so its text does not enter the conductor's context at each launch.
+
+       ```text
+       Read <plugin>/skills/run/WORKER.md whole, with the Read tool, before anything else. Your prompt is the text below the `---` line of that file, with these values in place of the marks:
+       {{PLAN}} = <plan name>
+       {{FOLDER}} = <folder>
+       {{PLUGIN}} = <plugin>
+       {{ID}} = <ID>
+       {{DECISION_MODE}} = <prepare or decide>
+       {{RESUME}} = <empty, or the resume sentence>
+       Follow that prompt from start to end. Your last message is only the final report it asks for.
+       ```
+
+       The resume sentence, only on a relaunch: "This is a resume: the `## Log` already has sessions; continue from its last `Next step:`."
    - Record the launch time in the journal.
 4. **Wait.** Workers and background processes wake the conductor when they finish; no polling.
    - If the stop was for the 5-hour window and no workers are running: launch `sh <plugin>/scripts/window.sh --wait` with `run_in_background: true` and record the wait in the journal. When the process ends, go back to step 1 — `--read` will give `status=renewed`.
@@ -103,21 +123,40 @@ Repeat until the stop condition:
    - Check against the file: `RESULT: COMPLETED` requires `Status: done` in the task header. A divergence is recorded in the journal as a surprise, and the task does not count as done.
    - `CANCELLED:` other than `—`: each line is a task the worker cancelled by replacement. Check that its header has `Status: cancelled` and `Replaced by:` with the replacement, and carry the line to the journal ("Cancelled:"). A cancelled task without a replacement, or an `abandoned` task that was not so at launch, is a surprise: the worker only cancels by replacement and never gives up, and neither does the conductor. It goes in the journal and in the closing's "For the owner".
    - `sh <folder>/map.sh`.
-   - An entry in the journal (shape in `JOURNAL.md`).
-   - `RESULT: INTERRUPTED` or a worker that died without a report: relaunch once with the prompt's "resume" mode.
+   - An entry in the journal (shape in `JOURNAL.md`). In a relaunched run, the "Tier:" line stays `<tier> (<model>)`, with the model of the relaunch. The "Tokens:" line copies the `subagent_tokens` of the `<usage>` block of the worker's `<task-notification>`.
+   - `CONTRACT-BREAK:` or `OUTSIDE-OWNS:` other than `—`, or a paused task that ended: step 6, before the next report.
+   - `RESULT: INTERRUPTED` or a worker that died without a report, outside a pause (an `INTERRUPTED` with `CONTRACT-BREAK:` is the pause of step 6, not a failure): relaunch once with the resume sentence in `{{RESUME}}`.
      - A `senior` task: on the same model.
      - A task below `senior`: straight to `model: {{AGENT_TIER_SENIOR}}` (the escalation).
      - A task below `senior` that returned `BLOCKED` without an action on the `WAITING-ON-OWNER:` line: the escalation too. A `BLOCKED` with an action is the owner's boundary, and more capability does not solve it.
      - A second failure → `BLOCKED`, with the reason.
      - `WAITING-ON-OWNER` does not escalate.
    - `BLOCKED` and `WAITING-ON-OWNER` that are not relaunched stay `in-progress` and leave this run; the `Next step: Waiting on owner:` of the `## Log` says the action.
+6. **Pause.** A contract error pauses the tasks that depend on it until the fix closes, while the other workers keep running. The conductor writes the plan files with the editing tools, never by redirection, by the "Header" and "Subtasks" sections of the plan's `README.md`.
+   - **`CONTRACT-BREAK: <fix> — affects: <IDs>`**, as soon as the report arrives, because the hook only warns the workers still running:
+     1. The affected are the IDs of the list joined with the dependents of the task the fix belongs to (the mother: the fix ID without its last `.n`; a fix that is not a subtask adds nobody). `grep -l "^Blocked by:.*<mother>" <folder>/phase-*/*.md`, keeping only the files whose `Blocked by:` lists the mother as a whole item. The fix and the mother stay out.
+     2. For each affected task, by the `Status:` of its file: `in-progress` → the fix goes into its `Blocked by:` line (that line only; `—` or empty becomes `<fix>`), and the task is paused; `done` → the subtask `<ID>.n` (the next free n), `Type: review`, `Status: ready`, `Blocked by: <fix>, <ID>`, the `Owns:` line of the task copied as it is when it has one (a `done` task holds no file, so the reverify collides with nothing and may fix what it finds; the `<ID>` in `Blocked by:` is the path `map.sh` asks for the overlap; if it still refuses the overlap with another task, that task goes into the `Blocked by:` of the subtask when it is `done`, and otherwise the globs that overlap it leave the `Owns:` of the subtask), `Role: verify` when the plan uses `Role:`, title «reverify <ID> against the fix <fix>» and what to check again; `ready`, `draft` or blocked → the fix goes into its `Blocked by:`; `cancelled`, `abandoned` or no file → nothing.
+     3. With any paused task, the line `<fix> <paused IDs, by comma, no spaces> -` goes into `<folder>/.pause`: `Read` the file (it may not exist), drop the line that starts with `<fix> `, add the new one and `Write`. The plugin hook turns the line into a pause warning for every worker, and the worker of a listed task stops at its `Next step:`.
+     4. The reporter that did not return `COMPLETED` is paused by the fix too, even when it is the mother: the fix goes into the `Blocked by:` of its task (the worker already put it there; if not, the conductor does), without a line in `.pause`, because the worker already stopped. It comes back at the end of the pause like the other paused tasks.
+     5. The entry of the worker that found it gets, in "Surprises:", the fix, the paused tasks and the reverify subtasks. The `map.sh` of step 5 runs after.
+   - **`OUTSIDE-OWNS: <path> — <what needs to change>`**, one line per request. The owner is the task, other than the worker's and not `cancelled` or `abandoned`, with an `Owns:` glob that covers the path (`grep -H "^Owns:" <folder>/phase-*/*.md`); without one, the `Role: assembly` task (`grep -l "^Role: assembly" <folder>/phase-*/*.md`). That task gets the subtask `<owner>.n`, `Type: code`, `Status: ready`, with the change asked as its goal and `Done when`, `Owns:` the path, `Blocked by:` the owner task when it is not `done` and the `Role:` of the owner task when the plan uses `Role:`. A worker that did not complete waits for it: the subtask goes into the `Blocked by:` of its task, without a line in `.pause`. With neither an owner task nor an assembly one, the request goes to the owner, in the closing's **Tasks waiting**.
+   - **A paused task that ends** (the task is on a line of `.pause`, waits for an `OUTSIDE-OWNS:` subtask, or reported the break and stopped) without `COMPLETED` is not relaunched and does not count as a failure: its entry has "Waiting on owner: —" and, in "Surprises:", `paused until <fix> closes`. One that returns `COMPLETED` counts as done, is not relaunched and gets, for each contract fix that paused it, the reverify subtask of a `done` task (item 2 above, with `map.sh` after), with the surprise `completed while paused by <fix>: reverify <subtask>`.
+   - **End of the pause**, in step 2, for each open pause: `grep -m 1 "^Status:" <fix file>`. With `done`:
+     1. The commits are the hashes on the `Commits:` lines of the fix's `## Log`; the files, what `git show --name-only --format= <hash>` prints for each one.
+     2. Without a worktree there is no rebase: in this mode the workers share the checkout.
+     3. `Read` `<folder>/.pause`, drop the lines whose first word is the fix and `Write` the rest; with no line left, `rm <folder>/.pause`. An `OUTSIDE-OWNS:` pause has no line.
+     4. Relaunch each paused task this run launched, without `claim` (it stays `in-progress`), on the model of its tier, with `{{RESUME}}` = the resume sentence followed by «The contract changed in commit <hashes> (fix <ID>): reread <files> before following the `Next step:`.» For an `OUTSIDE-OWNS:` one, «The change asked outside your `Owns:` landed in commit <hashes> (<subtask>): reread <files> before following the `Next step:`.» The relaunch takes a slot and does not spend the escalation to senior: the task keeps its right to it. A paused task of another session is not relaunched; a note goes in the journal.
 
-**Stop:** no slots that can be filled and no workers running — because only owner tasks, blocked ones or waiting ones are left; because the owner said "stop"; or by handoff. The 5-hour window is never a stop: it is a wait.
+     In a resumed run, the lines of `<folder>/.pause` are the open pauses.
+
+**Stop:** no slots that can be filled and no workers running — because only owner tasks, blocked ones or waiting ones are left; because the owner said "stop"; or by handoff. The 5-hour window is never a stop: it is a wait. A pause still open at the stop keeps its line in `.pause` and goes in the closing's **Tasks waiting**, with the action: close the fix, drop its line from `<folder>/.pause` and resume the paused tasks. The conductor does not remove the line nor relaunch them itself.
 
 ## 3. Closing
 
+In Workflow mode, the closing comes after the cleanup of `WORKFLOW.md`, and step 3 also commits the plan files the run changed in `share`, as it says.
+
 1. `sh <plugin>/scripts/summary.sh <folder>` and `sh <plugin>/scripts/boundary.sh <folder>` one last time.
-2. Write `## Closing` in the journal before any `git add`, so the journal closes even if the commit is refused: progress before and after; **For the owner**, in three lists — the `[autopilot]` decisions to review (task, decision, why; the cancellations by replacement go here), the tasks waiting on the owner with the concrete action for each, the commits waiting for a push; and the surprises. In the same edit, delete from the journal every `## Handoff` section (from its heading to the next `## ` or the end of the file): the `## Closing` replaces the handoff, and an old `## Handoff` in a closed journal sends the next session to a step already done.
+2. Write `## Closing` in the journal before any `git add`, so the journal closes even if the commit is refused, in the shape of `<plugin>/skills/run/JOURNAL.md`: progress before and after; **For the owner**, in three lists — the `[autopilot]` decisions to review (task, decision, why; every one of the journal entries, without filtering; the cancellations by replacement go here), the tasks waiting on the owner with the concrete action for each, the commits waiting for a push; and the surprises. In the same edit, delete from the journal every `## Handoff` section (from its heading to the next `## ` or the end of the file): the `## Closing` replaces the handoff, and an old `## Handoff` in a closed journal sends the next session to a step already done.
 3. At a git root, `git check-ignore -q <path of this run's journal>`. Exit 0: the journal is in `.gitignore`, and there is no commit; a line in the `## Closing` says why, and go on to step 4. Otherwise, commit the journal by path (the "Version control" section of the plan's `README.md`), each command in its own call: `git add <path of this run's journal>` and `git commit -m "<name>: autopilot journal"`. The workers have already committed their tasks; no push.
 
    If the `git add` or the `git commit` is refused (section "Permission refusals"), do not repeat it: add to the `## Closing`'s "For the owner" the journal commit still to do, with the two exact commands, and go on to step 4.
@@ -129,7 +168,7 @@ Repeat until the stop condition:
 
 When the hook warns that the conductor's context is past the limit:
 
-1. Launch nothing more, wait for the workers in progress and collect the reports.
+1. Launch nothing more, wait for the workers in progress and collect the reports. In Workflow mode, wait for the notification of the run and write its result in the journal ("Baton" of `WORKFLOW.md`).
 2. Call the `Skill` tool with the `{{PLUGIN_NAME}}:handoff` skill and the argument "continue running the plan `<folder>` from the journal `<path>`". It writes the `## Handoff` in the journal, with what is in progress and the preflight answers, and replaces whatever is already there. Only if the `Skill` tool does not exist in this session, read `<plugin>/skills/handoff/SKILL.md` and follow case 1 to the letter.
 3. At a git root, commit the journal as in step 3 of the closing.
 4. Notify the owner with `PushNotification` (without it, only in the final message): open a new session and run `{{AGENT_PLUGIN_SKILL_PREFIX}}run <name>`.

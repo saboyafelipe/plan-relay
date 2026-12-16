@@ -1,5 +1,4 @@
-import { App, applyDocumentTheme, applyHostStyleVariables, type McpUiHostContext } from '@modelcontextprotocol/ext-apps';
-import { z } from 'zod/v4';
+import { App, applyDocumentTheme, applyHostStyleVariables, type McpUiHostContext, z } from '../../../mcp-app/src/webview/sdk.ts';
 import { stringsFor, type Strings as CoreStrings } from '../../../../core/i18n/src/index.ts';
 import {
   bindPanel,
@@ -14,8 +13,9 @@ import {
   type WebviewMessage,
 } from '../../../../core/panel/src/index.ts';
 import type { GiveUpPreview } from '../../../../core/reader/src/index.ts';
-import barEn from './i18n/en.json';
-import barPtBR from './i18n/pt-BR.json';
+import barEn from '../../../mcp-app/src/webview/i18n/en.json';
+import barPtBR from '../../../mcp-app/src/webview/i18n/pt-BR.json';
+import { fill } from '../../../mcp-app/src/webview/fill.ts';
 import { asAutomationsData, createAutomationsManager, type AutomationsManager, type AutomationsSnapshotData } from './automations.ts';
 import { asDiagnosticsData, diagnosticsIndicatorState, openDiagnosticsModal, type DiagnosticsData } from './diagnostics.ts';
 import { createFocusCoordinator } from './focus.ts';
@@ -27,10 +27,14 @@ import {
 } from './live-sessions.ts';
 import { confirmDeletePlan, confirmGiveUp, confirmReopen, openNewIdeaModal, showRefusalDialog, type ReopenTaskItem } from './modal.ts';
 import { resolveActionLocale, resolveDisplayLocale, resolveRequestLocale, type WebviewLocaleInputs } from './locale.ts';
-import { createModelContextManager, hasModelContextCapability, type ModelContextManager } from './model-context.ts';
+import {
+  createModelContextManager,
+  hasModelContextCapability,
+  type ModelContextManager,
+} from '../../../mcp-app/src/webview/model-context.ts';
 import { createOwnerInboxManager, type OwnerInboxManager } from './owner-inbox.ts';
 import { createReactiveRefreshController } from './reactive-refresh.ts';
-import { asRunReviewData, createRunReviewManager, type RunReviewManager } from './run-review.ts';
+import { asRunReviewData, createRunReviewManager, type RunReviewManager } from '../../../mcp-app/src/webview/run-review.ts';
 
 interface Snapshot {
   plans: PlanView[];
@@ -953,7 +957,7 @@ async function boot(): Promise<void> {
         if (snap) pushSnapshot(snap);
         const archivedIds = (res.structuredContent as { archivedIds?: unknown } | undefined)?.archivedIds;
         const count = Array.isArray(archivedIds) ? archivedIds.length : 0;
-        const notice = count > 0 ? labels['live.archivedCountNotice'].replace('{0}', String(count)) : labels['live.archivedNoneNotice'];
+        const notice = count > 0 ? fill(labels, 'live.archivedCountNotice', count) : labels['live.archivedNoneNotice'];
         emit({ type: 'notices', notices: [notice] });
       },
     });

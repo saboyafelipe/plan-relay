@@ -1,5 +1,8 @@
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
+
+/** The drawing test runs on its own (vitest.drawing.config.mts, npm run test:drawing), not in this suite. */
+export const DRAWING_TEST = 'hosts/claude-mod/preview/src/drawing.test.ts';
 
 export default defineConfig({
   resolve: {
@@ -12,10 +15,12 @@ export default defineConfig({
     include: [
       'hosts/vscode/src/**/*.test.ts',
       'hosts/claude-mod/src/**/*.test.ts',
+      'hosts/claude-mod/preview/src/**/*.test.ts',
       'core/reader/src/**/*.test.ts',
       'core/panel/src/**/*.test.ts',
       'core/i18n/src/**/*.test.ts',
     ],
+    exclude: [...configDefaults.exclude, DRAWING_TEST],
     globals: true,
     environment: 'node',
     // The files reuse one module graph per worker. The only module state the suites share is the Claude Code pane's
@@ -27,6 +32,7 @@ export default defineConfig({
       include: [
         'hosts/vscode/src/**/*.ts',
         'hosts/claude-mod/src/**/*.ts',
+        'hosts/claude-mod/preview/src/**/*.ts',
         'core/reader/src/**/*.ts',
         'core/panel/src/**/*.ts',
         'core/i18n/src/**/*.ts',
@@ -38,6 +44,7 @@ export default defineConfig({
       thresholds: {
         'core/i18n/src/**': { lines: 100, branches: 100, functions: 100 },
         'hosts/claude-mod/src/**': { lines: 100, branches: 100, functions: 100 },
+        'hosts/claude-mod/preview/src/**': { lines: 100, branches: 99, functions: 100 },
         'core/reader/src/**': { lines: 99, branches: 91, functions: 100 },
         'core/panel/src/**': { lines: 99, branches: 94, functions: 99 },
         'hosts/vscode/src/**': { lines: 92, branches: 87, functions: 86 },

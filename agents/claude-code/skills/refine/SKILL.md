@@ -12,7 +12,7 @@ O argumento, se vier, é o caminho ou o slug da ideia.
 
 ## Comandos
 
-Antes do primeiro comando, ler `<plugin>/COMMANDS.md` e segui-lo em cada comando desta skill. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, parar e dizer ao usuário que o plugin plan-relay não está carregado nesta sessão: o cabeçalho da ideia só muda pelo script dele.
+A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`, e ele vale para cada comando dela. `<plugin>` é o caminho absoluto da linha que começa por `plan-relay plugin root:` no contexto da sessão. Sem essa linha, parar e dizer ao usuário que o plugin plan-relay não está carregado nesta sessão: o cabeçalho da ideia só muda pelo script dele.
 
 **O cabeçalho só muda pelo `idea.sh`.** `Status:` e `Open questions:` nunca se escrevem com as ferramentas de edição; o corpo (título, texto, «Decisões», a seção das perguntas) sim. Nos comandos abaixo, `<arquivo>` é o caminho da ideia a partir da raiz, `agent_plans/_ideas/<slug>.md`.
 
@@ -43,6 +43,8 @@ Para cada pergunta da fronteira:
 - quando houver, duas a quatro opções concretas, cada uma com a consequência em poucas palavras, e uma **recomendação** (a opção primeiro, marcada como recomendada, com o porquê). Pergunta aberta de verdade (um nome, um número) vai sem opções.
 
 Fazer a ronda toda de uma vez pela ferramenta `{{AGENT_ASK_TOOL}}`, só com as perguntas que têm opções: a ferramenta recusa a chamada inteira quando uma pergunta tem menos de duas, e a pessoa não vê nenhuma. As perguntas abertas vão em texto, na mesma resposta, antes do cartão, numeradas; a resposta vem na conversa e se grava no passo 3 com as outras. Se a ferramenta limitar quantas perguntas cabem numa chamada, usar chamadas seguidas, gravando (passo 3) depois de cada uma. A pessoa pode responder «não sei agora» ou pular: a pergunta continua aberta.
+
+**Prévia.** Só quando o esquema da ferramenta traz o campo `preview` por opção; sem ele, a ronda segue como acima, com a consequência na descrição. Usar a prévia nas perguntas cujas opções se entendem melhor vendo o resultado: um trecho de estrutura (uma árvore de pastas, um cabeçalho, um esquema de dados), um trecho de arquivo, uma lista (os passos, os campos, as telas que cada opção traz). O card mostra as prévias uma de cada vez, a da opção marcada, embaixo dela, e desenha o markdown: a árvore, o trecho com recuo e o trecho de arquivo vão num bloco de código cercado, porque fora dele o recuo se perde e um `## Título` do arquivo vira título da prévia. Cada prévia é curta, se lê sozinha, sem contar com as das outras opções, e mostra o que aquela opção traz. Não usar quando a opção cabe no rótulo e numa frase de consequência (um nome, sim ou não, um número): aí a prévia repete a descrição e só ocupa espaço.
 
 **Sem a ferramenta de pergunta estruturada** (um agente que não a tem, ou que segue sozinho depois de um tempo): não esperar a resposta. Escrever as perguntas da ronda na seção marcada, cada uma com as opções e a recomendação no próprio item, rodar `sh <plugin>/scripts/idea.sh sync <arquivo>` e terminar o turno dizendo à pessoa para responder no chat ou no arquivo; a próxima mensagem dela continua no passo 3.
 

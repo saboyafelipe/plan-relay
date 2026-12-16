@@ -30,6 +30,11 @@ export interface TaskInput {
   replaced_by?: string;
   given_up_by?: string;
   given_up_with?: string;
+  /** `Owns:` and `Role:` as written, only on a task whose header has them. */
+  owns?: string[];
+  role?: string;
+  /** Only present, and true, on an in-progress task whose `Blocked by:` has an ID that is not done. */
+  paused?: true;
 }
 
 export interface PhaseInput {
