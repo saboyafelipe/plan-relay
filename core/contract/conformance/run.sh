@@ -22,6 +22,7 @@
 #                         (and says so), one without a stamp runs them all
 # status.sh is copied into the plan folder of a throwaway copy of the case and runs from there.
 # The scripts_version key is not compared: it is the stamp of whoever runs (the schema checks the type).
+# Nor is plan_state in a case with a since below 27, written before the key existed.
 # A case also fails when status.sh exits with a code other than 0 or writes to stderr: the host
 # treats either as a failure, even after a valid JSON.
 # Needs jq. Exits 0 when every case matches, 1 when any diverges, 2 on wrong usage.
@@ -136,12 +137,17 @@ for dir in "$here"/cases/*/; do
     failures=$((failures + 1))
     continue
   fi
-  if ! jq -S 'del(.scripts_version)' "$tmp/got.json" > "$tmp/a.json" 2>"$tmp/error"; then
+  # plan_state is always there since scripts version 27; the expected.json of an older case predates it.
+  drop='del(.scripts_version)'
+  csince=0
+  [ ! -f "$dir/since" ] || csince=$(cat "$dir/since")
+  [ "$csince" -ge 27 ] || drop='del(.scripts_version, .plan_state)'
+  if ! jq -S "$drop" "$tmp/got.json" > "$tmp/a.json" 2>"$tmp/error"; then
     echo "  FAIL  $cname: the output is not JSON ($(cat "$tmp/error"))"
     failures=$((failures + 1))
     continue
   fi
-  jq -S 'del(.scripts_version)' "$dir/expected.json" > "$tmp/b.json" || exit 2
+  jq -S "$drop" "$dir/expected.json" > "$tmp/b.json" || exit 2
   if cmp -s "$tmp/a.json" "$tmp/b.json"; then
     echo "  ok    $cname"
   else

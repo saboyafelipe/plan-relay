@@ -1,0 +1,102 @@
+{
+  "contract": 1,
+  "name": "goal",
+  "language": "pt-BR",
+  "profile": "full",
+  "scripts_version": 26,
+  "progress": {
+    "done": 0,
+    "total": 4,
+    "pct": 0,
+    "in_progress": 0,
+    "draft": 1
+  },
+  "phases": [
+    {
+      "dir": "phase-1-work",
+      "title": "phase-1-work",
+      "done": 0,
+      "total": 4,
+      "in_progress": 0
+    }
+  ],
+  "tasks": [
+    {
+      "id": "F1-01",
+      "title": "Objetivo em português",
+      "status": "ready",
+      "type": "code",
+      "track": "",
+      "tier": "senior",
+      "repos": [],
+      "blocked_by": [],
+      "waiting_on": [],
+      "group": "available",
+      "unblocks": 0,
+      "started": null,
+      "finished": null,
+      "next_step": null,
+      "file": "phase-1-work/F1-01-portugues.md",
+      "goal": "Primeiro parágrafo do objetivo,\nem duas linhas.\n\nSegundo parágrafo, com uma lista:\n\n- um item;\n- outro item.\n\n### Detalhe\n\nUm subtítulo não fecha a seção."
+    },
+    {
+      "id": "F1-02",
+      "title": "Goal in English",
+      "status": "draft",
+      "type": "research",
+      "track": "",
+      "tier": "senior",
+      "repos": [],
+      "blocked_by": [],
+      "waiting_on": [],
+      "group": "draft",
+      "unblocks": 0,
+      "started": null,
+      "finished": null,
+      "next_step": null,
+      "file": "phase-1-work/F1-02-english.md",
+      "goal": "First paragraph, \"quoted\" and with a back\\slash.\n\n  An indented second paragraph."
+    },
+    {
+      "id": "F1-03",
+      "title": "A section that is not the goal",
+      "status": "ready",
+      "type": "code",
+      "track": "",
+      "tier": "senior",
+      "repos": [],
+      "blocked_by": [],
+      "waiting_on": [],
+      "group": "available",
+      "unblocks": 0,
+      "started": null,
+      "finished": null,
+      "next_step": null,
+      "file": "phase-1-work/F1-03-goals.md"
+    },
+    {
+      "id": "F1-04",
+      "title": "An empty goal",
+      "status": "ready",
+      "type": "code",
+      "track": "",
+      "tier": "senior",
+      "repos": [],
+      "blocked_by": [],
+      "waiting_on": [],
+      "group": "available",
+      "unblocks": 0,
+      "started": null,
+      "finished": null,
+      "next_step": null,
+      "file": "phase-1-work/F1-04-empty.md"
+    }
+  ],
+  "parallel": [
+    "F1-01",
+    "F1-03",
+    "F1-04"
+  ],
+  "run": null,
+  "plan_state": "active"
+}

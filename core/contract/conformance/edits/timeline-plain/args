@@ -1,0 +1,8 @@
+timeline
+handoff
+--tasks
+F1-01, F1-02,
+--ref
+notes/run-2026-01-01.md
+--session
+s-handoff

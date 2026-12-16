@@ -1,0 +1,19 @@
+{
+  "contract": 1,
+  "name": "bare",
+  "language": "en",
+  "profile": "full",
+  "scripts_version": 26,
+  "progress": {
+    "done": 0,
+    "total": 0,
+    "pct": 0,
+    "in_progress": 0,
+    "draft": 0
+  },
+  "phases": [],
+  "tasks": [],
+  "parallel": [],
+  "run": null,
+  "plan_state": "active"
+}

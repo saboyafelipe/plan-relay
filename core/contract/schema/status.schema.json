@@ -23,6 +23,10 @@
       "description": "shape from plan.json, passed through as text: wide makes the plan wide, anything else is treated as narrow. Present only when plan.json has it. Since scripts_version 26; readers treat a missing key as narrow.",
       "type": "string"
     },
+    "plan_state": {
+      "description": "The state of the plan: archived when the folder that holds the plan folder is _archive; else done when there is at least one task and every task is done, cancelled or abandoned; else active. Looks at every task, whatever the filter. Always present since scripts_version 27; readers of older output work it out the same way from tasks and the folder.",
+      "enum": ["active", "done", "archived"]
+    },
     "scripts_version": {
       "description": "The '# scripts_version: <N>' stamp of the status.sh that produced this output, or null when the stamp is missing.",
       "type": ["integer", "null"],
@@ -193,6 +197,16 @@
         "paused": {
           "description": "Present, and true, only when the task is in-progress and some id of its Blocked by: is not a done task. The group stays in-progress. Since scripts_version 26; readers treat a missing key as false.",
           "const": true
+        },
+        "tokens": {
+          "description": "The Tokens: value as an integer (the tokens spent on the task). Present only when the header has the key with one or more ASCII digits, the last line counting. Since scripts_version 27; readers treat a missing key as no tokens.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "goal": {
+          "description": "The whole '## Goal' or '## Objetivo' section (the first one below the title, up to the next '## ' line), without the blank lines at both ends, inner line breaks as \\n. Present only when the section exists and is not blank. Since scripts_version 27; readers treat a missing key as no goal.",
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true

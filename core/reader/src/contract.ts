@@ -19,6 +19,78 @@ export function tierOf(v: unknown): Tier {
 /** The plan file that discovery looks for in `agent_plans/<name>/`. */
 export const PLAN_FILE = 'plan.json';
 
+/** The folder of `agent_plans/` that holds the archived plans (contract.md, «Plan states and the archive»). */
+export const ARCHIVE_DIR = '_archive';
+
+/** The summary of a finished plan, at the root of its folder (contract.md, «SUMMARY.md»). */
+export const SUMMARY_FILE = 'SUMMARY.md';
+
+/** The timeline of a plan, relative to its folder (contract.md, «The timeline»). */
+export const TIMELINE_FILE = 'notes/timeline.tsv';
+
+/** The values of `plan_state` (contract.md, «Plan states and the archive»), since scripts version 27. */
+export const PLAN_STATES = ['active', 'done', 'archived'] as const;
+export type PlanState = (typeof PLAN_STATES)[number];
+
+/**
+ * The state of a plan worked out from its tasks, as `status.sh` does for `plan_state`: `archived` when the
+ * folder that holds the plan is `_archive`, else `done` when there is a task and every one is `done`,
+ * `cancelled` or `abandoned`, else `active` (no task, or an `invalid` one, is `active`). It takes every task
+ * of the plan, never a filtered list. For output of a `status.sh` older than scripts version 27.
+ */
+export function planStateOf(tasks: readonly { status: string }[], inArchive: boolean): PlanState {
+  if (inArchive) return 'archived';
+  if (tasks.length === 0) return 'active';
+  return tasks.every((t) => t.status === 'done' || t.status === 'cancelled' || t.status === 'abandoned') ? 'done' : 'active';
+}
+
+/** The values of `kind` in the timeline (contract.md, «The timeline»); a line with any other is skipped. */
+export const TIMELINE_KINDS = ['claim', 'close', 'release', 'run-start', 'run-end', 'handoff'] as const;
+export type TimelineKind = (typeof TIMELINE_KINDS)[number];
+
+/** One line of `notes/timeline.tsv`; a `-` field reads as an empty list or null. */
+export interface TimelineEvent {
+  /** `YYYY-MM-DDTHH:MMZ` (UTC). */
+  time: string;
+  kind: TimelineKind;
+  /** The task ids of the line, in order; `[]` for `-`. */
+  tasks: string[];
+  /** The id of the session that wrote the line, or null for `-`. */
+  session: string | null;
+  /** A path relative to the plan folder (an autopilot log, a task), or null for `-`. */
+  ref: string | null;
+}
+
+/** A `Phase <n>:` line of the summary: the earliest `Started:` and the latest `Finished:` of the phase. */
+export interface SummaryPhase {
+  /** The `<n>` of the folder `phase-<n>-<slug>`. */
+  phase: number;
+  started: string;
+  finished: string;
+}
+
+/**
+ * The data half of `SUMMARY.md` (contract.md, «SUMMARY.md»), one field per key. A key the file lacks is null
+ * (texts) or, for the counts, 0; `phases` keeps the order of the lines.
+ */
+export interface PlanSummaryData {
+  /** `Plan:`, the name of the plan folder. */
+  plan: string;
+  started: string | null;
+  finished: string | null;
+  archived: string | null;
+  phases: SummaryPhase[];
+  tasksDone: number;
+  tasksCancelled: number;
+  tasksAbandoned: number;
+  subtasks: number;
+  escalations: number;
+  runs: number;
+  tokens: number;
+  /** The URL of the plan's pull request, or null when there is none. */
+  pr: string | null;
+}
+
 /**
  * The reader's error codes. The text lives in core/i18n, under the key `reader.<code>`,
  * with the `args` in place of `{0}`, `{1}`… and, when there is a `cause`, its text as the last argument.
@@ -113,6 +185,10 @@ export interface TaskStatus {
   role?: string;
   /** Only present, and true, on an `in-progress` task with a `Blocked by:` that is not `done` (since scripts version 26); absent reads as false. */
   paused?: true;
+  /** `Tokens:` as an integer ≥ 0, only when the header has a valid one (since scripts version 27); absent reads as no tokens. */
+  tokens?: number;
+  /** The whole «Goal»/«Objetivo» section, trimmed of blank lines at both ends, only when it is not blank (since scripts version 27). */
+  goal?: string;
 }
 
 export interface Run {
@@ -133,6 +209,11 @@ export interface PlanStatus {
   profile: string;
   /** `shape` of plan.json, passed through as written; only present when plan.json has it (since scripts version 26); absent reads as `narrow`. */
   shape?: string;
+  /**
+   * The state of the plan; always there since scripts version 27. Optional in the type because older output
+   * lacks it: `planStateOf` works it out the same way.
+   */
+  plan_state?: PlanState;
   scripts_version: number | null;
   progress: Progress;
   phases: PhaseStatus[];
@@ -225,7 +306,17 @@ function readTask(x: unknown, where: string): TaskStatus {
     // Since scripts version 26: owns only with an item, paused only when true.
     ...(t.owns === undefined ? {} : { owns: textList(t, 'owns', where) }),
     ...(t.paused === undefined ? {} : boolean(t, 'paused', where) ? { paused: true as const } : {}),
+    // Since scripts version 27: tokens an integer ≥ 0, goal a text; each only when present.
+    ...(t.tokens === undefined || t.tokens === null ? {} : { tokens: count(t, 'tokens', where) }),
+    ...optionals(t, where, ['goal'] as const),
   };
+}
+
+/** An integer ≥ 0. */
+function count(o: Obj, field: string, where: string): number {
+  const v = number(o, field, where);
+  if (!Number.isInteger(v) || v < 0) throw new Invalid('notNumber', `${where}.${field}`);
+  return v;
 }
 
 /** The optional text fields (since scripts_version 9): absent or null are left out. */
@@ -283,6 +374,10 @@ export function validateStatus(x: unknown): PlanStatus | Failure {
       language: text(o, 'language', 'status'),
       profile: text(o, 'profile', 'status'),
       ...optionals(o, 'status', ['shape'] as const),
+      // Since scripts version 27; a value outside the set reads as missing, and the consumer works it out.
+      ...(typeof o.plan_state === 'string' && (PLAN_STATES as readonly string[]).includes(o.plan_state)
+        ? { plan_state: o.plan_state as PlanState }
+        : {}),
       scripts_version: version as number | null,
       progress: {
         done: number(p, 'done', 'progress'),

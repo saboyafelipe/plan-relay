@@ -85,6 +85,8 @@ export {
   type WaveDurationMetric,
   type WorkspaceMode,
 } from './journal';
+export { parseTimeline, readPlanTimelineFromFiles, timelineOfTask } from './timeline';
+export { parseSummary, readPlanSummaryFromFiles, summarizePlan, type PlanSummaryInput } from './summary';
 export {
   parseDecisionDetails,
   parseGoal,

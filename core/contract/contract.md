@@ -33,6 +33,8 @@ Contract 1 was still unpublished when `abandoned` joined the values of `Status:`
 
 The wide shape (scripts version 26) is additive and keeps `contract: 1`: the header keys `Owns:` and `Role:`, the key `shape` in `plan.json` and at the top of `status.sh --json`, the task keys `owns`, `role` and `paused`, the refusals of [map.sh checks](#mapsh-checks), which only a wide plan has, and the [checked close](#the-checked-close). The `group` values do not change. An older reader of a newer plan ignores `Owns:`, `Role:` and `shape`, suggests `parallel` by `Repos:` alone, and shows a paused task as one in progress.
 
+The plan history (scripts version 27) is additive too and keeps `contract: 1`: the header key `Tokens:`, the body markers `Session:`, `Desktop session:` and `Worker:`, the [timeline](#timeline) `notes/timeline.tsv`, the [archive](#plan-states-and-the-archive) `agent_plans/_archive/`, the data half of [`SUMMARY.md`](#summarymd), the key `plan_state` at the top of `status.sh --json`, the task keys `goal` and `tokens`, and the verbs `session`, `tokens`, `timeline` and `archive`. `claim` now adds lines to the `## Log`, and `claim`, `close` and `release` add a line to the timeline; neither changes the meaning of what was there. An older reader ignores all of it and works out the state of a plan from its tasks, as [`plan_state`](#plan-state) does.
+
 The scripts carry their own version, independent of the contract; see [Scripts version](#scripts-version).
 
 ## Files and folders
@@ -51,12 +53,14 @@ A plan is a folder `agent_plans/<plan>/` at the repository root. Paths below are
 | `phase-<n>-<slug>/PHASE.md` | no | Phase description; its first `# ` line is the phase title. |
 | `phase-<n>-<slug>/<ID>-<slug>.md` | — | A task. `<ID>` is `F<n>-<nn>` with optional `.<k>` parts for subtasks (`F1-03.1`, `F1-03.1.2`). |
 | `notes/` | no | Notes; `notes/run-YYYY-MM-DD[-N].md` is an autopilot log. |
+| `notes/timeline.tsv` | no | The [timeline](#timeline): one line per event of the plan. Since scripts version 27. |
+| `SUMMARY.md` | no | The [summary](#summarymd) of a finished plan, written before it is archived. Since scripts version 27. |
 | `spec/`, `spec/decisions.md` | no | Specification and decisions. |
 | `research/Pnn-<slug>.md` | no | Research notes. |
 | `prototypes/` | no | Throwaway prototypes. |
 | `.lock-<ID>` | — | Transient directory held by a writer while it changes a task (see [Writers](#writers)). |
 
-Ideas live outside any plan, in `agent_plans/_ideas/<slug>.md` (see [Idea header](#idea-header)). Folder names under `agent_plans/` that start with `_` or `.` are not plans.
+Ideas live outside any plan, in `agent_plans/_ideas/<slug>.md` (see [Idea header](#idea-header)). Folder names under `agent_plans/` that start with `_` or `.` are not plans. An archived plan lives in `agent_plans/_archive/<plan>/`, so it is not a plan for whoever looks for the active ones; a reader that shows the history finds it there on purpose (see [Plan states and the archive](#plan-states-and-the-archive)).
 
 ## Task header
 
@@ -91,6 +95,7 @@ A header line is the key at the start of the line, the colon, optional spaces or
 | `Role:` | `contract`, `leaf`, `assembly` or `verify`, exactly so (lowercase): the part the task plays in a phase of a [wide plan](#planjson) (the foundation, a leaf that owns its files, the assembly of the leaves, the verification). Required on every task of a wide plan, whatever its type, by [map.sh checks](#mapsh-checks); in a narrow plan it is an unknown key that nobody checks. Never makes a task `invalid`. Since scripts version 26. |
 | `Started:` | `YYYY-MM-DDTHH:MMZ` (UTC), written by `task.sh claim`. |
 | `Finished:` | `YYYY-MM-DDTHH:MMZ` (UTC), written by `task.sh close`. |
+| `Tokens:` | Integer ≥ 0: the tokens spent on the task so far, one or more ASCII digits read in base 10 (`007` is 7). Written only by [`task.sh tokens`](#tokens), which adds to it; nothing sets it back to 0, so a task reopened or released keeps adding. `claim`, `close`, `release`, `cancel`, `giveup` and `reopen` keep the line where it is. Any other value counts as no tokens for readers and as 0 for `tokens`. Since scripts version 27. |
 | `Replaced by:` | The id of the task that took this one's place. Written by `task.sh cancel --replaced-by`; only on `cancelled` tasks. |
 | `Given up by:` | `owner`. Marks the root of a give-up: the task the owner gave up on. Written by `task.sh giveup`; only on `abandoned` tasks. |
 | `Given up with:` | The id of the root. Marks a task that fell with that root because it depended on it. Written by `task.sh giveup`; only on `abandoned` tasks. |
@@ -126,6 +131,17 @@ An `Owns:` with at least one invalid glob is **invalid as a whole**: [`parallel`
 | `Next step:` | Where the next session resumes. Only a line that **starts** with `Next step:`, after optional spaces or tabs and an optional list marker (`- ` or `* `), counts; a line that only cites the marker mid-text does not. The **last** such line below the title wins; its value is the text after the marker. Required while `in-progress`. | `status.sh` |
 | `Next step: Waiting on owner: <action>` | The task stopped at a point reserved to the owner. | skills |
 | `[autopilot]` | Prefix of a decision taken by the autopilot, for the owner to review. | skills |
+| `## Goal`, `## Objetivo` | The [goal](#goal) of the task, the whole section. Since scripts version 27. | `status.sh`, readers |
+| `Session:` | The id of a session that owned the task: the `session_id` of the agent's hooks (in Claude Code, `CLAUDE_CODE_SESSION_ID`). See [Session markers](#session-markers). Since scripts version 27. | hooks, skills |
+| `Desktop session:` | The `sessionId` of the Claude Desktop app (`local_…`), the one its `archive_session` takes. Only written on the Desktop. Since scripts version 27. | skills |
+| `Worker:` | The `agent_id` of the autopilot worker that ran the task, or `pending` until the hook finds it. Since scripts version 27. | hooks |
+
+<a id="goal"></a>**Goal.** The section that starts at the first line below the title equal to `## Goal` or `## Objetivo` (after the CR rule of [line endings](#line-endings); `## Goals` or `## Goal:` do not count) and runs up to the next line that starts with `## `, or the end of the file. Its text is the lines in between with the blank lines at both ends removed (a blank line is empty or only spaces and tabs) and the others as written, joined by a line feed. There is no limit on lines or characters. A task without the section, or with only blank lines in it, has no goal.
+
+<a id="session-markers"></a>**Session markers.** `Session:`, `Desktop session:` and `Worker:` are read like `Next step:`: only a line below the title that **starts** with the marker, after optional spaces or tabs and an optional `- ` or `* `, counts, and its value is the text after the marker and the spaces that follow it. Each marker gives the list of its distinct values in order of first appearance; the **current** value is the one of the last such line. `Worker: pending` is not part of the list of workers, but a task with any `Worker:` line, `pending` included, **has a worker**. They are written only by `task.sh` (`claim` and [`session`](#session)), never by hand, in this way:
+
+- Each value is one line `- <marker> <value>` (`- Session: 0b6f2c1e-…`) in the `## Log` section, placed as the [log line](#what-the-verbs-write) of `cancel` is: after the last non-blank line of the section, or after `## Log` and a blank line when it is empty, or in a new `## Log` section at the end of the file. When a verb writes several, they go in the order `Session:`, `Desktop session:`, `Worker:`.
+- A line is not written when its value equals the current value of the same marker: claiming twice in the same session adds no second `Session:`.
 
 **Autopilot log** (`notes/run-YYYY-MM-DD[-N].md`): sections `## Preflight`, `## Tasks` (entries `### <HH:MM> <ID> - <RESULT>`), `## Closing`, and `## Handoff`. A log is open while it has no line starting with `## Closing`. Decision mode values: `prepare`, `decide`.
 
@@ -187,11 +203,13 @@ Schema: [`schema/status.schema.json`](schema/status.schema.json).
 ```json
 {
   "contract": 1, "name": "demo", "language": "pt-BR", "profile": "full", "shape": "wide", "scripts_version": 1,
+  "plan_state": "active",
   "progress": {"done": 1, "total": 9, "pct": 11, "in_progress": 1, "draft": 1},
   "phases": [{"dir": "phase-1-core", "title": "Phase 1 - Core", "done": 1, "total": 5, "in_progress": 1}],
   "tasks": [{"id": "F1-02", "title": "In progress", "status": "in-progress", "type": "code", "track": "core",
              "tier": "mid", "repos": ["repo-a"], "blocked_by": ["F1-01"], "waiting_on": [], "group": "in-progress",
-             "owns": ["core/parser/**"], "role": "leaf",
+             "owns": ["core/parser/**"], "role": "leaf", "tokens": 1284530,
+             "goal": "Parse the header.\n\nEvery key, in one pass.",
              "unblocks": 1, "started": "2026-11-02T08:30Z", "finished": null,
              "next_step": "write the parser", "file": "phase-1-core/F1-02-in-progress.md"}],
   "parallel": ["F1-04"],
@@ -200,6 +218,8 @@ Schema: [`schema/status.schema.json`](schema/status.schema.json).
 ```
 
 **Top level.** `name` is the plan folder name. `language` and `profile` come from `plan.json`, with the defaults above when the key or the file is missing. `scripts_version` is the stamp of the `status.sh` that produced the output (`null` when the stamp line is missing). `shape` is the `shape` of `plan.json`, read as `language` and `profile` and passed through as written; it exists **only when `plan.json` has it**, and consumers read a missing key as `narrow` (since scripts version 26; the plans made before it have no `shape`, and their output stays as it was).
+
+<a id="plan-state"></a>`plan_state` is the [state of the plan](#plan-states-and-the-archive): `archived` when the folder that holds the plan folder is named `_archive`; else `done` when the plan has at least one task and every task is `done`, `cancelled` or `abandoned`; else `active`. A plan without tasks is `active`, and so is a plan with an `invalid` task (a duplicated id counts by the status each file has). It looks at every task of the plan, not only the filtered ones. The key is always there since scripts version 27; a consumer that gets output without it (an older `status.sh`) works out the same value from `tasks` and the folder.
 
 **Which tasks.** Every file `phase-*/F<digit>*.md` is a task; its id is the leading `F<n>-<nn>[.<k>…]` of the file name. `tasks` holds the tasks that pass the filter, in numeric order of phase and id (see [Order](#order)). `file` is the path relative to the plan folder. A name with spaces or glob characters (`F1-01 first draft.md`, `F1-03 [draft].md`) is a task like any other (case `file-name-space`, since scripts version 22); writers still name files `<ID>-<slug>.md`, without spaces.
 
@@ -210,6 +230,8 @@ Schema: [`schema/status.schema.json`](schema/status.schema.json).
 `repos` and `blocked_by` are the lists from the header (`[]` when missing). `started`, `finished` are the header text or `null`. `next_step` is the value of the last `Next step:` line below the title (a line starting with the marker, see [Body markers](#body-markers)), or `null`, whatever the status. `replaced_by`, `given_up_by` and `given_up_with` are the values of `Replaced by:`, `Given up by:` and `Given up with:`, whatever the status, and exist **only on tasks whose header has the key** with a non-empty value; consumers read a missing key as `null`. They exist since scripts version 9.
 
 `owns` is the list of `Owns:` as written, split as in [Task header](#task-header), invalid globs included; `role` is the value of `Role:` as written, in a narrow plan as in a wide one. Each exists **only on tasks whose header has the key** with at least one item (`owns`) or a non-empty value (`role`); consumers read a missing `owns` as no `Owns:` and a missing `role` as none. They exist since scripts version 26.
+
+`tokens` is the value of `Tokens:` as an integer, and exists **only on tasks whose header has the key** with a valid value (one or more ASCII digits, the last `Tokens:` line counting); consumers read a missing key as no tokens. `goal` is the text of the [goal](#goal) section, with its inner line breaks as `\n`, and exists **only on tasks that have a goal**; consumers read a missing key as no goal. Both exist since scripts version 27.
 
 <a id="paused"></a>`paused` is `true` when the task's status is `in-progress` and some id in its `Blocked by:` is not a task whose status is `done` (a `cancelled` or `abandoned` blocker, or an id that matches no task file, counts as not done, as in [Group](#group-table)): the task stopped to wait for a fix of the contract and resumes from its `Next step:` once the fix is done. The key exists **only when true**; consumers read a missing key as `false`. A paused task keeps the `group` `in-progress`, and its `waiting_on` stays `[]`. Since scripts version 26.
 
@@ -270,11 +292,16 @@ The conformance suite does not cover these; implementations may differ, and writ
 
 ```
 sh agent_plans/<plan>/task.sh claim|close|release|reopen <ID>
+sh agent_plans/<plan>/task.sh claim <ID> [--session <id>] [--desktop-session <id>] [--run]
 sh agent_plans/<plan>/task.sh close <ID> [--cwd <folder>]
 sh agent_plans/<plan>/task.sh cancel <ID> [--replaced-by <ID>] --reason <text>
 sh agent_plans/<plan>/task.sh giveup <ID> [--json]
 sh agent_plans/<plan>/task.sh giveup <ID> --reason <text> --yes
+sh agent_plans/<plan>/task.sh session <ID> [--session <id>] [--desktop-session <id>] [--worker <id>]
+sh agent_plans/<plan>/task.sh tokens <ID> --add <n>
+sh agent_plans/<plan>/task.sh timeline run-start|run-end|handoff [--tasks <IDs>] [--ref <path>] [--session <id>]
 sh agent_plans/<plan>/task.sh trash --yes
+sh agent_plans/<plan>/task.sh archive --yes
 sh agent_plans/<plan>/map.sh
 ```
 
@@ -284,6 +311,8 @@ sh agent_plans/<plan>/map.sh
 - `--help` or `-h` prints the usage on stdout and exits `0` (since scripts version 23): for `task.sh`, as the first argument, `task.usage` and one `task.help*` line per verb; for `map.sh`, as any argument, `map.usage`, before any other argument is judged and without touching `MAP.md`. `task.sh` with no arguments still gives `task.usage` on stderr, exit `1`.
 - `claim`, `close` and `release`: see [claim, close and release](#claim-close-and-release).
 - `cancel`, `giveup` and `reopen`: see [Cancel, give up and reopen](#cancel-give-up-and-reopen).
+- `session`, `tokens` and `timeline` (since scripts version 27): see [Session, tokens and timeline](#session-tokens-and-timeline). `archive` (since scripts version 27): see [Plan states and the archive](#plan-states-and-the-archive). Older scripts refuse them with `task.unknownAction`, and refuse the new options of `claim` with `task.usage`.
+- The value of an option (`--session`, `--desktop-session`, `--worker`, `--add`, `--tasks`, `--ref`) is the next argument, whatever it starts with. An option without a value, an empty value, or a value with a tab, a carriage return or a line feed is refused with `task.usage`, and so is an option given twice.
 - `trash` (since scripts version 24) acts on the whole plan and takes no `<ID>`; without `--yes`, or with any other argument, it is refused with `task.usage`. It takes the lock of every task in [order](#order) (each id once), so a live lock refuses with `task.lockBusy` naming the task; a task `in-progress` does not refuse. It then moves the plan folder to `agent_plans/_trash/<plan>-<YYYYMMDDTHHMMSSZ>` (UTC, to the second), adding `-2`, `-3`… when that name exists, never overwriting; creates `_trash/` when missing, with a `.gitignore` holding `*` when it has none; and prints the destination from the project root on stdout. A plan folder that is not directly inside `agent_plans/` is refused with `task.trashOutside`; a move that fails, with `task.trashFailed`, and the plan stays. `_trash/` starts with `_`, so nothing in it is a plan. Older scripts refuse `trash --yes` with `task.unknownAction`.
 - Every verb is a writer and follows [Writers](#writers): lock, write order, temporary files.
 - Exit code `0` when the file changed (and for a `giveup` preview that would be accepted), `1` with the reason on stderr when refused or on wrong usage.
@@ -406,9 +435,11 @@ A **writer** is anything that changes a task file: `task.sh` and any host that i
 
 ### claim, close and release
 
-These three rewrite only the header, as in [What the verbs write](#what-the-verbs-write): the `Status:` line becomes `Status: <new>` on the line where it was, and every other line stays. None of them writes to the `## Log`. `<now>` is the current time, `YYYY-MM-DDTHH:MMZ` in UTC.
+These three rewrite the header, as in [What the verbs write](#what-the-verbs-write): the `Status:` line becomes `Status: <new>` on the line where it was, and every other line stays. `close` and `release` write nothing else in the task; `claim` only adds the [session markers](#session-markers) to the `## Log` (since scripts version 27; before it, none of them wrote to the `## Log`). `<now>` is the current time, `YYYY-MM-DDTHH:MMZ` in UTC.
 
-- `claim <ID>`. Refusals, in this order: the task is `in-progress` (`task.alreadyInProgress`, with its `Started:`); the task is not `ready` (`task.claimOnlyReady`); an id in its `Blocked by:` is not a task with `Status: done` (`task.stillWaiting`, with those ids). Effect: `Status: in-progress`; every `Started:` and `Finished:` header line is removed, and `Started: <now>` goes right after the `Status:` line.
+Since scripts version 27, each of the three also appends its line to the [timeline](#timeline) once the task file is replaced, still under the lock: `<now>`, the verb (`claim`, `close` or `release`), the id, the session and `-`. The session is the value of `--session` for `claim`, else the environment variable `CLAUDE_CODE_SESSION_ID` when it is set and not empty, else `-`; `close` and `release` take only the variable. A refusal appends nothing. A timeline that cannot be written does not undo the change of the task.
+
+- `claim <ID> [--session <id>] [--desktop-session <id>] [--run]`. Refusals, in this order: the task is `in-progress` (`task.alreadyInProgress`, with its `Started:`); the task is not `ready` (`task.claimOnlyReady`); an id in its `Blocked by:` is not a task with `Status: done` (`task.stillWaiting`, with those ids). Effect: `Status: in-progress`; every `Started:` and `Finished:` header line is removed, and `Started: <now>` goes right after the `Status:` line. Since scripts version 27, the session markers too: `Session:` with the session as above (none when it is `-`), `Desktop session:` with the value of `--desktop-session`, and `Worker: pending` with `--run` (the autopilot's conductor claims for a worker that does not know its own id yet; the hook that sees the worker stop writes it, through `session --worker`).
 - `close <ID>`. Refusals, in this order: the task is not `in-progress` (`task.closeOnlyInProgress`); an open box remains (`task.doneWhenUnchecked`, followed on stderr by the open lines as they are). A **Done when section** starts at each line that starts with `## Done when` and runs up to the next line that starts with `## `; an **open box** is a line inside it that starts with `- [ ]`, with no indentation. Then, since scripts version 26: `--cwd` that is not a folder (`task.cwdNotFound`, with the value as given); a command of the Done when section that fails (`task.doneWhenFailed`, see [The checked close](#the-checked-close)). Effect: `Status: done`; every `Started:` and `Finished:` header line is removed, and right after the `Status:` line go `Started: <the old value>` (only when the task had one) and `Finished: <now>`.
 - `release <ID>`. Refusal: the task is not `in-progress` (`task.releaseOnlyInProgress`). Effect: `Status: ready`, and every `Started:` and `Finished:` header line is removed.
 
@@ -446,6 +477,127 @@ Since scripts version 26, `close` runs again the commands that prove the task, i
 5. Release the locks.
 
 A reader may see some files of a multi-file edit and not others; the next read sees all of them, or, after a failed edit, none.
+
+## Session, tokens and timeline
+
+Three verbs that record who worked on a task, what it cost, and when things happened. They follow [Writers](#writers) like the others; `session` and `tokens` take the lock of their task, and `timeline`, which changes no task, takes none. Since scripts version 27.
+
+### session
+
+```
+task.sh session <ID> [--session <id>] [--desktop-session <id>] [--worker <id>]
+```
+
+Adds [session markers](#session-markers) to a task: after a `/clear` or in another session, the agent that resumes a task records itself; the hook that sees an autopilot worker stop records the worker.
+
+- Without `--worker`, the session is the value of `--session`, else `CLAUDE_CODE_SESSION_ID` when it is set and not empty. With `--worker`, the variable is not read (the hook runs in the conductor's session, which `claim` already wrote): only `--session` gives a `Session:`.
+- Refusals, in this order, after the usage and the id checks of every verb: the task is not `in-progress`, except a `done` task with `--worker`, since the worker's stop comes after its `close` (`task.sessionNotInProgress`, with the id and the status); there is nothing to write, that is, no session, no `--desktop-session` and no `--worker` (`task.usage`).
+- Effect: the lines `Session:`, `Desktop session:` and `Worker:` that have a value, as in [Session markers](#session-markers). The header does not change. When every line equals the current value of its marker, the file stays as it was and the verb still exits `0`.
+
+<a id="tokens"></a>
+### tokens
+
+```
+task.sh tokens <ID> --add <n>
+```
+
+Adds `<n>` to the [`Tokens:`](#task-header) of the task. Who counts the tokens and when is up to the agent's hooks; `task.sh` never reads a transcript.
+
+- `--add` is required (`task.usage` without it). `<n>` is one or more ASCII digits; anything else (a sign, a point, a space) is refused with `task.tokensInvalid` (the id and the value as given).
+- Every status is accepted, and the status does not change: the last turn of a session may be counted after the `close`.
+- Effect: the new value is the current one plus `<n>`, written in base 10 without leading zeros; a missing or invalid current value counts as 0. The last `Tokens:` line of the header is rewritten where it is; without one, `Tokens: <value>` goes right after the `Finished:` line, else right after `Started:`, else right after `Status:` (the last of each, as a reader keeps). Every other line stays, and nothing goes to the `## Log`.
+
+<a id="timeline"></a>
+### The timeline
+
+`notes/timeline.tsv`: one line per event of the plan, with no header line, five fields separated by one tab; an empty field is `-`.
+
+```
+2026-12-16T21:10Z	claim	F0-01	0b6f2c1e-6a1d-4c47-9a57-3f1d8e2b9c10	-
+2026-12-16T21:12Z	run-start	-	0b6f2c1e-6a1d-4c47-9a57-3f1d8e2b9c10	notes/run-2026-12-16.md
+2026-12-16T23:40Z	close	F0-01	0b6f2c1e-6a1d-4c47-9a57-3f1d8e2b9c10	-
+2026-12-17T01:05Z	handoff	F0-03,F0-04	0b6f2c1e-6a1d-4c47-9a57-3f1d8e2b9c10	notes/run-2026-12-16.md
+2026-12-17T02:30Z	run-end	-	0b6f2c1e-6a1d-4c47-9a57-3f1d8e2b9c10	notes/run-2026-12-16.md
+```
+
+| Field | Value |
+| :--- | :--- |
+| 1. `time` | `YYYY-MM-DDTHH:MMZ` (UTC). |
+| 2. `kind` | `claim`, `close`, `release` (written by those verbs), `run-start`, `run-end` (the autopilot, at its `## Preflight` and `## Closing`) or `handoff` (a handoff, of the autopilot or of a task session). |
+| 3. `tasks` | Task ids separated by commas, without spaces, or `-`. |
+| 4. `session` | The id of the session that wrote the line, or `-`. |
+| 5. `ref` | A path relative to the plan folder (the autopilot log, the task of a handoff), or `-`. |
+
+- **Writing.** Each line is appended whole, in one write, and ends in a line feed; the file is never rewritten. `notes/` is created when missing. Only `task.sh` writes it: `claim`, `close` and `release` ([their line](#claim-close-and-release)) and the verb `timeline`.
+- **Reading.** A line with fewer or more than five fields, a `time` not of the form `YYYY-MM-DDTHH:MMZ`, or a `kind` outside the six above is skipped; a CR at the end of a line is taken off first. The order is the order of the file. A missing file is an empty timeline.
+- **Use.** The lines whose `tasks` cite an id are the history of that task; `run-start` and `run-end` bound the autopilot runs; the [summary](#summarymd) and the history of archived plans read it.
+
+```
+task.sh timeline <kind> [--tasks <IDs>] [--ref <path>] [--session <id>]
+```
+
+Appends one line with `<now>`. `<kind>` is `run-start`, `run-end` or `handoff`; a missing kind is refused with `task.usage`, any other with `task.timelineKind` (the kind as given), `claim`, `close` and `release` included, since those lines belong to their verbs. `--tasks` loses its spaces and tabs and its empty items (`F1-01, F1-02` gives `F1-01,F1-02`); the ids are not checked against the task files. The session is `--session`, else `CLAUDE_CODE_SESSION_ID` when set and not empty, else `-`. Missing values are `-`.
+
+## Plan states and the archive
+
+A plan is in one of three states, given by `status.sh --json` as [`plan_state`](#plan-state):
+
+- **`active`:** some task is not `done`, `cancelled` or `abandoned`, or the plan has no task.
+- **`done`:** every task is `done`, `cancelled` or `abandoned`, and the plan is still at `agent_plans/<plan>/`.
+- **`archived`:** the plan is at `agent_plans/_archive/<plan>/`. Since the name starts with `_`, a reader looking for plans does not find it; one that shows the history looks in `_archive/` on purpose and reads each folder in it as a plan.
+
+```
+task.sh archive --yes
+```
+
+Moves a finished plan to the archive. Since scripts version 27; older scripts refuse it with `task.unknownAction`.
+
+- Without `--yes`, or with any other argument, it is refused with `task.usage`. It takes no `<ID>`.
+- Like `trash`, it takes the lock of every task in [order](#order) (each id once); a live lock refuses with `task.lockBusy`.
+- Refusals, in this order, under the locks: a task that is not `done`, `cancelled` or `abandoned` (`task.archiveOpen`, with the ids of all such tasks in order, separated by `, `; an `invalid` task counts, and a plan without tasks is accepted); a plan folder that is not directly inside `agent_plans/` (`task.archiveOutside`, with the folder); a move that fails (`task.archiveFailed`, with the folder and the destination), and the plan stays.
+- Effect: the whole plan folder, with everything in it (its own `.gitignore`, `notes/`, `SUMMARY.md`, any hidden folder), moves to `agent_plans/_archive/<plan>/`, `_archive/` being created when missing. When that name exists, the destination is `<plan>-2`, `<plan>-3`…, the first that is free; nothing is overwritten, and the name has no time stamp, since the history sorts by the `Archived:` of the summary. Nothing writes a `.gitignore` in `_archive/`: the archive is versioned as the project versions `agent_plans/`. The destination, from the project root (`agent_plans/_archive/<plan>`), goes to stdout.
+
+<a id="summarymd"></a>
+## SUMMARY.md
+
+The summary of a finished plan, at the root of the plan folder, written before `archive` (since scripts version 27). It has two halves: **data**, written by a script of the plugin (`plan-summary.sh`) from the task headers, the autopilot logs and the timeline; and, below the title, a **narrative** written by the agent, free text in the plan's language.
+
+```
+Plan: recipes-site
+Started: 2026-12-16T21:10Z
+Finished: 2027-01-08T18:42Z
+Archived: 2027-01-09T10:05Z
+Phase 0: 2026-12-16T21:10Z 2026-12-17T02:30Z
+Phase 1: 2026-12-17T09:00Z 2026-12-20T17:45Z
+Tasks done: 29
+Tasks cancelled: 1
+Tasks abandoned: 0
+Subtasks: 3
+Escalations: 2
+Runs: 4
+Tokens: 18452310
+PR: https://github.com/<owner>/<repo>/pull/31
+
+# recipes-site — summary
+```
+
+The data is a header with the same rules as a [task header](#task-header): `Key: value` lines up to the first line that starts with `# ` (the title), a repeated key counting by its last line, unknown keys and blank lines ignored, the [line endings](#line-endings) rule.
+
+| Key | Value |
+| :--- | :--- |
+| `Plan:` | The name of the plan folder. |
+| `Started:` | The earliest `Started:` among the tasks. Missing when none has one. |
+| `Finished:` | The latest `Finished:` among the tasks. Missing when none has one. |
+| `Archived:` | When the data was written, right before `archive`, `YYYY-MM-DDTHH:MMZ` (UTC). |
+| `Phase <n>:` | One line per phase with a `done` task: the earliest `Started:` and the latest `Finished:` of its tasks, separated by one space. `<n>` is the number of the folder `phase-<n>-<slug>`. |
+| `Tasks done:`, `Tasks cancelled:`, `Tasks abandoned:` | Counts by `Status:`. |
+| `Subtasks:` | The number of tasks whose id has a `.<k>` part. |
+| `Escalations:` | The escalations to `senior` in the autopilot logs. |
+| `Runs:` | The number of autopilot logs (`notes/run-*.md`). |
+| `Tokens:` | The sum of the `Tokens:` of the tasks; `0` when none has one. |
+| `PR:` | The URL of the plan's pull request. Missing when there is none. |
+
+Times are `YYYY-MM-DDTHH:MMZ` (UTC), and counts integers ≥ 0. Durations are not keys: a reader works them out from `Started:`, `Finished:` and the `Phase <n>:` lines. The title is `# <plan> — summary`, or `# <plan> — resumo` in a `pt-BR` plan; nobody searches for it. Writing the data again replaces the header and the title and keeps everything below the title.
 
 ## check.sh --json
 
@@ -532,6 +684,7 @@ conformance/
     after/agent_plans/<plan>/…   optional: the plan after; without it, nothing may change
     stderr                     optional: the expected stderr (refusals)
     preview.json               optional: the expected stdout of a giveup --json preview
+    session                    optional: the value of CLAUDE_CODE_SESSION_ID for the verb
     since                      optional: the lowest scripts version that implements the case
   maps.sh                      runs a map.sh against every map case and compares
   maps/<case>/
@@ -559,13 +712,15 @@ A case with `expected.tsv` instead runs `status.sh` with `args` alone and compar
 
 `edit.sh` copies each edit case to a temporary folder, puts the given `task.sh` in the plan folder, runs it with the arguments of `args` under `LC_ALL=C` and with `TASK_TEST_NOW=2026-01-02T03:04Z` (a `task.sh` writes that value as `<now>` when the variable is set), and compares the exit code, the plan tree (with `after/`, or with `before/` when there is no `after/`), `stderr` when the case has one, and stdout with `preview.json` after `jq -S` when the case has one. An edit case with a `since` above the stamp of the `task.sh` under test is skipped, as in `run.sh`; the cases older than scripts version 26 have no `since` and always run.
 
+Since scripts version 27, `edit.sh` also: runs the verb without `CLAUDE_CODE_SESSION_ID` in the environment, or with the value of the case's `session` file when it has one, so the session of whoever runs the suite does not reach the plan; compares the whole `agent_plans/` tree, so a case of `archive` expects the plan under `after/agent_plans/_archive/<plan>/` (the runner removes the `task.sh` it put in the plan wherever the plan ended up); and, in a case older than version 27 (no `since`, or a lower one), leaves `notes/timeline.tsv` out of the comparison when the expected tree has no such file, together with a `notes/` folder it would leave empty, since those cases were written before `claim`, `close` and `release` appended to it. `run.sh` leaves `plan_state` out of the comparison in a case older than version 27, for the same reason: their `expected.json` predate the key.
+
 <a id="overlap-table"></a>`overlap.json` holds pairs of `Owns:` lists, each with `overlap`: `yes` (some path matches both), `no`, or `invalid` (the left list is [invalid](#owns-globs); the right one is valid). Both implementations must agree on every pair. `run.sh` checks the table through `status.sh`, as the pseudo-case `overlap`, skipped like a case when the table's `since` is above the stamp: for `yes` and `no`, a narrow plan with two `available` tasks, the first owning the left list and the second the right one, and then the same with the lists swapped, must give a `parallel` of the first task alone (`yes`) or of both (`no`); for `invalid`, a wide plan with an `in-progress` task that owns `zz-elsewhere/**` and an `available` task that owns the left list must give an empty `parallel`, since that task counts as having no `Owns:`. A reader in another language may call its overlap rule on the pairs directly.
 
 `maps.sh` copies each map case to a temporary folder, puts the given `map.sh` in the plan folder, runs it there under `LC_ALL=C`, and compares the exit code with `exit` and stderr with `stderr` (empty when the case has none), without the trailing line feed on either side. `MAP.md` and stdout are for people and are not compared. A case with a `since` above the stamp of the `map.sh` under test is skipped, as in `run.sh`. The plans of the map cases are in `x-test`.
 
-The plans of the edit cases are in the language `x-test`, so the texts are the i18n keys with their arguments and do not depend on a translation. Every case of `edits/` and the table `reasons.json` are what a host that writes the files itself (the TypeScript of `core/`) runs too, the same way, except the cases of the verbs it does not implement (`core/` has no `claim`, `close` or `release`).
+The plans of the edit cases are in the language `x-test`, so the texts are the i18n keys with their arguments and do not depend on a translation. Every case of `edits/` and the table `reasons.json` are what a host that writes the files itself (the TypeScript of `core/`) runs too, the same way, except the cases of the verbs it does not implement (`core/` has no `claim`, `close`, `release`, `session`, `tokens`, `timeline` or `archive`).
 
-Some cases are for the shell only, and the TypeScript reader skips them on purpose: the `--options` cases (`expected.tsv`), because `--options` is a command-line output and no host draws it, and the `claim`, `close` and `release` edit cases, because a host leaves those verbs to `task.sh` (they are the session's own steps, run by the agent). Its test lists each one as skipped, by name and with the reason, so a skipped case there is this choice, not a version it is behind on.
+Some cases are for the shell only, and the TypeScript reader skips them on purpose: the `--options` cases (`expected.tsv`), because `--options` is a command-line output and no host draws it, and the `claim`, `close` and `release` edit cases, because a host leaves those verbs to `task.sh` (they are the session's own steps, run by the agent), as it leaves `session`, `tokens`, `timeline` and `archive` (run by the agent, its hooks and its skills). Its test lists each one as skipped, by name and with the reason, so a skipped case there is this choice, not a version it is behind on.
 
 `validate.sh` validates, with Ajv (a development dependency of the VS Code extension; run `npm ci` at the repository root first): the `status.sh --json` output of every case and every `expected.json` against `status.schema.json`; the `check.sh --json` output of the current machine against `check.schema.json`; the `plan.json` of the cases, of the template test fixture and of the examples against `plan.schema.json`; the `preview.json` of the edit cases against `giveup-preview.schema.json` (`edit.sh` compares them with the output of `task.sh`, so the output is held to the schema too). It also checks that every schema has its `$id`, and that every file in `invalid/<schema>/` is refused by `<schema>.schema.json`: a schema that accepted anything would pass the rest.
 
@@ -583,9 +738,11 @@ Since scripts version 22: tasks and a `PHASE.md` saved with CRLF, in several gro
 
 Since scripts version 26: in a narrow plan, `parallel` skipping by an `Owns:` that overlaps an `in-progress` task and one that overlaps a task that joined before it, a skipped task that occupies nothing, a task without `Owns:` that collides with nothing, `Repos:` still counting, an `Owns:` with spaces and empty items, and `Role:` passed through, with an odd value too (`owns-narrow`); in a wide plan, with `Role:` missing on a task that is still not `invalid`, a task without `Owns:` that joins alone and takes everything (`owns-wide`), an `in-progress` task whose globs block an overlapping task (letter case ignored), a task without `Owns:` and one with an invalid `Owns:` that cannot join while something is occupied, and a task that does not overlap (`owns-wide-busy`), and an `in-progress` task without `Owns:` that leaves `parallel` empty (`owns-wide-unowned`); a task paused by a blocker that is `ready`, by one that is `cancelled` and by one that does not exist, next to one whose blocker is `done`, with a paused task still occupying its globs (`paused`); and a `shape` outside the set, passed through and treated as narrow (`shape-unknown`). Every older case is a plan without `shape`.
 
+Since scripts version 27: `Tokens:` with a value, `0`, leading zeros, a repeated key, a sign, letters, an empty value and a line below the title (`tokens`); the goal of a `pt-BR` task and of an `en` one, both with several paragraphs and a list, one with blank lines and spaces around it, `## Goals` that does not count, a second goal section that does not count either, a `###` heading that does not end the section, and an empty section (`goal`); `plan_state` `active` with an `invalid` task and a filter that shows only `done` tasks (`plan-state-invalid`), `active` with no task (`plan-state-empty`) and `done` with `done`, `cancelled` and `abandoned` tasks (`plan-state-done`). `archived` depends on the folder that holds the plan, which the cases do not set up: the unit tests of each implementation cover it.
+
 The map cases (since scripts version 26) cover: two tasks whose `Owns:` overlap without a path, next to an overlap that a `Blocked by:` allows (`overlap-no-edge`); a chain A → B → C across phases where A and C overlap (`overlap-transitive`, accepted); a subtask that overlaps its parent without a path, next to one that has it (`overlap-subtask`); `cancelled` and `abandoned` tasks that overlap live ones, and a task without `Owns:` (`overlap-gone`, accepted); each reason of an invalid glob, and a task with an invalid `Owns:` left out of the overlap check (`owns-invalid`); `Role:` missing and out of the set, and a cancelled task without it (`role-wide`); and a narrow plan with all of these, which `map.sh` accepts (`narrow-unchecked`).
 
-The edit cases cover each verb with its refusals; `cancel` and `claim` with `Status:` off line 1, in the task and in its blocker (`cancel-status-not-first`, `claim-status-not-first`); and the `close` that an indented box or a box outside `## Done when` does not hold (`close-plain`). Since scripts version 22, also CRLF tasks claimed and cancelled (`claim-crlf`, `cancel-crlf`), a task with spaces in its name cancelled (`cancel-file-name-space`), and the refusals of a duplicated id: as the task of the verb (`cancel-duplicate-id`, `claim-duplicate-id`) and as a task that would fall or come back (`giveup-duplicate-dependent`, `reopen-duplicate-dependent`). Since scripts version 26, the checked close: command items that pass under `--cwd`, next to items that do not run (prose, two code spans, an indented box, a box outside `## Done when`), any of which would fail if it ran (`close-runs-done-when`); a command that fails after one that passes, with the last 20 lines of its output and a later command that does not run (`close-done-when-fails`); and a `--cwd` that is not a folder (`close-cwd-missing`).
+The edit cases cover each verb with its refusals; `cancel` and `claim` with `Status:` off line 1, in the task and in its blocker (`cancel-status-not-first`, `claim-status-not-first`); and the `close` that an indented box or a box outside `## Done when` does not hold (`close-plain`). Since scripts version 22, also CRLF tasks claimed and cancelled (`claim-crlf`, `cancel-crlf`), a task with spaces in its name cancelled (`cancel-file-name-space`), and the refusals of a duplicated id: as the task of the verb (`cancel-duplicate-id`, `claim-duplicate-id`) and as a task that would fall or come back (`giveup-duplicate-dependent`, `reopen-duplicate-dependent`). Since scripts version 26, the checked close: command items that pass under `--cwd`, next to items that do not run (prose, two code spans, an indented box, a box outside `## Done when`), any of which would fail if it ran (`close-runs-done-when`); a command that fails after one that passes, with the last 20 lines of its output and a later command that does not run (`close-done-when-fails`); and a `--cwd` that is not a folder (`close-cwd-missing`). Since scripts version 27: `claim` with `--session`, `--desktop-session` and `--run`, a `Session:` equal to the current one that is not written again, and its line in an existing timeline (`claim-session`); `claim` with the session from the environment, in a task without `## Log`, creating `notes/` (`claim-session-env`); `close` and `release` with their timeline lines (`close-timeline`, `release-timeline`); `session` from the environment with `--desktop-session` (`session-plain`), refused on a `ready` task (`session-not-in-progress`), with `--worker` on a `done` task, without reading the environment (`session-worker-done`), and refused with nothing to write (`session-nothing`); `tokens` adding to a line where it is (`tokens-add`), creating it after `Finished:` (`tokens-create-finished`), after `Started:` (`tokens-create-started`) and after a `Status:` that is not on the first line (`tokens-create-status`), counting an invalid value as 0 (`tokens-not-numeric`) and refusing a negative `<n>` (`tokens-invalid`); `timeline` with every option, appended to an existing file (`timeline-plain`), with the session from the environment, creating `notes/` (`timeline-env`), and refused for `claim` (`timeline-kind`); and `archive` moving the whole plan, hidden files included (`archive-plain`), to `-3` when `<plan>` and `<plan>-2` exist (`archive-name-taken`), refused without `--yes` (`archive-no-yes`) and with open tasks, an `invalid` one included (`archive-open`).
 
 Also a `draft` that is cancelled, a replacement that is the task itself or no task, a `draft` root and a `ready` root in the `blocked` group given up, a cycle in `Blocked by:`, a root without `Given up by:` reopened, a `reopen` with `Status:` and `Previous status:` repeated, where the last one counts in both directions (`reopen-repeated-key`), and the log line in an empty `## Log` checked byte for byte: at the end of a file with no final line feed, before trailing blank lines, and right before another section (`giveup-empty-logs`).
 
