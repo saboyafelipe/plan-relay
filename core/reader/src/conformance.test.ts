@@ -96,7 +96,14 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
     } catch {
       return undefined;
     }
-    return words.filter((w) => !['--all', '--options', '--json'].includes(w)).at(-1);
+    // --session takes a value, the next word: neither is the filter.
+    const rest: string[] = [];
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i] ?? '';
+      if (w === '--session') i++;
+      else if (!['--all', '--options', '--json'].includes(w)) rest.push(w);
+    }
+    return rest.at(-1);
   }
 
   it.each(cases)('%s', async (caseName) => {
@@ -179,6 +186,9 @@ function argumentsOf(caseName: string): { verb: string; id: string; reason: stri
     else if (lines[i] === '--yes') r.yes = true;
     // The folder of the checked close: close is a verb of the shell only, so its cases are skipped here.
     else if (lines[i] === '--cwd') i++;
+    // The session of a claim or a timeline line: the value is the next argument, and the pure functions here
+    // write no session marker, so it is read and left out.
+    else if (lines[i] === '--session') i++;
     // task.sh refuses an option it does not know with the usage; a case with one would run differently here.
     else if (lines[i] !== '--json') throw new Error(`${caseName}: argument ${lines[i]} that this runner does not read`);
   }
