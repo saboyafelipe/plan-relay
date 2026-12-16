@@ -98,13 +98,13 @@ function hdr_get(id, name) {
 # its first line: a task saved with CRLF stays CRLF, new lines included.
 function hdr_write(fname, tmp, st, ins, drop, entry,   n, l, i, j, t, sl, s, e, p, z, ni, lines, eol, ne, ents, out) {
   n = 0; eol = "\n"; out = ""
-  ne = split(entry, ents, "\n")
-  for (j = 1; j <= ne; j++) out = out "- " ents[j] eol
   while ((getline l < fname) > 0) {
     if (n == 0 && l ~ /\r$/) eol = "\r\n"
     sub(/\r$/, "", l); hdr_text[++n] = l
   }
   close(fname)
+  ne = split(entry, ents, "\n")
+  for (j = 1; j <= ne; j++) out = out "- " ents[j] eol
   t = n + 1; for (i = 1; i <= n; i++) if (hdr_text[i] ~ /^# /) { t = i; break }
   sl = 0; for (i = 1; i < t; i++) if (hdr_text[i] ~ /^Status:/) sl = i
   s = 0; p = 0; z = n
