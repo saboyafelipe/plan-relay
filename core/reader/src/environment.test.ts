@@ -23,6 +23,14 @@ describe('findOnPath', () => {
     const d = deps(['C:\\Git\\bin\\sh.EXE'], { platform: 'win32', path: 'C:\\x;C:\\Git\\bin\\', pathext: '.COM;.EXE' });
     expect(findOnPath('sh', d)).toBe('C:\\Git\\bin\\sh.EXE');
   });
+
+  it('drops trailing slashes, and a folder full of slashes stays fast', () => {
+    expect(findOnPath('jq', deps(['/a/jq'], { path: '/a///' }))).toBe('/a/jq');
+    const many = `/x${'/'.repeat(50_000)}y`;
+    const start = Date.now();
+    expect(findOnPath('jq', deps([], { path: many }))).toBeUndefined();
+    expect(Date.now() - start).toBeLessThan(500);
+  });
 });
 
 describe('generalChecks', () => {
