@@ -19,6 +19,6 @@
     "@testing-library/dom": "^10.4.2",
     "axe-core": "^4.14.1",
     "happy-dom": "^21.0.4",
-    "postcss": "^8.5.32"
+    "postcss": "^8.5.34"
   }
 }

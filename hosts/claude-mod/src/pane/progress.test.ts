@@ -1,5 +1,4 @@
 import { stringsFor } from '@plan-relay/i18n';
-import type { Elements } from '../mod-api';
 import { byType, fakeElements, nodeOf, textOf, type UiNode } from '../testing/ui';
 import { BAR_UNITS, BAR_WIDTH, barSegments, hasSvg, phaseRing, planBar, RING_SIZE, ringFigure } from './progress';
 
@@ -40,7 +39,7 @@ function rects(source: string): { x: number; width: number; fill: string }[] {
 describe('hasSvg', () => {
   it('reads the table of elements, not the surface name: a graphical table has Svg, the terminal one does not', () => {
     expect(hasSvg(graphic)).toBe(true);
-    expect(hasSvg(terminal as Elements)).toBe(false);
+    expect(hasSvg(terminal)).toBe(false);
   });
 });
 
