@@ -435,10 +435,15 @@ function cell(s,   r, i, c) {
   for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); r = r (c == "|" ? "\\|" : c) }
   return r
 }
-function depth(id,   m, bs, j, b, d, best) {
+function depth(id,   m, bs, j, b, d, best, k) {
   if (id in memo) return memo[id]
-  if (visiting[id]) { cycle = cycle " " hdr_idof(id); return 0 }
-  visiting[id] = 1; best = 0; parent[id] = ""
+  if (visiting[id]) {
+    # the cycle: the tasks on the walk from id back to id, in the order of the walk
+    for (k = vtop; k > 0 && vstack[k] != id; k--) ;
+    for (; k <= vtop; k++) cycle = cycle " " hdr_idof(vstack[k])
+    return 0
+  }
+  visiting[id] = 1; best = 0; parent[id] = ""; vstack[++vtop] = id
   if (blockers[id] != "") {
     m = split(blockers[id], bs, ",")
     for (j = 1; j <= m; j++) {
@@ -448,7 +453,7 @@ function depth(id,   m, bs, j, b, d, best) {
       if (d > best) { best = d; parent[id] = b }
     }
   }
-  visiting[id] = 0
+  visiting[id] = 0; vtop--
   memo[id] = best + 1
   return memo[id]
 }
@@ -520,13 +525,14 @@ END {
   }
   chain = ""
   for (x = last; x != ""; x = parent[x]) chain = (chain == "" ? hdr_idof(x) : hdr_idof(x) " → " chain)
+  # a blocker cycle is a problem in any plan: no task on it can ever start (contract, "map.sh checks")
+  if (cycle != "") problems[++np] = msg("map.cycle", cycle)
 
   print "# " msg("map.title")
   print ""
   print msg("map.generated", cmd_path)
   print ""
   print msg("map.criticalPath", chain)
-  if (cycle != "") { print ""; print msg("map.cycle", cycle) }
   if (np > 0) {
     print ""; print msg("map.problems"); print ""
     for (i = 1; i <= np; i++) { print "- " problems[i]; print problems[i] > "/dev/stderr" }

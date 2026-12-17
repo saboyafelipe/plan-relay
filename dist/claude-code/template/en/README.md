@@ -190,7 +190,7 @@ A task creates a subtask when an evaluation point says so, when necessary work s
 
 1. **ID and file.** The parent's ID with `.n`: `F1-03.1`; a subtask of a subtask is `F1-03.1.1`. Same folder as the parent, from `_template.md`, with `Status: ready`.
 2. **Complete content,** written for a session that has not seen this one.
-3. **Edges.** `grep -l "^Blocked by:.*F1-03" {{PLAN_PATH}}/phase-*/*.md` lists who depends on the parent; whoever needs what the subtask produces gets it in `Blocked by:`. That is how a step further on gets blocked.
+3. **Edges.** `grep -l "^Blocked by:.*F1-03" {{PLAN_PATH}}/phase-*/*.md` lists who depends on the parent; whoever needs what the subtask produces gets it in `Blocked by:`. That is how a step further on gets blocked. The subtask never waits on a task that waits on it, nor on its own parent when the parent waits on it: that is a cycle, which `map.sh` refuses.
 4. **Map.** `sh {{PLAN_PATH}}/map.sh`.
 5. **Record.** Note the created subtask and why in the parent's `## Log`.
 {{#wide}}
@@ -206,7 +206,7 @@ Not every test runs in every task. Each level has its own command and cadence:
 | Integration | {{TEST_INTEGRATION}} | per phase, in the verification |
 | Load / e2e | {{TEST_LOAD}} | per plan or before the release, in the final verification |
 
-With a single suite, a task runs the tests tied to the files it changed and the verification runs the whole suite. A slow command (integration, load, e2e) does not go into a leaf's `## Done when`: it stays in the verification.
+With a single suite, a task runs the tests tied to the files it changed and the verification runs the whole suite. A slow command (integration, load, e2e) does not go into a leaf's `## Done when`: it stays in the verification. Nor does one that only turns green after the assembly (the whole suite, a `--check` of generated files): the leaf cannot close it alone. Generated files (embedded strings, packages, bundles, copies in fixtures) belong to the assembly's `Owns:`, which rebuilds them once, after the leaves.
 {{/wide}}
 
 ## Version control
