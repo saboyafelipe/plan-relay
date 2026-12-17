@@ -26,7 +26,17 @@ function task(id: string, file: string, status: string, extra: Partial<TaskStatu
 }
 
 function statusOf(tasks: TaskStatus[]): PlanStatus {
-  return { contract: 1, name: 'recipes-site', language: 'en', profile: 'full', scripts_version: 27, tasks, phases: [], parallel: [], run: null } as unknown as PlanStatus;
+  return {
+    contract: 1,
+    name: 'recipes-site',
+    language: 'en',
+    profile: 'full',
+    scripts_version: 27,
+    tasks,
+    phases: [],
+    parallel: [],
+    run: null,
+  } as unknown as PlanStatus;
 }
 
 function journal(escalations: number): ParsedRunJournal {
@@ -51,7 +61,13 @@ const TASKS = [
 
 describe('summarizePlan', () => {
   it('works out every key from the status and the logs', () => {
-    const data = summarizePlan({ status: statusOf(TASKS), timeline: [], journals: [journal(2), journal(0)], archived: '2027-01-09T10:05Z', pr: 'https://example.test/pull/31' });
+    const data = summarizePlan({
+      status: statusOf(TASKS),
+      timeline: [],
+      journals: [journal(2), journal(0)],
+      archived: '2027-01-09T10:05Z',
+      pr: 'https://example.test/pull/31',
+    });
     expect(data).toEqual({
       plan: 'recipes-site',
       started: '2026-12-16T21:10Z',

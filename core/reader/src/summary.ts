@@ -1,7 +1,15 @@
 // The data half of a plan summary (core/contract/contract.md, «SUMMARY.md»): worked out from the status,
 // the timeline and the autopilot logs, and read back from a `SUMMARY.md` already written.
 
-import { type Failure, type PlanStatus, type PlanSummaryData, type SummaryPhase, SUMMARY_FILE, readerError, type TimelineEvent } from './contract';
+import {
+  type Failure,
+  type PlanStatus,
+  type PlanSummaryData,
+  type SummaryPhase,
+  SUMMARY_FILE,
+  readerError,
+  type TimelineEvent,
+} from './contract';
 import type { Files } from './files';
 import { summarizeRunTelemetry, type ParsedRunJournal } from './journal';
 import { errorMessage } from './util';

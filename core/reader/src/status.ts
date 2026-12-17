@@ -94,9 +94,10 @@ export function readHeader(text: string): Header {
       } else if (goalState === 0 && GOAL_HEADING.test(line)) goalState = 1;
       continue;
     }
-    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Tokens|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
-      line,
-    );
+    const m =
+      /^(Status|Type|Track|Tier|Repos|Owns|Role|Tokens|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
+        line,
+      );
     if (m) {
       const v = line.slice(m[0].length);
       switch (m[1]) {

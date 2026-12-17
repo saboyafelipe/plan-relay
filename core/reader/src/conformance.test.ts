@@ -204,7 +204,7 @@ const SKIPPED_EDIT_CASES = 37;
 // So are session, tokens, timeline and archive, which write the session markers, the tokens, the timeline and the
 // move of the plan. The verb is read before the other arguments, which differ from verb to verb.
 const SHELL_ONLY_VERBS = ['claim', 'close', 'release', 'session', 'tokens', 'timeline', 'archive'];
-const verbOf = (caseName: string) => (readFileSync(join(EDITS, caseName, 'args'), 'utf8').split('\n')[0] ?? '');
+const verbOf = (caseName: string) => readFileSync(join(EDITS, caseName, 'args'), 'utf8').split('\n')[0] ?? '';
 const editCases = allEditCases.filter((c) => !SHELL_ONLY_VERBS.includes(verbOf(c)));
 
 describe('edit conformance (core/contract/conformance/edits)', () => {
@@ -276,7 +276,10 @@ describe('edit conformance (core/contract/conformance/edits)', () => {
     }
   });
 
-  it.skip.each(allEditCases.filter((c) => !editCases.includes(c)))('%s (shell only: core/ has no claim, close, release, session, tokens, timeline or archive)', () => {});
+  it.skip.each(allEditCases.filter((c) => !editCases.includes(c)))(
+    '%s (shell only: core/ has no claim, close, release, session, tokens, timeline or archive)',
+    () => {},
+  );
 });
 
 describe('reason conformance (core/contract/conformance/reasons.json)', () => {
