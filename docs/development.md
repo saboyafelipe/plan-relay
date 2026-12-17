@@ -50,6 +50,7 @@ tools/build.sh                          ← generates dist/claude-code/ and dist
 tools/mod-test.sh                       ← runs the kit tests of hosts/claude-mod/kit/ with `claude plugin test`, on a temporary copy of dist/claude-code-en/ (the kit never goes into dist/)
 tools/script-strings.sh                 ← rewrites the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n embedded in the scripts (the targets list names script, area and folder), and the task header reader and writer of core/template/header.awk; --check verifies
 tools/versions.sh                       ← checks the version of each package in its manifests and a tag against it
+install.sh                              ← the user installer at the root: install, update, uninstall and status of each host from the released packages (README, "Install, update and remove"); tools/tests/install.sh proves it
 tools/release.sh                        ← the release logic: bump a package (manifests and CHANGELOG), and for release.yml check the tag, take the notes, create the GitHub Release with SHA256SUMS and verify what shipped; for the owner, move claude-code-stable to a claude-code tag
 tools/publish/                          ← package.json and package-lock.json with only vsce and ovsx, the store CLIs of the publishing jobs
 tools/claude-cli/                       ← package.json and package-lock.json with only the Claude Code CLI of the plugin-validate CI job
@@ -289,7 +290,8 @@ sh tools/tests/build.sh
 sh tools/tests/languages.sh             # every pt-BR text has its English pair in the en/ folders
 sh tools/tests/versions.sh              # every package has the same version in all manifests (tools/versions.sh)
 sh tools/tests/claude-cli-version.sh    # [fast] the Claude Code pinned in tools/claude-cli/ is not older than engines["claude-code"] of hosts/claude-mod
-sh tools/tests/release.sh               # the release logic (tools/release.sh) with a fake gh
+sh tools/tests/release.sh               # the release logic (tools/release.sh) with a fake gh and a local git remote
+sh tools/tests/install.sh               # [fast] install.sh: Antigravity from a release (SHA256SUMS), and the claude and code commands it runs
 sh tools/build.sh --check               # [fast] dist/ is the build of core/ and agents/claude-code/
 sh tools/script-strings.sh --check      # [fast] the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n, and core/template/header.awk, embedded in the scripts are up to date
 sh tools/tests/header.sh                # [fast] no reader of the task header outside the block generated from header.awk
