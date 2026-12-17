@@ -589,7 +589,7 @@ hdr_line(id) { next }
 # blank lines at both ends dropped, the others as written (a blank line has only spaces and tabs).
 /^## / { if (goal_st[id] == 1) goal_st[id] = 2; else if (goal_st[id] == "" && ($0 == "## Goal" || $0 == "## Objetivo")) goal_st[id] = 1; heading = 1 }
 goal_st[id] == 1 && !heading {
-  if ($0 ~ /^[ \t]*$/) { if (goal_txt[id] != "") goal_pend[id] = goal_pend[id] "\n" }
+  if ($0 ~ /^[ \t]*$/) { if (goal_txt[id] != "") goal_pend[id] = goal_pend[id] "\n" $0 }
   else { goal_txt[id] = goal_txt[id] goal_pend[id] (goal_txt[id] != "" ? "\n" : "") $0; goal_pend[id] = "" }
 }
 { heading = 0 }
