@@ -132,8 +132,8 @@ An `Owns:` with at least one invalid glob is **invalid as a whole**: [`parallel`
 | `Next step: Waiting on owner: <action>` | The task stopped at a point reserved to the owner. | skills |
 | `[autopilot]` | Prefix of a decision taken by the autopilot, for the owner to review. | skills |
 | `## Goal`, `## Objetivo` | The [goal](#goal) of the task, the whole section. Since scripts version 27. | `status.sh`, readers |
-| `Session:` | The id of a session that owned the task: the `session_id` of the agent's hooks (in Claude Code, `CLAUDE_CODE_SESSION_ID`). See [Session markers](#session-markers). Since scripts version 27. | hooks, skills |
-| `Desktop session:` | The `sessionId` of the Claude Desktop app (`local_…`), the one its `archive_session` takes. Only written on the Desktop. Since scripts version 27. | skills |
+| `Session:` | The id of a session that owned the task: the `session_id` of the agent's hooks (the environment variable `CLAUDE_CODE_SESSION_ID`). See [Session markers](#session-markers). Since scripts version 27. | hooks, skills |
+| `Desktop session:` | The `sessionId` of the agent's desktop app (`local_…`), the one its `archive_session` takes. Only written in that desktop app. Since scripts version 27. | skills |
 | `Worker:` | The `agent_id` of the autopilot worker that ran the task, or `pending` until the hook finds it. Since scripts version 27. | hooks |
 
 <a id="goal"></a>**Goal.** The section that starts at the first line below the title equal to `## Goal` or `## Objetivo` (after the CR rule of [line endings](#line-endings); `## Goals` or `## Goal:` do not count) and runs up to the next line that starts with `## `, or the end of the file. Its text is the lines in between with the blank lines at both ends removed (a blank line is empty or only spaces and tabs) and the others as written, joined by a line feed. There is no limit on lines or characters. A task without the section, or with only blank lines in it, has no goal.
