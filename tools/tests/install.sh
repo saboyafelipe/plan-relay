@@ -68,7 +68,7 @@ exits "install when another version is there: exits 0" 0
 finds "install when another version is there: points to update" "sh install.sh antigravity update"
 check "install when another version is there: nothing changes" "$(installed_version)" "0.1.0"
 run antigravity status
-finds "status: version and folder" "antigravity: plan-relay 0.1.0 $dest"
+finds "status: version, folder and origin" "antigravity: plan-relay 0.1.0 ($dest), from release owner/repo antigravity-v0.1.0"
 finds "status: the skills" "skills: map plan"
 run antigravity update
 exits "update: exits 0" 0
@@ -124,8 +124,14 @@ crun install --lang pt-BR --scope project
 in_log "install --lang pt-BR --scope project: the pt-BR package in the project" "plugin install plan-relay-pt-br@plan-relay --scope project"
 printf '%s\n' '[{"name":"plan-relay","repo":"owner/repo"}]' > "$tmp/www/claude-mk"
 crun install --lang en
-not_in_log "install with the marketplace added without a ref: does not add it again" "marketplace add"
-finds "install with the marketplace added without a ref: says how to switch" "claude plugin marketplace remove plan-relay"
+exits "install with the marketplace from another origin: exits 1" 1
+not_in_log "another origin: touches nothing" "marketplace add"
+finds "another origin: says how to switch" "add --switch"
+crun install --lang en --switch
+exits "--switch: exits 0" 0
+in_log "--switch: removes the old marketplace" "plugin marketplace remove plan-relay"
+in_log "--switch: adds it at the stable branch" "plugin marketplace add owner/repo#claude-code-stable --scope user"
+printf '%s\n' '[{"name":"plan-relay","repo":"owner/repo","ref":"claude-code-stable"}]' > "$tmp/www/claude-mk"
 mkdir -p "$tmp/cache/skills/map" && : > "$tmp/cache/skills/map/SKILL.md"
 printf '[{"id":"plan-relay@plan-relay","version":"0.2.0","scope":"user","installPath":"%s"},{"id":"other@x","version":"1","scope":"user"}]\n' "$tmp/cache" > "$tmp/www/claude-list"
 crun install --lang en
@@ -168,6 +174,91 @@ vrun "" status
 finds "status: the version" "vscode: saboyafelipe.plan-relay@0.1.0"
 vrun "" uninstall
 in_log "uninstall" "--uninstall-extension saboyafelipe.plan-relay"
+
+printf '%s\n' "--from (a clone)"
+# The clone: the marketplace name, a tools/build.sh that logs, node_modules where the builds need
+# them, and a git history. The fake node builds the Antigravity plugin at --dest (version 0.9.0);
+# the fake npm packages the .vsix of hosts/vscode/package.json's version.
+c="$tmp/clone"
+mkdir -p "$c/.claude-plugin" "$c/tools" "$c/node_modules" "$c/hosts/mcp-app/node_modules" "$c/hosts/antigravity" "$c/hosts/vscode" || exit 2
+printf '{"name": "plan-relay"}\n' > "$c/.claude-plugin/marketplace.json"
+cat > "$c/tools/build.sh" <<'EOF'
+#!/bin/sh
+printf 'built\n' >> "$(dirname "$0")/../build.log"
+EOF
+: > "$c/hosts/antigravity/esbuild.mjs"; : > "$c/hosts/antigravity/install-plugin.mjs"
+printf '{"version": "0.3.0"}\n' > "$c/hosts/vscode/package.json"
+printf 'build.log\n' > "$c/.gitignore"
+local_git() { git -C "$c" -c user.name=t -c user.email=t@t -c commit.gpgsign=false "$@" >/dev/null 2>&1; }
+local_git init -q && local_git add -A && local_git commit -q -m clone
+sha_c=$(git -C "$c" rev-parse --short HEAD)
+cat > "$tmp/bin/node" <<'EOF'
+#!/bin/sh
+case "$1" in
+  install-plugin.mjs)
+    while [ "$#" -gt 0 ]; do [ "$1" = --dest ] && dest=$2; shift; done
+    mkdir -p "$dest/skills/map" && : > "$dest/skills/map/SKILL.md"
+    printf '{\n  "name": "plan-relay",\n  "version": "0.9.0"\n}\n' > "$dest/plugin.json" ;;
+esac
+exit 0
+EOF
+cat > "$tmp/bin/npm" <<'EOF'
+#!/bin/sh
+[ "$*" = "run package" ] || exit 0
+: > "plan-relay-$(jq -r .version package.json).vsix"
+EOF
+chmod +x "$tmp/bin/node" "$tmp/bin/npm"
+origin_of() { cat "$dest/.plan-relay-source" 2>/dev/null; }
+
+rm -rf "$dest"
+run antigravity install --from "$c"
+exits "antigravity --from: exits 0" 0
+check "antigravity --from: the clone's build" "$(installed_version)" "0.9.0"
+check "antigravity --from: the origin names the clone and its commit" "$(origin_of)" "local $c @ $sha_c"
+run antigravity status
+finds "antigravity status: says it is local" "from local $c @ $sha_c"
+printf 'x\n' > "$c/dirty"
+run antigravity update --from "$c"
+exits "antigravity update --from: exits 0, at the same version" 0
+check "antigravity update --from: an uncommitted change is marked" "$(origin_of)" "local $c @ $sha_c, uncommitted changes"
+rm -f "$c/dirty"
+run antigravity install
+exits "antigravity install from a release over a local copy: exits 0" 0
+check "release over a local copy: replaced" "$(installed_version):$(origin_of)" "0.2.0:release owner/repo antigravity-v0.2.0"
+rmdir "$c/hosts/mcp-app/node_modules"
+run antigravity update --from "$c"
+exits "antigravity --from without hosts/mcp-app/node_modules: exits 2" 2
+finds "missing node_modules: says the command" "npm ci --ignore-scripts --prefix hosts/mcp-app"
+check "missing node_modules: the installed copy stays" "$(origin_of)" "release owner/repo antigravity-v0.2.0"
+mkdir "$c/hosts/mcp-app/node_modules"
+run antigravity install --from "$tmp/www"
+exits "--from a folder that is not plan-relay: exits 1" 1
+run antigravity status --from "$c"
+exits "--from with status: exits 2" 2
+run antigravity install --from "$c" --version 0.1.0
+exits "--from with --version: exits 2" 2
+
+printf '[]\n' > "$tmp/www/claude-mk"
+crun install --from "$c" --lang en
+exits "claude-code --from: exits 0" 0
+in_log "claude-code --from: the marketplace is the clone" "plugin marketplace add $c --scope user"
+check "claude-code --from: dist/ rebuilt first" "$(cat "$c/build.log" 2>/dev/null)" "built"
+printf '[{"name":"plan-relay","source":"directory","path":"%s"}]\n' "$c" > "$tmp/www/claude-mk"
+crun update --from "$c"
+exits "claude-code update --from: exits 0" 0
+not_in_log "claude-code update --from: no marketplace or plugin update (the folder is read live)" "update"
+check "claude-code update --from: dist/ rebuilt" "$(grep -c built "$c/build.log")" "2"
+crun update
+exits "claude-code update with a local marketplace and no --from: exits 1" 1
+finds "local marketplace: says how to rebuild" "update --from $c"
+crun status
+finds "claude-code status: a local marketplace and its commit" "marketplace: local, $c ($sha_c)"
+
+: > "$tmp/www/code.log"
+out=$(PATH="$tmp/bin:$PATH" WWW="$tmp/www" sh "$script" vscode install --from "$c" 2>&1); rc=$?; log=$(cat "$tmp/www/code.log")
+exits "vscode --from: exits 0" 0
+in_log "vscode --from: installs the clone's .vsix, forced" "--install-extension $c/hosts/vscode/plan-relay-0.3.0.vsix --force"
+finds "vscode --from: warns about auto-update" "auto-update"
 
 printf '%s\n' "usage"
 run zcode install

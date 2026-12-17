@@ -24,7 +24,7 @@ De qualquer pasta, sem clone:
 curl -fsSL https://raw.githubusercontent.com/saboyafelipe/plan-relay/main/install.sh | sh -s -- antigravity install
 ```
 
-Ele baixa o pacote da última release `antigravity-v*`, confere com o `SHA256SUMS` da release e extrai em `~/.gemini/config/plugins/plan-relay/`. O mesmo script aceita `update`, `uninstall` e `status` (versão, pasta e skills) no lugar de `install`, e `--version X.Y.Z` para uma release específica; `PLAN_RELAY_PLUGIN_DIR` muda a pasta. Reinicie o Antigravity, ou abra uma conversa nova, depois de instalar ou atualizar.
+Ele baixa o pacote da última release `antigravity-v*`, confere com o `SHA256SUMS` da release e extrai em `~/.gemini/config/plugins/plan-relay/`. O mesmo script aceita `update`, `uninstall` e `status` (versão, pasta e skills) no lugar de `install`, `--version X.Y.Z` para uma release específica, `--scope project` para a `.agents/plugins/plan-relay/` do projeto atual, e `--from <clone>` para montar a partir de um clone (o que ainda não foi lançado); `PLAN_RELAY_PLUGIN_DIR` muda a pasta. O `status` diz de onde veio a cópia: uma release, ou um clone e o seu commit. Reinicie o Antigravity, ou abra uma conversa nova, depois de instalar ou atualizar.
 
 ### Antigravity Marketplace
 

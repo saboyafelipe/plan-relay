@@ -50,7 +50,7 @@ tools/build.sh                          ← generates dist/claude-code/ and dist
 tools/mod-test.sh                       ← runs the kit tests of hosts/claude-mod/kit/ with `claude plugin test`, on a temporary copy of dist/claude-code-en/ (the kit never goes into dist/)
 tools/script-strings.sh                 ← rewrites the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n embedded in the scripts (the targets list names script, area and folder), and the task header reader and writer of core/template/header.awk; --check verifies
 tools/versions.sh                       ← checks the version of each package in its manifests and a tag against it
-install.sh                              ← the user installer at the root: install, update, uninstall and status of each host from the released packages (README, "Install, update and remove"); tools/tests/install.sh proves it
+install.sh                              ← the user installer at the root: install, update, uninstall and status of each host from the released packages, or from a clone with --from (README, "Install, update and remove"); tools/tests/install.sh proves it
 tools/release.sh                        ← the release logic: bump a package (manifests and CHANGELOG), and for release.yml check the tag, take the notes, create the GitHub Release with SHA256SUMS and verify what shipped; for the owner, move claude-code-stable to a claude-code tag
 tools/publish/                          ← package.json and package-lock.json with only vsce and ovsx, the store CLIs of the publishing jobs
 tools/claude-cli/                       ← package.json and package-lock.json with only the Claude Code CLI of the plugin-validate CI job
@@ -103,6 +103,8 @@ A plugin reads only files from its own folder, which is why the installable is g
 The plugin version lives in `agents/claude-code/.claude-plugin/plugin.json` and is repeated in both `.claude-plugin/marketplace.json` entries; they go up together. The extension version lives in `hosts/vscode/package.json`.
 
 ## Install the plugin from a clone
+
+`sh install.sh <claude-code|antigravity|vscode> install --from <clone>` does the steps below for each host, and `update --from <clone>` rebuilds after a change (README, "Install, update and remove"). By hand:
 
 The marketplace is the root of this repository and is registered by its **absolute** path. The root `.claude/settings.json` is not versioned: whoever clones the repository registers the marketplace with the commands below.
 
