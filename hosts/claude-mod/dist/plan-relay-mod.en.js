@@ -464,7 +464,7 @@ var pt_BR_default = {
   "status.helpAll": "  --all      lista tamb\xE9m as tasks feitas, canceladas, abandonadas e os rascunhos",
   "status.helpOptions": "  --options  s\xF3 as tasks que podem come\xE7ar agora, em TSV, da mais recomendada \xE0 menos",
   "status.helpJson": "  --json     o mesmo estado num objeto JSON, para m\xE1quinas",
-  "task.usage": "Uso: sh {0}/task.sh claim|release|reopen <ID> \xB7 close <ID> [--cwd <pasta>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <motivo> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <motivo> --yes \xB7 trash --yes",
+  "task.usage": "Uso: sh {0}/task.sh claim <ID> [--session <id>] [--desktop-session <id>] [--run] \xB7 release|reopen <ID> \xB7 close <ID> [--cwd <pasta>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <motivo> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <motivo> --yes \xB7 session <ID> [--session <id>] [--desktop-session <id>] [--worker <id>] \xB7 tokens <ID> --add <n> \xB7 timeline run-start|run-end|handoff [--tasks <IDs>] [--ref <caminho>] [--session <id>] \xB7 trash --yes \xB7 archive --yes",
   "task.helpClaim": "  claim    ready, com todo bloqueio feito \u2192 in-progress",
   "task.helpClose": '  close    in-progress, sem "- [ ]" em "## Done when" e com os itens de comando passando de novo \u2192 done',
   "task.helpRelease": "  release  in-progress \u2192 ready (sess\xE3o que desistiu antes de alterar qualquer coisa)",
@@ -472,7 +472,11 @@ var pt_BR_default = {
   "task.helpGiveup": "  giveup   o dono tira a task e as dependentes do plano; sem --yes, s\xF3 mostra o que cairia",
   "task.helpReopen": "  reopen   desfaz uma desist\xEAncia: a raiz e as que ca\xEDram com ela voltam ao estado anterior",
   "task.helpTrash": "  trash    move o plano inteiro para agent_plans/_trash/<plano>-<hora UTC>, s\xF3 com --yes; recusa enquanto outra sess\xE3o tiver o lock de uma das tasks",
-  "task.unknownAction": "A\xE7\xE3o desconhecida: {0} (claim|close|release|cancel|giveup|reopen|trash)",
+  "task.helpSession": "  session  acrescenta a sess\xE3o deste agente (ou o worker de --worker) ao ## Log de uma task in-progress; com --worker, tamb\xE9m de uma done",
+  "task.helpTokens": "  tokens   soma <n> ao Tokens: da task, em qualquer status",
+  "task.helpTimeline": "  timeline acrescenta uma linha run-start, run-end ou handoff a notes/timeline.tsv",
+  "task.helpArchive": "  archive  move o plano inteiro para agent_plans/_archive/<plano>, s\xF3 com --yes; recusa enquanto houver task que n\xE3o est\xE1 done, cancelled nem abandoned",
+  "task.unknownAction": "A\xE7\xE3o desconhecida: {0} (claim|close|release|cancel|giveup|reopen|session|tokens|timeline|trash|archive)",
   "task.notFound": "N\xE3o existe task {0} em {1}/phase-*/",
   "task.ambiguousId": "{0} \xE9 o ID de mais de um arquivo: {1}. Renomeie at\xE9 sobrar um e rode de novo.",
   "task.lockBusy": "Outra sess\xE3o est\xE1 mexendo em {0} agora (lock {1}/{2}). Tente de novo; se persistir e nenhuma sess\xE3o estiver mexendo nela, apague a pasta {1}/{2}.",
@@ -515,6 +519,12 @@ var pt_BR_default = {
   "task.reopenDone": "{0} retomada; tasks no total: {1}",
   "task.trashOutside": "{0} n\xE3o \xE9 uma pasta de plano direto dentro de agent_plans/; nada foi movido.",
   "task.trashFailed": "N\xE3o foi poss\xEDvel mover {0} para {1}; o plano ficou onde estava.",
+  "task.archiveOpen": "O plano tem tasks que n\xE3o est\xE3o done, cancelled nem abandoned: {0}. S\xF3 se arquiva um plano conclu\xEDdo.",
+  "task.archiveOutside": "{0} n\xE3o \xE9 uma pasta de plano direto dentro de agent_plans/; nada foi arquivado.",
+  "task.archiveFailed": "N\xE3o foi poss\xEDvel mover {0} para {1}; o plano ficou onde estava.",
+  "task.sessionNotInProgress": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se acrescenta sess\xE3o a uma task in-progress (com --worker, tamb\xE9m a uma done).",
+  "task.tokensInvalid": "{0}: --add pede um inteiro de 0 para cima, n\xE3o \xAB{1}\xBB.",
+  "task.timelineKind": "\xAB{0}\xBB n\xE3o \xE9 um tipo que este verbo escreve na linha do tempo: run-start, run-end ou handoff.",
   "map.noTask": "Nenhuma task encontrada em {0}/phase-*/",
   "map.title": "Mapa das tasks",
   "map.generated": "Gerado por `sh {0}/map.sh` a partir dos cabe\xE7alhos; n\xE3o editar \xE0 m\xE3o. O estado de cada task fica s\xF3 no cabe\xE7alho do pr\xF3prio arquivo \u2014 `sh {0}/status.sh` mostra-o ao vivo, e o `README.md` diz como se come\xE7a uma sess\xE3o.",
@@ -570,6 +580,10 @@ var pt_BR_default = {
   "idea.alreadyExists": "A ideia j\xE1 existe: {0}",
   "summary.usage": "Uso: sh summary.sh <plan-dir> (pasta com status.sh)",
   "summary.noJq": "summary.sh precisa de jq",
+  "plansummary.usage": "Uso: sh plan-summary.sh <plan-dir> [--pr <url>] (pasta com status.sh; escreve <plan-dir>/SUMMARY.md)",
+  "plansummary.noJq": "plan-summary.sh precisa de jq",
+  "plansummary.openTasks": "O plano tem tasks que n\xE3o est\xE3o done, cancelled nem abandoned: {0}. O resumo s\xF3 se escreve para um plano conclu\xEDdo.",
+  "plansummary.title": "{0} \u2014 resumo",
   "selftest.usage": "Uso: sh selftest.sh <plan-dir> (a pasta precisa de status.sh)",
   "selftest.fail": "FALHA",
   "selftest.statusValid": "status.sh sem (?), estado inv\xE1lido nem ID repetido",
@@ -1226,7 +1240,7 @@ var en_default = {
   "status.helpAll": "  --all      also lists done, cancelled and abandoned tasks and drafts",
   "status.helpOptions": "  --options  only the tasks that can start now, as TSV, most recommended first",
   "status.helpJson": "  --json     the same state as one JSON object, for machines",
-  "task.usage": "Usage: sh {0}/task.sh claim|release|reopen <ID> \xB7 close <ID> [--cwd <folder>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <reason> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <reason> --yes \xB7 trash --yes",
+  "task.usage": "Usage: sh {0}/task.sh claim <ID> [--session <id>] [--desktop-session <id>] [--run] \xB7 release|reopen <ID> \xB7 close <ID> [--cwd <folder>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <reason> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <reason> --yes \xB7 session <ID> [--session <id>] [--desktop-session <id>] [--worker <id>] \xB7 tokens <ID> --add <n> \xB7 timeline run-start|run-end|handoff [--tasks <IDs>] [--ref <path>] [--session <id>] \xB7 trash --yes \xB7 archive --yes",
   "task.helpClaim": "  claim    ready, with every blocker done \u2192 in-progress",
   "task.helpClose": '  close    in-progress, with no "- [ ]" left in "## Done when", and its command items passing again \u2192 done',
   "task.helpRelease": "  release  in-progress \u2192 ready (a session that gave up before changing anything)",
@@ -1234,7 +1248,11 @@ var en_default = {
   "task.helpGiveup": "  giveup   the owner takes the task and its dependents out; without --yes it only shows what would fall",
   "task.helpReopen": "  reopen   undoes a give-up: the root and what fell with it go back to their previous state",
   "task.helpTrash": "  trash    moves the whole plan to agent_plans/_trash/<plan>-<UTC time>, only with --yes; refused while another session holds the lock of one of its tasks",
-  "task.unknownAction": "Unknown action: {0} (claim|close|release|cancel|giveup|reopen|trash)",
+  "task.helpSession": "  session  adds this agent's session (or the worker of --worker) to the ## Log of an in-progress task; with --worker, a done task too",
+  "task.helpTokens": "  tokens   adds <n> to the Tokens: of the task, in any status",
+  "task.helpTimeline": "  timeline appends a run-start, run-end or handoff line to notes/timeline.tsv",
+  "task.helpArchive": "  archive  moves the whole plan to agent_plans/_archive/<plan>, only with --yes; refused while a task is not done, cancelled or abandoned",
+  "task.unknownAction": "Unknown action: {0} (claim|close|release|cancel|giveup|reopen|session|tokens|timeline|trash|archive)",
   "task.notFound": "No task {0} in {1}/phase-*/",
   "task.ambiguousId": "{0} is the ID of more than one file: {1}. Rename them until one is left, then run again.",
   "task.lockBusy": "Another session is working on {0} right now (lock {1}/{2}). Try again; if it persists and no session is working on it, delete the folder {1}/{2}.",
@@ -1277,6 +1295,12 @@ var en_default = {
   "task.reopenDone": "{0} reopened; tasks in all: {1}",
   "task.trashOutside": "{0} is not a plan folder directly inside agent_plans/; nothing was moved.",
   "task.trashFailed": "Could not move {0} to {1}; the plan stayed where it was.",
+  "task.archiveOpen": "The plan has tasks that are not done, cancelled or abandoned: {0}. Only a finished plan is archived.",
+  "task.archiveOutside": "{0} is not a plan folder directly inside agent_plans/; nothing was archived.",
+  "task.archiveFailed": "Could not move {0} to {1}; the plan stayed where it was.",
+  "task.sessionNotInProgress": '{0} is "{1}": a session goes only on an in-progress task (with --worker, a done one too).',
+  "task.tokensInvalid": '{0}: --add takes an integer of 0 or more, not "{1}".',
+  "task.timelineKind": '"{0}" is not a kind this verb writes to the timeline: run-start, run-end or handoff.',
   "map.noTask": "No task found in {0}/phase-*/",
   "map.title": "Task map",
   "map.generated": "Generated by `sh {0}/map.sh` from the headers; do not edit by hand. Each task's state lives only in its own file's header \u2014 `sh {0}/status.sh` shows it live, and `README.md` says how a session starts.",
@@ -1332,6 +1356,10 @@ var en_default = {
   "idea.alreadyExists": "Idea already exists: {0}",
   "summary.usage": "Usage: sh summary.sh <plan-dir> (a folder with status.sh)",
   "summary.noJq": "summary.sh needs jq",
+  "plansummary.usage": "Usage: sh plan-summary.sh <plan-dir> [--pr <url>] (a folder with status.sh; writes <plan-dir>/SUMMARY.md)",
+  "plansummary.noJq": "plan-summary.sh needs jq",
+  "plansummary.openTasks": "The plan has tasks that are not done, cancelled or abandoned: {0}. The summary is written only for a finished plan.",
+  "plansummary.title": "{0} \u2014 summary",
   "selftest.usage": "Usage: sh selftest.sh <plan-dir> (the folder needs status.sh)",
   "selftest.fail": "FAIL",
   "selftest.statusValid": "status.sh without (?), an invalid state or a duplicated ID",
@@ -1883,6 +1911,12 @@ function tierOf(v) {
   return v === "junior" || v === "mid" ? v : "senior";
 }
 var PLAN_FILE = "plan.json";
+var ARCHIVE_DIR = "_archive";
+function planStateOf(tasks2, inArchive) {
+  if (inArchive) return "archived";
+  if (tasks2.length === 0) return "active";
+  return tasks2.every((t) => t.status === "done" || t.status === "cancelled" || t.status === "abandoned") ? "done" : "active";
+}
 function readerError(code, ...args) {
   return { code, args };
 }
@@ -1956,8 +1990,8 @@ async function readPlan(files, base) {
   if ("error" in plan) return { ...base, error: { ...readerError("invalid", PLAN_FILE), cause: plan.error } };
   return { ...base, plan };
 }
-async function plansOfFolder(files, workspaceFolder) {
-  const root = files.join(workspaceFolder, "agent_plans");
+async function plansOfFolder(files, workspaceFolder, archive) {
+  const root = archive ? files.join(workspaceFolder, "agent_plans", ARCHIVE_DIR) : files.join(workspaceFolder, "agent_plans");
   let entries;
   try {
     entries = await files.list(root) ?? [];
@@ -1968,8 +2002,9 @@ async function plansOfFolder(files, workspaceFolder) {
   const read = await Promise.all(names.map((name) => readPlan(files, { workspaceFolder, name, folder: files.join(root, name) })));
   return read.filter((p) => p !== void 0);
 }
-async function discover(files, folders) {
-  const perFolder = await Promise.all(folders.map((p) => plansOfFolder(files, p)));
+async function discover(files, folders, options = {}) {
+  const archive = options.archive === true;
+  const perFolder = await Promise.all(folders.map((p) => plansOfFolder(files, p, archive)));
   return perFolder.flat();
 }
 
@@ -2113,6 +2148,7 @@ var TITLE_WITHOUT_ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*[ \t]*(—|-)[ \t]*/;
 var NEXT_STEP = /^[ \t]*([-*][ \t]+)?Next step:[ \t]*/;
 var AUTOPILOT_LOG = /^run-([0-9]{4}-[0-9]{2}-[0-9]{2})(?:-([0-9]+))?\.md$/;
 var STAMP = /^# scripts_version: ([0-9]+)$/;
+var GOAL_HEADING = /^## (Goal|Objetivo)$/;
 function headerList(v) {
   return v.replace(/[ \t]/g, "").split(",").filter((x) => x !== "");
 }
@@ -2135,13 +2171,19 @@ function readHeader(text3) {
     given_up_with: ""
   };
   let inHeader = true;
+  let goalState = 0;
+  const goalLines = [];
   for (const raw of text3.split("\n")) {
     const line2 = raw.replace(/\r$/, "");
     if (!inHeader) {
       if (NEXT_STEP.test(line2)) c.next_step = line2.replace(NEXT_STEP, "");
+      if (goalState === 1) {
+        if (line2.startsWith("## ")) goalState = 2;
+        else goalLines.push(line2);
+      } else if (goalState === 0 && GOAL_HEADING.test(line2)) goalState = 1;
       continue;
     }
-    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
+    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Tokens|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
       line2
     );
     if (m) {
@@ -2167,6 +2209,10 @@ function readHeader(text3) {
           break;
         case "Role":
           c.role = v;
+          break;
+        case "Tokens":
+          if (/^[0-9]+$/.test(v)) c.tokens = Number(v);
+          else delete c.tokens;
           break;
         case "Started":
           c.started = v;
@@ -2194,6 +2240,10 @@ function readHeader(text3) {
       inHeader = false;
     }
   }
+  const blank = (l) => /^[ \t]*$/.test(l);
+  while (goalLines.length > 0 && blank(goalLines[0] ?? "")) goalLines.shift();
+  while (goalLines.length > 0 && blank(goalLines[goalLines.length - 1] ?? "")) goalLines.pop();
+  if (goalLines.length > 0) c.goal = goalLines.join("\n");
   return c;
 }
 function excluded(status) {
@@ -2215,6 +2265,11 @@ function byBytes(a, b) {
 function folderName(folder) {
   const parts = folder.split(/[\\/]/).filter((p) => p !== "");
   return parts[parts.length - 1] ?? folder;
+}
+function parentOf(folder) {
+  const trimmed = folder.replace(/[\\/]+$/, "");
+  const i = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  return i < 0 ? "" : trimmed.slice(0, i);
 }
 function planField(planJson, field, fallback) {
   if (planJson === void 0) return fallback;
@@ -2381,6 +2436,8 @@ async function readStatus(files, folder, filter2) {
       file: t.file,
       ...t.owns.length === 0 ? {} : { owns: t.owns },
       ...t.role === "" ? {} : { role: t.role },
+      ...t.tokens === void 0 ? {} : { tokens: t.tokens },
+      ...t.goal === void 0 ? {} : { goal: t.goal },
       ...paused ? { paused: true } : {},
       ...t.replaced_by === "" ? {} : { replaced_by: t.replaced_by },
       ...t.given_up_by === "" ? {} : { given_up_by: t.given_up_by },
@@ -2431,6 +2488,7 @@ async function readStatus(files, folder, filter2) {
   return {
     contract: 1,
     name: folderName(folder),
+    plan_state: planStateOf(read, folderName(parentOf(folder)) === ARCHIVE_DIR),
     language: planField(planJson, "language", "pt-BR"),
     profile: planField(planJson, "profile", "full"),
     ...shape === "" ? {} : { shape },
