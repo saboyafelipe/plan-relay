@@ -1146,6 +1146,12 @@ if [ -f "$installer" ] && command -v node >/dev/null 2>&1; then
     tar -tzf "$pkg_tar" > "$tmp/pkg-files"
     check "package-plugin.mjs writes a single unified tarball" "$([ -f "$pkg_tar" ] && printf yes || printf no):$([ ! -f "$pkg_out/plan-relay-antigravity-en-$pkg_ver.tar.gz" ] && [ ! -f "$pkg_out/plan-relay-antigravity-pt-BR-$pkg_ver.tar.gz" ] && printf yes || printf no)" "yes:yes"
     check "package-plugin.mjs unified tarball includes manifest, license, logo, docs, skills, locales, and scripts" "$(grep -cx 'plan-relay/plugin.json' "$tmp/pkg-files"):$(grep -cx 'plan-relay/LICENSE' "$tmp/pkg-files"):$(grep -cx 'plan-relay/assets/logo.svg' "$tmp/pkg-files"):$(grep -cx 'plan-relay/rules/AGENTS.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/skills/schedule/SKILL.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/locales/pt-BR/skills/schedule/SKILL.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/locales/pt-BR/skills/run/WORKER.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/locales/pt-BR/skills/run/JOURNAL.md' "$tmp/pkg-files"):$(grep -cx 'plan-relay/scripts/context-hook.sh' "$tmp/pkg-files"):$(grep -cx 'plan-relay/scripts/post-task-sync.sh' "$tmp/pkg-files"):$(grep -cx 'plan-relay/dist/graph.html' "$tmp/pkg-files"):$(grep -cx 'plan-relay/dist/run-summary.html' "$tmp/pkg-files")" "1:1:1:1:1:1:1:1:1:1:1:1"
+    # What the Antigravity Marketplace listing requires: a README.md in the bundle and a plugin.json with
+    # name, displayName, description, version, logo, author and at most 3 suggestedPrompts.
+    check "package-plugin.mjs tarball has the README.md the Marketplace listing requires" "$(grep -cx 'plan-relay/README.md' "$tmp/pkg-files")" "1"
+    tar -xzf "$pkg_tar" -C "$pkg_out" plan-relay/plugin.json
+    check "plugin.json has every field the Marketplace listing requires" \
+      "$("$jq" -r '[(.name, .displayName, .description, .version, .logo, .author) | type == "string" and length > 0] + [(.suggestedPrompts | type == "array" and length > 0 and length <= 3)] | all' "$pkg_out/plan-relay/plugin.json")" "true"
   fi
 
   node "$installer" --lang fr --dist-dir "$fake_dist" --dest "$tmp/inst-bad" >/dev/null 2>"$tmp/inst-bad.err"

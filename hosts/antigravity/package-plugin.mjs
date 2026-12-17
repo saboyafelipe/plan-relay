@@ -54,6 +54,7 @@ try {
     'mcp_config.json',
     'hooks.json',
     'LICENSE',
+    'README.md',
     join('assets', 'logo.svg'),
     join('rules', 'AGENTS.md'),
     join('agents', 'worker.md'),
