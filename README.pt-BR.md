@@ -32,11 +32,18 @@ Para ler o script antes de rodar, baixe-o primeiro: `curl -fsSLO https://raw.git
 | Instalar | `sh install.sh claude-code install` | `sh install.sh antigravity install` | `sh install.sh vscode install` |
 | Atualizar | `sh install.sh claude-code update` | `sh install.sh antigravity update` | `sh install.sh vscode update` |
 | Remover | `sh install.sh claude-code uninstall` | `sh install.sh antigravity uninstall` | `sh install.sh vscode uninstall` |
-| O que está instalado, e as skills | `sh install.sh claude-code status` | `sh install.sh antigravity status` | `sh install.sh vscode status` |
+| O que está instalado, de onde, e as skills | `sh install.sh claude-code status` | `sh install.sh antigravity status` | `sh install.sh vscode status` |
+| Instalar ou remontar a partir de um clone | `sh install.sh claude-code install --from <clone>` | `sh install.sh antigravity install --from <clone>` | `sh install.sh vscode install --from <clone>` |
 
 - **Claude Code:** adiciona o marketplace no branch `claude-code-stable`, que tem a última versão lançada, e instala o `plan-relay-pt-br` (skills em português do Brasil, comandos `/plan-relay-pt-br:…`) ou o `plan-relay` (skills em inglês). O pacote segue o `$LANG`; `--lang pt-BR` ou `--lang en` escolhe. Instale um dos dois, não ambos. `--scope project` instala no projeto atual em vez de no seu usuário. Abra uma sessão nova depois de instalar ou atualizar.
 - **Antigravity:** baixa o pacote da última release `antigravity-v*`, confere com o `SHA256SUMS` da release e extrai em `~/.gemini/config/plugins/plan-relay/`, onde o Antigravity o encontra; `--version X.Y.Z` escolhe uma release. Se a conferência falhar, nada é instalado e a cópia que você tinha fica. O plugin precisa de `node` e `jq` no `PATH`. Reinicie o Antigravity, ou abra uma conversa nova, para carregá-lo.
 - **VS Code:** instala o `saboyafelipe.plan-relay` da loja pelo CLI do editor; `--editor cursor` (ou `codium`…) para outro editor. Enquanto só houver pre-release, instala a pre-release. A extensão também instala o plugin do Claude Code pelo painel.
+
+**A partir de um clone,** para testar o que ainda não foi lançado: `--from <clone>` vale para `install` e `update` em todos os hosts. Rode antes `npm ci --ignore-scripts` no clone (e `npm ci --ignore-scripts --prefix hosts/mcp-app` para o Antigravity); o script diz o que falta.
+
+- **Claude Code:** o marketplace passa a ser o clone, que o Claude Code lê a cada sessão; `update --from` remonta o `dist/` (`tools/build.sh`) depois de uma mudança em `core/` ou `agents/`. Um marketplace já adicionado de outra origem fica como está até você passar `--switch`, que remove o plugin de todos os escopos e o instala de novo no `--scope`.
+- **Antigravity:** monta o plugin a partir do clone na mesma pasta. É uma cópia, então rode `update --from` depois de cada mudança. O `status` diz de onde veio cada cópia (`release …` ou `local <clone> @ <commit>`), e o `install` sem `--from` troca uma cópia local pela da release, mesmo com a mesma versão.
+- **VS Code:** empacota o `.vsix` do clone e instala por cima do da loja. Desligue a atualização automática da extensão, ou a próxima versão da loja substitui a sua.
 
 À mão, os mesmos passos são:
 
