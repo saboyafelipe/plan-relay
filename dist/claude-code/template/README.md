@@ -190,7 +190,7 @@ Uma task cria subtask quando um ponto de avaliação manda, quando aparece traba
 
 1. **ID e arquivo.** ID da mãe com `.n`: `F1-03.1`; subtask de subtask é `F1-03.1.1`. Mesma pasta da mãe, a partir de `_template.md`, com `Status: ready`.
 2. **Conteúdo completo,** escrito para uma sessão que não viu esta.
-3. **Arestas.** `grep -l "^Blocked by:.*F1-03" {{PLAN_PATH}}/phase-*/*.md` lista quem depende da mãe; quem precisar do que a subtask produz ganha-a no `Blocked by:`. É assim que um passo adiante fica bloqueado.
+3. **Arestas.** `grep -l "^Blocked by:.*F1-03" {{PLAN_PATH}}/phase-*/*.md` lista quem depende da mãe; quem precisar do que a subtask produz ganha-a no `Blocked by:`. É assim que um passo adiante fica bloqueado. A subtask nunca espera uma task que espera por ela, nem a própria mãe quando a mãe a espera: seria um ciclo, que o `map.sh` recusa.
 4. **Mapa.** `sh {{PLAN_PATH}}/map.sh`.
 5. **Registro.** Anotar no `## Log` da mãe a subtask criada e por quê.
 {{#wide}}
@@ -206,7 +206,7 @@ Nem todo teste roda em toda task. Cada nível tem o seu comando e a sua cadênci
 | Integração | {{TEST_INTEGRATION}} | por fase, na verificação |
 | Carga / e2e | {{TEST_LOAD}} | por plano ou antes do release, na verificação final |
 
-Com uma suíte só, a task roda os testes ligados aos arquivos que mudou e a verificação roda a suíte inteira. Um comando lento (integração, carga, e2e) não entra no `## Done when` de uma folha: fica na verificação.
+Com uma suíte só, a task roda os testes ligados aos arquivos que mudou e a verificação roda a suíte inteira. Um comando lento (integração, carga, e2e) não entra no `## Done when` de uma folha: fica na verificação. Nem um que só fica verde depois da montagem (a suíte inteira, um `--check` de arquivos gerados): a folha não o consegue fechar sozinha. Os arquivos gerados (strings embutidas, pacotes, bundles, cópias em fixtures) ficam no `Owns:` da montagem, que os refaz uma vez, depois das folhas.
 {{/wide}}
 
 ## Versionamento
