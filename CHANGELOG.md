@@ -1,6 +1,6 @@
 # Changelog
 
-The changes of each plan-relay version are listed here, per package. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/). Each package has its own version and tag: `claude-code-vX.Y.Z` for the Claude Code plugin and `vscode-vX.Y.Z` for the VS Code extension.
+The changes of each plan-relay version are listed here, per package. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and the versions follow [Semantic Versioning](https://semver.org/). Each package has its own version and tag: `claude-code-vX.Y.Z` for the Claude Code plugin, `vscode-vX.Y.Z` for the VS Code extension and `antigravity-vX.Y.Z` for the Antigravity plugin.
 
 ## [Unreleased]
 
@@ -30,6 +30,7 @@ Claude Code plugin.
 
 ### Changed
 
+- Install from the `claude-code-stable` branch: `claude plugin marketplace add saboyafelipe/plan-relay#claude-code-stable`. Each release moves that branch to its tag, so an install gets the last released version instead of the development state of `main`.
 - Counts agree with their number in English and in Portuguese («1 task run», «2 tasks run») in the pane, the MCP screens and the panels, instead of writing «task(s)». The "Last run" section counts a relaunched task once. The give-up, reopen and selftest messages of the plan scripts put the count after a label (scripts version 25).
 
 ### Fixed

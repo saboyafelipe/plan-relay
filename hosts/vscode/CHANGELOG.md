@@ -4,6 +4,10 @@ All notable changes to the Plan Relay extension for VS Code. The format follows 
 
 ## [Unreleased]
 
+### Changed
+
+- The Claude Code plugin installs from the `claude-code-stable` branch of the repository (the last released version) when no marketplace is configured or known, and a known marketplace added at a branch or tag keeps it.
+
 ## [0.1.0] - 2026-11-16
 
 First public release.
