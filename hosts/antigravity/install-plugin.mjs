@@ -207,6 +207,8 @@ await Promise.all([
   copyFile(join(distDir, 'run-summary.html'), join(pluginDir, 'dist', 'run-summary.html')),
   copyFile(join(repoRoot, 'hosts', 'antigravity', 'assets', 'logo.svg'), join(pluginDir, 'assets', 'logo.svg')),
   copyFile(join(repoRoot, 'LICENSE'), join(pluginDir, 'LICENSE')),
+  // The README the Antigravity Marketplace listing requires, self-contained (no link into the repository tree).
+  copyFile(join(repoRoot, 'hosts', 'antigravity', 'plugin-readme.md'), join(pluginDir, 'README.md')),
 ]);
 
 // 2. Adapter skills, agents, rules, COMMANDS.md, hooks.json.

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ProcessError, ProcessOutput } from '../../process';
-import { findMarketplace, uninstall, DEFAULT_SOURCE, install, type InstallDeps } from './install';
+import { findMarketplace, uninstall, DEFAULT_MARKETPLACE, DEFAULT_SOURCE, STABLE_REF, install, type InstallDeps } from './install';
 
 const FOLDER = '/private/tmp/ap42u';
 const MK = '/home/dev/plan-relay';
@@ -63,7 +63,7 @@ describe('findMarketplace', () => {
       { 'plugin marketplace list --json': ok('[]') },
       { [`${FOLDER}/.claude-plugin/marketplace.json`]: '{"name":"outro-marketplace"}' },
     );
-    expect(await findMarketplace(FOLDER, '', deps)).toEqual({ source: DEFAULT_SOURCE, origin: 'default' });
+    expect(await findMarketplace(FOLDER, '', deps)).toEqual({ source: DEFAULT_MARKETPLACE, origin: 'default' });
   });
 
   it('otherwise the plan-relay marketplace the CLI already knows, from a folder', async () => {
@@ -86,18 +86,32 @@ describe('findMarketplace', () => {
     expect(await findMarketplace(FOLDER, '', byRepo.deps)).toEqual({ source: 'alguem/plan-relay', origin: 'known' });
   });
 
+  it('a known marketplace added at a ref keeps it (owner/repo#ref, url#ref), a folder never gets one', async () => {
+    const list = (m: Record<string, string>) =>
+      fake({ 'plugin marketplace list --json': ok(JSON.stringify([{ name: 'plan-relay', ...m }])) });
+    const byRepo = list({ source: 'github', repo: 'alguem/plan-relay', ref: STABLE_REF });
+    expect(await findMarketplace(FOLDER, '', byRepo.deps)).toEqual({ source: `alguem/plan-relay#${STABLE_REF}`, origin: 'known' });
+    const byUrl = list({ source: 'git', url: 'https://git.exemplo.dev/plan-relay.git', ref: 'v1' });
+    expect(await findMarketplace(FOLDER, '', byUrl.deps)).toEqual({ source: 'https://git.exemplo.dev/plan-relay.git#v1', origin: 'known' });
+    const byPath = list({ source: 'directory', path: MK, ref: 'v1' });
+    expect(await findMarketplace(FOLDER, '', byPath.deps)).toEqual({ source: MK, origin: 'known' });
+  });
+
   it('empty setting, workspace without the repository and nothing known → the default git source', async () => {
     const { deps } = fake({ 'plugin marketplace list --json': ok('[]') });
-    expect(await findMarketplace(FOLDER, '', deps)).toEqual({ source: DEFAULT_SOURCE, origin: 'default' });
+    expect(await findMarketplace(FOLDER, '', deps)).toEqual({ source: DEFAULT_MARKETPLACE, origin: 'default' });
   });
 
   it('a failing CLI list does not block: default git source', async () => {
     const { deps } = fake({ 'plugin marketplace list --json': { error: 'claude saiu com 1' } });
-    expect(await findMarketplace(FOLDER, '', deps)).toEqual({ source: DEFAULT_SOURCE, origin: 'default' });
+    expect(await findMarketplace(FOLDER, '', deps)).toEqual({ source: DEFAULT_MARKETPLACE, origin: 'default' });
   });
 
-  it('the default source is a GitHub owner/repo', () => {
+  it('the default source is a GitHub owner/repo, added at the stable branch the release moves', () => {
     expect(DEFAULT_SOURCE).toMatch(/^[^/\s]+\/[^/\s]+$/);
+    expect(DEFAULT_MARKETPLACE).toBe(`${DEFAULT_SOURCE}#claude-code-stable`);
+    const releaseScript = readFileSync(join(__dirname, '../../../../../tools/release.sh'), 'utf8');
+    expect(releaseScript).toContain(`stable=${STABLE_REF}\n`);
   });
 });
 
@@ -111,8 +125,8 @@ describe('install from the default git source', () => {
     const mk = await findMarketplace(FOLDER, '', s.deps);
     expect(await install(FOLDER, 'project', mk.source, s.deps)).toMatchObject({ ok: true });
     expect(s.calls.slice(1)).toEqual([
-      `plugin marketplace add ${DEFAULT_SOURCE} --scope project --json @${FOLDER}`,
-      `plugin install plan-relay --marketplace ${DEFAULT_SOURCE} --scope project --json @${FOLDER}`,
+      `plugin marketplace add ${DEFAULT_MARKETPLACE} --scope project --json @${FOLDER}`,
+      `plugin install plan-relay --marketplace ${DEFAULT_MARKETPLACE} --scope project --json @${FOLDER}`,
     ]);
   });
 });

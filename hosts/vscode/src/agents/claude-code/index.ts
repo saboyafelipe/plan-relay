@@ -10,7 +10,7 @@ import { errorMessage } from '../../util';
 import { openClaude, vscodeDeps, CLAUDE_EXTENSION, AGENT_NAME } from './open';
 import { readPlugin } from './plugin-state';
 import { pluginForLanguage, pluginId, type PluginName } from './plugin-name';
-import { findMarketplace, uninstall, DEFAULT_SOURCE, install } from './install';
+import { findMarketplace, uninstall, DEFAULT_MARKETPLACE, install } from './install';
 import { claudeCodeChecks } from './environment';
 import { configuredBinary, installDeps, environmentDeps, pluginStateDeps } from './wiring';
 import { skillPrompt } from '@plan-relay/panel';
@@ -30,7 +30,7 @@ export function claudeCodeProvider(api: typeof vscode, channel: Channel, strings
     automatedInstall: true,
     howToInstall: t(
       'provider.howToInstall',
-      `claude plugin marketplace add ${DEFAULT_SOURCE}`,
+      `claude plugin marketplace add ${DEFAULT_MARKETPLACE}`,
       `claude plugin install ${pluginId(preferred)}`,
     ),
     scopes: [
