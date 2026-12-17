@@ -11,6 +11,8 @@
 #   "Escalation:" / "Tier:" lines say the task was escalated, by the rule of core/reader/src/journal.ts.
 # Refuses (exit 1) a plan with a task that is not done, cancelled or abandoned. Exits 2 on wrong
 # usage. The errors come out in the package language; the title, in the language of the plan.
+# The log may be in Portuguese in any package, so its Portuguese words (relançada, não escala, Nível)
+#   are matched with ".." or ".?" for the accented letter, which works in bytes and in UTF-8 alike.
 # Needs jq.
 
 language='{{PACKAGE_LANGUAGE}}'
@@ -145,8 +147,8 @@ if [ $# -gt 0 ]; then
       if (e == "" && t !~ /escalad|escalat|→/) return
       dash = (e ~ /^(—|-|–)/)
       if (dash && t !~ /escalad|escalat|→/) return
-      verb = ((e " " t) ~ /escalou|escalad[ao]|escalated|relançad[ao]|relaunched/)
-      neg = (e ~ /não[ \t]+escala|does[ \t]+not[ \t]+escalate|not[ \t]+escalated/)
+      verb = ((e " " t) ~ /escalou|escalad[ao]|escalated|relan..?ad[ao]|relaunched/)
+      neg = (e ~ /n..?o[ \t]+escala|does[ \t]+not[ \t]+escalate|not[ \t]+escalated/)
       if (verb && !(dash && neg)) n++
     }
     function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t\r]+$/, "", s); return s }
@@ -160,7 +162,7 @@ if [ $# -gt 0 ]; then
       c = index(l, ":"); if (c == 0) next
       lab = tolower(trim(substr(l, 1, c - 1))); val = trim(substr(l, c + 1))
       if (lab == "escalation" || lab == "escalada") esc = val
-      else if (lab == "tier" || lab == "nível") tier = val
+      else if (lab == "tier" || lab ~ /^n..?vel$/) tier = val
     }
     END { flush(); printf "%d\n", n }
   ' "$@") || esc=0

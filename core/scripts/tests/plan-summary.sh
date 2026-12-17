@@ -54,6 +54,10 @@ cat > "$plan/notes/run-2026-12-19.md" <<'EOF'
 ### F2-02 — COMPLETED
 - Nível: mid
 - Escalada: escalou de mid para senior; o teste não passava
+
+### F2-03 — COMPLETED
+- Nível: mid
+- Escalada: relançada com senior
 EOF
 printf 'not a log\n' > "$plan/notes/README.md"
 
@@ -75,7 +79,7 @@ check "Tasks done:" "$(key "$s" 'Tasks done')" "4"
 check "Tasks cancelled:" "$(key "$s" 'Tasks cancelled')" "1"
 check "Tasks abandoned:" "$(key "$s" 'Tasks abandoned')" "1"
 check "Subtasks: ids with a .<k> part" "$(key "$s" Subtasks)" "1"
-check "Escalations: only the entries under Tasks that escalated" "$(key "$s" Escalations)" "2"
+check "Escalations: only the entries under Tasks that escalated" "$(key "$s" Escalations)" "3"
 check "Runs: only notes/run-*.md" "$(key "$s" Runs)" "2"
 check "Tokens: the last Tokens: of each header, summed, none in the body" "$(key "$s" Tokens)" "3540"
 check "no PR: without --pr" "$(grep -c '^PR:' "$s")" "0"
