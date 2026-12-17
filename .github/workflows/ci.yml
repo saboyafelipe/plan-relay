@@ -204,6 +204,9 @@ jobs:
       # The release.yml logic: info, CHANGELOG notes and the GitHub Release with a fake gh.
       - name: Tag release
         run: sh tools/tests/release.sh
+      # install.sh: Antigravity from a release (checked against SHA256SUMS), and the claude and code commands it runs.
+      - name: Installer
+        run: sh tools/tests/install.sh
       # The plugins versioned in dist/claude-code/ and dist/claude-code-en/ must be the build of core/ + agents/claude-code/.
       - name: Generated plugin up to date
         run: sh tools/build.sh --check

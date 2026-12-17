@@ -16,6 +16,16 @@ Para o que é o plan-relay e o contrato compartilhado dos planos, veja o [README
 
 ## Instalação
 
+### Pelo install.sh (recomendado)
+
+De qualquer pasta, sem clone:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/saboyafelipe/plan-relay/main/install.sh | sh -s -- antigravity install
+```
+
+Ele baixa o pacote da última release `antigravity-v*`, confere com o `SHA256SUMS` da release e extrai em `~/.gemini/config/plugins/plan-relay/`. O mesmo script aceita `update`, `uninstall` e `status` (versão, pasta e skills) no lugar de `install`, `--version X.Y.Z` para uma release específica, `--scope project` para a `.agents/plugins/plan-relay/` do projeto atual, e `--from <clone>` para montar a partir de um clone (o que ainda não foi lançado); `PLAN_RELAY_PLUGIN_DIR` muda a pasta. O `status` diz de onde veio a cópia: uma release, ou um clone e o seu commit. Reinicie o Antigravity, ou abra uma conversa nova, depois de instalar ou atualizar.
+
 ### Antigravity Marketplace
 
 O Plan Relay ainda não está listado. A listagem passa pelo cadastro de parceiros da Google, que não tem API de publicação; por isso é um passo manual, fora do release. Depois de listado, o plugin abre em `antigravity://plugin/plan-relay?marketplace=antigravity-plugins-partners`.

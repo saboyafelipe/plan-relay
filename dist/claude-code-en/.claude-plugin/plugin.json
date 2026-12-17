@@ -1,6 +1,6 @@
 {
   "name": "plan-relay",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Map a document into tasks and drive the plan, one task per session.",
   "author": {
     "name": "Felipe Saboya"
