@@ -456,6 +456,39 @@ function hdr_write(fname, tmp, st, ins, drop, entry,   n, l, i, j, t, sl, s, e, 
   if (entry != "" && !s) printf "%s## Log%s%s%s", eol, eol, eol, out > tmp
   close(tmp)
 }
+
+# hdr_tokens(fname, tmp, add) writes to tmp the text of fname with the Tokens: header line raised by add
+# (contract, "Tokens"): the current value counts 0 when missing or not a number; the line is rewritten
+# where it is or, without one, goes right after Finished:, else Started:, else Status: (the last of
+# each in the header), else before the first line. Every other line stays as it was, with the line
+# ending of the first line.
+function hdr_tokens(fname, tmp, add,   n, l, i, t, eol, tk, fin, sta, stt, cur, v, line, at) {
+  n = 0; eol = "\n"
+  while ((getline l < fname) > 0) {
+    if (n == 0 && l ~ /\r$/) eol = "\r\n"
+    sub(/\r$/, "", l); hdr_text[++n] = l
+  }
+  close(fname)
+  t = n + 1; for (i = 1; i <= n; i++) if (hdr_text[i] ~ /^# /) { t = i; break }
+  tk = 0; fin = 0; sta = 0; stt = 0
+  for (i = 1; i < t; i++) {
+    if (hdr_text[i] ~ /^Tokens:/) tk = i
+    else if (hdr_text[i] ~ /^Finished:/) fin = i
+    else if (hdr_text[i] ~ /^Started:/) sta = i
+    else if (hdr_text[i] ~ /^Status:/) stt = i
+  }
+  cur = 0
+  if (tk) { v = substr(hdr_text[tk], 8); gsub(/[ \t]/, "", v); if (v ~ /^[0-9]+$/) cur = v + 0 }
+  line = sprintf("Tokens: %.0f", cur + add)
+  at = fin ? fin : (sta ? sta : stt)
+  if (!tk && !at) printf "%s%s", line, eol > tmp
+  for (i = 1; i <= n; i++) {
+    if (tk && i == tk) printf "%s%s", line, eol > tmp
+    else printf "%s%s", hdr_text[i], eol > tmp
+    if (!tk && i == at) printf "%s%s", line, eol > tmp
+  }
+  close(tmp)
+}
 '
 # <<< header
 
@@ -1264,34 +1297,14 @@ case "$action" in
       *[!0-9]*) msg task.tokensInvalid "$id" "$o_add" >&2; exit 1 ;;
     esac
     tk_tmp="$f$suffix"
-    TK_ADD=$o_add awk -v tmp="$tk_tmp" '
-BEGIN {
-  fname = ARGV[1]; n = 0; eol = "\n"
-  while ((getline l < fname) > 0) {
-    if (n == 0 && l ~ /\r$/) eol = "\r\n"
-    sub(/\r$/, "", l); text[++n] = l
-  }
-  close(fname)
-  t = n + 1; for (i = 1; i <= n; i++) if (text[i] ~ /^# /) { t = i; break }
-  tk = 0; fin = 0; sta = 0; stt = 0
-  for (i = 1; i < t; i++) {
-    if (text[i] ~ /^Tokens:/) tk = i
-    else if (text[i] ~ /^Finished:/) fin = i
-    else if (text[i] ~ /^Started:/) sta = i
-    else if (text[i] ~ /^Status:/) stt = i
-  }
-  cur = 0
-  if (tk) { v = substr(text[tk], 8); gsub(/[ \t]/, "", v); if (v ~ /^[0-9]+$/) cur = v + 0 }
-  line = sprintf("Tokens: %.0f", cur + ENVIRON["TK_ADD"])
-  at = fin ? fin : (sta ? sta : stt)
-  if (!tk && !at) printf "%s%s", line, eol > tmp
-  for (i = 1; i <= n; i++) {
-    if (tk && i == tk) printf "%s%s", line, eol > tmp
-    else printf "%s%s", text[i], eol > tmp
-    if (!tk && i == at) printf "%s%s", line, eol > tmp
-  }
-  close(tmp)
-}' "$f" && still_mine "$id" "$tk_tmp" && mv "$tk_tmp" "$f" || { rm -f "$tk_tmp"; msg task.rewriteFailed "$f" >&2; exit 1; }
+    if TK_ADD=$o_add awk -v tmp="$tk_tmp" "$HEADER_AWK"'BEGIN { hdr_tokens(ARGV[1], tmp, ENVIRON["TK_ADD"]) }' "$f" &&
+      still_mine "$id" "$tk_tmp" && mv "$tk_tmp" "$f"; then
+      :
+    else
+      rm -f "$tk_tmp"
+      msg task.rewriteFailed "$f" >&2
+      exit 1
+    fi
     ;;
   timeline)
     case "$kind" in
