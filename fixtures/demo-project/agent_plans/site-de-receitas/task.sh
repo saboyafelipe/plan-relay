@@ -1,5 +1,5 @@
 #!/bin/sh
-# scripts_version: 26
+# scripts_version: 27
 # (the stamp above is the same in status.sh, task.sh and map.sh and goes up when any of them changes)
 # Changes a task's state in its header, with the protocol's checks.
 # Usage: sh <plan-dir>/task.sh claim|release|reopen <ID>
@@ -7,7 +7,12 @@
 #        sh <plan-dir>/task.sh cancel <ID> [--replaced-by <ID>] --reason <reason>
 #        sh <plan-dir>/task.sh giveup <ID> [--json]
 #        sh <plan-dir>/task.sh giveup <ID> --reason <reason> --yes
+#        sh <plan-dir>/task.sh claim <ID> [--session <id>] [--desktop-session <id>] [--run]
+#        sh <plan-dir>/task.sh session <ID> [--session <id>] [--desktop-session <id>] [--worker <id>]
+#        sh <plan-dir>/task.sh tokens <ID> --add <n>
+#        sh <plan-dir>/task.sh timeline run-start|run-end|handoff [--tasks <IDs>] [--ref <path>] [--session <id>]
 #        sh <plan-dir>/task.sh trash --yes
+#        sh <plan-dir>/task.sh archive --yes
 #        sh <plan-dir>/task.sh --help   (or -h: this usage, from the strings below, exit 0)
 #   claim    ready with no unfinished blockers → in-progress, writes "Started:" (UTC)
 #   close    in-progress with no "- [ ]" in the "## Done when" section → done, writes "Finished:"; first it
@@ -21,8 +26,15 @@
 #   reopen   the root of a give-up and what fell with it → their previous state
 #   trash    a plan verb, with no id: moves the whole plan folder to agent_plans/_trash/<plan>-<UTC stamp>
 #            under the lock of every task, and prints the destination from the project root
+#   archive  a plan verb, with no id: moves the whole plan folder to agent_plans/_archive/<plan> (-2, -3… when the
+#            name exists) under the lock of every task, once every task is done, cancelled or abandoned
+#   session  adds Session:, Desktop session: and Worker: lines to the ## Log of an in-progress task
+#   tokens   adds <n> to the Tokens: header line, in any status
+#   timeline appends a run-start, run-end or handoff line to notes/timeline.tsv (claim, close and release
+#            append their own)
 # The contract of these verbs is in core/contract/contract.md, "Cancel, give up and reopen" and, for
-# trash, "task.sh and map.sh".
+# trash, "task.sh and map.sh"; for session, tokens, timeline and archive, "Session, tokens and timeline"
+# and "Plan states and the archive".
 # Exits 0 when it changed the file (and on an accepted preview); 1 with the reason when it refused.
 # Messages follow the plan.json language (strings from core/i18n embedded below).
 
@@ -106,6 +118,10 @@ task.helpCancel	x-test:task.helpCancel
 task.helpGiveup	x-test:task.helpGiveup
 task.helpReopen	x-test:task.helpReopen
 task.helpTrash	x-test:task.helpTrash
+task.helpSession	x-test:task.helpSession
+task.helpTokens	x-test:task.helpTokens
+task.helpTimeline	x-test:task.helpTimeline
+task.helpArchive	x-test:task.helpArchive
 task.unknownAction	x-test:task.unknownAction {0}
 task.notFound	x-test:task.notFound {0} {1}
 task.ambiguousId	x-test:task.ambiguousId {0} {1}
@@ -149,8 +165,14 @@ task.giveupDone	x-test:task.giveupDone {0} {1}
 task.reopenDone	x-test:task.reopenDone {0} {1}
 task.trashOutside	x-test:task.trashOutside {0}
 task.trashFailed	x-test:task.trashFailed {0} {1}
+task.archiveOpen	x-test:task.archiveOpen {0}
+task.archiveOutside	x-test:task.archiveOutside {0}
+task.archiveFailed	x-test:task.archiveFailed {0} {1}
+task.sessionNotInProgress	x-test:task.sessionNotInProgress {0} {1}
+task.tokensInvalid	x-test:task.tokensInvalid {0} {1}
+task.timelineKind	x-test:task.timelineKind {0}
 ' ;;
-  pt-BR) MSG_TABLE='task.usage	Uso: sh {0}/task.sh claim|release|reopen <ID> · close <ID> [--cwd <pasta>] · cancel <ID> [--replaced-by <ID>] --reason <motivo> · giveup <ID> [--json] · giveup <ID> --reason <motivo> --yes · trash --yes
+  pt-BR) MSG_TABLE='task.usage	Uso: sh {0}/task.sh claim <ID> [--session <id>] [--desktop-session <id>] [--run] · release|reopen <ID> · close <ID> [--cwd <pasta>] · cancel <ID> [--replaced-by <ID>] --reason <motivo> · giveup <ID> [--json] · giveup <ID> --reason <motivo> --yes · session <ID> [--session <id>] [--desktop-session <id>] [--worker <id>] · tokens <ID> --add <n> · timeline run-start|run-end|handoff [--tasks <IDs>] [--ref <caminho>] [--session <id>] · trash --yes · archive --yes
 task.helpClaim	  claim    ready, com todo bloqueio feito → in-progress
 task.helpClose	  close    in-progress, sem "- [ ]" em "## Done when" e com os itens de comando passando de novo → done
 task.helpRelease	  release  in-progress → ready (sessão que desistiu antes de alterar qualquer coisa)
@@ -158,7 +180,11 @@ task.helpCancel	  cancel   troca a task por outra → cancelled; recusa enquanto
 task.helpGiveup	  giveup   o dono tira a task e as dependentes do plano; sem --yes, só mostra o que cairia
 task.helpReopen	  reopen   desfaz uma desistência: a raiz e as que caíram com ela voltam ao estado anterior
 task.helpTrash	  trash    move o plano inteiro para agent_plans/_trash/<plano>-<hora UTC>, só com --yes; recusa enquanto outra sessão tiver o lock de uma das tasks
-task.unknownAction	Ação desconhecida: {0} (claim|close|release|cancel|giveup|reopen|trash)
+task.helpSession	  session  acrescenta a sessão deste agente (ou o worker de --worker) ao ## Log de uma task in-progress; com --worker, também de uma done
+task.helpTokens	  tokens   soma <n> ao Tokens: da task, em qualquer status
+task.helpTimeline	  timeline acrescenta uma linha run-start, run-end ou handoff a notes/timeline.tsv
+task.helpArchive	  archive  move o plano inteiro para agent_plans/_archive/<plano>, só com --yes; recusa enquanto houver task que não está done, cancelled nem abandoned
+task.unknownAction	Ação desconhecida: {0} (claim|close|release|cancel|giveup|reopen|session|tokens|timeline|trash|archive)
 task.notFound	Não existe task {0} em {1}/phase-*/
 task.ambiguousId	{0} é o ID de mais de um arquivo: {1}. Renomeie até sobrar um e rode de novo.
 task.lockBusy	Outra sessão está mexendo em {0} agora (lock {1}/{2}). Tente de novo; se persistir e nenhuma sessão estiver mexendo nela, apague a pasta {1}/{2}.
@@ -201,8 +227,14 @@ task.giveupDone	{0} abandonada; tasks no total: {1}
 task.reopenDone	{0} retomada; tasks no total: {1}
 task.trashOutside	{0} não é uma pasta de plano direto dentro de agent_plans/; nada foi movido.
 task.trashFailed	Não foi possível mover {0} para {1}; o plano ficou onde estava.
+task.archiveOpen	O plano tem tasks que não estão done, cancelled nem abandoned: {0}. Só se arquiva um plano concluído.
+task.archiveOutside	{0} não é uma pasta de plano direto dentro de agent_plans/; nada foi arquivado.
+task.archiveFailed	Não foi possível mover {0} para {1}; o plano ficou onde estava.
+task.sessionNotInProgress	{0} está «{1}»: só se acrescenta sessão a uma task in-progress (com --worker, também a uma done).
+task.tokensInvalid	{0}: --add pede um inteiro de 0 para cima, não «{1}».
+task.timelineKind	«{0}» não é um tipo que este verbo escreve na linha do tempo: run-start, run-end ou handoff.
 ' ;;
-  *) MSG_TABLE='task.usage	Usage: sh {0}/task.sh claim|release|reopen <ID> · close <ID> [--cwd <folder>] · cancel <ID> [--replaced-by <ID>] --reason <reason> · giveup <ID> [--json] · giveup <ID> --reason <reason> --yes · trash --yes
+  *) MSG_TABLE='task.usage	Usage: sh {0}/task.sh claim <ID> [--session <id>] [--desktop-session <id>] [--run] · release|reopen <ID> · close <ID> [--cwd <folder>] · cancel <ID> [--replaced-by <ID>] --reason <reason> · giveup <ID> [--json] · giveup <ID> --reason <reason> --yes · session <ID> [--session <id>] [--desktop-session <id>] [--worker <id>] · tokens <ID> --add <n> · timeline run-start|run-end|handoff [--tasks <IDs>] [--ref <path>] [--session <id>] · trash --yes · archive --yes
 task.helpClaim	  claim    ready, with every blocker done → in-progress
 task.helpClose	  close    in-progress, with no "- [ ]" left in "## Done when", and its command items passing again → done
 task.helpRelease	  release  in-progress → ready (a session that gave up before changing anything)
@@ -210,7 +242,11 @@ task.helpCancel	  cancel   swaps the task for another → cancelled; refused whi
 task.helpGiveup	  giveup   the owner takes the task and its dependents out; without --yes it only shows what would fall
 task.helpReopen	  reopen   undoes a give-up: the root and what fell with it go back to their previous state
 task.helpTrash	  trash    moves the whole plan to agent_plans/_trash/<plan>-<UTC time>, only with --yes; refused while another session holds the lock of one of its tasks
-task.unknownAction	Unknown action: {0} (claim|close|release|cancel|giveup|reopen|trash)
+task.helpSession	  session  adds this agent'\''s session (or the worker of --worker) to the ## Log of an in-progress task; with --worker, a done task too
+task.helpTokens	  tokens   adds <n> to the Tokens: of the task, in any status
+task.helpTimeline	  timeline appends a run-start, run-end or handoff line to notes/timeline.tsv
+task.helpArchive	  archive  moves the whole plan to agent_plans/_archive/<plan>, only with --yes; refused while a task is not done, cancelled or abandoned
+task.unknownAction	Unknown action: {0} (claim|close|release|cancel|giveup|reopen|session|tokens|timeline|trash|archive)
 task.notFound	No task {0} in {1}/phase-*/
 task.ambiguousId	{0} is the ID of more than one file: {1}. Rename them until one is left, then run again.
 task.lockBusy	Another session is working on {0} right now (lock {1}/{2}). Try again; if it persists and no session is working on it, delete the folder {1}/{2}.
@@ -253,6 +289,12 @@ task.giveupDone	{0} abandoned; tasks in all: {1}
 task.reopenDone	{0} reopened; tasks in all: {1}
 task.trashOutside	{0} is not a plan folder directly inside agent_plans/; nothing was moved.
 task.trashFailed	Could not move {0} to {1}; the plan stayed where it was.
+task.archiveOpen	The plan has tasks that are not done, cancelled or abandoned: {0}. Only a finished plan is archived.
+task.archiveOutside	{0} is not a plan folder directly inside agent_plans/; nothing was archived.
+task.archiveFailed	Could not move {0} to {1}; the plan stayed where it was.
+task.sessionNotInProgress	{0} is "{1}": a session goes only on an in-progress task (with --worker, a done one too).
+task.tokensInvalid	{0}: --add takes an integer of 0 or more, not "{1}".
+task.timelineKind	"{0}" is not a kind this verb writes to the timeline: run-start, run-end or handoff.
 ' ;;
 esac
 # shellcheck disable=SC2090 # a table read by awk from the environment, never split by the shell
@@ -297,7 +339,7 @@ HEADER_AWK='
 # hdr_line first takes one CR off the end of the line, header or body, so a task saved with CRLF reads
 # like one saved with LF; a program that calls it on every line sees $0 without the CR.
 # The values go to these arrays, by key: state, type, track, tier, repos, blockers, owns, role, started,
-# finished, replaced, gave_up, fell_with, prev_state, title. Any key can be on any header line, Status:
+# finished, tokens, replaced, gave_up, fell_with, prev_state, title. Any key can be on any header line, Status:
 # too; a repeated key keeps its last value. Repos:, Blocked by: and Owns: lose their spaces and tabs; the title
 # loses a leading "<ID> - " or "<ID> — ". hdr_get(id, name) gives the array of that name.
 # An id that more than one file has (a duplicated id) gets a key per file: the id for the first file
@@ -341,6 +383,7 @@ function hdr_line(id,   k, v) {
   else if (k == "Role") role[id] = v
   else if (k == "Started") started[id] = v
   else if (k == "Finished") finished[id] = v
+  else if (k == "Tokens") tokens[id] = v
   else if (k == "Replaced by") replaced[id] = v
   else if (k == "Given up by") gave_up[id] = v
   else if (k == "Given up with") fell_with[id] = v
@@ -359,6 +402,7 @@ function hdr_get(id, name) {
   if (name == "role") return role[id]
   if (name == "started") return started[id]
   if (name == "finished") return finished[id]
+  if (name == "tokens") return tokens[id]
   if (name == "replaced") return replaced[id]
   if (name == "gave_up") return gave_up[id]
   if (name == "fell_with") return fell_with[id]
@@ -372,20 +416,22 @@ function hdr_get(id, name) {
 # on the line where it was, and the lines of ins (separated by line breaks; none when empty) go right
 # after it; every other header line whose start matches the regular expression drop goes away; every
 # other line, blank lines included, stays where it was. With entry not empty, the line "- entry" goes
-# into the "## Log" section (the first line equal to "## Log" below the title, or anywhere in a file
+# (one "- " line per line of entry, when entry holds line breaks, in order) into the "## Log" section (the first line equal to "## Log" below the title, or anywhere in a file
 # without a title, up to the next line
 # that starts with "# " or "## "): right after its last non-blank line or, with the section empty,
 # after "## Log" and a blank line; without the section, the blank lines at the end go away and a
 # blank line, "## Log", a blank line and the entry are added.
 # Lines are compared without a CR at the end, and the whole file is written with the line ending of
 # its first line: a task saved with CRLF stays CRLF, new lines included.
-function hdr_write(fname, tmp, st, ins, drop, entry,   n, l, i, j, t, sl, s, e, p, z, ni, lines, eol) {
-  n = 0; eol = "\n"
+function hdr_write(fname, tmp, st, ins, drop, entry,   n, l, i, j, t, sl, s, e, p, z, ni, lines, eol, ne, ents, out) {
+  n = 0; eol = "\n"; out = ""
   while ((getline l < fname) > 0) {
     if (n == 0 && l ~ /\r$/) eol = "\r\n"
     sub(/\r$/, "", l); hdr_text[++n] = l
   }
   close(fname)
+  ne = split(entry, ents, "\n")
+  for (j = 1; j <= ne; j++) out = out "- " ents[j] eol
   t = n + 1; for (i = 1; i <= n; i++) if (hdr_text[i] ~ /^# /) { t = i; break }
   sl = 0; for (i = 1; i < t; i++) if (hdr_text[i] ~ /^Status:/) sl = i
   s = 0; p = 0; z = n
@@ -405,9 +451,9 @@ function hdr_write(fname, tmp, st, ins, drop, entry,   n, l, i, j, t, sl, s, e, 
     }
     if (i < t && drop != "" && hdr_text[i] ~ drop) continue
     printf "%s%s", hdr_text[i], eol > tmp
-    if (s && i == p) { if (p == s) printf "%s", eol > tmp; printf "- %s%s", entry, eol > tmp }
+    if (s && i == p) { if (p == s) printf "%s", eol > tmp; printf "%s", out > tmp }
   }
-  if (entry != "" && !s) printf "%s## Log%s%s- %s%s", eol, eol, eol, entry, eol > tmp
+  if (entry != "" && !s) printf "%s## Log%s%s%s", eol, eol, eol, out > tmp
   close(tmp)
 }
 '
@@ -418,26 +464,30 @@ id=${2-}
 # --help (or -h) as the first argument: the usage and one line per verb on stdout, exit 0.
 case "$action" in
   --help|-h)
-    for key in task.usage task.helpClaim task.helpClose task.helpRelease task.helpCancel task.helpGiveup task.helpReopen task.helpTrash; do
+    for key in task.usage task.helpClaim task.helpClose task.helpRelease task.helpCancel task.helpGiveup task.helpReopen task.helpSession task.helpTokens task.helpTimeline task.helpTrash task.helpArchive; do
       msg "$key" "$cmd_path"
     done
     exit 0 ;;
 esac
-# trash acts on the whole plan and takes no id: its arguments are all options.
-if [ "$action" = trash ]; then
-  id=""
-  shift 1
-else
-  if [ -z "$action" ] || [ -z "$id" ]; then
-    msg task.usage "$cmd_path" >&2
-    exit 1
-  fi
-  case "$action" in
-    claim|close|release|reopen|cancel|giveup) ;;
-    *) msg task.unknownAction "$action" >&2; exit 1 ;;
-  esac
-  shift 2
-fi
+# trash and archive act on the whole plan and take no id: their arguments are all options. timeline has no
+# task either: its first argument is the kind of the event.
+kind=""
+case "$action" in
+  trash|archive)
+    id=""
+    shift 1 ;;
+  *)
+    if [ -z "$action" ] || [ -z "$id" ]; then
+      msg task.usage "$cmd_path" >&2
+      exit 1
+    fi
+    case "$action" in
+      claim|close|release|reopen|cancel|giveup|session|tokens|timeline) ;;
+      *) msg task.unknownAction "$action" >&2; exit 1 ;;
+    esac
+    if [ "$action" = timeline ]; then kind=$id; id=""; fi
+    shift 2 ;;
+esac
 
 # Options. The value of --reason is the next argument, whatever it starts with (contract, "The reason");
 # --reason at the end, with no value, is an empty reason, refused later like any invalid reason.
@@ -450,8 +500,34 @@ as_json=0
 usage_error=0
 cwd=""
 has_cwd=0
+# The options of the plan history (scripts version 27). The value is the next argument, whatever it starts
+# with; none, an empty one, one with a tab, CR or LF, or the option twice, is a usage error.
+tab=$(printf '\t')
+cr=$(printf '\r')
+o_session=""; has_session=0
+o_desktop=""; has_desktop=0
+o_worker=""; has_worker=0
+o_add=""; has_add=0
+o_tasks=""; has_tasks=0
+o_ref=""; has_ref=0
+has_run=0
+opt_ok() {
+  [ -n "$1" ] || return 1
+  case "$1" in
+    *"$tab"*|*"$cr"*|*"
+"*) return 1 ;;
+  esac
+  return 0
+}
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --session) if [ "$#" -ge 2 ] && [ "$has_session" = 0 ] && opt_ok "$2"; then o_session=$2; has_session=1; shift; else usage_error=1; fi ;;
+    --desktop-session) if [ "$#" -ge 2 ] && [ "$has_desktop" = 0 ] && opt_ok "$2"; then o_desktop=$2; has_desktop=1; shift; else usage_error=1; fi ;;
+    --worker) if [ "$#" -ge 2 ] && [ "$has_worker" = 0 ] && opt_ok "$2"; then o_worker=$2; has_worker=1; shift; else usage_error=1; fi ;;
+    --add) if [ "$#" -ge 2 ] && [ "$has_add" = 0 ] && opt_ok "$2"; then o_add=$2; has_add=1; shift; else usage_error=1; fi ;;
+    --tasks) if [ "$#" -ge 2 ] && [ "$has_tasks" = 0 ] && opt_ok "$2"; then o_tasks=$2; has_tasks=1; shift; else usage_error=1; fi ;;
+    --ref) if [ "$#" -ge 2 ] && [ "$has_ref" = 0 ] && opt_ok "$2"; then o_ref=$2; has_ref=1; shift; else usage_error=1; fi ;;
+    --run) if [ "$has_run" = 0 ]; then has_run=1; else usage_error=1; fi ;;
     --cwd) if [ "$#" -ge 2 ]; then cwd=$2; has_cwd=1; shift; else usage_error=1; fi ;;
     --reason) has_reason=1; if [ "$#" -ge 2 ]; then reason=$2; shift; fi ;;
     --replaced-by) if [ "$#" -ge 2 ]; then repl=$2; has_repl=1; shift; else usage_error=1; fi ;;
@@ -462,11 +538,17 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 # Each verb accepts only its own options.
+legacy_opts="$has_reason$has_repl$yes$as_json"
+history_opts="$has_session$has_desktop$has_worker$has_add$has_tasks$has_ref$has_run"
 case "$action" in
-  claim|close|release|reopen) if [ "$has_reason$has_repl$yes$as_json" != 0000 ]; then usage_error=1; fi ;;
-  cancel) if [ "$yes$as_json" != 00 ]; then usage_error=1; fi ;;
-  giveup) if [ "$has_repl" != 0 ] || [ "$yes$as_json" = 11 ]; then usage_error=1; fi ;;
-  trash) if [ "$has_reason$has_repl$yes$as_json" != 0010 ]; then usage_error=1; fi ;;
+  claim) if [ "$legacy_opts$has_worker$has_add$has_tasks$has_ref" != 00000000 ]; then usage_error=1; fi ;;
+  close|release|reopen) if [ "$legacy_opts$history_opts" != 00000000000 ]; then usage_error=1; fi ;;
+  cancel) if [ "$yes$as_json$history_opts" != 000000000 ]; then usage_error=1; fi ;;
+  giveup) if [ "$has_repl" != 0 ] || [ "$yes$as_json" = 11 ] || [ "$history_opts" != 0000000 ]; then usage_error=1; fi ;;
+  trash|archive) if [ "$legacy_opts$history_opts" != 00100000000 ]; then usage_error=1; fi ;;
+  session) if [ "$legacy_opts$has_add$has_tasks$has_ref$has_run" != 00000000 ]; then usage_error=1; fi ;;
+  tokens) if [ "$legacy_opts$has_add$has_session$has_desktop$has_worker$has_tasks$has_ref$has_run" != 00001000000 ]; then usage_error=1; fi ;;
+  timeline) if [ "$legacy_opts$has_desktop$has_worker$has_add$has_run" != 00000000 ]; then usage_error=1; fi ;;
 esac
 if [ "$has_cwd" = 1 ] && [ "$action" != close ]; then usage_error=1; fi
 if [ "$usage_error" = 1 ]; then
@@ -504,7 +586,7 @@ task_file() { # $1 id; prints the files whose id it is, in plan order (more than
   return 0
 }
 f=""
-if [ "$action" != trash ]; then
+if [ -n "$id" ]; then
   f=$(task_file "$id")
   if [ -z "$f" ]; then
     msg task.notFound "$id" "$cmd_path" >&2
@@ -736,6 +818,41 @@ rewrite() { # $1 status, $2 lines to insert (or empty)
   awk -v st="$1" -v ins="$2" -v tmp="$tmp" "$HEADER_AWK"'BEGIN { hdr_write(ARGV[1], tmp, st, ins, "^(Started|Finished):", "") }' "$f" &&
     still_mine "$id" "$tmp" && mv "$tmp" "$f" && return 0
   rm -f "$tmp"
+  msg task.rewriteFailed "$f" >&2
+  exit 1
+}
+
+# The session of the environment, for the verbs that take it from there (contract, "Session markers"):
+# CLAUDE_CODE_SESSION_ID when set and not empty, without tab, CR or line break.
+env_session=$(printf '%s' "${CLAUDE_CODE_SESSION_ID:-}" | tr -d '\t\r\n')
+
+# timeline_add <kind> <tasks> <session> <ref>: appends one line to notes/timeline.tsv, whole, in one write
+# (contract, "The timeline"). notes/ is created when missing. Returns 1 when it cannot write.
+timeline_add() {
+  mkdir -p notes 2>/dev/null || return 1
+  { printf '%s\t%s\t%s\t%s\t%s\n' "$now" "$1" "$2" "$3" "$4" >> notes/timeline.tsv; } 2>/dev/null
+}
+
+# log_marker <marker> <value>: adds the line "- <marker>: <value>" to the ## Log of the task, as the log
+# line of cancel is placed, unless the value equals the current one of that marker: the last line below the
+# title that starts with the marker, after spaces or tabs and an optional "- " or "* " (contract, "Session
+# markers"). The status is written back as it is.
+log_marker() {
+  lm_cur=$(awk -v m="$1" '
+    BEGIN { pat = "^[ \t]*(- |\\* )?" m ":" }
+    { sub(/\r$/, "") }
+    !title && /^# / { title = 1; next }
+    $0 ~ pat {
+      v = $0; sub(pat, "", v); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+      all = v; hasall = 1
+      if (title) { after = v; hasafter = 1 }
+    }
+    END { if (title) { if (hasafter) print after } else if (hasall) print all }' "$f")
+  [ "$lm_cur" = "$2" ] && return 0
+  lm_tmp="$f$suffix"
+  LM_ENTRY="$1: $2" awk -v st="$(header "$f" state)" -v tmp="$lm_tmp" "$HEADER_AWK"'BEGIN { hdr_write(ARGV[1], tmp, st, "", "", ENVIRON["LM_ENTRY"]) }' "$f" &&
+    still_mine "$id" "$lm_tmp" && mv "$lm_tmp" "$f" && return 0
+  rm -f "$lm_tmp"
   msg task.rewriteFailed "$f" >&2
   exit 1
 }
@@ -1051,12 +1168,15 @@ case "$action" in
       ids=$(edit_plan dry 2>/dev/null) || ids=""
       for t in ${ids:-$id}; do take "$t"; done
     fi ;;
-  trash)
-    # trash takes the lock of every task in plan order (a duplicated id once), so a session that is
-    # writing any task holds it back, and refuses with task.lockBusy naming that task.
-    case "$cmd_path" in agent_plans/*) ;; *) msg task.trashOutside "$cmd_path" >&2; exit 1 ;; esac
+  trash|archive)
+    # trash and archive take the lock of every task in plan order (a duplicated id once), so a session
+    # that is writing any task holds it back, and refuse with task.lockBusy naming that task.
+    if [ "$action" = trash ]; then
+      case "$cmd_path" in agent_plans/*) ;; *) msg task.trashOutside "$cmd_path" >&2; exit 1 ;; esac
+    fi
     ids=$(plan_files | awk -F/ 'match($NF, /^F[0-9]+-[0-9]+(\.[0-9]+)*/) { k = substr($NF, RSTART, RLENGTH); if (!(k in seen)) { seen[k] = 1; print k } }')
     for t in $ids; do take "$t"; done ;;
+  timeline) ;; # changes no task: no lock
   *) take "$id" ;;
 esac
 state=""
@@ -1089,6 +1209,13 @@ case "$action" in
       exit 1
     fi
     rewrite "in-progress" "Started: $now"
+    # The session markers, in the order Session:, Desktop session:, Worker:, and the timeline line.
+    cl_session=$o_session
+    [ -n "$cl_session" ] || cl_session=$env_session
+    [ -z "$cl_session" ] || log_marker "Session" "$cl_session"
+    [ -z "$o_desktop" ] || log_marker "Desktop session" "$o_desktop"
+    [ "$has_run" = 0 ] || log_marker "Worker" "pending"
+    timeline_add claim "$id" "${cl_session:--}" "-"
     msg task.claimDone "$id" "$now"
     ;;
   close)
@@ -1104,6 +1231,7 @@ case "$action" in
     fi
     started=$(header "$f" started)
     if [ -n "$started" ]; then rewrite "done" "Started: $started\nFinished: $now"; else rewrite "done" "Finished: $now"; fi
+    timeline_add close "$id" "${env_session:--}" "-"
     msg task.closeDone "$id" "$now"
     ;;
   release)
@@ -1112,7 +1240,75 @@ case "$action" in
       exit 1
     fi
     rewrite "ready" ""
+    timeline_add release "$id" "${env_session:--}" "-"
     msg task.releaseDone "$id"
+    ;;
+  session)
+    if [ "$state" != "in-progress" ] && { [ "$has_worker" = 0 ] || [ "$state" != "done" ]; }; then
+      msg task.sessionNotInProgress "$id" "$state" >&2
+      exit 1
+    fi
+    # With --worker the environment is not read: the hook runs in the conductor's session, which claim wrote.
+    ss_session=$o_session
+    if [ -z "$ss_session" ] && [ "$has_worker" = 0 ]; then ss_session=$env_session; fi
+    if [ -z "$ss_session" ] && [ -z "$o_desktop" ] && [ "$has_worker" = 0 ]; then
+      msg task.usage "$cmd_path" >&2
+      exit 1
+    fi
+    [ -z "$ss_session" ] || log_marker "Session" "$ss_session"
+    [ -z "$o_desktop" ] || log_marker "Desktop session" "$o_desktop"
+    [ "$has_worker" = 0 ] || log_marker "Worker" "$o_worker"
+    ;;
+  tokens)
+    case "$o_add" in
+      *[!0-9]*) msg task.tokensInvalid "$id" "$o_add" >&2; exit 1 ;;
+    esac
+    tk_tmp="$f$suffix"
+    TK_ADD=$o_add awk -v tmp="$tk_tmp" '
+BEGIN {
+  fname = ARGV[1]; n = 0; eol = "\n"
+  while ((getline l < fname) > 0) {
+    if (n == 0 && l ~ /\r$/) eol = "\r\n"
+    sub(/\r$/, "", l); text[++n] = l
+  }
+  close(fname)
+  t = n + 1; for (i = 1; i <= n; i++) if (text[i] ~ /^# /) { t = i; break }
+  tk = 0; fin = 0; sta = 0; stt = 0
+  for (i = 1; i < t; i++) {
+    if (text[i] ~ /^Tokens:/) tk = i
+    else if (text[i] ~ /^Finished:/) fin = i
+    else if (text[i] ~ /^Started:/) sta = i
+    else if (text[i] ~ /^Status:/) stt = i
+  }
+  cur = 0
+  if (tk) { v = substr(text[tk], 8); gsub(/[ \t]/, "", v); if (v ~ /^[0-9]+$/) cur = v + 0 }
+  line = sprintf("Tokens: %.0f", cur + ENVIRON["TK_ADD"])
+  at = fin ? fin : (sta ? sta : stt)
+  if (!tk && !at) printf "%s%s", line, eol > tmp
+  for (i = 1; i <= n; i++) {
+    if (tk && i == tk) printf "%s%s", line, eol > tmp
+    else printf "%s%s", text[i], eol > tmp
+    if (!tk && i == at) printf "%s%s", line, eol > tmp
+  }
+  close(tmp)
+}' "$f" && still_mine "$id" "$tk_tmp" && mv "$tk_tmp" "$f" || { rm -f "$tk_tmp"; msg task.rewriteFailed "$f" >&2; exit 1; }
+    ;;
+  timeline)
+    case "$kind" in
+      run-start|run-end|handoff) ;;
+      *) msg task.timelineKind "$kind" >&2; exit 1 ;;
+    esac
+    tl_tasks=$(printf '%s' "$o_tasks" | tr -d ' \t' | tr ',' '\n' | awk 'NF { r = r (r == "" ? "" : ",") $0 } END { print r }')
+    [ -n "$tl_tasks" ] || tl_tasks="-"
+    tl_session=$o_session
+    [ -n "$tl_session" ] || tl_session=$env_session
+    [ -n "$tl_session" ] || tl_session="-"
+    tl_ref=$o_ref
+    [ -n "$tl_ref" ] || tl_ref="-"
+    if ! timeline_add "$kind" "$tl_tasks" "$tl_session" "$tl_ref"; then
+      msg task.rewriteFailed "notes/timeline.tsv" >&2
+      exit 1
+    fi
     ;;
   cancel)
     edit_plan
@@ -1153,6 +1349,41 @@ case "$action" in
       printf 'agent_plans/%s\n' "$dest"
     else
       msg task.trashFailed "agent_plans/$plan" "agent_plans/$dest" >&2
+      exit 1
+    fi
+    ;;
+  archive)
+    # Under the locks of every task: a plan with a task that is not done, cancelled or abandoned (an invalid
+    # one included, which has no such status) is not finished; the ids come once each, in plan order.
+    ar_open=$(plan_files | while IFS= read -r ar_file; do
+      case "$(header "$ar_file" state)" in
+        (done|cancelled|abandoned) ;;
+        (*) printf '%s\n' "$ar_file" ;;
+      esac
+    done | awk -F/ 'match($NF, /^F[0-9]+-[0-9]+(\.[0-9]+)*/) { k = substr($NF, RSTART, RLENGTH); if (!(k in seen)) { seen[k] = 1; r = r (r == "" ? "" : ", ") k } } END { print r }')
+    if [ -n "$ar_open" ]; then
+      msg task.archiveOpen "$ar_open" >&2
+      exit 1
+    fi
+    here_dir=$(pwd -P)
+    parent=$(dirname "$here_dir")
+    plan=$(basename "$here_dir")
+    if [ "$(basename "$parent")" != agent_plans ]; then
+      msg task.archiveOutside "$plan" >&2
+      exit 1
+    fi
+    # The first free name, never an overwrite: <plan>, <plan>-2, <plan>-3… (no time stamp, no .gitignore:
+    # the archive is versioned as the project versions agent_plans/).
+    base="_archive/$plan"
+    dest=$base
+    n=1
+    while [ -e "$parent/$dest" ]; do n=$((n + 1)); dest="$base-$n"; done
+    # TASK_TEST_FAIL_RENAME=1 makes the move fail, as the first rename of the other verbs.
+    if [ "${TASK_TEST_FAIL_RENAME:-}" != 1 ] && mkdir -p "$parent/_archive" 2>/dev/null && mv "$here_dir" "$parent/$dest" 2>/dev/null; then
+      # The locks moved with the folder, and the working directory with them: the EXIT trap releases them there.
+      printf 'agent_plans/%s\n' "$dest"
+    else
+      msg task.archiveFailed "agent_plans/$plan" "agent_plans/$dest" >&2
       exit 1
     fi
     ;;
