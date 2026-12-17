@@ -4,10 +4,22 @@ The changes of each plan-relay version are listed here, per package. The format 
 
 ## [Unreleased]
 
-Claude Code plugin.
+## [antigravity-v0.1.0] - 2026-12-17
+
+First release of the Antigravity plugin: one multilingual package (English and Brazilian Portuguese, picked from `PLAN_RELAY_LANG`, the plan or the system), with nothing to build.
 
 ### Added
 
+- A Plan Relay panel (MCP App) in the conversation side pane and in the workspace view: progress by phase, the tasks in progress, free and waiting on you, the ideas, and giving up, reopening and deleting with a preview of what changes.
+- The skills `idea`, `refine`, `map`, `plan`, `run` (autopilot with background workers, or a deterministic loop through `run_workflow`), `schedule`, `check` and `handoff`, and the `worker` agent.
+- Hooks that inject the plugin root at session start, warn before the context runs out, refuse editing a task's `Status:` outside `task.sh` and ask for the `Next step:` of a task in progress.
+- Install with no clone: `sh install.sh antigravity install` downloads this release, checks it against `SHA256SUMS` and extracts it to `~/.gemini/config/plugins/plan-relay/`; `update`, `uninstall` and `status` do the rest.
+
+## [claude-code-v0.2.0] - 2026-12-17
+
+### Added
+
+- `install.sh` at the root of the repository installs, updates, removes and lists Plan Relay on Claude Code, Antigravity and VS Code, from the released packages and with no clone (`curl -fsSL …/install.sh | sh -s -- <host> <action>`). The README has an "Install, update and remove" section with it and the same steps by hand.
 - A "Plan Relay" pane inside Claude Code, in the terminal and in the Code tab of the Desktop app, with the Now, Plans and Ideas tabs of the VS Code panel. It opens by itself when the project has `agent_plans/` (in the terminal, from 144 columns), and the `/plan-relay-panel` command reopens it on any surface. In the Desktop app, an «Open Plan Relay» button in the band above the prompt reopens the closed pane with a click. Its documentation is in `docs/claude-code-pane.md`.
 - The pane is drawn in the look of the Desktop: three tabs (the keys 1, 2 and 3 switch them, with a count of what waits on you beside Now), cards with a progress bar and ring, a task's detail right below its line, confirmations inside the card that asked for them, a line that lights up under the pointer, and the key F for the filters. `npm run preview` draws the pane in a browser and `npm run test:drawing` compares each screen with its reference.
 - A line `- Tokens: <n>` in the autopilot journal, which the run summary reads for the tokens of each task. The run with background subagents copies it from each worker's notification; in Workflow mode, a new `SubagentStop` hook reads the last usage in the transcript of each workflow agent and records only the task ID and the count, in a `.tokens/` folder of the plan that git ignores.
@@ -36,7 +48,6 @@ Claude Code plugin.
 ### Fixed
 
 - The context warning now reaches a worker of a Workflow run: the hook measures the worker by its own transcript, not the conductor's.
-- The Antigravity context warning now reaches the agent: its `PreInvocation` step no longer carries a `metadata` string, which made Antigravity drop the whole injection.
 
 ## [claude-code-v0.1.0] - 2026-11-16
 
