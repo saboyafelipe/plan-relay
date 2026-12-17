@@ -4,10 +4,22 @@ The changes of each plan-relay version are listed here, per package. The format 
 
 ## [Unreleased]
 
-Claude Code plugin.
+## [antigravity-v0.1.0] - 2026-12-17
+
+First release of the Antigravity plugin: one multilingual package (English and Brazilian Portuguese, picked from `PLAN_RELAY_LANG`, the plan or the system), with nothing to build.
 
 ### Added
 
+- A Plan Relay panel (MCP App) in the conversation side pane and in the workspace view: progress by phase, the tasks in progress, free and waiting on you, the ideas, the History of finished and archived plans with their summaries, the dependency graph, and giving up, reopening and deleting with a preview of what changes.
+- The skills `idea`, `refine`, `map`, `plan`, `archive`, `run` (autopilot with background workers, or a deterministic loop through `run_workflow`), `schedule`, `check` and `handoff`, and the `worker` agent.
+- Hooks that inject the plugin root at session start, warn before the context runs out, refuse editing a task's `Status:` outside `task.sh` and ask for the `Next step:` of a task in progress.
+- Install with no clone: `sh install.sh antigravity install` downloads this release, checks it against `SHA256SUMS` and extracts it to `~/.gemini/config/plugins/plan-relay/`; `update`, `uninstall` and `status` do the rest.
+
+## [claude-code-v0.2.0] - 2026-12-17
+
+### Added
+
+- `install.sh` at the root of the repository installs, updates, removes and lists Plan Relay on Claude Code, Antigravity and VS Code, from the released packages and with no clone (`curl -fsSL …/install.sh | sh -s -- <host> <action>`). The README has an "Install, update and remove" section with it and the same steps by hand.
 - `/plan-relay:archive` and `task.sh archive --yes` (scripts version 27): archive a finished plan. The skill refuses a plan with an open task, writes a `SUMMARY.md` (a data half generated from the task headers, the journals and the timeline, and a narrative the agent writes), offers to harvest, to archive the Desktop sessions of the tasks and to clean up worktrees and branches, and moves the plan to `agent_plans/_archive/<plan>/`.
 - A History tab in the panel and in the Claude Code pane, with the finished plans to archive and the archived ones as cards that open a summary screen; Now and Plans list only active plans. The task detail shows the goal, the tokens and the timeline, and the panel draws the dependency graph with its critical path. `status.sh --json` has the new keys `plan_state`, `goal` and, per task, `tokens`.
 - A `Tokens:` line in the task header, summed by a hook from the session transcripts, and the `Session:`, `Desktop session:` and `Worker:` lines the scripts write in the `## Log`; `notes/timeline.tsv` records the claims, closes, runs and handoffs of a plan.
@@ -40,7 +52,6 @@ Claude Code plugin.
 ### Fixed
 
 - The context warning now reaches a worker of a Workflow run: the hook measures the worker by its own transcript, not the conductor's.
-- The Antigravity context warning now reaches the agent: its `PreInvocation` step no longer carries a `metadata` string, which made Antigravity drop the whole injection.
 
 ## [claude-code-v0.1.0] - 2026-11-16
 
