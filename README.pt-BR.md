@@ -15,17 +15,43 @@ Hoje o plan-relay entrega adaptadores e painéis para **Claude Code** + **VS Cod
 - **Claude Code** ou **Antigravity**, onde rodam as skills do plugin.
 - **`jq`** no PATH. O rodapé do painel avisa quando falta.
 - **No Windows,** Git Bash ou WSL: os scripts são `sh`. Arquivos de task salvos com fim de linha CRLF são lidos como os LF, mas o CI roda só em macOS e Linux: o Windows não é testado lá.
-- **Node e npm,** para compilar e instalar o plugin do Antigravity (`install-plugin.mjs`) ou compilar a extensão do VS Code a partir de um clone.
+- **Node** para o plugin do Antigravity, que roda o servidor MCP com ele; **Node e npm** para compilar qualquer um dos pacotes a partir de um clone.
+
+## Instalar, atualizar e remover
+
+O [`install.sh`](install.sh) instala, atualiza, remove e lista o Plan Relay em cada host, a partir dos pacotes lançados. Ele não precisa de clone:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/saboyafelipe/plan-relay/main/install.sh | sh -s -- <host> <ação>
+```
+
+Para ler o script antes de rodar, baixe-o primeiro: `curl -fsSLO https://raw.githubusercontent.com/saboyafelipe/plan-relay/main/install.sh` e depois `sh install.sh <host> <ação>`. Os exemplos abaixo usam essa forma.
+
+| Ação | Claude Code | Antigravity | VS Code |
+|---|---|---|---|
+| Instalar | `sh install.sh claude-code install` | `sh install.sh antigravity install` | `sh install.sh vscode install` |
+| Atualizar | `sh install.sh claude-code update` | `sh install.sh antigravity update` | `sh install.sh vscode update` |
+| Remover | `sh install.sh claude-code uninstall` | `sh install.sh antigravity uninstall` | `sh install.sh vscode uninstall` |
+| O que está instalado, e as skills | `sh install.sh claude-code status` | `sh install.sh antigravity status` | `sh install.sh vscode status` |
+
+- **Claude Code:** adiciona o marketplace no branch `claude-code-stable`, que tem a última versão lançada, e instala o `plan-relay-pt-br` (skills em português do Brasil, comandos `/plan-relay-pt-br:…`) ou o `plan-relay` (skills em inglês). O pacote segue o `$LANG`; `--lang pt-BR` ou `--lang en` escolhe. Instale um dos dois, não ambos. `--scope project` instala no projeto atual em vez de no seu usuário. Abra uma sessão nova depois de instalar ou atualizar.
+- **Antigravity:** baixa o pacote da última release `antigravity-v*`, confere com o `SHA256SUMS` da release e extrai em `~/.gemini/config/plugins/plan-relay/`, onde o Antigravity o encontra; `--version X.Y.Z` escolhe uma release. Se a conferência falhar, nada é instalado e a cópia que você tinha fica. O plugin precisa de `node` e `jq` no `PATH`. Reinicie o Antigravity, ou abra uma conversa nova, para carregá-lo.
+- **VS Code:** instala o `saboyafelipe.plan-relay` da loja pelo CLI do editor; `--editor cursor` (ou `codium`…) para outro editor. Enquanto só houver pre-release, instala a pre-release. A extensão também instala o plugin do Claude Code pelo painel.
+
+À mão, os mesmos passos são:
+
+- **Claude Code:** `claude plugin marketplace add saboyafelipe/plan-relay#claude-code-stable` e `claude plugin install plan-relay-pt-br@plan-relay`; `claude plugin marketplace update plan-relay` e `claude plugin update plan-relay-pt-br@plan-relay`; `claude plugin uninstall plan-relay-pt-br@plan-relay` e `claude plugin marketplace remove plan-relay`; `claude plugin list`. Um marketplace adicionado sem o `#claude-code-stable` lê o `main`, o estado em desenvolvimento: remova e adicione de novo.
+- **Antigravity:** baixe o `plan-relay-antigravity-<versao>.tar.gz` e o `SHA256SUMS` da release, rode `sha256sum -c SHA256SUMS` e depois `tar -xzf plan-relay-antigravity-<versao>.tar.gz -C ~/.gemini/config/plugins`; para remover, apague a pasta `plan-relay`. Com o CLI do Antigravity, `agy plugin list` e `agy plugin uninstall plan-relay` também servem. O [hosts/antigravity/README.pt-BR.md](hosts/antigravity/README.pt-BR.md) tem os detalhes.
+- **VS Code:** `code --install-extension saboyafelipe.plan-relay` (`--pre-release` enquanto só houver pre-release), `--force` para atualizar, `code --uninstall-extension saboyafelipe.plan-relay`, `code --list-extensions --show-versions`.
 
 ## Primeiro uso
 
-1. Instale o plugin: `claude plugin marketplace add saboyafelipe/plan-relay#claude-code-stable` e depois `claude plugin install plan-relay-pt-br@plan-relay`, com as skills em português do Brasil. O branch `#claude-code-stable` tem a última versão lançada; sem ele, você recebe o estado em desenvolvimento do `main`. Se você adicionou o marketplace sem ele, rode `claude plugin marketplace remove plan-relay` e adicione de novo. Os comandos dele começam por `/plan-relay-pt-br:`. O `plan-relay@plan-relay` é o mesmo plugin com as skills em inglês, e os comandos começam por `/plan-relay:`. Instale um dos dois, não ambos. A extensão do VS Code instala o da língua do VS Code.
-2. Instale a extensão do VS Code pela loja: `saboyafelipe.plan-relay`. Se a loja ainda não a tiver, compile-a a partir de um clone e instale o `.vsix`, como em «Install the extension from a clone» no [docs/development.md](docs/development.md#install-the-extension-from-a-clone) (em inglês).
-3. Numa sessão do Claude Code na raiz do seu projeto, mapeie um documento: `/plan-relay-pt-br:map <documento>.md`. A skill desenha as tasks, espera a sua aprovação e escreve o plano em `agent_plans/<nome>/`.
-4. Abra o projeto no VS Code, confie no workspace quando ele perguntar, abra o painel (ícone «Plan Relay» da barra lateral secundária) e clique em «Executar» numa task livre, ou em «Conduzir» para o piloto automático.
-5. Se algo faltar no ambiente, `/plan-relay-pt-br:check` diz o que é e como resolver.
+1. Instale o plugin do Claude Code e a extensão do VS Code, como na seção acima: `sh install.sh claude-code install` e `sh install.sh vscode install`.
+2. Numa sessão do Claude Code na raiz do seu projeto, mapeie um documento: `/plan-relay-pt-br:map <documento>.md`. A skill desenha as tasks, espera a sua aprovação e escreve o plano em `agent_plans/<nome>/`.
+3. Abra o projeto no VS Code, confie no workspace quando ele perguntar, abra o painel (ícone «Plan Relay» da barra lateral secundária) e clique em «Executar» numa task livre, ou em «Conduzir» para o piloto automático.
+4. Se algo faltar no ambiente, `/plan-relay-pt-br:check` diz o que é e como resolver.
 
-Usa **Antigravity** em vez de Claude Code + VS Code? Instale o pacote unificado multilíngue (MCP App + plugin, em 1 clique pelo Agent Marketplace do Antigravity ou pelo pacote portátil) seguindo o [hosts/antigravity/README.pt-BR.md](hosts/antigravity/README.pt-BR.md).
+Usa **Antigravity** em vez de Claude Code + VS Code? O `sh install.sh antigravity install` instala o plugin multilíngue (painel, skills, worker e hooks); o [hosts/antigravity/README.pt-BR.md](hosts/antigravity/README.pt-BR.md) o descreve.
 
 ## O pane no Claude Code
 

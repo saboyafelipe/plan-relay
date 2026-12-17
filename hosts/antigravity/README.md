@@ -16,6 +16,16 @@ For what plan-relay is and the shared plan contract, see the [main README](../..
 
 ## Install
 
+### With install.sh (recommended)
+
+From any folder, with no clone:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/saboyafelipe/plan-relay/main/install.sh | sh -s -- antigravity install
+```
+
+It downloads the bundle of the latest `antigravity-v*` release, checks it against the release's `SHA256SUMS` and extracts it to `~/.gemini/config/plugins/plan-relay/`. The same script takes `update`, `uninstall` and `status` (version, folder and skills) in place of `install`, and `--version X.Y.Z` for a given release; `PLAN_RELAY_PLUGIN_DIR` changes the folder. Restart Antigravity, or open a new conversation, after an install or an update.
+
 ### Antigravity Marketplace
 
 Plan Relay is not listed yet. Listing goes through Google's partner intake, which has no publishing API, so it is a manual step outside the release. Once it is listed, the plugin opens at `antigravity://plugin/plan-relay?marketplace=antigravity-plugins-partners`.
