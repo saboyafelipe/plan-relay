@@ -251,12 +251,22 @@ sh tools/gates.sh
 
 It runs each command below from the repository root, in order, and prints one line per gate, with the seconds it took: `ok`, `FAILED` (with the end of its output) or `skipped` (with the missing tool and how to get it). It exits 0 only when every gate passed. A missing shellcheck, actionlint, zizmor or lychee is fetched with `tools/ci-tools.sh` (the pinned version, checked by sha256, for Linux x86-64 and macOS) into a temporary folder, so nothing is installed; on macOS, or with a display already set, the integration run goes without `xvfb-run`. Any other missing tool (`claude`, for example) skips its gates, and a skip fails the run unless you pass `--allow-skip`.
 
+Each gate belongs to a layer, the tag its comment starts with, and `--layer` runs one layer and the ones below it. CI always runs them all.
+
+| Layer | Tag | What it holds | When to run it |
+|---|---|---|---|
+| `fast` | `# [fast]` | typecheck, lint, Prettier, vitest, the core script suite, the contract conformance, the generated-text and language checks; about a minute | before closing each change: `sh tools/gates.sh --layer fast` |
+| `full` | no tag | everything but the end-to-end gates: the template, adapter, Antigravity and build suites, the drawing and coverage runs, the packages, shellcheck, the workflows and the links | before a pull request, or at the review of a plan phase: `sh tools/gates.sh --layer full --jobs 4` |
+| `e2e` | `# [e2e]` | a real VS Code (the integration run) and the `claude` CLI (`plugin validate`, the mod kit tests) | before a release, or when the extension host or the plugin manifest changes: `sh tools/gates.sh` |
+
+`--jobs <n>` runs up to `n` of the `sh` suites at once, after the other gates have run one by one; each suite works in its own temporary folder, and the lines come out in the order of the list. A few suites check time limits (the template's checked close, the adapter's window probe), and a machine under heavy load can make one of them fail: run that suite alone before treating the failure as real. A gate tagged `[fast]` should take no more than about fifteen seconds on a laptop; a slower check goes untagged, in `full`.
+
 ```sh
 # Extension (typecheck, tests, .vsix), after npm ci --ignore-scripts and npm ci --ignore-scripts --prefix hosts/{mcp-app,antigravity}
-npm run typecheck                       # tsc -b over the project references
-npm run lint                            # ESLint, with the import boundary of each layer
-npm run format:check                    # Prettier
-npm test                                # vitest
+npm run typecheck                       # [fast] tsc -b over the project references
+npm run lint                            # [fast] ESLint, with the import boundary of each layer
+npm run format:check                    # [fast] Prettier
+npm test                                # [fast] vitest
 npm run test:drawing                    # each screen of the Claude Code pane against its reference
 npm run coverage                        # the same suite with the coverage floors
 npm audit --omit=dev --audit-level=low  # advisories in what the .vsix bundles
@@ -269,29 +279,29 @@ npm run build --prefix hosts/antigravity # esbuild bundle -> dist/{server.mjs,pa
 npm run package --prefix hosts/antigravity # unified portable multilingual plugin tarball, kept as a workflow artifact
 
 # Extension (integration in a real VS Code)
-xvfb-run -a npm run test:integration
+xvfb-run -a npm run test:integration    # [e2e]
 
 # Plugin (sh suites), on macOS and Ubuntu
-sh core/scripts/tests/run.sh
+sh core/scripts/tests/run.sh            # [fast]
 sh agents/claude-code/agent-scripts/tests/run.sh
 sh core/template/tests/run.sh
 sh tools/tests/build.sh
 sh tools/tests/languages.sh             # every pt-BR text has its English pair in the en/ folders
 sh tools/tests/versions.sh              # every package has the same version in all manifests (tools/versions.sh)
-sh tools/tests/claude-cli-version.sh    # the Claude Code pinned in tools/claude-cli/ is not older than engines["claude-code"] of hosts/claude-mod
+sh tools/tests/claude-cli-version.sh    # [fast] the Claude Code pinned in tools/claude-cli/ is not older than engines["claude-code"] of hosts/claude-mod
 sh tools/tests/release.sh               # the release logic (tools/release.sh) with a fake gh
-sh tools/build.sh --check               # dist/ is the build of core/ and agents/claude-code/
-sh tools/script-strings.sh --check      # the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n, and core/template/header.awk, embedded in the scripts are up to date
-sh tools/tests/header.sh                # no reader of the task header outside the block generated from header.awk
-sh tools/tests/pt-br.sh --self-test     # no pt-PT form in the repository text
+sh tools/build.sh --check               # [fast] dist/ is the build of core/ and agents/claude-code/
+sh tools/script-strings.sh --check      # [fast] the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n, and core/template/header.awk, embedded in the scripts are up to date
+sh tools/tests/header.sh                # [fast] no reader of the task header outside the block generated from header.awk
+sh tools/tests/pt-br.sh --self-test     # [fast] no pt-PT form in the repository text
 sh tools/tests/internal-pointers.sh --self-test  # no pointer to a document that is not in the repository
-sh tools/tests/no-pt-in-tests.sh --self-test  # no Portuguese identifier, comment or error message in the tests and the integration run
-sh tools/tests/no-pt-in-code.sh --self-test   # no Portuguese name, literal or comment in the production code, string-table keys or issue-form ids
+sh tools/tests/no-pt-in-tests.sh --self-test  # [fast] no Portuguese identifier, comment or error message in the tests and the integration run
+sh tools/tests/no-pt-in-code.sh --self-test   # [fast] no Portuguese name, literal or comment in the production code, string-table keys or issue-form ids
 sh tools/tests/no-pt-in-en.sh --self-test     # the English package gate fails on a planted pt-BR script and placeholder
-sh tools/tests/gates.sh --self-test     # this list and ci.yml agree
-sh core/contract/conformance/run.sh --self-test core/template/status.sh
-sh core/contract/conformance/edit.sh --self-test core/template/task.sh
-sh core/contract/conformance/maps.sh --self-test core/template/map.sh
+sh tools/tests/gates.sh --self-test     # [fast] this list and ci.yml agree
+sh core/contract/conformance/run.sh --self-test core/template/status.sh  # [fast]
+sh core/contract/conformance/edit.sh --self-test core/template/task.sh   # [fast]
+sh core/contract/conformance/maps.sh --self-test core/template/map.sh    # [fast]
 sh agents/antigravity/agent-scripts/tests/antigravity.sh
 sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh  # JSON Schema, after npm ci --ignore-scripts
 
@@ -307,10 +317,10 @@ zizmor --offline .github/workflows
 sh tools/tests/links.sh
 
 # Plugin (claude plugin validate)
-claude plugin validate --strict .
-claude plugin validate --strict dist/claude-code
-claude plugin validate --strict dist/claude-code-en
-sh tools/mod-test.sh                    # the mod kit tests (claude plugin test) on a copy of dist/claude-code-en
+claude plugin validate --strict .       # [e2e]
+claude plugin validate --strict dist/claude-code     # [e2e]
+claude plugin validate --strict dist/claude-code-en  # [e2e]
+sh tools/mod-test.sh                    # [e2e] the mod kit tests (claude plugin test) on a copy of dist/claude-code-en
 ```
 
 Around the list: `tools/ci-tools.sh` installs shellcheck, actionlint, zizmor and lychee for those jobs, at the versions it pins; `.github/workflows/codeql.yml` runs CodeQL (`javascript-typescript` and `actions`) on `main` and on pull requests once the repository is public; and `release.yml` calls this whole workflow at the tag before it publishes anything.
