@@ -108,10 +108,18 @@ data=$(printf '%s\n' "$st" | jq -r '
 ') || exit 1
 
 # Tokens: the sum of the Tokens: of the task headers (the last line of a header counts)
+# The file names may hold spaces or glob characters: split the jq output on newlines only, no globbing.
+files=$(printf '%s\n' "$st" | jq -r '.tasks[] | .file // empty') || files=
 set --
-for f in $(printf '%s\n' "$st" | jq -r '.tasks[] | .file // empty'); do
-  set -- "$@" "$dir/$f"
+old_ifs=$IFS
+IFS='
+'
+set -f
+for f in $files; do
+  [ -n "$f" ] && set -- "$@" "$dir/$f"
 done
+set +f
+IFS=$old_ifs
 tokens=0
 if [ $# -gt 0 ]; then
   tokens=$(awk '
