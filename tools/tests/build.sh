@@ -231,7 +231,9 @@ mv "$tmp/graph.html" "$mcp/dist/graph.html"
 
 printf '%s\n' "neutral core/ and {{AGENT_…}} placeholders"
 # Regular files only: a run's temporary links (outside git) do not count.
-check "core/ does not contain the word claude" "$(find "$root/core" -type f -exec grep -il claude {} + | sed "s|$root/||")" ""
+# CLAUDE_CODE_SESSION_ID is the name of the session variable the agent defines and task.sh reads,
+# so that exact token is removed from each file before the search; any other "claude" in core/ still counts.
+check "core/ does not contain the word claude" "$(find "$root/core" -type f | while read -r f; do sed 's/CLAUDE_CODE_SESSION_ID//g' "$f" | grep -qi claude && printf '%s\n' "$f"; done | sed "s|$root/||")" ""
 check "core/template/README.md uses {{AGENT_…}} placeholders" "$(grep -l '{{AGENT_' "$root/core/template/README.md" | wc -l | tr -d ' ')" "1"
 check "core/template without ENTRADA.md (single plan skill)" "$(test -e "$root/core/template/ENTRADA.md" && printf yes || printf no)" "no"
 check "no {{AGENT_ left in the package" "$(grep -rl '{{AGENT_' "$pkg" | wc -l | tr -d ' ')" "0"
