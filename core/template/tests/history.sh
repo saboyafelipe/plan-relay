@@ -123,7 +123,7 @@ check "timeline: a second line is appended and the first one stays" "$(run_tp ti
 2026-11-17T10:00Z	run-end	-	-	-"
 check "timeline: the session from the environment" "$(CLAUDE_CODE_SESSION_ID=s-env run_tp timeline handoff | tail -1)|$(tail -1 "$hp/notes/timeline.tsv")" "rc=0|2026-11-17T10:00Z	handoff	-	s-env	-"
 check "timeline: only run-start, run-end and handoff are written" "$(run_tp timeline close --tasks F1-01 | sed -n 1p)|$(run_tp timeline release | sed -n 1p)|$(run_tp timeline other | sed -n 1p)|$(wc -l < "$hp/notes/timeline.tsv" | tr -d ' ')" "x-test:task.timelineKind close|x-test:task.timelineKind release|x-test:task.timelineKind other|3"
-check "timeline: no task file changed" "$(task_text F1-03-three.md | sed -n 1p)|$(ls "$hp/.lock-"* 2>/dev/null | wc -l | tr -d ' ')" "Status: in-progress|0"
+check "timeline: no task file changed" "$(task_text F1-03-three.md | sed -n 1p)|$(find "$hp" -maxdepth 1 -name '.lock-*' | wc -l | tr -d ' ')" "Status: in-progress|0"
 hist_new
 check "close and release: the session comes from the environment only" "$(CLAUDE_CODE_SESSION_ID=s-env run_tp release F1-03 | tail -1)|$(run_tp claim F1-03 --session s-opt | tail -1)|$(sed 's/^[^	]*	//' "$hp/notes/timeline.tsv" | tr '\n' '/')" "rc=0|rc=0|release	F1-03	s-env	-/claim	F1-03	s-opt	-/"
 
@@ -163,7 +163,7 @@ printf 'Status: draft\nType: code\n\n# F1-07 - Seven\n' > "$hp/phase-1-a/F1-07-s
 printf 'Type: code\n\n# F1-08 - Eight\n' > "$hp/phase-1-a/F1-08-eight.md"
 check "archive: ready, in-progress, draft and invalid tasks refuse it, ids in plan order" "$(run_tp archive --yes)" "x-test:task.archiveOpen F1-05, F1-06, F1-07, F1-08
 rc=1"
-check "archive: a refused archive moves nothing and leaves no lock" "$(test -d "$hp" && echo kept)|$(ls "$archived" | wc -l | tr -d ' ')|$(ls -a "$hp" | grep -c '^\.lock-')" "kept|3|0"
+check "archive: a refused archive moves nothing and leaves no lock" "$(test -d "$hp" && echo kept)|$(find "$archived" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')|$(find "$hp" -maxdepth 1 -name '.lock-*' | wc -l | tr -d ' ')" "kept|3|0"
 rm -f "$hp/phase-1-a/F1-05-five.md" "$hp/phase-1-a/F1-06-six.md" "$hp/phase-1-a/F1-07-seven.md" "$hp/phase-1-a/F1-08-eight.md"
 mkdir "$hp/.lock-F1-04"
 printf '%s %s %s\n' "$(uname -n)" "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$hp/.lock-F1-04/owner"
@@ -172,7 +172,7 @@ check "archive: a live lock refuses naming the task, and nothing moves" "$rc_ar|
 rm -rf "$hp/.lock-F1-04"
 out_ar=$(TASK_TEST_FAIL_RENAME=1 sh "$hp/task.sh" archive --yes 2>&1); rc_ar=$?
 check "archive: a move that fails exits 1 with task.archiveFailed, the plan stays and no lock is left" \
-  "$rc_ar|$out_ar|$(test -d "$hp" && echo kept)|$(ls -a "$hp" | grep -c '^\.lock-')" \
+  "$rc_ar|$out_ar|$(test -d "$hp" && echo kept)|$(find "$hp" -maxdepth 1 -name '.lock-*' | wc -l | tr -d ' ')" \
   "1|x-test:task.archiveFailed agent_plans/hp agent_plans/_archive/hp-4|kept|0"
 mkdir -p "$tmp/outside-hp"
 cp -R "$hp" "$tmp/outside-hp/hp"
