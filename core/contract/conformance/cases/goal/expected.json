@@ -55,7 +55,7 @@
       "finished": null,
       "next_step": null,
       "file": "phase-1-work/F1-02-english.md",
-      "goal": "First paragraph, \"quoted\" and with a back\\slash.\n\n  An indented second paragraph."
+      "goal": "First paragraph, \"quoted\" and with a back\\slash.\n  \n  An indented second paragraph."
     },
     {
       "id": "F1-03",
