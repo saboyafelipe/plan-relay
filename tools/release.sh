@@ -17,8 +17,9 @@
 #   sh tools/release.sh github <tag> [asset…]     creates the tag's GitHub Release with the notes, the assets
 #                                                 and a SHA256SUMS of the assets; if it already exists, only
 #                                                 re-uploads (--clobber), to redo a publication that failed midway
-#   sh tools/release.sh stable <tag>              claude-code only: moves the claude-code-stable branch to the
-#                                                 tag's commit (fast-forward only), creating it the first time
+#   sh tools/release.sh stable <tag>              claude-code only, run by the owner after the tag push: moves
+#                                                 the claude-code-stable branch to the tag's commit with git push
+#                                                 (fast-forward only), creating it the first time
 #   sh tools/release.sh verify <tag>              checks what the tag shipped, from outside: the Release has
 #                                                 its assets and their SHA256SUMS match; for the extension,
 #                                                 Open VSX and the Marketplace serve the version (retried while
@@ -34,8 +35,8 @@
 # Pre-release: an odd minor on the extension (0.1.x, 0.3.x) ships as a pre-release on both stores
 # and on the GitHub Release; an even minor ships as a regular release. The plugins have no pre-release.
 #
-# stable and verify read, from the environment: GITHUB_REPOSITORY (owner/repo; default the public
-# repository), CLAUDE (a claude CLI for the install check; skipped when empty), VSCE (the vsce to run;
+# stable reads RELEASE_REMOTE (the git remote; default origin). verify reads GITHUB_REPOSITORY
+# (owner/repo; default the public repository), CLAUDE (a claude CLI for the install check; skipped when empty), VSCE (the vsce to run;
 # default vsce on the PATH), VERIFY_ATTEMPTS (default 20) and VERIFY_WAIT (seconds between attempts,
 # default 30).
 
@@ -208,11 +209,11 @@ verify() {
       retry "Open VSX serves $publisher.$name $version" openvsx_has || rc=1
       retry "the Marketplace serves $publisher.$name $version" marketplace_has || rc=1 ;;
     claude-code)
-      tag_sha=$(commit_of "refs/tags/$tag") stable_sha=$(commit_of "refs/heads/$stable")
-      if [ -n "$tag_sha" ] && [ "$tag_sha" = "$stable_sha" ]; then
-        printf 'release.sh: %s is at %s: ok\n' "$stable" "$tag"
-      else
-        printf 'release.sh: %s is at %s, not at %s (%s)\n' "$stable" "${stable_sha:-nothing}" "$tag" "${tag_sha:-?}" >&2; rc=1
+      # The owner moves the branch after the tag (stable): wait for it as for the stores.
+      if ! retry "$stable is at $tag" stable_at_tag; then
+        printf 'release.sh: %s is at %s, not at %s (%s); run: sh tools/release.sh stable %s\n' \
+          "$stable" "${stable_sha:-nothing}" "$tag" "${tag_sha:-?}" "$tag" >&2
+        rc=1
       fi
       # A real install from the stable branch, in an empty HOME, when a claude CLI is given.
       if [ -n "${CLAUDE-}" ]; then
@@ -236,22 +237,23 @@ commit_of() {
   gh api "repos/$repository/commits/$1" --jq .sha 2>/dev/null
 }
 
-# stable: moves the Claude Code marketplace branch to the tag's commit, fast-forward only; creates it
-# when it does not exist. Users add the marketplace at this branch (owner/repo#claude-code-stable), so
-# they install what the last claude-code tag shipped, never the unreleased dist/ of main.
+# stable_at_tag: claude-code-stable and the tag point to the same commit on GitHub.
+stable_at_tag() {
+  tag_sha=$(commit_of "refs/tags/$tag") stable_sha=$(commit_of "refs/heads/$stable")
+  [ -n "$tag_sha" ] && [ "$tag_sha" = "$stable_sha" ]
+}
+
+# stable: moves the Claude Code marketplace branch to the tag's commit with a plain git push (never
+# --force, so only a fast-forward goes through); creates it when it does not exist. Users add the
+# marketplace at this branch (owner/repo#claude-code-stable), so they install what the last claude-code
+# tag shipped, never the unreleased dist/ of main. The owner runs it after pushing the tag: the tag's
+# commits change .github/workflows/, and a workflow token can never move a ref over such commits.
 stable() {
   [ "$package" = claude-code ] || fail "stable only applies to claude-code tags"
-  sha=$(commit_of "refs/tags/$tag")
-  [ -n "$sha" ] || fail "could not read the commit of $tag on GitHub"
-  current=$(commit_of "refs/heads/$stable")
-  if [ "$current" = "$sha" ]; then printf 'release.sh: %s is already at %s\n' "$stable" "$tag"; return 0; fi
-  if [ -n "$current" ]; then
-    gh api -X PATCH "repos/$repository/git/refs/heads/$stable" -f sha="$sha" -F force=false >/dev/null \
-      || fail "could not move $stable to $tag (not a fast-forward?)"
-  else
-    gh api -X POST "repos/$repository/git/refs" -f ref="refs/heads/$stable" -f sha="$sha" >/dev/null \
-      || fail "could not create $stable at $tag"
-  fi
+  remote=${RELEASE_REMOTE:-origin}
+  git -C "$root" fetch -q "$remote" "refs/tags/$tag:refs/tags/$tag" 2>/dev/null || true
+  sha=$(git -C "$root" rev-parse -q --verify "refs/tags/$tag^{commit}") || fail "the tag $tag does not exist here or on $remote"
+  git -C "$root" push -q "$remote" "$sha:refs/heads/$stable" || fail "could not move $stable to $tag on $remote (not a fast-forward?)"
   printf 'release.sh: %s -> %s (%s)\n' "$stable" "$tag" "$sha"
 }
 

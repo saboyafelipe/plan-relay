@@ -5,10 +5,11 @@
 #                       from hosts/vscode/CHANGELOG.md, publishes to Open VSX and the Visual Studio
 #                       Marketplace. An odd minor ships as a pre-release.
 #   claude-code-vX.Y.Z  checks the version, runs the whole CI at the tag, creates the GitHub
-#                       Release with the notes from the root CHANGELOG.md and moves the
-#                       claude-code-stable branch to the tag (fast-forward only). Users add the
-#                       marketplace at that branch (owner/repo#claude-code-stable), so they install
-#                       what the last tag shipped, never the unreleased dist/ of main.
+#                       Release with the notes from the root CHANGELOG.md. Users add the marketplace
+#                       at the claude-code-stable branch (owner/repo#claude-code-stable), which the
+#                       owner moves to the tag with `sh tools/release.sh stable <tag>` after the tag
+#                       push: the job token can never move a ref over commits that change
+#                       .github/workflows/. verify waits for the branch to reach the tag.
 #   antigravity-vX.Y.Z  checks the version, runs the whole CI at the tag (ci.yml, which packages
 #                       the unified portable .tar.gz bundle) and creates the GitHub Release with
 #                       the tarball, build provenance attestation, and the notes from the root CHANGELOG.md.
@@ -196,31 +197,12 @@ jobs:
           if [ "$PRE_RELEASE" = true ]; then set -- --pre-release; fi
           tools/publish/node_modules/.bin/ovsx publish "$VSIX" --skip-duplicate "$@"
 
-  # The Claude Code marketplace is added at the claude-code-stable branch (README, the VS Code
-  # extension's default source): moving it to the tag is what ships the plugin. Fast-forward only.
-  stable:
-    name: Claude Code marketplace branch
-    needs: [check, github]
-    if: needs.check.outputs.package == 'claude-code'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          persist-credentials: false
-      - name: Move claude-code-stable to the tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: sh tools/release.sh stable "$TAG"
-
   # Checks from outside what the tag shipped: the Release assets against their SHA256SUMS, the version
   # on Open VSX and the Marketplace (retried while they index it), the Claude Code stable branch at the
-  # tag and a real install of both plugins from it. Runs when nothing before it failed.
+  # tag (retried while the owner moves it) and a real install of both plugins from it. Runs when nothing before it failed.
   verify:
     name: Verify the publication
-    needs: [check, github, marketplace, openvsx, stable]
+    needs: [check, github, marketplace, openvsx]
     if: ${{ !cancelled() && needs.github.result == 'success' && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     permissions:

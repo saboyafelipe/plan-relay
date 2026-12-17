@@ -3,7 +3,7 @@
 # the extension), `notes` taken from the CHANGELOG (middle section, last section, missing version,
 # empty section), `github` with a fake gh (creates the release with a SHA256SUMS, or only re-uploads
 # when it already exists), `bump` (manifests and CHANGELOG, refusals that write nothing), `stable`
-# and `verify` with a fake gh, curl and vsce, and the refused tags (wrong version, malformed). Runs on
+# against a local bare remote, `verify` with a fake gh, curl and vsce, and the refused tags (wrong version, malformed). Runs on
 # a copy of the manifests.
 # Usage, from any folder: sh tools/tests/release.sh
 # Exits 0 with "all good" when everything passes; needs jq.
@@ -167,8 +167,7 @@ printf '%s\n' "github (fake gh)"
 mkdir -p "$tmp/bin"
 # The fake gh: logs every call; `release view` answers by GH_EXISTS; create and upload copy the
 # SHA256SUMS they get to GH_SUMS; `release download` copies GH_ASSETS/* to --dir; `api` answers a
-# commit lookup with GH_TAG_SHA (refs/tags/…) or GH_STABLE_SHA (refs/heads/…), and a write (-X) with
-# GH_WRITE_RC.
+# commit lookup with GH_TAG_SHA (refs/tags/…) or GH_STABLE_SHA (refs/heads/…).
 cat > "$tmp/bin/gh" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >> "$GH_LOG"
@@ -180,7 +179,6 @@ case "$1 $2" in
     [ -n "$GH_ASSETS" ] || exit 1
     while [ "$#" -gt 0 ]; do [ "$1" = --dir ] && dir=$2; shift; done
     cp "$GH_ASSETS"/* "$dir"/ ;;
-  "api -X") exit "${GH_WRITE_RC:-0}" ;;
   api*)
     case "$2" in
       */commits/refs/tags/*) [ -n "$GH_TAG_SHA" ] && printf '%s\n' "$GH_TAG_SHA" ;;
@@ -275,26 +273,38 @@ exits "claude-code: exits 0" 0
 check "claude-code: both marketplace entries" "$(jq -r '[.plugins[].version] | join(" ")' "$b/.claude-plugin/marketplace.json")" "9.0.0 9.0.0"
 finds "claude-code: says to rebuild dist/" "tools/build.sh"
 
-printf '%s\n' "stable (fake gh)"
-run_api() {
-  : > "$tmp/gh.log"
-  out=$(PATH="$tmp/bin:$PATH" GH_LOG="$tmp/gh.log" GH_TAG_SHA="$1" GH_STABLE_SHA="$2" GH_WRITE_RC="${3:-0}" \
-    GITHUB_REPOSITORY=owner/repo sh "$script" --root "$r" stable claude-code-v0.2.0 2>&1); rc=$?
-  log=$(cat "$tmp/gh.log")
-}
-run_api aaa ""
-exits "no branch yet: exits 0" 0
-in_log "no branch yet: creates it at the tag's commit" "^api -X POST repos/owner/repo/git/refs -f ref=refs/heads/claude-code-stable -f sha=aaa"
-run_api bbb aaa
-exits "behind: exits 0" 0
-in_log "behind: moves it, fast-forward only" "^api -X PATCH repos/owner/repo/git/refs/heads/claude-code-stable -f sha=bbb -F force=false"
-run_api bbb bbb
-exits "already there: exits 0" 0
-not_in_log "already there: writes nothing" "^api -X"
-run_api bbb aaa 1
-exits "refused (not a fast-forward): exits 1" 1
-run_api "" aaa
-exits "tag unknown on GitHub: exits 1" 1
+printf '%s\n' "stable (a local git remote)"
+if command -v git >/dev/null 2>&1; then
+  # The copy as a repository with two commits, the tag on the second, and a bare remote.
+  g="$tmp/g"; cp -R "$r" "$g" || exit 2
+  gitq() { git -C "$g" -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c tag.gpgsign=false "$@" >/dev/null 2>&1; }
+  gitq init -q && gitq add -A && gitq commit -q -m one && first=$(git -C "$g" rev-parse HEAD)
+  printf 'x\n' > "$g/two" && gitq add two && gitq commit -q -m two && gitq tag claude-code-v0.2.0
+  second=$(git -C "$g" rev-parse HEAD)
+  git init -q --bare "$tmp/remote.git" && gitq remote add origin "$tmp/remote.git"
+  remote_stable() { git -C "$tmp/remote.git" rev-parse -q --verify refs/heads/claude-code-stable; }
+  run_stable() { out=$(sh "$script" --root "$g" stable "${1:-claude-code-v0.2.0}" 2>&1); rc=$?; }
+  run_stable
+  exits "no branch yet: exits 0" 0
+  check "no branch yet: created at the tag's commit" "$(remote_stable)" "$second"
+  run_stable
+  exits "already there: exits 0" 0
+  git -C "$tmp/remote.git" update-ref refs/heads/claude-code-stable "$first"
+  run_stable
+  exits "behind: exits 0" 0
+  check "behind: moved to the tag's commit" "$(remote_stable)" "$second"
+  gitq checkout -q --orphan other && printf 'y\n' > "$g/three" && gitq add three && gitq commit -q -m unrelated
+  git -C "$g" push -q --force origin HEAD:refs/heads/claude-code-stable >/dev/null 2>&1
+  unrelated=$(remote_stable)
+  run_stable
+  exits "not a fast-forward: exits 1" 1
+  check "not a fast-forward: the branch stays" "$(remote_stable)" "$unrelated"
+  gitq tag -d claude-code-v0.2.0
+  run_stable
+  exits "a tag that exists nowhere: exits 1" 1
+else
+  skip "stable" "git not on PATH"
+fi
 out=$(sh "$script" --root "$r" stable vscode-v0.3.0 2>&1); rc=$?
 exits "stable on a vscode tag: exits 1" 1
 
