@@ -146,6 +146,12 @@ export class PanelController {
         event.preventDefault();
         this.closeDetail(true);
       } else if (event.key === 'Tab') trapDetailTab(this.root, event);
+    } else if (this.state.summary !== undefined && this.state.tab === 'history' && this.state.menuOpen === undefined) {
+      // The summary screen is a modal too: Escape closes it (the native close would leave the state open), Tab stays inside.
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.update(S.closeSummary(this.state));
+      } else if (event.key === 'Tab') trapDetailTab(this.root, event);
     } else if (this.state.menuOpen === undefined) {
       const tab = tabForKey(event);
       if (tab === undefined) return navigateTree(this.root, event);
@@ -182,8 +188,12 @@ export class PanelController {
     measureFilters(root);
     positionMenu(root);
     // `showModal` traps focus in the popup, makes the rest inert and moves focus to the first control (the close button).
-    const popup = this.state.detail ? root.querySelector<HTMLDialogElement>('dialog.dlg') : null;
-    popup?.showModal();
+    // The summary screen of History is the same kind of popup; its markup carries `open`, which `showModal` refuses.
+    const popup = this.state.detail || this.state.summary !== undefined ? root.querySelector<HTMLDialogElement>('dialog.dlg') : null;
+    if (popup) {
+      popup.removeAttribute('open');
+      popup.showModal();
+    }
     if (this.focusMenu) {
       this.focusMenu = false;
       root.querySelector<HTMLElement>('[role="menuitem"]')?.focus();

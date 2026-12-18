@@ -871,6 +871,33 @@ describe('task detail', () => {
     expect(document.activeElement).toBe(p.control(ROW));
   });
 
+  it('the History summary screen opens its dialog as a modal and closing it removes the dialog', () => {
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+    const folder = 'agent_plans/_archive/demo';
+    const summary = {
+      plan: 'demo',
+      started: '2026-01-01T00:00Z',
+      finished: '2026-01-01T10:00Z',
+      archived: '2026-01-02T00:00Z',
+      phases: [],
+      tasksDone: 1,
+      tasksCancelled: 0,
+      tasksAbandoned: 0,
+      subtasks: 0,
+      escalations: 0,
+      runs: 1,
+      tokens: 10,
+      pr: null,
+    };
+    const last = { type: 'status', updated: '10:42', plans: [], history: [{ folder, name: 'demo', summary, narrative: 'Done.' }] };
+    const p = mountPanel({ tab: 'history', summary: folder, last });
+    const popup = dialog(p) as HTMLDialogElement;
+    expect(popup).not.toBeNull();
+    expect(showModal.mock.contexts).toEqual([popup]);
+    p.click(p.control({ action: 'close-summary' }, popup));
+    expect(dialog(p)).toBeNull();
+  });
+
   it('the close button and a click on the backdrop close it and return focus to the origin row', () => {
     const p = mountDetail();
     const first = open(p);
