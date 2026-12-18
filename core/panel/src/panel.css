@@ -507,7 +507,7 @@ code {
   stroke: var(--pr-progress-bg);
 }
 
-/* Now | Plans | Ideas tabs in a centered segmented control: icon, label and counter; the
+/* Now | Plans | History | Ideas tabs in a centered segmented control: icon, label and counter; the
    selected one with background and outline. The row stays pinned to the top on scroll, opaque; the filter bar pins right
    below it (`--pr-tabs-height`, which the page measures: the row got taller and the measure follows). `z-index` above the
    bar one (2) and below the «⋯» menu (10). */
@@ -525,14 +525,14 @@ code {
   container-type: inline-size;
 }
 
-/* Three equal columns up to 420px, centered; in a host that still draws the actions (no title bar), they stay on
-   the right and the control centers itself in the remaining space. */
+/* Four equal columns, one per tab, up to 520px, centered; in a host that still draws the actions (no title bar), they
+   stay on the right and the control centers itself in the remaining space. */
 .tabs-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   flex: 1;
   min-width: 0;
-  max-width: 420px;
+  max-width: 520px;
   margin: 0 auto;
   padding: 2px;
   border-radius: 6px;
@@ -624,11 +624,11 @@ code {
   background-color: var(--pr-state-owner);
 }
 
-/* Narrow row: the row is a container; below 300px each segment keeps the icon and the counter
+/* Narrow row: the row is a container; below 380px each segment keeps the icon and the counter
    (the name goes in the `title` tooltip). The label leaves the view with the screen-reader-only text technique (not `display: none`,
-   which would remove it from the accessible name). The counter keeps the number: it is what says what asks for you. The limit: three segments
-   with icon, label and counter (~90px each) plus the row indent make ~300px. */
-@container (max-width: 300px) {
+   which would remove it from the accessible name). The counter keeps the number: it is what says what asks for you. The limit: four segments
+   with icon, label and counter (~90px each) plus the row indent make ~380px. */
+@container (max-width: 380px) {
   .tab-label {
     position: absolute;
     width: 1px;

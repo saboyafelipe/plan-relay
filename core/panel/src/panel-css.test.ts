@@ -241,11 +241,12 @@ describe('panel.css', () => {
     expect(zIndex(tabs)).toBeLessThan(zIndex(rule('.menu')));
   });
 
-  it('the tabs are a centered segmented control: three equal columns up to 420px, on a background of their own', () => {
+  it('the tabs are a centered segmented control: four equal columns up to 520px, on a background of their own', () => {
     const list = rule('.tabs-list');
     expect(list.display).toBe('grid');
-    expect(list['grid-template-columns']).toBe('repeat(3, minmax(0, 1fr))');
-    expect(list['max-width']).toBe('420px');
+    // Now, Plans, History and Ideas on one row: a three-column grid sent Ideas to a second row.
+    expect(list['grid-template-columns']).toBe('repeat(4, minmax(0, 1fr))');
+    expect(list['max-width']).toBe('520px');
     expect(list.margin).toBe('0 auto');
     expect(list['background-color']).toBe('var(--pr-segment-bg)');
     // The actions that a host without a title bar still draws stay on the right, without pushing the control.
@@ -281,10 +282,10 @@ describe('panel.css', () => {
     expect(counter.color).toBe('var(--pr-bg)');
   });
 
-  it('below 300px the tabs keep icon and counter: the label leaves the view without display: none', () => {
+  it('below 380px the four tabs keep icon and counter: the label leaves the view without display: none', () => {
     expect(rule('.tabs')['container-type']).toBe('inline-size');
-    expect(() => block('container', '(max-width: 340px)')).toThrow();
-    const narrow = block('container', '(max-width: 300px)');
+    expect(() => block('container', '(max-width: 300px)')).toThrow();
+    const narrow = block('container', '(max-width: 380px)');
     const label = rule('.tab-label', narrow);
     expect(label.position).toBe('absolute');
     expect(label).toHaveProperty('clip');
