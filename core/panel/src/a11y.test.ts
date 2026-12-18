@@ -287,6 +287,21 @@ describe('History actions by keyboard', () => {
     p.click(card);
     expect(view(p).getByRole('dialog')).toBeTruthy();
   });
+
+  it('closing the summary by «Fechar» or Escape returns focus to the card that opened it', () => {
+    const p = mountHistory();
+    const card = () => p.control({ action: 'open-summary', plan: FOLDER });
+    card().focus();
+    p.click(card());
+    const closers = () => within(view(p).getByRole('dialog')).getAllByRole('button').filter((b) => b.dataset.action === 'close-summary');
+    p.click(closers().at(-1) as HTMLElement);
+    expect(view(p).queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(card());
+    p.click(card());
+    p.key('Escape', {}, closers()[0]);
+    expect(view(p).queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(card());
+  });
 });
 
 describe('the live region', () => {
