@@ -269,6 +269,75 @@ describe('the Plans tab', () => {
   });
 });
 
+describe('the Dependencies section of an open plan card', () => {
+  it('closed and open: actions are keyed Buttons, colors are theme keys, and the toggle reads without color', async () => {
+    const pane = await mounted(twoPlans());
+    press(await pane.draw(), `card:${PLAN}`);
+    const closed = await pane.draw();
+    press(closed, `graph-toggle:${PLAN}`);
+    const open = await pane.draw();
+    expect(byKey(open, `graph-body:${PLAN}`)).toBeDefined();
+    expect(allChecks(closed)).toEqual([]);
+    expect(allChecks(open)).toEqual([]);
+    expect(colorOnlyProblems({ closed, open })).toEqual([]);
+  });
+});
+
+const ARCHIVED = `${ROOT}/agent_plans/_archive/gamma`;
+const SUMMARY = [
+  'Plan: gamma',
+  'Started: 2026-11-01T10:00Z',
+  'Finished: 2026-11-20T18:00Z',
+  'Archived: 2026-11-21T09:00Z',
+  'Phase 0: 2026-11-01T10:00Z 2026-11-10T12:00Z',
+  'Tasks done: 9',
+  'Tokens: 120000',
+  'PR: https://example.com/pull/7',
+  '',
+  '# gamma',
+  '',
+  'The store landed.',
+  '',
+].join('\n');
+
+/** A plan to archive and an archived one, besides the active plan. */
+function withHistory(): Record<string, string> {
+  const finished = PLAN.replace('recipes', 'finished');
+  return {
+    ...smallPlan(),
+    [`${finished}/plan.json`]: '{"contract":1,"name":"finished","source":null,"created":"2026-11-13T15:00Z"}',
+    [`${finished}/phase-0-base/F0-01-a.md`]: 'Status: done\nType: code\nTrack: base\n\n# F0-01 - A\n',
+    [`${ARCHIVED}/plan.json`]: '{"contract":1,"name":"gamma","source":null,"created":"2026-11-01T10:00Z"}',
+    [`${ARCHIVED}/SUMMARY.md`]: SUMMARY,
+  };
+}
+
+describe('the History tab and the summary screen', () => {
+  const history = async () => {
+    const pane = await mounted(withHistory());
+    press(await pane.draw(), 'tab-history');
+    return pane;
+  };
+
+  it('the tab, with a plan to archive and an archived one: actions are keyed Buttons, colors are theme keys', async () => {
+    const pane = await history();
+    const tree = await pane.draw();
+    expect(byKey(tree, 'history-card:archived')).toBeDefined();
+    expect(allChecks(tree)).toEqual([]);
+  });
+
+  it('the summary screen and its way back pass every check, and differ from the list without color', async () => {
+    const pane = await history();
+    const list = await pane.draw();
+    press(list, `history-line:${ARCHIVED}`);
+    const summary = await pane.draw();
+    expect(byKey(summary, 'summary')).toBeDefined();
+    expect(byKey(summary, 'summary-back')).toBeDefined();
+    expect(allChecks(summary)).toEqual([]);
+    expect(colorOnlyProblems({ list, summary })).toEqual([]);
+  });
+});
+
 describe('the task detail', () => {
   /** Plans with a task of each branch; the detail of each is drawn below its row in the by-state view, opened and closed by the row. */
   const details = async (width: 'narrow' | 'wide') => {
