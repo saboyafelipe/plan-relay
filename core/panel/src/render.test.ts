@@ -1316,7 +1316,8 @@ describe('render — accessible tree', () => {
     const done = phase({ title: 'Feita', dir: 'q1', done: 1, total: 1, pct: 100, tasks: [taskView('F1-01', 'done')] });
     const plans = [
       plan({ phases: [f1, f2], tasks: [...f1.tasks, ...f2.tasks] }),
-      plan({ id: B, name: 'b', phases: [done], tasks: done.tasks }),
+      // `state: 'active'` keeps the plan with every task done in the Plans tab, which lists only the active plans.
+      plan({ id: B, name: 'b', phases: [done], tasks: done.tasks, state: 'active' }),
     ];
     const ideas = {
       items: [

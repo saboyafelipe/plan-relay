@@ -55,8 +55,9 @@ describe('nowBody only shows the active plans', () => {
   });
 
   it('keeps a plan that failed to read and a plan without tasks', () => {
+    // Both stay active, so the filter bar is drawn; with every plan in History, the tab would be only the done line.
     const html = body([plan('broken', { error: 'bad' }), plan('empty')]);
-    expect(html).not.toContain('Everything is done.');
+    expect(html).toContain('class="filters"');
   });
 
   it('says everything is done when no plan is active', () => {
