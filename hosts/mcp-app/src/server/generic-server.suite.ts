@@ -30,7 +30,7 @@ export interface SnapshotStructuredContent {
   recentWorkspaces: string[];
   focusPlan?: string;
   focusTaskId?: string;
-  tab?: 'plans' | 'ideas';
+  tab?: 'plans' | 'history' | 'ideas';
 }
 
 export interface GiveUpPreviewContent {
@@ -300,6 +300,14 @@ export function describeGenericServer(label: string, factory: ServerFactory): vo
       const ideasPayload = ideasResult.structuredContent as SnapshotStructuredContent;
       expect('focusPlan' in ideasPayload).toBe(false);
       expect(ideasPayload.tab).toBe('ideas');
+
+      const historyResult = await conn.client.callTool({
+        name: 'open_plan_relay',
+        arguments: { workspaceDir, tab: 'history' },
+      });
+      expect(historyResult.isError).toBeFalsy();
+      const historyPayload = historyResult.structuredContent as SnapshotStructuredContent;
+      expect(historyPayload.tab).toBe('history');
 
       const invalidTab = await conn.client.callTool({
         name: 'open_plan_relay',
