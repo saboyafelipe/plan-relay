@@ -238,7 +238,10 @@ describe('nothing to show', () => {
   });
 
   it('a done plan is left out: with one active plan left, the lines do not start with its name', () => {
-    const tree = setUp([plan(DONE, 'finished', [task('D1', 'done')]), plan(BETA, 'beta', [task('B2', 'in-progress', { duration: 5 })])]).draw();
+    const tree = setUp([
+      plan(DONE, 'finished', [task('D1', 'done')]),
+      plan(BETA, 'beta', [task('B2', 'in-progress', { duration: 5 })]),
+    ]).draw();
     expect(rightOf(tree, BETA, 'B2')).not.toContain('beta');
   });
 

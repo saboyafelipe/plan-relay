@@ -62,9 +62,9 @@ async function loadPlans(files: Files, root: string): Promise<LoadedPlan[]> {
     discovered.map(async (p): Promise<LoadedPlan> => {
       const base = { workspaceFolder: p.workspaceFolder, name: p.name, folder: p.folder };
       try {
-        if ('error' in p) return { ...base, error: p.error };
-        const [r, timeline] = await Promise.all([readStatus(files, p.folder), timelineOf(files, p.folder)]);
+        const r = 'error' in p ? p : await readStatus(files, p.folder);
         if ('error' in r) return { ...base, error: r.error };
+        const timeline = await timelineOf(files, p.folder);
         return { ...base, status: timeline === undefined ? r : { ...r, timeline } };
       } catch (e) {
         // The file system's message goes as an argument, untranslated.

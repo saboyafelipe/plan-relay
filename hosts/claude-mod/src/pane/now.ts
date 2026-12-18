@@ -150,7 +150,12 @@ export function nowBody(
   // Only the active plans: a done one waits in History to be archived.
   const plans = read.filter(isActivePlan);
   if (plans.length === 0)
-    return Box({ key: 'now', flexDirection: 'column', marginTop: 1, children: [Text({ key: 'notice', dimColor: true, children: x.t('now.allDone') })] });
+    return Box({
+      key: 'now',
+      flexDirection: 'column',
+      marginTop: 1,
+      children: [Text({ key: 'notice', dimColor: true, children: x.t('now.allDone') })],
+    });
   const c: DetailCtx = { el, x, agent, details };
   const view = nowView(plans);
   const several = plans.length > 1;

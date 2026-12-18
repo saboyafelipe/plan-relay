@@ -214,7 +214,14 @@ export function taskDetail(c: DetailCtx, p: PlanView, t: TaskView, depth = 0): R
   const used =
     t.tokens === undefined
       ? []
-      : [Text({ key: `detail-tokens:${k}`, dimColor: true, size: 'caption', children: `${c.x.t('taskinfo.tokens')}: ${countText(c.x, t.tokens)}` })];
+      : [
+          Text({
+            key: `detail-tokens:${k}`,
+            dimColor: true,
+            size: 'caption',
+            children: `${c.x.t('taskinfo.tokens')}: ${countText(c.x, t.tokens)}`,
+          }),
+        ];
   const said = outcome(c.x, t);
   const out = said === undefined ? [] : [Text({ key: `detail-outcome:${k}`, wrap: 'wrap', children: said })];
   const block = Box({

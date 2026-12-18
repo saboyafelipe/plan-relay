@@ -97,7 +97,9 @@ describe('performance with many plans', () => {
     await Promise.all([
       discover(files, [ROOT]).then((found) =>
         Promise.all(
-          found.map(async (p) => ('error' in p ? p : [await readStatus(files, p.folder), await readPlanTimelineFromFiles(files, p.folder)])),
+          found.map(async (p) =>
+            'error' in p ? p : [await readStatus(files, p.folder), await readPlanTimelineFromFiles(files, p.folder)],
+          ),
         ),
       ),
       discoverIdeas(files, [ROOT]),

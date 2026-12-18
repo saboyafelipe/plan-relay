@@ -152,7 +152,9 @@ describe('readPlans, the owner inbox', () => {
     await Promise.all([
       discover(files, [HOME]).then((found) =>
         Promise.all(
-          found.map(async (p) => ('error' in p ? p : [await readStatus(files, p.folder), await readPlanTimelineFromFiles(files, p.folder)])),
+          found.map(async (p) =>
+            'error' in p ? p : [await readStatus(files, p.folder), await readPlanTimelineFromFiles(files, p.folder)],
+          ),
         ),
       ),
       discoverIdeas(files, [HOME]),
@@ -213,7 +215,7 @@ const SUMMARY = [
 ].join('\n');
 
 describe('readPlans, the timeline and the archive', () => {
-  it("each plan read carries the events of its timeline, and a plan without one an empty list", async () => {
+  it('each plan read carries the events of its timeline, and a plan without one an empty list', async () => {
     const tree = {
       ...ownerTree(),
       [`${ALPHA}/notes/timeline.tsv`]: '2026-11-13T15:00Z\tclaim\tF0-04\ts1\t-\n2026-11-13T16:00Z\tclose\tF0-04\ts1\tabc123\n',

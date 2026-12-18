@@ -283,7 +283,17 @@ describe('the cards', () => {
     // Every task done, but the plan's state still says active (a status read before the plan was worked out as done).
     const tree = setUp([
       alpha({ runOpen: true }),
-      { ...beta(), id: BROKEN, name: 'gamma', done: 1, total: 1, pct: 100, tasks: done, phases: [phase('phase-1', 'One', done)], state: 'active' },
+      {
+        ...beta(),
+        id: BROKEN,
+        name: 'gamma',
+        done: 1,
+        total: 1,
+        pct: 100,
+        tasks: done,
+        phases: [phase('phase-1', 'One', done)],
+        state: 'active',
+      },
     ]).draw();
     expect(label(tree, `run-plan:${ALPHA}`)).toBe(x.t('plans.resumeRun'));
     expect(byKey(tree, `run-plan:${BROKEN}`)).toBeUndefined();

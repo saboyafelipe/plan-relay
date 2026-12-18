@@ -59,7 +59,11 @@ function setUp(g: GraphView = graph(), p: PlanView = plan) {
   };
   const draw = () => {
     const s: PanelState = panes.of('p');
-    return nodeOf({ type: 'Box', props: {}, children: graphRows({ el: fakeElements(), x, s, act: (t) => panes.change('p', t) }, p, build) });
+    return nodeOf({
+      type: 'Box',
+      props: {},
+      children: graphRows({ el: fakeElements(), x, s, act: (t) => panes.change('p', t) }, p, build),
+    });
   };
   return { draw, built, panes };
 }
