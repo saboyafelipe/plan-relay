@@ -1,10 +1,10 @@
 // The pane's shell: the title with the time of the last read and the refresh glyph (marked while a read runs), the panel's
-// Now, Plans and Ideas tabs as a segmented row of Buttons with their dim counters (the panel's ones as the VS Code panel
-// shows them) and the keys 1, 2 and 3, the notice of the last action, and the body of the active tab (Now starts with
+// Now, Plans, History and Ideas tabs as a segmented row of Buttons with their dim counters (the panel's ones as the VS Code
+// panel shows them) and the keys 1 to 4, the notice of the last action, and the body of the active tab (Now starts with
 // the cards that wait on the owner); a task's detail opens inside the tab, below its line. An inline confirmation draws in the row of
 // buttons it was asked from, not here; switching tabs drops it.
 import type { Strings } from '@plan-relay/i18n';
-import { TABS, tabCounters, tabLabels, type PanelState, type Tab } from '@plan-relay/panel/model';
+import { historyView, summaryScreenView, TABS, tabCounters, tabLabels, type PanelState, type Tab } from '@plan-relay/panel/model';
 import type { InboxMessage } from '../data/inbox';
 import type { RunMessage } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
@@ -14,6 +14,7 @@ import { drawn, dropConfirmation } from './confirm';
 import type { OpenTasks } from './detail';
 import type { OpenIdeas } from './idea-detail';
 import { ACTIVE_MARK, TASK_GLYPHS } from './glyphs';
+import { historyBody, type HistoryModel } from './history';
 import { ideasBody } from './ideas';
 import { waitingSection } from './inbox';
 import { clearNotice, noticeRows } from './notice';
@@ -45,6 +46,9 @@ export interface ShellActions {
   ideaDetails?: OpenIdeas;
 }
 
+/** The History rules the tab draws from: the panel model's, the same the VS Code panel uses. */
+const HISTORY_MODEL: HistoryModel = { historyView, summaryScreenView };
+
 /** The key that shows each tab: navigation only, the same on every surface. */
 const TAB_KEYS: Readonly<Record<Tab, string>> = { now: '1', plans: '2', history: '3', ideas: '4' };
 
@@ -67,7 +71,8 @@ function body(
       flexDirection: 'column',
       children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)],
     });
-  } else row = ideasBody(el, s, x, act, agent, ideaDetails);
+  } else if (s.tab === 'history') row = historyBody(el, s, x, act, agent, HISTORY_MODEL);
+  else row = ideasBody(el, s, x, act, agent, ideaDetails);
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [...noticeRows(el), row] });
 }
 

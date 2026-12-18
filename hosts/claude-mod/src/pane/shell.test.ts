@@ -152,6 +152,17 @@ describe('shell', () => {
     expect(byKey(tree, 'plan-filter')).toBeUndefined();
   });
 
+  it('the History tab draws the History body, and none of the other tabs', () => {
+    const s = setUp();
+    s.panes.status(status());
+    press(s.draw(), 'tab-history');
+    const tree = s.draw();
+    expect(byKey(tree, 'history')).toBeDefined();
+    expect(byKey(tree, 'now')).toBeUndefined();
+    expect(byKey(tree, 'plans')).toBeUndefined();
+    expect(byKey(tree, 'ideas')).toBeUndefined();
+  });
+
   it('pressing a tab selects it; the body has no title of its own', () => {
     const s = setUp();
     press(s.draw(), 'tab-ideas');
