@@ -324,8 +324,6 @@ export class PanelController {
     },
     more: (c) => this.update(S.showMore(this.state, c.plan, c.phase)),
     toggle: (c) => this.update(S.toggleCard(this.state, c.plan)),
-    openSummary: (c) => this.update(S.openSummary(this.state, c.plan)),
-    closeSummary: () => this.update(S.closeSummary(this.state)),
   };
 
   /** A click that stays in the page goes to its transition; the rest goes to the host. */
