@@ -79,3 +79,60 @@ describe('plansBody only shows the active plans', () => {
     expect(html).not.toContain('finished-plan');
   });
 });
+
+describe('the Dependencies section of an open plan card', () => {
+  const chain = (): PlanView => {
+    const a = { ...task('F1-01', 'done'), phase: 'phase-1' };
+    const b = { ...task('F1-02', 'available'), phase: 'phase-1', blockedBy: ['F1-01'] };
+    const c = { ...task('F1-03', 'blocked'), phase: 'phase-1', blockedBy: ['F1-02'], waitingOn: ['F1-02'] };
+    const tasks = [a, b, c];
+    const phase = { title: 'Phase 1', done: 1, total: 3, pct: 33, dir: 'phase-1', inProgress: 0, abandoned: false, counts: {}, tasks };
+    return plan('chain-plan', { done: 1, total: 3, pct: 33, phases: [phase], tasks });
+  };
+  const id = chain().id;
+  const slice = { filters: EMPTY_FILTERS, view: 'phase' as const, active: false, terms: [], advanced: false };
+  const draw = (expanded: boolean, open: readonly string[], active = false): Document => {
+    const html = plansBody(
+      [chain()],
+      new Set(expanded ? [id] : []),
+      undefined,
+      { [id]: open },
+      {},
+      active ? { ...slice, filters: { ...EMPTY_FILTERS, q: 'F1' }, active: true, terms: ['f1'] } : slice,
+      X,
+    );
+    return new DOMParser().parseFromString(`<main>${html}</main>`, 'text/html');
+  };
+  const toggle = (d: Document): HTMLElement | null => d.querySelector('[data-action="phase"][data-phase="@graph"]');
+
+  it('a closed card has no section', () => {
+    expect(toggle(draw(false, []))).toBeNull();
+    expect(draw(false, []).body.textContent).not.toContain('Dependencies');
+  });
+
+  it('an open card has the section closed until pressed, outside the task tree', () => {
+    const d = draw(true, []);
+    const t = toggle(d);
+    expect(t?.textContent).toContain('Dependencies');
+    expect(t?.getAttribute('aria-expanded')).toBe('false');
+    expect(t?.getAttribute('data-plan')).toBe(id);
+    expect(t?.closest('[role="tree"]')).toBeNull();
+    expect(d.querySelector('section.graph')).toBeNull();
+  });
+
+  it('once pressed, it draws the graph with the critical path of a chain', () => {
+    const d = draw(true, ['@graph']);
+    expect(toggle(d)?.getAttribute('aria-expanded')).toBe('true');
+    const graph = d.querySelector('section.graph');
+    expect(graph?.querySelector('.graph-critical')?.textContent).toBe('Critical path: F1-01 → F1-02 → F1-03');
+    expect(graph?.querySelector('svg')).not.toBeNull();
+    expect(graph?.closest('[role="tree"]')).toBeNull();
+  });
+
+  it('with a search or filter in effect, the section stays out', () => {
+    const d = draw(true, ['@graph'], true);
+    expect(d.querySelector('[role="tree"]')).not.toBeNull();
+    expect(toggle(d)).toBeNull();
+    expect(d.querySelector('section.graph')).toBeNull();
+  });
+});

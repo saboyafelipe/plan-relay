@@ -2,9 +2,11 @@
 import type { Key, Strings } from '@plan-relay/i18n';
 import type { TaskGroup } from './input';
 import { countByState, filter } from './filter';
-import { ring, stackedBar, statusIcon, type SegmentColor } from './icons';
+import { graphView } from './graph';
+import { icon, ring, stackedBar, statusIcon, type SegmentColor } from './icons';
+import { graphSection } from './render-graph';
 import { isActivePlan, type PhaseView, type TaskView, type PlanView } from './view';
-import { escapeHtml } from './util';
+import { button, escapeHtml } from './util';
 import {
   phaseDone,
   DONE_BLOCK,
@@ -215,7 +217,25 @@ ${marks}
   const phases = r.view === 'status' ? planGroups(p, openGroups, pages, x, r) : planPhases(p, openPhases, pages, x, r);
   // The actions stay at the top of the card, open or not: in a large plan, at the bottom they forced scrolling down.
   const tree = sections(phases, true);
-  return `<article class="plan expanded">${head}<div class="body" role="tree" aria-label="${escapeHtml(x.t('tree.label'))}">${tree}</div></article>`;
+  const graph = r.active ? '' : graphBlock(p, openPhases.has(GRAPH_BLOCK), x);
+  return `<article class="plan expanded">${head}<div class="body" role="tree" aria-label="${escapeHtml(x.t('tree.label'))}">${tree}</div>${graph}</article>`;
+}
+
+/**
+ * The reserved «dir», in the plan `openPhases`, of the «Dependencies» section: the open state survives the redraws
+ * (the page replaces the HTML) without a field of its own in the state.
+ */
+const GRAPH_BLOCK = '@graph';
+
+/**
+ * The «Dependencies» section of an open card, below the task tree and outside it: closed until pressed, and the graph is
+ * built only while it is open. Nothing for a plan with no task.
+ */
+function graphBlock(p: PlanView, opened: boolean, x: Strings): string {
+  if (p.tasks.length === 0) return '';
+  const attributes = `class="sec-head" data-action="phase" data-plan="${escapeHtml(p.id)}" data-phase="${GRAPH_BLOCK}" aria-expanded="${opened}"`;
+  const head = button(attributes, `${icon('collapse')}<span class="sec-title">${escapeHtml(x.t('graph.title'))}</span>`);
+  return `<div class="sec${opened ? ' opened' : ''}">${head}${opened ? graphSection(graphView(p), x) : ''}</div>`;
 }
 
 /** The bar of the Plans tab: chips by status; in the advanced part, track, tier and «By phase | By status». */
