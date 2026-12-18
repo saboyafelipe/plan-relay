@@ -145,6 +145,9 @@ describe('the Last run section of a card', () => {
     const card = byKey(tree, `plan:${ALPHA}`);
     const keys = (card?.children ?? []).map((c) => (typeof c === 'string' ? '' : String(c.props.key)));
     expect(keys.at(-1)).toBe(`run:${ALPHA}`);
+    // The dependencies come right before the last run, closed.
+    expect(keys.at(-2)).toBe(`graph:${ALPHA}`);
+    expect(byKey(tree, `graph-body:${ALPHA}`)).toBeUndefined();
     expect(keys).toContain(`sec:${phaseKey('@done')}`);
     expect(keys).toContain(`sec:${phaseKey('phase-2')}`);
     expect(byKey(tree, `run-toggle:${BETA}`)).toBeUndefined();

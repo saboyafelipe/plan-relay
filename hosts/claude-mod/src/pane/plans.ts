@@ -9,6 +9,7 @@ import {
   activeFilters,
   DONE_BLOCK,
   filter,
+  graphView,
   groupsKey,
   isActivePlan,
   minutesText,
@@ -32,6 +33,7 @@ import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
 import { OpenTasks, taskDetail, goalReader } from './detail';
 import { TASK_COLORS, TASK_GLYPHS } from './glyphs';
+import { graphRows } from './graph';
 import type { Act } from './now';
 import { ID_COLUMN, sectionRow, taskLine } from './pieces';
 import { planCard } from './plan-card';
@@ -237,11 +239,11 @@ function planGroups(c: Ctx, p: PlanView): RenderElement[] {
   });
 }
 
-/** A plan's card, with the tree and then the last run under its three lines while open, as the mockup orders them. */
+/** A plan's card, with the tree, the dependencies and then the last run under its three lines while open. */
 function card(c: Ctx, p: PlanView): RenderElement {
   const expanded = c.active || c.s.expanded.includes(p.id);
   const tree = expanded ? (c.s.view === 'status' ? planGroups(c, p) : planPhases(c, p)) : [];
-  const below = expanded ? [...tree, ...runReviewRows(c, p, c.runs.get(p.id))] : [];
+  const below = expanded ? [...tree, ...graphRows(c, p, graphView), ...runReviewRows(c, p, c.runs.get(p.id))] : [];
   return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
 }
 
