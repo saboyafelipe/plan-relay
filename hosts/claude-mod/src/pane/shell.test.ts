@@ -50,21 +50,21 @@ function setUp(elements: () => Elements = terminalElements) {
 }
 
 describe('shell on a graphical surface', () => {
-  it('the tabs are a segmented control: a track across the pane, each tab a third of it, the active one a pill', () => {
+  it('the tabs are a segmented control: a track across the pane, each tab a quarter of it, the active one a pill', () => {
     const tree = setUp(fakeElements).draw();
     const track = byKey(tree, 'tabs') as UiNode;
     expect(track.props).toMatchObject({ flexDirection: 'row', backgroundColor: CARD_BACKGROUND, padding: 'xs' });
     expect(track.props.flexWrap).toBeUndefined();
-    const thirds = track.children.filter((c): c is UiNode => typeof c !== 'string');
-    expect(thirds).toHaveLength(3);
-    for (const third of thirds) expect(third.props).toMatchObject({ flexGrow: 1, width: 0, justifyContent: 'center' });
-    const [now, plans, ideas] = ['now', 'plans', 'ideas'].map((t) => byKey(tree, `tab-${t}`) as UiNode);
+    const quarters = track.children.filter((c): c is UiNode => typeof c !== 'string');
+    expect(quarters).toHaveLength(4);
+    for (const quarter of quarters) expect(quarter.props).toMatchObject({ flexGrow: 1, width: 0, justifyContent: 'center' });
+    const [now, plans, history, ideas] = ['now', 'plans', 'history', 'ideas'].map((t) => byKey(tree, `tab-${t}`) as UiNode);
     // The active one is the pill: a Button with chrome, not the primary; the others are text, dim at rest.
     expect([plans?.props.plain, plans?.props.variant, plans?.props.autoFocus]).toEqual([undefined, undefined, true]);
-    for (const other of [now, ideas]) expect(other?.props).toMatchObject({ plain: true, dimColor: true });
+    for (const other of [now, history, ideas]) expect(other?.props).toMatchObject({ plain: true, dimColor: true });
     // The pill says which is active with no mark: the shape, not the color, tells them apart.
-    expect([now, plans, ideas].map((b) => textOf(b ?? ''))).toEqual(['Now 0', 'Plans 0', 'Ideas 0']);
-    expect([now, plans, ideas].map((b) => b?.props.hotkey)).toEqual(['1', '2', '3']);
+    expect([now, plans, history, ideas].map((b) => textOf(b ?? ''))).toEqual(['Now 0', 'Plans 0', 'History 0', 'Ideas 0']);
+    expect([now, plans, history, ideas].map((b) => b?.props.hotkey)).toEqual(['1', '2', '3', '4']);
   });
 
   it('«Refresh» is the glyph alone, its words the accessible name', () => {
@@ -80,7 +80,7 @@ describe('shell on a graphical surface', () => {
 });
 
 describe('shell', () => {
-  it('the title and the refresh glyph share the first row, the three tabs the second, both wrapping where they do not fit', () => {
+  it('the title and the refresh glyph share the first row, the four tabs the second, both wrapping where they do not fit', () => {
     const tree = setUp().draw();
     const top = byKey(tree, 'top');
     expect(top?.props.flexWrap).toBe('wrap');
@@ -88,21 +88,22 @@ describe('shell', () => {
     expect(byType(top!, 'Button').map((b) => b.props.key)).toEqual(['refresh']);
     const tabs = byKey(tree, 'tabs');
     expect([tabs?.props.flexDirection, tabs?.props.flexWrap]).toEqual(['row', 'wrap']);
-    expect(byType(tabs!, 'Button').map((b) => b.props.key)).toEqual(['tab-now', 'tab-plans', 'tab-ideas']);
+    expect(byType(tabs!, 'Button').map((b) => b.props.key)).toEqual(['tab-now', 'tab-plans', 'tab-history', 'tab-ideas']);
   });
 
-  it('three tabs as Buttons keyed 1, 2 and 3, Plans active by default: primary, focused and marked in text', () => {
+  it('four tabs as Buttons keyed 1, 2, 3 and 4, Plans active by default: primary, focused and marked in text', () => {
     const s = setUp();
     const tree = s.draw();
-    const buttons = ['now', 'plans', 'ideas'].map((t) => byKey(tree, `tab-${t}`));
+    const buttons = ['now', 'plans', 'history', 'ideas'].map((t) => byKey(tree, `tab-${t}`));
     expect(buttons.map((b) => [b?.type, b?.props.hotkey])).toEqual([
       ['Button', '1'],
       ['Button', '2'],
       ['Button', '3'],
+      ['Button', '4'],
     ]);
-    expect(buttons.map((b) => b?.props.variant)).toEqual([undefined, 'primary', undefined]);
-    expect(buttons.map((b) => b?.props.autoFocus)).toEqual([undefined, true, undefined]);
-    expect(buttons.map((b) => textOf(b ?? ''))).toEqual(['Now 0', '▸ Plans 0', 'Ideas 0']);
+    expect(buttons.map((b) => b?.props.variant)).toEqual([undefined, 'primary', undefined, undefined]);
+    expect(buttons.map((b) => b?.props.autoFocus)).toEqual([undefined, true, undefined, undefined]);
+    expect(buttons.map((b) => textOf(b ?? ''))).toEqual(['Now 0', '▸ Plans 0', 'History 0', 'Ideas 0']);
     expect(byKey(tree, 'tab-title')).toBeUndefined();
   });
 
