@@ -61,7 +61,7 @@ function detailBody(p: PlanView, t: TaskView, x: Strings): string {
   const lines = taskTimeline(p.timeline, t.id).map((e) => timelineLine(e, x));
   const items = lines.map(
     (l) =>
-      `<li><span class="time">${escapeHtml(l.time)}</span> <span class="kind">${escapeHtml(l.kind)}</span>${l.ref ? ` <span class="ref">${escapeHtml(l.ref)}</span>` : ''}</li>`,
+      `<li><span class="time">${escapeHtml(readableDate(l.time))}</span> <span class="kind">${escapeHtml(l.kind)}</span>${l.ref ? ` <span class="ref">${escapeHtml(l.ref)}</span>` : ''}</li>`,
   );
   const timeline = lines.length ? `${label(x.t('taskinfo.timeline'))}<ul class="timeline">${items.join('')}</ul>` : '';
   return `<div class="db">${step}${paused}${output}${goal}<dl class="grid">${fields.join('')}</dl>${dependsOn}${unblocks}${timeline}</div>`;

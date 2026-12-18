@@ -79,7 +79,8 @@ describe('taskDetail goal, tokens and timeline', () => {
     ];
     const html = taskDetail(planOf([task('A-1'), task('B-1')], timeline), 'A-1', EN);
     const items = [...parseHtml(html).querySelectorAll('.timeline li')].map((li) => li.textContent);
-    expect(items).toEqual(['2026-01-01T10:00Z claimed', '2026-01-01T11:00Z closed notes/x.md']);
+    // The time as the detail's own fields write it (Started, Finished), not as the file stores it.
+    expect(items).toEqual(['2026-01-01 10:00 UTC claimed', '2026-01-01 11:00 UTC closed notes/x.md']);
   });
 
   it('is as before for a task with none of the three', () => {
