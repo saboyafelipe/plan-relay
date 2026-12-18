@@ -372,5 +372,15 @@
   "auto.planLabel": "Plan: {0}",
   "auto.grantsCount": "{0} {0|permission|permissions}",
   "auto.grantsEmpty": "No permissions recorded",
-  "auto.errorFallback": "Could not refresh automations."
+  "auto.errorFallback": "Could not refresh automations.",
+  "planSummary.title": "Summary of {0}",
+  "planSummary.loading": "Loading the plan summary…",
+  "planSummary.stalled": "The summary data has not arrived. If the session has stopped, ask the agent to show the plan summary again.",
+  "planSummary.duration": "Duration",
+  "planSummary.tasks": "{0} {0|task|tasks} done",
+  "planSummary.tokens": "{0} tokens",
+  "planSummary.pr": "Pull request",
+  "planSummary.phases": "Phases over time",
+  "planSummary.narrative": "What was delivered",
+  "planSummary.noNarrative": "The summary has no text yet."
 }

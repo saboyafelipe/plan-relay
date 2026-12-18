@@ -3,7 +3,7 @@ import type { PhaseView, TaskView, PlanView } from './view';
 import { within } from '@testing-library/dom';
 import { attributeOf, elementOf, hasElement, parseHtml, textOf } from './testing/panel-dom';
 import { detailDialog, type DialogHead } from './render-shared';
-import { pathToTask, pageKey, nowKey, taskDetail, escapeHtml, openPhasesByDefault, render as renderIn } from './render';
+import { pathToTask, pageKey, nowKey, taskDetail, escapeHtml, openPhasesByDefault, historyBody, render as renderIn } from './render';
 import type { RenderInput } from './render';
 import ptBR from '@plan-relay/i18n/pt-BR.json';
 import { createStrings, stringsFor } from '@plan-relay/i18n';
@@ -394,19 +394,19 @@ describe('render', () => {
     expect(menu).not.toContain('MAP.md');
   });
 
-  describe('Now, Plans and Ideas as tabs', () => {
+  describe('Now, Plans, History and Ideas as tabs', () => {
     const ideas = { items: [{ id: 'i.md', title: 'Ideia', status: 'open' as const, questions: 0 }], actions: [] };
-    const withTab = (tab: 'now' | 'plans' | 'ideas' | undefined, plans = [plan()]): string =>
+    const withTab = (tab: 'now' | 'plans' | 'history' | 'ideas' | undefined, plans = [plan()]): string =>
       render({ plans, updated: '10:42', ideas, tab });
     const tabs = (html: string): HTMLElement[] => within(parseHtml(html)).getAllByRole('tab');
 
-    it('a tablist row with three tabs in the order Now, Plans, Ideas; Plans selected by default', () => {
+    it('a tablist row with four tabs in the order Now, Plans, History, Ideas; Plans selected by default', () => {
       const html = withTab(undefined);
       expect(within(parseHtml(html)).getByRole('tablist', { name: 'Seções do painel' }).className).toBe('tabs-list');
       const buttons = tabs(html);
-      expect(buttons.map((b) => b.dataset.tab)).toEqual(['now', 'plans', 'ideas']);
-      expect(buttons.map((b) => b.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
-      expect(buttons.map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
+      expect(buttons.map((b) => b.dataset.tab)).toEqual(['now', 'plans', 'history', 'ideas']);
+      expect(buttons.map((b) => b.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false', 'false']);
+      expect(buttons.map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '0', '-1', '-1']);
       for (const b of buttons) expect(b.getAttribute('aria-controls')).toBe('tab-panel');
       const panels = within(parseHtml(html)).getAllByRole('tabpanel');
       expect(panels).toHaveLength(1);
@@ -422,12 +422,40 @@ describe('render', () => {
       expect(tabs(html).map((b) => [b.dataset.tab, b.title])).toEqual([
         ['now', 'Agora (1)'],
         ['plans', 'Planos (1)'],
+        ['history', 'Histórico (0)'],
         ['ideas', 'Ideias (1)'],
       ]);
       // Without aria-label: the name comes from the text («Planos 1»), which the narrow CSS only hides from view.
       for (const b of tabs(html)) expect(b.hasAttribute('aria-label')).toBe(false);
       const view = within(parseHtml(html));
-      for (const name of ['Agora 1', 'Planos 1', 'Ideias 1']) expect(view.getByRole('tab', { name })).toBeTruthy();
+      for (const name of ['Agora 1', 'Planos 1', 'Histórico 0', 'Ideias 1']) expect(view.getByRole('tab', { name })).toBeTruthy();
+    });
+
+    it('Plans counts only the active plans, and History the done ones waiting to be archived', () => {
+      const active = plan({ id: 'a', tasks: [taskView('F0-01', 'in-progress'), taskView('F0-02', 'done')] });
+      const done = plan({ id: 'b', tasks: [taskView('F0-01', 'done'), taskView('F0-02', 'cancelled')] });
+      const html = withTab('plans', [active, done]);
+      expect(tabs(html).map((b) => [b.dataset.tab, b.title])).toEqual([
+        ['now', 'Agora (1)'],
+        ['plans', 'Planos (1)'],
+        ['history', 'Histórico (1)'],
+        ['ideas', 'Ideias (1)'],
+      ]);
+    });
+
+    it('with the History tab, the body is the one historyBody draws', () => {
+      const html = withTab('history');
+      expect(tabs(html).map((b) => b.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true', 'false']);
+      expect(html).toContain('aria-labelledby="tab-history"');
+      expect(elementOf(html, '#tab-panel').innerHTML).toBe(historyBody({ plans: [plan()], history: [] }, stringsFor('pt-BR')));
+      expect(html).not.toContain('data-action="toggle"');
+    });
+
+    it('History opens with the done plans to archive, each with «Arquivar» (red until the History leaf)', () => {
+      const done = plan({ id: 'demo', name: 'demo', tasks: [taskView('F0-01', 'done')] });
+      const html = withTab('history', [done]);
+      expect(html).toContain('Concluídos, por arquivar (1)');
+      expect(html).toContain('data-action="archive-plan"');
     });
 
     it('each tab carries its icon, its label and its counter', () => {
@@ -439,13 +467,14 @@ describe('render', () => {
       expect(tabs(html).map(parts)).toEqual([
         ['ic ic-now', 'tab-label:Agora', 'counter:1'],
         ['ic ic-plans', 'tab-label:Planos', 'counter:1'],
+        ['ic ic-history', 'tab-label:Histórico', 'counter:0'],
         ['ic ic-ideas', 'tab-label:Ideias', 'counter:1'],
       ]);
     });
 
     it('with the Ideas tab, only the Ideas panel is drawn', () => {
       const html = withTab('ideas');
-      expect(tabs(html).map((b) => b.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true']);
+      expect(tabs(html).map((b) => b.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false', 'true']);
       expect(html).toContain('aria-labelledby="tab-ideas"');
       expect(html).toContain('class="plan expanded ideas-card"');
       expect(html).not.toContain('data-action="toggle"');

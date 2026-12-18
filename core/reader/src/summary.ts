@@ -144,6 +144,22 @@ export function parseSummary(text: string): PlanSummaryData | null {
   };
 }
 
+/**
+ * The narrative half of a `SUMMARY.md` text: what comes below the title (the first `# ` line), with the blank lines
+ * at its start and end left out and `\r` dropped from line ends. Empty without a title or without text below it.
+ */
+export function summaryNarrative(text: string): string {
+  const lines = text.split('\n').map((l) => l.replace(/\r$/, ''));
+  const title = lines.findIndex((l) => l.startsWith('# '));
+  if (title < 0) return '';
+  const body = lines.slice(title + 1);
+  let start = 0;
+  let end = body.length;
+  while (start < end && (body[start] ?? '').trim() === '') start++;
+  while (end > start && (body[end - 1] ?? '').trim() === '') end--;
+  return body.slice(start, end).join('\n');
+}
+
 /** The data of the `SUMMARY.md` of the plan in `planFolder`, null when there is none. */
 export async function readPlanSummaryFromFiles(files: Files, planFolder: string): Promise<PlanSummaryData | null | Failure> {
   let text: string | undefined;

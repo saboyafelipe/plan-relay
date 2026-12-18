@@ -2,7 +2,7 @@
 // this file and never on each other.
 
 /** The panel tabs, in row order. */
-export const TABS = ['now', 'plans', 'ideas'] as const;
+export const TABS = ['now', 'plans', 'history', 'ideas'] as const;
 
 export type Tab = (typeof TABS)[number];
 

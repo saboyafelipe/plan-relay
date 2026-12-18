@@ -16,6 +16,8 @@ import { taskDetail } from './render-detail';
 import { nowBody } from './render-now';
 import { ideaDetail, ideasBody, IDEAS_KEY } from './render-ideas';
 import { plansBody } from './render-plans';
+import { historyBody } from './render-history';
+import type { HistoryInput } from './input';
 import type { PanelState } from './state';
 
 export { PER_PAGE, DONE_BLOCK, ABANDONED_BLOCK, pageKey } from './render-shared';
@@ -26,6 +28,8 @@ export { TABS, type Tab } from './types';
 export { openPhasesByDefault, STATE_ORDER, groupsKey, openGroupsByDefault, type TaskPath, pathToTask } from './render-plans';
 export { ideaPlan, IDEAS_KEY, ideasSectionsByDefault } from './render-ideas';
 export { nowKey, nowSectionsByDefault } from './render-now';
+export { historyBody, type HistoryBodyInput } from './render-history';
+export { graphSection } from './render-graph';
 
 /** What `render` draws from; everything but the plans and the time has a default. */
 export interface RenderInput {
@@ -61,6 +65,10 @@ export interface RenderInput {
   actionsInRow?: boolean | undefined;
   /** The Now and Ideas filters and the advanced switch. */
   tabBar?: TabBar | undefined;
+  /** The archived plans, for History. None by default. */
+  history?: readonly HistoryInput[] | undefined;
+  /** The archived plan folder whose summary screen is open in History. */
+  summary?: string | undefined;
 }
 
 /** What `render` draws for this state, or nothing before the first status. */
@@ -85,12 +93,14 @@ export function renderInput(s: PanelState, strings: Strings, actionsInRow: boole
     view: s.view,
     actionsInRow,
     tabBar: { now: s.filters.now, ideas: s.filters.ideas, advanced: s.advanced },
+    history: s.last.history,
+    summary: s.summary,
   };
 }
 
 /**
  * The whole panel: the top (plugin status and host notices) only when something asks for action; the tab row Now,
- * Plans and Ideas, with the status/time and «Refresh» as icons on the right, and the body of the active tab (`tab`, Plans by default); at the end, the environment footer.
+ * Plans, History and Ideas, with the status/time and «Refresh» as icons on the right, and the body of the active tab (`tab`, Plans by default); at the end, the environment footer.
  * With `toLoad`, the top is busy and the button disabled; the language is the one of `strings` (English without them).
  */
 export function render(input: RenderInput): string {
@@ -126,6 +136,7 @@ export function render(input: RenderInput): string {
   let body: string;
   if (tab === 'now') body = nowBody(plans, bar.now ?? EMPTY_NOW_FILTERS, advanced, { openPhases, pages, menuOpen }, x);
   else if (tab === 'ideas') body = ideasBody(ideas, bar.ideas ?? EMPTY_IDEAS_FILTERS, openPhases[IDEAS_KEY], x);
+  else if (tab === 'history') body = historyBody({ plans, history: input.history ?? [], summary: input.summary }, x);
   else body = plansBody(plans, expanded, menuOpen, openPhases, pages, slice, x);
   // «Collapse all» also in the panel, not only in the view title bar (which the host may hide on overflow); only on the Plans tab.
   const collapseLabel = escapeHtml(x.t('panel.collapseAll'));

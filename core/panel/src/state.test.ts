@@ -2,6 +2,8 @@ import type { StatusMessage } from './messages';
 import { readSaved, SAVED_VERSION } from './saved';
 import {
   clearFilters,
+  closeSummary,
+  openSummary,
   collapseAll,
   fromSaved,
   goToIdeaPlan,
@@ -229,5 +231,43 @@ describe('going to a task', () => {
     const s = at({ tab: 'ideas', last: status(plan(A)) });
     expect(goToIdeaPlan(s, 'agent_plans/a')).toMatchObject({ id: A, state: { tab: 'plans', expanded: [A] } });
     expect(goToIdeaPlan(s, 'agent_plans/zz')).toMatchObject({ id: undefined, state: { tab: 'plans', expanded: [] } });
+  });
+});
+
+describe('History and the summary screen', () => {
+  const ARCHIVED = '/ws/agent_plans/_archive/old';
+  const history = [{ folder: ARCHIVED, name: 'old', summary: null, narrative: '' }];
+
+  it('the History tab survives the saved state, and so does the open summary', () => {
+    const saved = toSaved(openSummary(at({ last: { ...status(plan(A)), history } }), ARCHIVED));
+    expect(saved).toMatchObject({ tab: 'history', summary: ARCHIVED });
+    const back = fromSaved(readSaved(JSON.parse(JSON.stringify(saved))));
+    expect(back).toMatchObject({ tab: 'history', summary: ARCHIVED });
+    expect(readSaved({ version: SAVED_VERSION, tab: 'history' }).tab).toBe('history');
+    expect(readSaved({ version: SAVED_VERSION, summary: 7 })).not.toHaveProperty('summary');
+    expect(toSaved(at())).not.toHaveProperty('summary');
+  });
+
+  it('a card opens the summary on the History tab, and «back» closes it', () => {
+    const open = openSummary(at({ tab: 'plans' }), ARCHIVED);
+    expect(open).toMatchObject({ tab: 'history', summary: ARCHIVED });
+    expect(closeSummary(open)).toMatchObject({ tab: 'history', summary: undefined });
+  });
+
+  it('a new status keeps the summary while its plan is still in History, and drops it after', () => {
+    const open = openSummary(at({ last: { ...status(plan(A)), history } }), ARCHIVED);
+    expect(receive(open, { ...status(plan(A)), history }).summary).toBe(ARCHIVED);
+    expect(receive(open, status(plan(A))).summary).toBeUndefined();
+  });
+
+  it('History has no search: the fields and «Clear» leave the filters of the other tabs alone', () => {
+    const s = at({ tab: 'history' });
+    expect(setField(s, 'q', 'x')).toBe(s);
+    expect(clearFilters(s)).toBe(s);
+  });
+
+  it('the render input carries the archived plans and the open summary', () => {
+    const s = openSummary(at({ last: { ...status(plan(A)), history } }), ARCHIVED);
+    expect(renderInput(s, stringsFor('en'), true)).toMatchObject({ tab: 'history', history, summary: ARCHIVED });
   });
 });

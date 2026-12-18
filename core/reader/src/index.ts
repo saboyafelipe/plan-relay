@@ -86,7 +86,15 @@ export {
   type WorkspaceMode,
 } from './journal';
 export { parseTimeline, readPlanTimelineFromFiles, timelineOfTask } from './timeline';
-export { parseSummary, readPlanSummaryFromFiles, summarizePlan, type PlanSummaryInput } from './summary';
+export { parseSummary, readPlanSummaryFromFiles, summarizePlan, summaryNarrative, type PlanSummaryInput } from './summary';
+export {
+  buildPlanGraph,
+  type BuildPlanGraphOptions,
+  type GraphNode,
+  type GraphPhaseGroup,
+  type PlanGraph,
+  type PlanGraphSource,
+} from './graph';
 export {
   parseDecisionDetails,
   parseGoal,

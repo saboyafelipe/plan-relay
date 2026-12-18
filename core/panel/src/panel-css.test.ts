@@ -1,13 +1,39 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse, type AtRule, type ChildNode, type Container, type Declaration, type Rule } from 'postcss';
+import { inlineCssImports } from './css/inline-imports';
 
 // panel.css has no logic, but it has rules the owner asked for and that a careless tweak undoes.
 // Colors and fonts come only from `--pr-*` variables, which each host defines from its theme.
 // The assertions query the stylesheet as postcss parses it (rules, at-rules, declarations), not its text:
 // a reformatted file, a comment or a reordered selector list does not break them.
-const css = readFileSync(join(import.meta.dirname, 'panel.css'), 'utf8');
+// The module files (`@import './css/<module>.css'`) are read in place, as the hosts bundle them.
+const readCss = (name: string): string => readFileSync(join(import.meta.dirname, name), 'utf8');
+const css = inlineCssImports('panel.css', readCss);
 const root = parse(css);
+
+describe('inlineCssImports', () => {
+  const files: Record<string, string> = {
+    'panel.css': "a {}\n@import './css/one.css';\n@import url('../x/two.css');\n@import 'pkg/three.css';\n@import './css/one.css';\nb {}\n",
+    'css/one.css': "@import './nested.css';\n.one {}\n",
+    'css/nested.css': "@import '../panel.css';\n.nested {}\n",
+    '../x/two.css': '.two {}\n',
+  };
+  const read = (name: string): string => {
+    const text = files[name];
+    if (text === undefined) throw new Error(`unexpected read of ${name}`);
+    return text;
+  };
+
+  it('puts each relative @import in place, once per file, and leaves a package import as it is', () => {
+    expect(inlineCssImports('panel.css', read)).toBe("a {}\n\n.nested {}\n\n.one {}\n\n.two {}\n\n@import 'pkg/three.css';\n\nb {}\n");
+  });
+
+  it('panel.css imports every module file of css/, and nothing reaches the hosts as an @import of its own', () => {
+    expect(css).not.toMatch(/@import\s+['"]\.\.?\//);
+    for (const module of ['history', 'graph', 'detail']) expect(readCss('panel.css')).toContain(`@import './css/${module}.css';`);
+  });
+});
 
 /** The declarations of a rule or block, property → value; a property declared twice keeps the last value. */
 type Declarations = Record<string, string>;

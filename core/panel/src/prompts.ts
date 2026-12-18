@@ -6,9 +6,10 @@ import { stringsFor } from '@plan-relay/i18n';
  * What the panel asks of the agent. `map`: the `.md` to map (a general plan or an idea), relative to the workspace
  * folder (with `/`). `refine`: the idea file to refine, with the same relative path. `plan`: the plan folder under
  * `agent_plans/` and the task ID. `run`: the plan folder under `agent_plans/`. `idea`: create a new idea, with no
- * argument; the agent asks for the subject.
+ * argument; the agent asks for the subject. `archive`: the done plan folder under `agent_plans/` to archive.
  */
-export type AgentAction = { map: string } | { refine: string } | { plan: string; id: string } | { run: string } | { idea: true };
+export type AgentAction =
+  { map: string } | { refine: string } | { plan: string; id: string } | { run: string } | { idea: true } | { archive: string };
 
 /**
  * The two packages the plan-relay marketplace serves, in the marketplace order: English as `plan-relay`, the one a
@@ -43,6 +44,7 @@ export function skillCommand(action: AgentAction, plugin: PluginName = 'plan-rel
   if ('map' in action) return skill('map', action.map);
   if ('plan' in action) return skill('plan', `${action.plan} ${action.id}`);
   if ('idea' in action) return skill('idea');
+  if ('archive' in action) return skill('archive', action.archive);
   return skill('run', `agent_plans/${action.run}`);
 }
 

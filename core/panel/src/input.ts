@@ -2,6 +2,9 @@
 // uses. The types are structural on purpose: the reader's validated status (core/reader), or any
 // host's, is accepted as it is, so the panel does not depend on who read it.
 import type { Key } from '@plan-relay/i18n';
+import type { PlanState, PlanSummaryData, TimelineEvent } from '@plan-relay/reader';
+
+export type { PlanState, PlanSummaryData, TimelineEvent } from '@plan-relay/reader';
 
 /** The groups of contract 1. */
 export type TaskGroup = 'in-progress' | 'available' | 'owner' | 'blocked' | 'draft' | 'done' | 'cancelled' | 'abandoned' | 'invalid';
@@ -35,6 +38,10 @@ export interface TaskInput {
   role?: string;
   /** Only present, and true, on an in-progress task whose `Blocked by:` has an ID that is not done. */
   paused?: true;
+  /** `Tokens:`, only on a task whose header has it with an integer ≥ 0 (scripts version 27). */
+  tokens?: number;
+  /** The whole «Goal» (or «Objetivo») section, only when the task has it and it is not empty (scripts version 27). */
+  goal?: string;
 }
 
 export interface PhaseInput {
@@ -55,6 +62,21 @@ export interface StatusInput {
   /** IDs of the tasks that can run at the same time right now. */
   parallel: string[];
   run: { open: boolean; log: string } | null;
+  /** `active`, `done` or `archived`; scripts older than version 27 leave it out, and the view works it out from the tasks. */
+  plan_state?: PlanState;
+  /** The events of `notes/timeline.tsv`, in file order; absent when the host did not read them. */
+  timeline?: TimelineEvent[];
+}
+
+/** An archived plan, for the History tab: its folder under `agent_plans/_archive/`, the data of its `SUMMARY.md` and the text below the title. */
+export interface HistoryInput {
+  /** The archived plan folder: identifies the card and the summary screen. */
+  folder: string;
+  name: string;
+  /** The data half of `SUMMARY.md`; null when the file is missing or has no `Plan:`. */
+  summary: PlanSummaryData | null;
+  /** The narrative half (`summaryNarrative`); empty when there is none. */
+  narrative: string;
 }
 
 /** The error codes that core/i18n translates: the `reader.<code>` keys. */

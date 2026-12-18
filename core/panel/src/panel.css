@@ -1,5 +1,10 @@
 /* Only --pr-* variables, which the host defines from its theme (in VS Code: hosts/vscode/media/panel.css). */
 
+/* One file per module of the panel that grows on its own; the hosts bundle them (esbuild resolves the @import). */
+@import './css/history.css';
+@import './css/graph.css';
+@import './css/detail.css';
+
 /* The scrollbar gutter always stays reserved: without it, opening a phase made the page scroll,
    the card lost the width of the bar and changed shape (the @container queries at 260 and 280 px). */
 html {

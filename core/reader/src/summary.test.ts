@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlanStatus, TaskStatus } from './contract';
 import type { Files } from './files';
 import type { ParsedRunJournal } from './journal';
-import { parseSummary, readPlanSummaryFromFiles, summarizePlan } from './summary';
+import { parseSummary, readPlanSummaryFromFiles, summarizePlan, summaryNarrative } from './summary';
 
 function task(id: string, file: string, status: string, extra: Partial<TaskStatus> = {}): TaskStatus {
   return {
@@ -202,5 +202,21 @@ describe('readPlanSummaryFromFiles', () => {
   it('is a Failure when the file cannot be read', async () => {
     const d = await readPlanSummaryFromFiles(files({}, true), 'p');
     expect(d).toMatchObject({ error: { code: 'unreadable' } });
+  });
+});
+
+describe('summaryNarrative', () => {
+  it('is the text below the title, without the blank lines around it', () => {
+    const text = 'Plan: demo\nTokens: 12\n\n# demo — summary\n\n\nWhat was delivered.\n\n## Lessons\n- one\r\n\n\n';
+    expect(summaryNarrative(text)).toBe('What was delivered.\n\n## Lessons\n- one');
+  });
+
+  it('is empty without a title or without text below it', () => {
+    expect(summaryNarrative('Plan: demo\nTokens: 12\n')).toBe('');
+    expect(summaryNarrative('Plan: demo\n\n# demo — summary\n\n')).toBe('');
+  });
+
+  it('starts below the first title only: a later `# ` line is part of the text', () => {
+    expect(summaryNarrative('Plan: demo\n# demo\nIntro\n# Second\nMore')).toBe('Intro\n# Second\nMore');
   });
 });

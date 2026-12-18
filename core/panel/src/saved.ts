@@ -26,7 +26,10 @@ export type TasksView = 'phase' | 'status';
 export interface Saved {
   version: typeof SAVED_VERSION;
   expanded: string[];
-  /** The selected tab; a saved state from before the tabs (with `closedSections`) opens on Plans. */
+  /**
+   * The selected tab; a saved state from before the tabs (with `closedSections`) opens on Plans, and so does `history`
+   * read by a page from before that tab.
+   */
   tab: Tab;
   /** Per plan (`PlanView.id`), the `dir` of the phases open in the accordion. */
   openPhases: Record<string, string[]>;
@@ -41,6 +44,8 @@ export interface Saved {
   plugin?: PluginView | undefined;
   environment?: EnvironmentInput | undefined;
   notices?: string[];
+  /** The archived plan folder whose summary screen is open in History; absent with the list. */
+  summary?: string;
 }
 
 const GROUPS: readonly TaskGroup[] = ['in-progress', 'available', 'owner', 'blocked', 'draft', 'done', 'cancelled', 'abandoned', 'invalid'];
@@ -162,6 +167,7 @@ export function readSaved(x: unknown): Saved {
     advanced: g.advanced === true,
     view: g.view === 'status' ? 'status' : 'phase',
     pages,
+    ...(typeof g.summary === 'string' && g.summary !== '' ? { summary: g.summary } : {}),
     ...(g.version !== undefined ? hostData(g) : {}),
   };
 }

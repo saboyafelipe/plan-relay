@@ -2,8 +2,24 @@
 // (which sections open, pages, the path to a task), without the HTML render and without the DOM. A host that draws the
 // panel with something other than a webview reuses the same rules from here; `model.test.ts` holds the boundary.
 
-export type { StatusInput, PhaseInput, TaskGroup, TaskTier, TaskInput, IdeaInput, PlanInput, ErrorInput, ErrorCodeInput } from './input';
+export type {
+  StatusInput,
+  PhaseInput,
+  TaskGroup,
+  TaskTier,
+  TaskInput,
+  IdeaInput,
+  PlanInput,
+  ErrorInput,
+  ErrorCodeInput,
+  HistoryInput,
+  PlanState,
+  PlanSummaryData,
+  TimelineEvent,
+} from './input';
 export * from './view';
+export { historyView, summaryScreenView } from './history';
+export { graphView } from './graph';
 export {
   EMPTY_FILTERS,
   EMPTY_NOW_FILTERS,

@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { inlineCssImports } from '@plan-relay/panel';
 
 // The extension's media/panel.css: imports the core/panel CSS and defines the `--pr-*` variables
 // from the VS Code theme, so the panel follows the light, dark or high contrast theme.
 const EXTENSION = join(import.meta.dirname, '..', '..');
 const theme = readFileSync(join(EXTENSION, 'media', 'panel.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const core = readFileSync(join(EXTENSION, '..', '..', 'core', 'panel', 'src', 'panel.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+// The core CSS with its module files (`@import './css/<module>.css'`) in place, as esbuild bundles it.
+const CORE = join(EXTENSION, '..', '..', 'core', 'panel', 'src');
+const core = inlineCssImports('panel.css', (name) => readFileSync(join(CORE, name), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
 
 // The variables the page writes on the root (DOM measurements, like `--pr-filters-height`) do not come from the theme.
 const page = readFileSync(join(EXTENSION, '..', '..', 'core', 'panel', 'src', 'page-dom.ts'), 'utf8');
