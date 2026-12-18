@@ -2,7 +2,7 @@
 
 # Plan Relay for Antigravity
 
-Control panel (MCP App), skills (`idea`, `refine`, `map`, `plan`, `run`, `schedule`, `check`, `handoff`), `worker` subagent, and lifecycle hooks for running task-based work plans (`agent_plans/`) inside Antigravity.
+Control panel (MCP App), skills (`idea`, `refine`, `map`, `plan`, `run`, `schedule`, `check`, `handoff`, `archive`), `worker` subagent, and lifecycle hooks for running task-based work plans (`agent_plans/`) inside Antigravity.
 
 For what plan-relay is and the shared plan contract, see the [main README](../../README.md).
 
@@ -49,7 +49,7 @@ By default, the installer writes the unified plugin to `~/.gemini/config/plugins
 ## What gets installed
 
 - **MCP server and panel (`dist/server.mjs`, `dist/panel.html`):** exposes `open_plan_relay` with entrypoints for the conversation side pane (`aux_pane`) and the global workspace view (`global`), backed by `ui://plan-relay/panel.html` and app-only tools for workspace switching, persisted UI state, safe file URI resolution, plan deletion, give-up/reopen cascade previews and edits, and live session management (`pr_conversations_status`, `pr_start_conversation`).
-- **Skills, `COMMANDS.md`, and localization:** `idea`, `refine`, `map`, `plan`, `run` (with `WORKER.md`, `JOURNAL.md`, and `workflow.py`), `schedule`, `check`, and `handoff` — bundled with bilingual frontmatter and `locales/pt-BR/` in the default `--lang auto` build (or single-language under `--lang en|pt-BR`).
+- **Skills, `COMMANDS.md`, and localization:** `idea`, `refine`, `map`, `plan`, `run` (with `WORKER.md`, `JOURNAL.md`, and `workflow.py`), `schedule`, `check`, `handoff`, and `archive` — bundled with bilingual frontmatter and `locales/pt-BR/` in the default `--lang auto` build (or single-language under `--lang en|pt-BR`).
 - **Plan template and scripts:** copies `core/template/` (including `template/en/`), `core/scripts/`, and Antigravity scripts (`plugin-path.sh`, `check-agent.sh`, `guard-task-status.sh`, `stop-check-next-step.sh`, `context-hook.sh`, `post-task-sync.sh`, `bridge-register.sh`, `bridge-register.mjs`), plus `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg`, and `LICENSE`.
 - **Hooks (`hooks.json`):** `SessionStart` injects `plan-relay plugin root: <path>` and updates `$PLUGIN_DATA/workspace.json`; `PreInvocation` monitors context limits via `context-hook.sh` (`PLAN_RELAY_CONTEXT_LIMIT`); `PreToolUse` guards task `Status:` headers and owner-only give-up commands; `Stop` verifies an explicit `Next step:` before ending a session on an `in-progress` task.
 
@@ -57,6 +57,7 @@ By default, the installer writes the unified plugin to `~/.gemini/config/plugins
 
 - **Conversation view (`aux_pane`):** attaches task, idea, or plan context to the next chat message (`updateModelContext`), opens task and idea files in the auxiliary pane, and dispatches prompts directly through `app.sendMessage` (optionally targeting a new background session).
 - **Global view (`global`):** switches workspaces persisted in `$PLUGIN_DATA/workspace.json`, shows live `RUN_STATE_RUNNING` pills on active tasks and plans, and starts background Antigravity sessions via `ConversationService` (`junior` → `flash_lite`, `mid` → `flash`, `senior` → `pro`).
+- **Four tabs and the archive:** the panel has Now, Plans, History and Ideas. Now and Plans list only active plans; History lists the finished ones with an "Archive" action, which sends the `archive` skill, and the archived ones with their summary screen. The skill does not archive Antigravity conversations by tool: its sessions step tells you to use "Archive completed" in the panel, which filters the conversations of `done` tasks by their tags.
 - **In-memory credential bridge:** because MCP child processes do not inherit Antigravity language-server environment variables, agent commands register credentials in RAM over a private per-user FIFO (`0600` under `/tmp/plan-relay-<uid>`); tokens and server addresses are never written to disk. Until an agent turn runs a command in the current MCP server session, actions in `global` fall back gracefully to copying prompts to the clipboard.
 - **Read-only panel:** the panel computes plan state directly with `@plan-relay/reader` without executing workspace scripts, and serializes explicit edits through per-task `.lock-<ID>` locks.
 - **Autopilot:** see [docs/autopilot.md](../../docs/autopilot.md) for `workflow` (`run_workflow`) vs conversational wave loops and `Workspace: share` worktree integration.

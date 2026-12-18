@@ -4,6 +4,15 @@ All notable changes to the Plan Relay extension for VS Code. The format follows 
 
 ## [Unreleased]
 
+### Added
+
+- A "History" tab with the finished plans waiting to be archived, each with an "Archive" button that opens Claude Code with the `archive` skill, and the archived plans as cards with the duration, tasks, phases in time, tokens and pull request link. A click opens the summary screen of the plan.
+- The task detail shows the goal, the tokens used and the timeline of the task, and the panel draws the dependency graph of a plan with its critical path.
+
+### Changed
+
+- "Now" and "Plans" list only the active plans: a plan whose tasks are all finished moves to "History".
+
 ## [0.1.0] - 2026-11-16
 
 First public release.

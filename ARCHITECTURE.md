@@ -86,6 +86,7 @@ flowchart LR
 2. **Plan.** The state lives only in the task headers (`Status:`, `Blocked by:`…), as the [contract](core/contract/contract.md) defines. `status.sh` computes the state, `task.sh` is the only way to change `Status:`, and `map.sh` rewrites `MAP.md`.
 3. **`plan` / `run`.** `/plan-relay:plan <plan> [ID]` gives the briefing, claims, runs and closes one task in one session. `/plan-relay:run` drives the whole plan with parallel workers, stops when it needs the owner, and hands over when the context runs out.
 4. **Panel.** The VS Code extension or Antigravity MCP server finds `agent_plans/*/plan.json` with `@plan-relay/reader`, which computes the same state as `status.sh --json` without running any script from the workspace, draws it with `@plan-relay/panel` and, for each action, opens the agent with the prompt (`/plan-relay:plan …`, `/plan-relay:run …`, `/plan-relay:map …`) in its text box (VS Code), sends it into the chat or starts a background session via `ConversationService` (Antigravity), or copies to the clipboard as fallback.
+5. **Archive.** When every task is finished, the plan shows in the History tab. `/plan-relay:archive <plan>` writes its `SUMMARY.md`, offers to harvest and to archive the sessions, and moves the folder to `agent_plans/_archive/<plan>/` with `task.sh archive --yes`. Now and Plans then list only active plans.
 
 ## Glossary
 
@@ -105,6 +106,11 @@ The words the README, the skills and the panel use. The contract keys stay in En
 - **Cancel / replacement:** the agent swaps a task for another (`Replaced by:`) without losing work.
 - **Give up / reopen:** the owner takes a task out of the plan, together with everything that depended on it; reopening undoes that as a group. Cancelling and giving up both take a one-sentence **reason**, which goes to the `## Log`.
 - **Idea:** a plan not yet mapped, in `agent_plans/_ideas/<slug>.md`. `refine` sharpens it by questions until it is ready to map; its `Open questions:` line counts what is still undecided.
+- **Done plan / archived plan:** a plan is active while a task is not `done`, `cancelled` or `abandoned`, done when all are, and archived once `task.sh archive --yes` has moved it to `agent_plans/_archive/<plan>/`. `status.sh --json` says which in the top-level key `plan_state` (`active`, `done`, `archived`).
+- **`_archive/` and `SUMMARY.md`:** the folder of archived plans, which is not a plan for anything that looks for active ones, and the file at the root of each, with a data half (dates, phase ranges, counts, tokens, pull request) and a narrative half the agent writes.
+- **Timeline:** `notes/timeline.tsv`, one line per event of a plan (claim, close, release, run start and end, handoff), appended by the scripts and read by the task detail and the History tab.
+- **`Tokens:`:** the header key with the tokens a task used, summed by a hook and never written by hand.
+- **Goal:** the `## Goal` section of a task, read whole by every reader as the `goal` key of `status.sh --json`.
 - **Map:** turning a document or an idea into a plan; also `MAP.md`, the generated list of tasks by phase.
 - **Run / autopilot / conductor / worker:** one execution of the autopilot; the session that drives it; each subagent that runs one task.
 - **Handoff:** the record of where a session stopped, so another one can continue without the conversation.

@@ -29,12 +29,24 @@ Usa **Antigravity** em vez de Claude Code + VS Code? Instale o pacote unificado 
 
 ## O pane no Claude Code
 
-O próprio Claude Code também mostra os planos, num pane «Plan Relay» que o plugin traz, com as mesmas abas do painel do VS Code (Agora, Planos, Ideias).
+O próprio Claude Code também mostra os planos, num pane «Plan Relay» que o plugin traz, com as mesmas abas do painel do VS Code (Agora, Planos, Histórico, Ideias).
 
 - **Onde aparece:** ele abre sozinho no terminal (quando a janela tem 144 colunas ou mais) e na aba Code do aplicativo Desktop, sempre que o projeto tem `agent_plans/` na raiz. No VS Code ele não abre, porque a extensão já mostra o painel ali. `/plan-relay-panel` o reabre em qualquer superfície, mesmo num projeto sem `agent_plans/`. No app Desktop, enquanto o pane está fechado num projeto com `agent_plans/`, um botão «Abrir o Plan Relay» na faixa acima do prompt o reabre com um clique, porque nenhum menu do app abre o pane de um plugin.
 - **Versão mínima:** Claude Code 2.1.337 ou mais novo. O `/plan-relay-pt-br:check` avisa quando a instalada é mais antiga, e só o pane fica de fora: as skills continuam funcionando.
 - **Ações:** os botões que pedem trabalho do agente (executar uma task, conduzir o plano, mapear ou refinar uma ideia) rodam a skill na sessão atual. Desistir de uma task, reabri-la e apagar um plano são feitos pelo próprio pane, depois de uma confirmação, com o `task.sh` do plano. Um plano apagado vai para `agent_plans/_trash/`, de onde dá para recuperá-lo (no VS Code ele vai para a lixeira do sistema).
 - **O que difere do painel do VS Code:** uma lista curta, em [docs/claude-code-pane.pt-BR.md](docs/claude-code-pane.pt-BR.md).
+
+## De um plano concluído ao arquivo
+
+O painel tem quatro abas. Agora e Planos mostram só os planos ativos, aqueles com alguma task que ainda não está `done`, `cancelled` nem `abandoned`. Um plano com todas as tasks encerradas sai dessas abas e vai para o Histórico.
+
+1. **Concluído.** O plano ainda está em `agent_plans/<plano>/`. O Histórico o lista no topo, em «Concluídos, por arquivar», com o botão «Arquivar».
+2. **Arquivar.** «Arquivar» (ou `/plan-relay-pt-br:archive <plano>`) roda a skill `archive`. Ela recusa um plano com task aberta, escreve o `SUMMARY.md` do plano, propõe colher o que vale guardar e, no app Desktop, propõe arquivar as sessões em que as tasks rodaram (no Antigravity, use «Arquivar concluídas» no painel). Também limpa os worktrees e os branches locais que sobraram, perguntando antes do que não é seguro, e termina com `sh agent_plans/<plano>/task.sh archive --yes`.
+3. **Arquivado.** A pasta inteira passa a estar em `agent_plans/_archive/<plano>/`, que não é um plano para quem procura planos ativos. Um nome já ocupado vira `<plano>-2`, `-3`… O Histórico lista os planos arquivados abaixo dos concluídos, do mais recente para o mais antigo.
+
+O `SUMMARY.md` tem duas metades. A de dados é gerada dos cabeçalhos das tasks, dos diários do piloto e da linha do tempo: as datas, a faixa de tempo de cada fase, as tasks concluídas, canceladas e abandonadas, as subtasks, as escaladas, as corridas, os tokens e o link do PR do plano. A narrativa é o texto que o agente escreve abaixo do título: o que foi entregue, as decisões que importam e as lições. Os tokens de cada sessão são somados por um hook numa linha `Tokens:` do cabeçalho da task, e os eventos do plano (reclamar, fechar, corridas, passagens de bastão) são acrescentados a `notes/timeline.tsv`.
+
+No Histórico, um plano arquivado tem um cartão com a duração, as tasks, uma faixa das suas fases no tempo, os tokens e o link do PR. Um clique abre a tela do resumo. O detalhe de uma task mostra o objetivo, os tokens e a linha do tempo, e o painel desenha o grafo de dependências de um plano com o caminho crítico.
 
 ## No app Claude Desktop
 

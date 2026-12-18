@@ -29,12 +29,24 @@ Using **Antigravity** instead of Claude Code + VS Code? Install the unified mult
 
 ## The pane in Claude Code
 
-Claude Code itself shows the plans too, in a "Plan Relay" pane that the plugin brings, with the same tabs as the VS Code panel (Now, Plans, Ideas).
+Claude Code itself shows the plans too, in a "Plan Relay" pane that the plugin brings, with the same tabs as the VS Code panel (Now, Plans, History, Ideas).
 
 - **Where it appears:** it opens by itself in the terminal (when the window has 144 columns or more) and in the Code tab of the Desktop app, whenever the project has `agent_plans/` at its root. In VS Code it does not open, because the extension already shows the panel there. `/plan-relay-panel` reopens it on any surface, even in a project without `agent_plans/`. In the Desktop app, while the pane is closed in a project with `agent_plans/`, an «Open Plan Relay» button in the band above the prompt reopens it with a click, since no menu of the app can open a plugin's pane.
 - **Minimum version:** Claude Code 2.1.337 or newer. `/plan-relay:check` warns you when the installed one is older, and only the pane is left out: the skills keep working.
 - **Actions:** the buttons that need the agent (run a task, run the plan, map or refine an idea) run the skill in the current session. Giving up a task, reopening it and deleting a plan are done by the pane itself, after a confirmation, with the plan's own `task.sh`. A deleted plan goes to `agent_plans/_trash/`, where you can recover it (in VS Code it goes to the system trash).
 - **What differs from the VS Code panel:** a short list, in [docs/claude-code-pane.md](docs/claude-code-pane.md).
+
+## From a finished plan to the archive
+
+The panel has four tabs. Now and Plans show only the active plans, those with a task that is not yet `done`, `cancelled` or `abandoned`. A plan whose tasks are all finished leaves them and goes to History.
+
+1. **Finished.** The plan is still in `agent_plans/<plan>/`. History lists it at the top, under "Done, to archive", with an "Archive" button.
+2. **Archive.** "Archive" (or `/plan-relay:archive <plan>`) runs the `archive` skill. It refuses a plan with an open task, writes the plan's `SUMMARY.md`, offers to harvest what is worth keeping, and, in the Desktop app, offers to archive the sessions the tasks ran in (Antigravity: use "Archive completed" in the panel). It also cleans up leftover worktrees and local branches, asking before anything that is not safe, and ends with `sh agent_plans/<plan>/task.sh archive --yes`.
+3. **Archived.** The whole folder is now in `agent_plans/_archive/<plan>/`, which is not a plan for anything that looks for active plans. A name that is taken becomes `<plan>-2`, `-3`… History lists the archived plans below the finished ones, the most recent first.
+
+The `SUMMARY.md` has two halves. The data half is generated from the task headers, the autopilot journals and the timeline: the dates, the time range of each phase, the tasks done, cancelled and abandoned, the subtasks, the escalations, the runs, the tokens and the link to the plan's pull request. The narrative half is text the agent writes under the title: what was delivered, the decisions that matter and the lessons. Each session's tokens are summed into a `Tokens:` line of the task header by a hook, and the events of the plan (claims, closes, runs, handoffs) are appended to `notes/timeline.tsv`.
+
+In History, an archived plan has a card with its duration, tasks, a strip of its phases in time, the tokens and the pull request link. A click opens the summary screen. A task's detail shows its goal, its tokens and its timeline, and the panel can draw the dependency graph of a plan with its critical path.
 
 ## In the Claude Desktop app
 

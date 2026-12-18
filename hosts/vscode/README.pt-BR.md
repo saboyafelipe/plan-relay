@@ -21,6 +21,12 @@ Um painel do VS Code para os planos de trabalho que agentes de código executam 
 2. Sem plano ainda: clique com o botão direito num documento `.md` no Explorer e escolha «Criar tasks deste plano». O Claude Code abre com `/plan-relay-pt-br:map <documento>.md`; a skill desenha as tasks e espera a sua aprovação.
 3. No painel (ícone «Plan Relay» da barra lateral secundária), clique em «Executar» numa task livre, ou em «Conduzir» para o piloto automático.
 
+## As quatro abas
+
+- **Agora, Planos e Ideias** listam só os planos ativos e as ideias. Um plano com todas as tasks `done`, `cancelled` ou `abandoned` sai de Agora e de Planos.
+- **Histórico** lista no topo os planos concluídos, em «Concluídos, por arquivar», cada um com o botão «Arquivar», que abre o Claude Code com a skill `archive`, e abaixo os planos arquivados, do mais recente para o mais antigo. O cartão de um plano arquivado mostra a duração, as tasks, as fases no tempo, os tokens e o link do PR, e um clique abre a tela do resumo. A pasta arquivada é `agent_plans/_archive/<plano>/`, com um `SUMMARY.md`.
+- O detalhe de uma task também mostra o objetivo, os tokens e a linha do tempo, e o painel desenha o grafo de dependências de um plano com o caminho crítico.
+
 ## Configurações
 
 | Configuração | O que faz |
