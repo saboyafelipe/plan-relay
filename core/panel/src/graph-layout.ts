@@ -105,7 +105,7 @@ const SIDE_PAD = 12;
 const TOP_PAD = 36;
 const BOTTOM_PAD = 12;
 
-/** An SVG cubic Bézier path, `M x y C x1 y1, x2 y2, x y` (built from pieces: the strings check reads letters apart). */
+/** An SVG cubic Bezier path, `M x y C x1 y1, x2 y2, x y` (built from pieces: the strings check reads letters apart). */
 function curve(start: Point, c1: Point, c2: Point, end: Point): string {
   const pt = (p: Point): string => `${p[0]} ${p[1]}`;
   return ['M', pt(start), 'C', `${pt(c1)},`, `${pt(c2)},`, pt(end)].join(' ');
@@ -140,7 +140,7 @@ function edgePath(
 
 /**
  * Left-to-right, phase-grouped topological coordinates for an SVG drawing of the graph. Keeps columns readable at 1:1
- * scale and routes edges with cubic Bézier curves.
+ * scale and routes edges with cubic Bezier curves.
  */
 export function graphLayout<N extends LayoutNodeInput, E extends { from: string; to: string }>(
   nodes: readonly N[],

@@ -30,7 +30,18 @@ function task(id: string, group: TaskView['group']): TaskView {
 }
 
 function plan(name: string, over: Partial<PlanView> = {}): PlanView {
-  return { id: `/ws/agent_plans/${name}`, name, badge: 'in-progress', pct: 0, done: 0, total: 1, phases: [], tasks: [], parallel: [], ...over };
+  return {
+    id: `/ws/agent_plans/${name}`,
+    name,
+    badge: 'in-progress',
+    pct: 0,
+    done: 0,
+    total: 1,
+    phases: [],
+    tasks: [],
+    parallel: [],
+    ...over,
+  };
 }
 
 const body = (plans: PlanView[]): string => nowBody(plans, EMPTY_NOW_FILTERS, false, { openPhases: {}, pages: {} }, X);

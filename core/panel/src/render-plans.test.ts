@@ -30,7 +30,18 @@ function task(id: string, group: TaskView['group']): TaskView {
 }
 
 function plan(name: string, over: Partial<PlanView> = {}): PlanView {
-  return { id: `/ws/agent_plans/${name}`, name, badge: 'in-progress', pct: 0, done: 0, total: 1, phases: [], tasks: [], parallel: [], ...over };
+  return {
+    id: `/ws/agent_plans/${name}`,
+    name,
+    badge: 'in-progress',
+    pct: 0,
+    done: 0,
+    total: 1,
+    phases: [],
+    tasks: [],
+    parallel: [],
+    ...over,
+  };
 }
 
 const body = (plans: PlanView[]): string =>
@@ -49,7 +60,10 @@ describe('plansBody only shows the active plans', () => {
   });
 
   it('leaves out a plan without plan_state whose tasks are all done', () => {
-    const html = body([plan('live-plan', { tasks: [task('A-01', 'available')] }), plan('finished-plan', { tasks: [task('B-01', 'done')] })]);
+    const html = body([
+      plan('live-plan', { tasks: [task('A-01', 'available')] }),
+      plan('finished-plan', { tasks: [task('B-01', 'done')] }),
+    ]);
     expect(html).not.toContain('finished-plan');
   });
 
