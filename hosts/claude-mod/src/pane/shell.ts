@@ -46,7 +46,7 @@ export interface ShellActions {
 }
 
 /** The key that shows each tab: navigation only, the same on every surface. */
-const TAB_KEYS: Readonly<Record<Tab, string>> = { now: '1', plans: '2', history: '3', ideas: '4' };
+const TAB_KEYS: Readonly<Record<Tab, string>> = { now: '1', plans: '2', ideas: '3' };
 
 function body(
   el: Elements,
