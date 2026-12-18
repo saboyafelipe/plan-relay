@@ -1,2 +1,102 @@
 /* The History tab: the done plans to archive, the cards of the archived plans with their phase band, and the summary
    screen. Imported by panel.css; only --pr-* variables, like the rest of the panel. */
+.hsec {
+  margin: 8px 0 12px;
+}
+.hsec h2 {
+  font-size: 1em;
+  margin: 0 0 6px;
+  color: var(--pr-fg);
+}
+.hlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hcard {
+  border: 1px solid var(--pr-border);
+  border-radius: 4px;
+  padding: 6px 8px;
+  color: var(--pr-fg);
+}
+.hcard.todo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hc-open {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.hc-open:hover {
+  background: var(--pr-hover-bg);
+}
+.hc-open:focus-visible {
+  outline: 1px solid var(--pr-focus);
+}
+.hc-name {
+  font-weight: 600;
+  display: block;
+}
+.hc-date,
+.hc-stats {
+  color: var(--pr-muted-fg);
+  font-size: 0.9em;
+}
+.hc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.hc-band {
+  display: flex;
+  overflow: hidden;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--pr-track-bg);
+}
+.hc-seg {
+  flex: none;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--pr-state-run);
+}
+.hc-pr {
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--pr-link-fg);
+}
+.hc-pr:hover {
+  color: var(--pr-link-active-fg);
+}
+.hs-text {
+  white-space: pre-wrap;
+  font-family: var(--pr-mono-font);
+  color: var(--pr-fg);
+  margin: 4px 0 0;
+}
+.hs-empty,
+.empty {
+  color: var(--pr-muted-fg);
+}
+.hs {
+  max-width: 90%;
+}
+.hs-counts {
+  margin: 6px 0;
+  padding-left: 18px;
+}
