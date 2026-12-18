@@ -7135,7 +7135,7 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks
 var TITLE = "Plan Relay";
 var REFRESH_GLYPH = "\u21BB";
 var NO_RUNS2 = /* @__PURE__ */ new Map();
-var TAB_KEYS = { now: "1", plans: "2", history: "3", ideas: "4" };
+var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
 function body2(el, s, x, actions, runs, inbox) {
   const { act, agent, details, ideaDetails } = actions;
   let row3;
