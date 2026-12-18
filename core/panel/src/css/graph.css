@@ -1,2 +1,94 @@
 /* The dependency graph section: nodes, edges, the critical path and the text alternative. Imported by panel.css; only
-   --pr-* variables, like the rest of the panel. */
+   --pr-* variables, like the rest of the panel. A node takes its color from its .status-* class (currentColor). */
+.graph {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.graph-title {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.graph-critical,
+.graph-cycle {
+  margin: 0;
+}
+
+.graph-cycle {
+  color: var(--pr-error-fg);
+}
+
+.graph-canvas {
+  overflow: auto;
+  border: 1px solid var(--pr-border);
+  border-radius: 4px;
+}
+
+.graph-svg {
+  display: block;
+  font-family: var(--pr-font);
+  font-size: 11px;
+}
+
+.graph-band {
+  fill: none;
+  stroke: var(--pr-border);
+}
+
+.graph-band-title {
+  fill: var(--pr-muted-fg);
+}
+
+.graph-edge {
+  fill: none;
+  stroke: var(--pr-muted-fg);
+  stroke-width: 1.2;
+}
+
+.graph-edge.critical {
+  stroke: var(--pr-link-fg);
+  stroke-width: 2.4;
+}
+
+/* Opaque, so an edge under a node does not show through it. */
+.graph-node-box {
+  fill: var(--pr-bg);
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+.graph-node.critical .graph-node-box {
+  stroke-width: 2.4;
+}
+
+.graph-node.focused .graph-node-box {
+  stroke: var(--pr-focus);
+  stroke-width: 3;
+}
+
+.graph-node-id {
+  fill: currentColor;
+  font-family: var(--pr-mono-font);
+  font-weight: 600;
+}
+
+.graph-node-tier {
+  fill: var(--pr-muted-fg);
+}
+
+.graph-node-title {
+  fill: var(--pr-fg);
+}
+
+.graph-path,
+.graph-list {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.graph-list {
+  color: var(--pr-muted-fg);
+}
