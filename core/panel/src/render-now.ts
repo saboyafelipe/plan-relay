@@ -4,7 +4,7 @@ import { minutesText } from './duration';
 import type { TaskGroup } from './input';
 import { countByState, filter, activeNowFilters, termsOf, type Filters, type NowFilters } from './filter';
 import { statusIcon } from './icons';
-import { nowView, type NowPlan, type TaskView, type PlanView } from './view';
+import { nowView, isActivePlan, type NowPlan, type TaskView, type PlanView } from './view';
 import { type Section, taskList, planMarks, planActions, sections, chip, type BarConfig, filterBar } from './render-shared';
 import { escapeHtml } from './util';
 import { NOW_SECTIONS, nowKey, nowSectionsByDefault } from './layout';
@@ -72,8 +72,10 @@ function nowCard(r: NowPlan, e: NowState, x: Strings, active: boolean, terms: re
  * The body of the «Now» tab: the bar (search, chips by group and, with more than one plan, the plan in the advanced part) and a card
  * per plan with something to do, with the sections in progress, waiting for you, available and what unblocks next; with nothing, one line.
  */
-export function nowBody(plans: readonly PlanView[], f: NowFilters, advanced: boolean, e: NowState, x: Strings): string {
-  if (plans.length === 0) return filteredNowBody(plans, plans, e, x, false, []);
+export function nowBody(all: readonly PlanView[], f: NowFilters, advanced: boolean, e: NowState, x: Strings): string {
+  // Only the active plans: a done plan waits in History, an archived one lives there.
+  const plans = all.filter(isActivePlan);
+  if (plans.length === 0) return filteredNowBody(plans, plans, e, x, false, [], all.length > 0);
   const active = activeNowFilters(f);
   const ofPlan = f.plan === '' ? plans : plans.filter((p) => p.id === f.plan);
   // The chips count by the search and the plan, not by their own group (they show what would come from selecting them).
@@ -127,8 +129,10 @@ function filteredNowBody(
   x: Strings,
   active: boolean,
   terms: readonly string[],
+  allInHistory = false,
 ): string {
   const a = nowView(filtered);
+  if (allInHistory) return `<p class="now-empty">${escapeHtml(x.t('now.allDone'))}</p>`;
   if (active && a.plans.length === 0) return `<p class="empty no-result">${escapeHtml(x.t('filter.noResultNow'))}</p>`;
   // With a filter in effect, «nothing available» and «everything done» would speak of the slice, not of the plan: they are left out.
   let notice = '';

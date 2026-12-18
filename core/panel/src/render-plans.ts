@@ -3,7 +3,7 @@ import type { Key, Strings } from '@plan-relay/i18n';
 import type { TaskGroup } from './input';
 import { countByState, filter } from './filter';
 import { ring, stackedBar, statusIcon, type SegmentColor } from './icons';
-import type { PhaseView, TaskView, PlanView } from './view';
+import { isActivePlan, type PhaseView, type TaskView, type PlanView } from './view';
 import { escapeHtml } from './util';
 import {
   phaseDone,
@@ -252,7 +252,7 @@ function plansBar(plans: readonly PlanView[], r: Slice, x: Strings): string {
 
 /** The body of the «Plans» tab: the search and filter bar and a card per plan; without a plan, one line. */
 export function plansBody(
-  plans: readonly PlanView[],
+  all: readonly PlanView[],
   expanded: ReadonlySet<string>,
   menuOpen: string | undefined,
   openPhases: Readonly<Record<string, readonly string[]>>,
@@ -261,8 +261,12 @@ export function plansBody(
   x: Strings,
 ): string {
   const { filters } = slice;
+  // Only the active plans: a done plan waits in History, an archived one lives there.
+  const plans = all.filter(isActivePlan);
   let plansListBody: string;
-  if (plans.length === 0) {
+  if (plans.length === 0 && all.length > 0) {
+    plansListBody = `<p class="empty">${escapeHtml(x.t('plans.allDone'))}</p>`;
+  } else if (plans.length === 0) {
     // The argument is HTML (the path in <code>): it goes in after escapeHtml on the text.
     const empty = escapeHtml(x.t('panel.empty', '\u0000')).replace('\u0000', '<code>agent_plans/</code>');
     plansListBody = `<p class="empty">${empty}</p>`;
