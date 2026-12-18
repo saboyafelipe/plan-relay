@@ -139,7 +139,7 @@ export function shell(
       Box({ key: 'actions', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 1, children: [...updated, refresh] }),
     ],
   });
-  // The track spans the pane and each tab takes a third of it, from no width, so the three stay equal whatever their text.
+  // The track spans the pane and each tab takes a quarter of it, from no width, so the four stay equal whatever their text.
   const tabRow = graphical
     ? Box({
         key: 'tabs',
