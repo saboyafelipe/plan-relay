@@ -85,7 +85,7 @@ What is safe runs without asking, each command in its own call. What is not goes
 
 ## 6. Archive
 
-**A plan with a `scripts_version` below 27:** it has no `archive` verb. Tell the owner the plan has `scripts_version` <n>, that archiving arrived in 27 and that the plan's scripts need updating (`status.sh`, `task.sh` and `map.sh`, from `<plugin>/template/`) before running `{{AGENT_PLUGIN_SKILL_PREFIX}}archive <plan>` again; the `SUMMARY.md` stays, and the next run keeps the narrative. Stop here.
+**A plan with a `scripts_version` below 27:** it has no `archive` verb. Tell the owner the plan has `scripts_version` <n>, that archiving arrived in 27 and that the plan's scripts need updating (`status.sh`, `task.sh` and `map.sh`, to the version this plugin carries) before running `{{AGENT_PLUGIN_SKILL_PREFIX}}archive <plan>` again; the `SUMMARY.md` stays, and the next run keeps the narrative. Stop here.
 
 Otherwise: card `Archive`, "Archive the plan <plan> into agent_plans/_archive/?", options "Yes, archive" and "No". With the yes, `sh agent_plans/<plan>/task.sh archive --yes`: the script moves the whole folder to `agent_plans/_archive/<plan>/` (`-2`, `-3`… when the name already exists) and prints the destination. If it refuses, show its message and stop. Without the yes, the plan stays where it is, with the `SUMMARY.md` ready.
 

@@ -85,7 +85,7 @@ O que é seguro roda sem pergunta, cada comando na sua chamada. O que não é va
 
 ## 6. Arquivar
 
-**Plano de `scripts_version` abaixo de 27:** não tem o verbo `archive`. Dizer ao dono que o plano tem `scripts_version` <n>, que o arquivar chegou na 27 e que é preciso atualizar os scripts do plano (`status.sh`, `task.sh` e `map.sh`, a partir de `<plugin>/template/`) e rodar `/plan-relay-pt-br:archive <plano>` de novo; o `SUMMARY.md` fica, e a próxima corrida preserva a narrativa. Parar aqui.
+**Plano de `scripts_version` abaixo de 27:** não tem o verbo `archive`. Dizer ao dono que o plano tem `scripts_version` <n>, que o arquivar chegou na 27 e que é preciso atualizar os scripts do plano (`status.sh`, `task.sh` e `map.sh`, para a versão que este plugin traz) e rodar `/plan-relay-pt-br:archive <plano>` de novo; o `SUMMARY.md` fica, e a próxima corrida preserva a narrativa. Parar aqui.
 
 Senão: cartão `Arquivar`, «Arquivar o plano <plano> em agent_plans/_archive/?», opções «Sim, arquivar» e «Não». Com o sim, `sh agent_plans/<plano>/task.sh archive --yes`: o script move a pasta inteira para `agent_plans/_archive/<plano>/` (`-2`, `-3`… quando o nome já existe) e imprime o destino. Se recusar, mostrar a mensagem dele e parar. Sem o sim, o plano fica onde está, com o `SUMMARY.md` pronto.
 

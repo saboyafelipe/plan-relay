@@ -661,7 +661,7 @@ check_skills() {
 
   printf '%s\n' "COMMANDS.md $l (the command rule in a single file)"
   check "$l: the text of the rule is only in COMMANDS.md" "$(rule_in "$a" "$a/COMMANDS.md" "$sk"/*/*.md)" "COMMANDS.md "
-  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
+  for f in archive/SKILL.md check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
     check "$l: skills/$f cites <plugin>/COMMANDS.md" "$(has "$sk/$f" '<plugin>/COMMANDS.md')" "yes"
   done
   # A skill that only says "read COMMANDS.md" got it read inside a compound command (cat, then the
@@ -671,7 +671,7 @@ check_skills() {
     en) first_read='The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`' ;;
     *) first_read='A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`' ;;
   esac
-  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
+  for f in archive/SKILL.md check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
     check "$l: skills/$f: the first call is a Read of COMMANDS.md, alone" "$(grep -c -F "$first_read" "$sk/$f")" "1"
   done
   # The check once went straight to the card of step 5 (reinstall the cached copy) and never wrote the
