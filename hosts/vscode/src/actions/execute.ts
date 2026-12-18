@@ -105,3 +105,17 @@ export async function run(plan: TargetPlan, currentRun: Run | null, deps: Action
   deps.channel.info(`${runInChannel}: ${plan.name} → ${inChannel(path, strings)}`);
   return 'opened';
 }
+
+/** "Archive" on a done plan: plugin required; opens the agent with the `archive` skill, which moves the plan to `_archive/`. */
+export async function archive(plan: TargetPlan, deps: ActionDeps): Promise<'opened' | 'no-plugin'> {
+  const strings = deps.strings ?? stringsFor();
+  const { t } = strings;
+  const archiveInChannel = inChannel('archive', strings);
+  if (!(await deps.plugin())) {
+    deps.channel.info(t('log.stoppedPlugin', `${archiveInChannel}: ${plan.name}`));
+    return 'no-plugin';
+  }
+  const path = await deps.openAgent(deps.prompt({ archive: plan.name }), plan.workspaceFolder);
+  deps.channel.info(`${archiveInChannel}: ${plan.name} → ${inChannel(path, strings)}`);
+  return 'opened';
+}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createPlan, temporaryFolder } from '@plan-relay/reader/testing';
 import { stringsFor } from '@plan-relay/i18n';
@@ -169,6 +169,22 @@ describe('the pages', () => {
     await received(editor!, 'status');
   });
 
+  it('the status message carries the archived plans with their summary', async () => {
+    const ws = workspaceWithPlan();
+    const archived = createPlan(ws.root, '_archive/old');
+    writeFileSync(join(archived, 'SUMMARY.md'), 'Plan: old\nArchived: 2027-01-09T10:05Z\n\n# old — summary\n\nIt shipped.\n');
+    createPlan(ws.root, '_archive/bare');
+    start({ prepare: () => fake.openFolders(ws.root) });
+    const sidebar = fake.resolveView(VIEW);
+    await received(sidebar, 'status');
+    const status = sidebar.webview.posted.find((m) => (m as { type: string }).type === 'status') as {
+      history: { name: string; summary: { plan: string } | null; narrative: string }[];
+    };
+    expect(status.history.map((h) => h.name)).toEqual(['bare', 'old']);
+    expect(status.history[0]).toMatchObject({ summary: null, narrative: '' });
+    expect(status.history[1]).toMatchObject({ summary: { plan: 'old' }, narrative: 'It shipped.' });
+  });
+
   it('"Plugin status…" shows the plugin state and the time of the last read', async () => {
     const ws = workspaceWithPlan();
     start({ prepare: () => fake.openFolders(ws.root) });
@@ -201,6 +217,7 @@ describe('the messages from the page', () => {
     [{ type: 'giveUp', plan: 'p', id: 'F1-01' }, 'giveUp', ['p', 'F1-01']],
     [{ type: 'reopen', plan: 'p', id: 'F1-01' }, 'reopen', ['p', 'F1-01']],
     [{ type: 'run', plan: 'p' }, 'run', ['p']],
+    [{ type: 'archive', plan: 'p' }, 'archive', ['p']],
     [{ type: 'copy', plan: 'p', id: 'F1-01' }, 'copy', ['p', 'F1-01']],
     [{ type: 'ideaRefine', idea: 'i.md' }, 'refineIdea', ['i.md']],
     [{ type: 'ideaMap', idea: 'i.md' }, 'createTasksFromIdea', ['i.md']],

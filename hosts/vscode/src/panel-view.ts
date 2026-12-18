@@ -10,6 +10,7 @@ import {
   isWebviewMessage,
   planView,
   statusText,
+  type HistoryInput,
   type WebviewMessage,
   type HostMessage,
   type PluginView,
@@ -28,7 +29,7 @@ import { hourMinute } from './format/time';
 import { alertEvents, type AlertActions, type Alerter } from './notify/alert';
 import { eventsBetween, eventLine } from './notify/events';
 import { panelHtml } from './panel';
-import { load, type LoadedPlan } from './plans/load';
+import { load, loadHistory, type LoadedPlan } from './plans/load';
 import { readPluginOnLoad, type RefreshReason } from './refresh/schedule';
 import { refreshLines } from './refresh/log-lines';
 import { createEditorPanel, revealPanel, editorSurface, type Surface } from './surface';
@@ -57,6 +58,7 @@ export interface ScheduleWiring {
 interface Reading {
   plans: LoadedPlan[];
   ideas: DiscoveredIdea[];
+  history: HistoryInput[];
   when: Date;
 }
 
@@ -125,12 +127,13 @@ export class PanelView implements vscode.WebviewViewProvider {
     // The version in the open repository changes with a checkout or a pull: re-read on the same schedule.
     if (readsPlugin) void this.readAlertSettings();
     // The ideas are read with the plans; `discoverIdeas` never rejects (an unreadable idea becomes `invalid`).
-    const plans = Promise.all([load(folders), discoverIdeas(nodeFiles, folders)]).then(
-      ([plans, ideas]) => {
+    // `loadHistory` never rejects either: an archived plan without a readable summary becomes a card with the name only.
+    const plans = Promise.all([load(folders), discoverIdeas(nodeFiles, folders), loadHistory(folders)]).then(
+      ([plans, ideas, history]) => {
         if (this.ongoing !== ongoing) return;
         // The events come from the previous load against the new one; the first of the session yields none.
         const previous = this.last?.plans;
-        this.last = { plans, ideas, when: new Date() };
+        this.last = { plans, ideas, history, when: new Date() };
         for (const l of refreshLines(reason, plans, strings)) channel[l.tier](l.text);
         const events = eventsBetween(previous, plans);
         for (const e of events) channel.info(eventLine(e, strings));
@@ -280,6 +283,9 @@ export class PanelView implements vscode.WebviewViewProvider {
       case 'run':
         await this.actions.run(message.plan);
         return;
+      case 'archive':
+        await this.actions.archive(message.plan);
+        return;
       case 'copy':
         await this.actions.copy(message.plan, message.id);
         return;
@@ -352,7 +358,7 @@ export class PanelView implements vscode.WebviewViewProvider {
     const plans = reading.plans.map((p) => planView(p, new Date(), this.strings));
     // This host handles the three idea actions; one it did not handle would be dropped from the list and the panel would not show the button.
     const ideas = ideasView(reading.ideas, IDEA_ACTIONS);
-    void this.post({ type: 'status', plans, updated: hourMinute(reading.when), ideas }, to).then((delivered) => {
+    void this.post({ type: 'status', plans, updated: hourMinute(reading.when), ideas, history: reading.history }, to).then((delivered) => {
       if (delivered) this.channel.info(this.strings.t('log.plansSent', plans.length));
     });
   }
