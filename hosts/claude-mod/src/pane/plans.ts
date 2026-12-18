@@ -10,6 +10,7 @@ import {
   DONE_BLOCK,
   filter,
   groupsKey,
+  isActivePlan,
   minutesText,
   openGroupsByDefault,
   openPhasesByDefault,
@@ -259,7 +260,8 @@ export function plansBody(
 ): RenderElement {
   const { Box, Text } = el;
   if (s.last === undefined) return Box({ key: 'plans', flexDirection: 'column', children: [] });
-  const plans = s.last.plans;
+  // Only the active plans: a done one waits in History to be archived, and an archived one lives there.
+  const plans = s.last.plans.filter(isActivePlan);
   if (plans.length === 0)
     return Box({
       key: 'plans',

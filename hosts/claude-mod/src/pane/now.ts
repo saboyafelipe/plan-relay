@@ -1,11 +1,12 @@
 // The Now tab's body, below «Waiting on you»: «In progress» and «Unblock next», each a card with a collapsible section row
 // and a line per task of every plan, the age or what the task waits on at the right edge. The free tasks lead «Unblock
-// next», marked «free», the ones that unblock most first. Pressing a line opens the task's detail below it, as in Plans,
+// next», marked «free», the ones that unblock most first. Only the active plans count: a done one waits in History. Pressing a line opens the task's detail below it, as in Plans,
 // and pressing it again closes it. There is no filter bar: a filter saved by an earlier version is
 // ignored, so Now always shows everything. The order and the lists are the panel model's (`nowView`), the same the VS
 // Code panel draws from; only the drawing is this mod's.
 import type { Strings } from '@plan-relay/i18n';
 import {
+  isActivePlan,
   nowKey,
   nowSectionsByDefault,
   nowView,
@@ -144,8 +145,12 @@ export function nowBody(
   details: OpenTasks = new OpenTasks(),
 ): RenderElement {
   const { Box, Text } = el;
-  const plans = s.last?.plans ?? [];
-  if (plans.length === 0) return Box({ key: 'now', flexDirection: 'column', children: [] });
+  const read = s.last?.plans ?? [];
+  if (read.length === 0) return Box({ key: 'now', flexDirection: 'column', children: [] });
+  // Only the active plans: a done one waits in History to be archived.
+  const plans = read.filter(isActivePlan);
+  if (plans.length === 0)
+    return Box({ key: 'now', flexDirection: 'column', marginTop: 1, children: [Text({ key: 'notice', dimColor: true, children: x.t('now.allDone') })] });
   const c: DetailCtx = { el, x, agent, details };
   const view = nowView(plans);
   const several = plans.length > 1;
