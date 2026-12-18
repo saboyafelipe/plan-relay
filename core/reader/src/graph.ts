@@ -1,5 +1,5 @@
 // The dependency graph of a plan: `Blocked by:` and the inverse edges, the topological layers and the critical path
-// (the longest `Blocked by:` chain, as `core/template/map.sh` draws it). Pure and without `node:path`, so the panel and
+// (the longest `Blocked by:` chain, as `core/template/map.sh` draws it). Pure and without the Node path module, so the panel and
 // every host build the same graph; the caller passes the plan name and its path already worked out.
 import type { Group, Tier } from './contract';
 
@@ -79,9 +79,162 @@ export interface BuildPlanGraphOptions {
   includeDone?: boolean | undefined;
 }
 
-/** The graph of the plan. A stub until the builder moves here from the MCP app: it throws `notImplemented`. */
+type SourceTask = PlanGraphSource['tasks'][number];
+
+function isExcludedGroup(group: Group): boolean {
+  return group === 'cancelled' || group === 'abandoned';
+}
+
+function slashes(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+$/, '');
+}
+
+/**
+ * The plan folder relative to the workspace folder, with `/`, worked out on the strings alone (no Node path module). A plan
+ * folder outside the workspace, or the workspace itself, comes back as it is, with `/`.
+ */
+export function planRelativePath(workspaceDir: string, planDir: string): string {
+  const workspace = slashes(workspaceDir);
+  const plan = slashes(planDir);
+  const rel = workspace && plan.startsWith(`${workspace}/`) ? plan.slice(workspace.length + 1) : '';
+  return rel || plan;
+}
+
+function resolveFilterPhase(phases: readonly { dir: string }[], rawFilter?: string): string | undefined {
+  const trimmed = rawFilter?.trim();
+  if (!trimmed) return undefined;
+  const exact = phases.find((p) => p.dir === trimmed);
+  if (exact) return exact.dir;
+  const lower = trimmed.toLowerCase();
+  const prefix = phases.find((p) => p.dir.toLowerCase().startsWith(lower));
+  return prefix ? prefix.dir : trimmed;
+}
+
+/** The longest `Blocked by:` chain over the active tasks (`map.sh` semantics), and the tasks found in a cycle. */
+function longestChain(activeTasks: readonly SourceTask[], byId: ReadonlyMap<string, SourceTask>) {
+  const memo = new Map<string, number>();
+  const visiting = new Set<string>();
+  const parent = new Map<string, string>();
+  const cycleSet = new Set<string>();
+
+  const depthOf = (id: string): number => {
+    const cached = memo.get(id);
+    if (cached !== undefined) return cached;
+    if (visiting.has(id)) {
+      cycleSet.add(id);
+      return 0;
+    }
+    visiting.add(id);
+    let best = 0;
+    let bestParent = '';
+    const task = byId.get(id);
+    if (task) {
+      for (const blockerId of task.blocked_by) {
+        if (!byId.has(blockerId)) continue;
+        const d = depthOf(blockerId);
+        if (d > best) {
+          best = d;
+          bestParent = blockerId;
+        }
+      }
+    }
+    visiting.delete(id);
+    if (bestParent) parent.set(id, bestParent);
+    const val = best + 1;
+    memo.set(id, val);
+    return val;
+  };
+
+  let lastCriticalId = '';
+  let longestDepth = 0;
+  for (const task of activeTasks) {
+    const d = depthOf(task.id);
+    if (d > longestDepth) {
+      longestDepth = d;
+      lastCriticalId = task.id;
+    }
+  }
+
+  const criticalPath: string[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined = lastCriticalId || undefined;
+  while (cursor && !seen.has(cursor)) {
+    seen.add(cursor);
+    criticalPath.unshift(cursor);
+    cursor = parent.get(cursor);
+  }
+  return { criticalPath, cycleTasks: [...cycleSet] };
+}
+
+/**
+ * The graph of the plan: the dependency DAG over the tasks that are neither `cancelled` nor `abandoned`, the inverse
+ * edges, and the longest `Blocked by:` chain (the critical path, as `core/template/map.sh` computes it). The filters
+ * narrow the nodes only: the critical path and the edges are always those of the whole plan.
+ */
 export function buildPlanGraph(options: BuildPlanGraphOptions): PlanGraph {
-  void options;
-  // One word on purpose: a literal with a space reads as interface text to the strings check.
-  throw new Error('notImplemented');
+  const { status } = options;
+  const includeDone = options.includeDone ?? true;
+
+  const activeTasks: SourceTask[] = [];
+  const byId = new Map<string, SourceTask>();
+  for (const task of status.tasks) {
+    if (isExcludedGroup(task.group)) continue;
+    activeTasks.push(task);
+    if (!byId.has(task.id)) byId.set(task.id, task);
+  }
+  const excludedCount = status.tasks.length - activeTasks.length;
+  const { criticalPath, cycleTasks } = longestChain(activeTasks, byId);
+
+  const unblocksMap = new Map<string, string[]>();
+  for (const task of activeTasks) {
+    for (const blockerId of task.blocked_by) {
+      const list = unblocksMap.get(blockerId);
+      if (list) list.push(task.id);
+      else unblocksMap.set(blockerId, [task.id]);
+    }
+  }
+
+  const filterPhase = resolveFilterPhase(status.phases, options.filterPhase);
+  const visibleTasks = activeTasks.filter((task) => {
+    const phaseDir = task.file.split('/')[0] ?? '';
+    if (filterPhase && phaseDir !== filterPhase) return false;
+    if (!includeDone && task.group === 'done') return false;
+    return true;
+  });
+
+  const nodes: GraphNode[] = visibleTasks.map((task) => ({
+    id: task.id,
+    title: task.title,
+    file: task.file,
+    group: task.group,
+    type: task.type,
+    track: task.track,
+    tier: task.tier,
+    blockedBy: [...task.blocked_by],
+    unblocks: unblocksMap.get(task.id) ?? [],
+    nextStep: task.next_step,
+  }));
+
+  const phases: GraphPhaseGroup[] = status.phases.map((p) => ({
+    dir: p.dir,
+    title: p.title,
+    done: p.done,
+    total: p.total,
+    pct: p.total > 0 ? Math.round((p.done / p.total) * 100) : 0,
+  }));
+
+  return {
+    plan: options.plan,
+    planName: options.planName,
+    planRelativePath: options.planRelativePath,
+    progress: { done: status.progress.done, total: status.progress.total, pct: status.progress.pct },
+    phases,
+    nodes,
+    criticalPath,
+    cycleTasks,
+    excludedCount,
+    ...(filterPhase ? { filterPhase } : {}),
+    includeDone,
+    parallel: [...status.parallel],
+  };
 }
