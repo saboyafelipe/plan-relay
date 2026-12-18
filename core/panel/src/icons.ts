@@ -25,6 +25,7 @@ const ACTION = {
   // The panel tabs: «Now» is the pulse of what is running, «Plans» a task list, «Ideas» a light bulb.
   now: '<path d="M1.5 8h3l2-4.5 3 9 2-4.5h3"/>',
   plans: '<path d="M2 4l1.2 1.2L5.5 3M2 8.5l1.2 1.2 2.3-2.2M7.5 4.2H14M7.5 8.7H14M7.5 13H14M2.5 13h2"/>',
+  history: '<path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 2.5v3h3M8 5v3l2 1.5"/>',
   ideas: '<path d="M8 1.8a4.2 4.2 0 0 0-2.5 7.6v2.1h5V9.4A4.2 4.2 0 0 0 8 1.8zM6 13.5h4"/>',
   // The ideas card: «New idea» is a +, «Open folder» a folder and «Refine» a file.
   new: '<path d="M8 3v10M3 8h10"/>',
