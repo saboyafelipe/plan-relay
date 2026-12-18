@@ -33,6 +33,7 @@
   "plans.result": "{0} {0|plano|planos} · {1} de {2} {2|task|tasks}",
   "plans.resultOne": "1 plano · {0} de {1} {1|task|tasks}",
   "plans.allDone": "Tudo feito",
+  "plans.noActive": "Nenhum plano ativo. Os terminados estão no Histórico.",
   "plans.resumeRun": "Retomar a condução",
   "view.now": "Agora",
   "now.inProgress": "Em andamento",

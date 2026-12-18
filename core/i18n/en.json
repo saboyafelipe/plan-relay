@@ -33,6 +33,7 @@
   "plans.result": "{0} {0|plan|plans} · {1} of {2} {2|task|tasks}",
   "plans.resultOne": "1 plan · {0} of {1} {1|task|tasks}",
   "plans.allDone": "All done",
+  "plans.noActive": "No active plan. The finished ones are in History.",
   "plans.resumeRun": "Resume run",
   "view.now": "Now",
   "now.inProgress": "In progress",

@@ -33,6 +33,7 @@
   "plans.result": "x-test:plans.result {0} {1} {2}",
   "plans.resultOne": "x-test:plans.resultOne {0} {1}",
   "plans.allDone": "x-test:plans.allDone",
+  "plans.noActive": "x-test:plans.noActive",
   "plans.resumeRun": "x-test:plans.resumeRun",
   "view.now": "x-test:view.now",
   "now.inProgress": "x-test:now.inProgress",
