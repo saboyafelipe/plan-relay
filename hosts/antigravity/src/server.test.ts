@@ -282,6 +282,21 @@ describe('antigravity MCP server tools', () => {
     expect(recordedCalls[1]?.body.model).toBe('flash_lite');
     expect(recordedCalls[2]?.body.model).toBe('pro');
 
+    // The Archive action starts a conversation with the archive skill prompt, titled by the caller.
+    const startArchive = await conn.client.callTool({
+      name: 'pr_start_conversation',
+      arguments: {
+        plan: planDir,
+        prompt: '/plan-relay:archive tiered-plan',
+        title: '/plan-relay:archive tiered-plan',
+        workspaceDir,
+      },
+    });
+    expect(startArchive.isError).toBeFalsy();
+    expect(startArchive.structuredContent).toMatchObject({ started: true, plan: 'tiered-plan', model: 'pro' });
+    expect(recordedCalls[3]?.body.title).toBe('/plan-relay:archive tiered-plan');
+    expect(recordedCalls[3]?.body.prompt).toEqual([{ text: '/plan-relay:archive tiered-plan' }]);
+
     // Rejects paths outside agent_plans/ and nonexistent task IDs.
     const outsideAttempt = await conn.client.callTool({
       name: 'pr_start_conversation',
@@ -780,6 +795,38 @@ describe('antigravity MCP server tools', () => {
       arguments: { plan: 'alpha-plan', taskId: 'F9-99', conversationId: 'conv-1', workspaceDir },
     });
     expect(unknownTaskRes.isError).toBe(true);
+  });
+
+  it('loads the timeline of each plan and the archived plans for the History tab, and opens on tab "history"', async () => {
+    const alphaDir = await createSamplePlan(workspaceDir, 'alpha-plan');
+    await mkdir(join(alphaDir, 'notes'), { recursive: true });
+    await writeFile(join(alphaDir, 'notes', 'timeline.tsv'), '2026-12-16T21:10Z\tclaim\tF0-02\ts1\t-\n', 'utf8');
+    const oldDir = await createSamplePlan(workspaceDir, '_archive/old-plan');
+    await writeFile(
+      join(oldDir, 'SUMMARY.md'),
+      'Plan: old-plan\nArchived: 2027-01-09T10:05Z\nTasks done: 2\n\n# old-plan — summary\n\nIt shipped.\n',
+      'utf8',
+    );
+    await createSamplePlan(workspaceDir, '_archive/bare-plan');
+    const bad = await createSamplePlan(workspaceDir, '_archive/bad-plan');
+    await mkdir(join(bad, 'SUMMARY.md'));
+
+    const conn = await connectTestClient({ dataDir, htmlPath, defaultWorkspace: workspaceDir });
+    cleanupFns.push(conn.close);
+
+    const res = await conn.client.callTool({ name: 'open_plan_relay', arguments: { workspaceDir, locale: 'en', tab: 'history' } });
+    expect(res.isError).toBeFalsy();
+    const payload = res.structuredContent as SnapshotStructuredContent & {
+      plans: Array<{ name: string; timeline?: Array<{ kind: string; tasks: string[] }> }>;
+      history: Array<{ name: string; summary: { plan: string; tasksDone: number } | null; narrative: string }>;
+    };
+    expect(payload.tab).toBe('history');
+    expect(payload.plans.map((p) => p.name)).toEqual(['alpha-plan']);
+    expect(payload.plans[0]?.timeline).toMatchObject([{ kind: 'claim', tasks: ['F0-02'] }]);
+    expect(payload.history.map((h) => h.name)).toEqual(['bad-plan', 'bare-plan', 'old-plan']);
+    expect(payload.history[0]).toMatchObject({ summary: null, narrative: '' });
+    expect(payload.history[1]).toMatchObject({ summary: null, narrative: '' });
+    expect(payload.history[2]).toMatchObject({ summary: { plan: 'old-plan', tasksDone: 2 }, narrative: 'It shipped.' });
   });
 
   it('archives conversations only on explicit app-only calls (pr_archive_conversation and pr_archive_completed_conversations)', async () => {

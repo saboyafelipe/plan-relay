@@ -4,6 +4,7 @@ import {
   bindPanel,
   type EnvironmentInput,
   type HostChannel,
+  type HistoryInput,
   type HostMessage,
   type IdeasView,
   type OwnerInboxView,
@@ -39,6 +40,8 @@ import { asRunReviewData, createRunReviewManager, type RunReviewManager } from '
 interface Snapshot {
   plans: PlanView[];
   ideas?: IdeasView;
+  /** The archived plans, for the History tab (`agent_plans/_archive/`). */
+  history?: HistoryInput[];
   ownerInboxes?: OwnerInboxView[];
   updated: string;
   revision?: number;
@@ -272,6 +275,7 @@ function pushSnapshot(snap: Snapshot, forceSelectSync = false): void {
     plans: snap.plans,
     updated: snap.updated,
     ...(snap.ideas ? { ideas: snap.ideas } : {}),
+    ...(snap.history ? { history: snap.history } : {}),
   });
   if (snap.environment) {
     emit({ type: 'environment', environment: snap.environment });
@@ -325,6 +329,10 @@ function promptFor(message: WebviewMessage): string | undefined {
     case 'run': {
       const name = planNameOf(message.plan);
       return `/plan-relay:run ${name}`;
+    }
+    case 'archive': {
+      const name = planNameOf(message.plan);
+      return `/plan-relay:archive ${name}`;
     }
     case 'ideaRefine':
       return `/plan-relay:refine ${relativeToWorkspace(message.idea)}`;
@@ -721,6 +729,7 @@ async function handleWebviewMessage(message: WebviewMessage): Promise<void> {
       return;
     case 'execute':
     case 'run':
+    case 'archive':
     case 'ideaRefine':
     case 'ideaMap': {
       const text = promptFor(message);

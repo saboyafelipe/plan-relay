@@ -11,10 +11,12 @@ import {
   errorMessage,
   generalChecks,
   readerError,
+  readPlanTimelineFromFiles,
   readStatus,
   type DiscoveredIdea,
   type PlanStatus,
   type ReaderError,
+  type TimelineEvent,
 } from '../../../../core/reader/src/index.ts';
 import { createIdea, nodeEnvironment, nodeFiles, readPlanInbox } from '../../../../core/reader/src/node.ts';
 import {
@@ -63,7 +65,10 @@ interface LoadedPlanBase {
   folder: string;
 }
 
-export type LoadedPlan = (LoadedPlanBase & { status: PlanStatus }) | (LoadedPlanBase & { error: ReaderError });
+/** The status of a plan with the events of its `notes/timeline.tsv` (empty when the file is missing or unreadable). */
+export type LoadedStatus = PlanStatus & { timeline?: TimelineEvent[] };
+
+export type LoadedPlan = (LoadedPlanBase & { status: LoadedStatus }) | (LoadedPlanBase & { error: ReaderError });
 
 export interface WorkspaceStore {
   active?: string;
@@ -224,12 +229,22 @@ async function loadPlans(folders: string[]): Promise<LoadedPlan[]> {
       const base = { workspaceFolder: p.workspaceFolder, name: p.name, folder: p.folder };
       try {
         const result = 'error' in p ? p : await readStatus(nodeFiles, p.folder);
-        return 'error' in result ? { ...base, error: result.error } : { ...base, status: result };
+        if ('error' in result) return { ...base, error: result.error };
+        return { ...base, status: { ...result, timeline: await readTimeline(p.folder) } };
       } catch (e) {
         return { ...base, error: readerError('exception', errorMessage(e)) };
       }
     }),
   );
+}
+
+/** The timeline of a plan; a file that cannot be read counts as no events, so it never hides the plan. */
+async function readTimeline(folder: string): Promise<TimelineEvent[]> {
+  try {
+    return await readPlanTimelineFromFiles(nodeFiles, folder);
+  } catch {
+    return [];
+  }
 }
 
 /** The snapshot of `open_plan_relay` and `pr_status`; an extension adds its own keys after `environment`. */
@@ -246,7 +261,7 @@ export interface SnapshotPayload {
   environment: ReturnType<typeof environmentOf>;
   focusPlan?: string;
   focusTaskId?: string;
-  tab?: 'plans' | 'ideas';
+  tab?: 'plans' | 'history' | 'ideas';
 }
 
 export function createMcpAppServer(options: McpAppServerOptions = {}, extensionFactory?: ServerExtensionFactory) {
@@ -588,7 +603,7 @@ export function createMcpAppServer(options: McpAppServerOptions = {}, extensionF
         locale: z.string().optional().describe('Optional UI locale such as pt-BR or en.'),
         focusPlan: z.string().optional().describe('Optional plan name or folder path to expand and focus in the panel.'),
         focusTaskId: z.string().optional().describe('Optional task ID to reveal and focus in the panel.'),
-        tab: z.enum(['plans', 'ideas']).optional().describe("Optional tab to activate ('plans' or 'ideas')."),
+        tab: z.enum(['plans', 'history', 'ideas']).optional().describe("Optional tab to activate ('plans', 'history' or 'ideas')."),
       },
       _meta: toolMeta('open_plan_relay', { ui: { resourceUri: APP_URI } }),
     },

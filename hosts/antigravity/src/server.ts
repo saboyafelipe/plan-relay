@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorMessage, readStatus } from '../../../core/reader/src/index.ts';
 import { nodeFiles } from '../../../core/reader/src/node.ts';
+import type { HistoryInput } from '../../../core/panel/src/index.ts';
 import {
   createMcpAppServer,
   StdioServerTransport,
@@ -23,6 +24,7 @@ import {
   type ConversationServiceStatus,
 } from './conversation-service.ts';
 import { collectDiagnostics, formatDiagnosticsSummary, type ExecProbe } from './diagnostics.ts';
+import { loadHistory } from './history.ts';
 import { readPlanRelaySidecars, type SidecarsSnapshot } from './sidecars.ts';
 
 export { isInside, readWorkspaceStore, saveActiveWorkspace, type WorkspaceStore } from '../../mcp-app/src/server/index.ts';
@@ -60,11 +62,12 @@ function antigravityExtension(
 
   return {
     async snapshotExtras({ folders }) {
-      const [conversationService, automations]: [ConversationServiceStatus, SidecarsSnapshot] = await Promise.all([
+      const [conversationService, automations, history]: [ConversationServiceStatus, SidecarsSnapshot, HistoryInput[]] = await Promise.all([
         convClient.listActive(folders[0]),
         loadSidecars(),
+        loadHistory(folders),
       ]);
-      return { conversationService, automations };
+      return { conversationService, automations, history };
     },
 
     summaryLines(extras) {
