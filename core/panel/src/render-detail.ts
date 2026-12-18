@@ -1,5 +1,6 @@
 // The task detail popup: the header fields, the dependencies both ways and the footer actions.
 import type { Key, Strings } from '@plan-relay/i18n';
+import { formatTokens, taskTimeline, timelineLine } from './detail';
 import { readableDate, shortDuration } from './duration';
 import { icon, statusIcon, type IconName } from './icons';
 import type { PlanView, TaskView } from './view';
@@ -50,12 +51,17 @@ function detailBody(p: PlanView, t: TaskView, x: Strings): string {
     field('detail.started', readableDate(t.started)),
     field('detail.finished', readableDate(t.finished)),
     field('detail.duration', t.duration === null ? '' : shortDuration(t.duration, x)),
+    ...(t.tokens !== undefined ? [field('taskinfo.tokens', formatTokens(t.tokens, x))] : []),
     `<dt>${escapeHtml(x.t('detail.file'))}</dt><dd class="file">${escapeHtml(t.file)}</dd>`,
   ];
   const missing = t.waitingOn.length ? x.t('detail.countMissing', t.waitingOn.length) : '';
   const dependsOn = `${label(`${x.t('detail.dependsOn', t.blockedBy.length)}${missing}`)}${dependencyList(p, t.blockedBy, t.waitingOn, x)}`;
   const unblocks = `${label(x.t('detail.unblocks', t.unblocks.length))}${dependencyList(p, t.unblocks, [], x)}`;
-  return `<div class="db">${step}${paused}${output}<dl class="grid">${fields.join('')}</dl>${dependsOn}${unblocks}</div>`;
+  const goal = t.goal ? `${label(x.t('taskinfo.goal'))}<div class="box goal">${escapeHtml(t.goal)}</div>` : '';
+  const lines = taskTimeline(p.timeline, t.id).map((e) => timelineLine(e, x));
+  const items = lines.map((l) => `<li><span class="time">${escapeHtml(l.time)}</span> <span class="kind">${escapeHtml(l.kind)}</span>${l.ref ? ` <span class="ref">${escapeHtml(l.ref)}</span>` : ''}</li>`);
+  const timeline = lines.length ? `${label(x.t('taskinfo.timeline'))}<ul class="timeline">${items.join('')}</ul>` : '';
+  return `<div class="db">${step}${paused}${output}${goal}<dl class="grid">${fields.join('')}</dl>${dependsOn}${unblocks}${timeline}</div>`;
 }
 
 /** The footer actions: run or resume, open the file, copy the command, give up and reopen, as the task allows. */
