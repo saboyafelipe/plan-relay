@@ -13,6 +13,9 @@
 .db .timeline li {
   padding: 2px 0;
 }
+.db .timeline .kind {
+  font-weight: 600;
+}
 .db .timeline .time,
 .db .timeline .ref {
   color: var(--pr-muted-fg);
