@@ -1,6 +1,6 @@
 # Commands
 
-The plan-relay skills (`map`, `plan`, `run`, `check`, `handoff`, `idea`, `refine`) and the `run` workers read this file before the first shell command. It applies to every command they say to run.
+The plan-relay skills (`map`, `plan`, `run`, `check`, `handoff`, `idea`, `refine`, `archive`) and the `run` workers read this file before the first shell command. It applies to every command they say to run.
 
 Each `Bash` call is a single command, with its arguments written out: `sh agent_plans/recipe-site/status.sh --json`, `ls agent_plans`, `git check-ignore -q agent_plans`. Reading a file is `Read`, not `cat`; finding out whether a file exists is reading it or listing its folder. Nothing that joins or computes steps: no `$VAR`, `$(…)`, backticks, `;`, `&&`, `||`, `for`, pipes, `2>&1` or any other redirection.
 

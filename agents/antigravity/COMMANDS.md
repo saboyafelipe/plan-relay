@@ -1,6 +1,6 @@
 # Comandos (Antigravity)
 
-As skills do plan-relay (`map`, `plan`, `run`, `check`, `handoff`, `idea`, `refine`) e os trabalhadores do `run` leem este arquivo antes do primeiro comando de shell. Vale para todo comando que elas mandam rodar.
+As skills do plan-relay (`map`, `plan`, `run`, `check`, `handoff`, `idea`, `refine`, `archive`) e os trabalhadores do `run` leem este arquivo antes do primeiro comando de shell. Vale para todo comando que elas mandam rodar.
 
 Cada chamada `run_command` é um comando só, com os argumentos por extenso: `sh agent_plans/site-de-receitas/status.sh --json`, `ls agent_plans`, `git check-ignore -q agent_plans`. Ler um arquivo é `read_file`, não `cat`; editar é `edit_file` ou `write_file`. Nada que junte ou calcule passos: sem `$VAR`, `$(…)`, crases, `;`, `&&`, `||`, `for`, pipes, `2>&1` nem outro redirecionamento.
 
