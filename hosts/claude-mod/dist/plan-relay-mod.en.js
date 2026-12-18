@@ -771,7 +771,46 @@ var pt_BR_default = {
   "action.queued": "Na fila: roda quando a sess\xE3o ficar livre",
   "action.sent": "Enviada",
   "action.dropped": "Descartada: {0}",
-  "action.dismiss": "Dispensar"
+  "action.dismiss": "Dispensar",
+  "history.title": "Hist\xF3rico",
+  "history.toArchive": "Conclu\xEDdos, por arquivar ({0})",
+  "history.archive": "Arquivar",
+  "history.archiveLabel": "Arquivar o plano {0}",
+  "history.archivedSection": "Arquivados ({0})",
+  "history.empty": "Nenhum plano conclu\xEDdo ainda.",
+  "history.duration": "Dura\xE7\xE3o",
+  "history.tasks": "{0} {0|task conclu\xEDda|tasks conclu\xEDdas}",
+  "history.tokens": "{0} tokens gastos",
+  "history.pr": "PR do plano",
+  "history.phases": "Fases no tempo",
+  "history.phase": "Fase {0}: {1} \u2013 {2}",
+  "history.archivedOn": "Arquivado em {0}",
+  "history.openSummary": "Abrir o resumo de {0}",
+  "history.summaryTitle": "Resumo de {0}",
+  "history.summaryBack": "Voltar ao Hist\xF3rico",
+  "history.summaryNarrative": "O que foi entregue",
+  "history.summaryEmpty": "O resumo ainda n\xE3o tem texto.",
+  "history.started": "Come\xE7ou",
+  "history.finished": "Terminou",
+  "history.cancelled": "{0} {0|cancelada|canceladas}",
+  "history.abandoned": "{0} {0|abandonada|abandonadas}",
+  "history.subtasks": "{0} {0|subtask criada|subtasks criadas}",
+  "history.escalations": "{0} {0|escalada|escaladas}",
+  "history.runs": "{0} {0|corrida|corridas} do piloto",
+  "graph.title": "Depend\xEAncias",
+  "graph.criticalPath": "Caminho cr\xEDtico: {0}",
+  "graph.textAlternative": "{0}: depende de {1}; destrava {2}",
+  "graph.none": "nenhuma",
+  "graph.cycle": "Ciclo de bloqueio: {0}",
+  "taskinfo.goal": "Objetivo",
+  "taskinfo.tokens": "Tokens gastos",
+  "taskinfo.timeline": "Linha do tempo",
+  "taskinfo.timeline-claim": "reclamada",
+  "taskinfo.timeline-close": "fechada",
+  "taskinfo.timeline-release": "devolvida",
+  "taskinfo.timeline-run-start": "piloto come\xE7ou",
+  "taskinfo.timeline-run-end": "piloto terminou",
+  "taskinfo.timeline-handoff": "passada adiante"
 };
 
 // core/i18n/en.json
@@ -1547,7 +1586,46 @@ var en_default = {
   "action.queued": "Queued: it runs once the session is free",
   "action.sent": "Sent",
   "action.dropped": "Dropped: {0}",
-  "action.dismiss": "Dismiss"
+  "action.dismiss": "Dismiss",
+  "history.title": "History",
+  "history.toArchive": "Done, to archive ({0})",
+  "history.archive": "Archive",
+  "history.archiveLabel": "Archive the plan {0}",
+  "history.archivedSection": "Archived ({0})",
+  "history.empty": "No finished plan yet.",
+  "history.duration": "Duration",
+  "history.tasks": "{0} {0|task|tasks} done",
+  "history.tokens": "{0} tokens used",
+  "history.pr": "Plan pull request",
+  "history.phases": "Phases over time",
+  "history.phase": "Phase {0}: {1} \u2013 {2}",
+  "history.archivedOn": "Archived {0}",
+  "history.openSummary": "Open the summary of {0}",
+  "history.summaryTitle": "Summary of {0}",
+  "history.summaryBack": "Back to History",
+  "history.summaryNarrative": "What was delivered",
+  "history.summaryEmpty": "The summary has no text yet.",
+  "history.started": "Started",
+  "history.finished": "Finished",
+  "history.cancelled": "{0} cancelled",
+  "history.abandoned": "{0} abandoned",
+  "history.subtasks": "{0} {0|subtask|subtasks} created",
+  "history.escalations": "{0} {0|escalation|escalations}",
+  "history.runs": "{0} autopilot {0|run|runs}",
+  "graph.title": "Dependencies",
+  "graph.criticalPath": "Critical path: {0}",
+  "graph.textAlternative": "{0}: blocked by {1}; unblocks {2}",
+  "graph.none": "none",
+  "graph.cycle": "Blocker cycle: {0}",
+  "taskinfo.goal": "Goal",
+  "taskinfo.tokens": "Tokens used",
+  "taskinfo.timeline": "Timeline",
+  "taskinfo.timeline-claim": "claimed",
+  "taskinfo.timeline-close": "closed",
+  "taskinfo.timeline-release": "released",
+  "taskinfo.timeline-run-start": "autopilot started",
+  "taskinfo.timeline-run-end": "autopilot ended",
+  "taskinfo.timeline-handoff": "handed off"
 };
 
 // core/i18n/src/plural.ts
@@ -1730,136 +1808,6 @@ function decideBadge(status) {
   if (status.tasks.some((t) => t.group === "owner")) return "owner";
   if (status.tasks.some((t) => t.group === "in-progress")) return "in-progress";
   return "idle";
-}
-
-// core/panel/src/view.ts
-var IDEA_ACTIONS = ["refine", "map", "open", "new", "folder"];
-function ideasView(ideas, actions) {
-  return {
-    actions: [...actions],
-    items: ideas.map((i) => ({
-      id: i.file,
-      title: i.title,
-      status: i.status,
-      questions: i.openQuestions,
-      ...i.status === "mapped" && i.plan ? { plan: i.plan } : {}
-    }))
-  };
-}
-function percentage(done, total) {
-  return total > 0 ? Math.round(done / total * 100) : 0;
-}
-function depthOf(id) {
-  return id.split(".").length - 1;
-}
-function viewTasks(tasks2, now) {
-  const unblocks = /* @__PURE__ */ new Map();
-  for (const t of tasks2) {
-    for (const b of t.blocked_by) {
-      const list = unblocks.get(b);
-      if (list) list.push(t.id);
-      else unblocks.set(b, [t.id]);
-    }
-  }
-  const done = new Set(tasks2.filter((t) => t.group === "done").map((t) => t.id));
-  return tasks2.map((t) => ({
-    id: t.id,
-    title: t.title,
-    file: t.file,
-    group: t.group,
-    type: t.type,
-    track: t.track,
-    tier: t.tier,
-    repos: [...t.repos],
-    blockedBy: [...t.blocked_by],
-    waitingOn: [...t.waiting_on],
-    unblocks: unblocks.get(t.id) ?? [],
-    pendingUnblocks: t.unblocks,
-    started: t.started,
-    finished: t.finished,
-    nextStep: t.next_step,
-    phase: t.file.split("/")[0] ?? "",
-    depth: depthOf(t.id),
-    duration: t.finished !== null ? minutesBetween(t.started, t.finished) : t.group === "in-progress" ? minutesBetween(t.started, now) : null,
-    ...t.replaced_by ? { replacement: t.replaced_by } : {},
-    ...t.given_up_with ? { giveUpRoot: t.given_up_with } : {},
-    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {},
-    ...t.paused ? { paused: true, pausedOn: t.blocked_by.filter((b) => !done.has(b)) } : {},
-    ...t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {},
-    ...t.role ? { role: t.role } : {}
-  }));
-}
-function countOf(tasks2) {
-  const c = {};
-  for (const t of tasks2) c[t.group] = (c[t.group] ?? 0) + 1;
-  return c;
-}
-function planView(plan, now, strings2 = stringsFor()) {
-  if ("error" in plan) {
-    return {
-      id: plan.folder,
-      name: plan.name,
-      pct: 0,
-      done: 0,
-      total: 0,
-      phases: [],
-      tasks: [],
-      parallel: [],
-      error: errorText(plan.error, strings2)
-    };
-  }
-  const { status } = plan;
-  const tasks2 = viewTasks(status.tasks, now);
-  const byPhase = /* @__PURE__ */ new Map();
-  for (const t of tasks2) {
-    const list = byPhase.get(t.phase);
-    if (list) list.push(t);
-    else byPhase.set(t.phase, [t]);
-  }
-  return {
-    id: plan.folder,
-    name: plan.name,
-    badge: decideBadge(status),
-    pct: status.progress.pct,
-    done: status.progress.done,
-    total: status.progress.total,
-    phases: status.phases.map((f) => {
-      const phaseTasks = byPhase.get(f.dir) ?? [];
-      return {
-        title: f.title,
-        done: f.done,
-        total: f.total,
-        pct: percentage(f.done, f.total),
-        dir: f.dir,
-        inProgress: f.in_progress,
-        abandoned: f.abandoned === true,
-        counts: countOf(phaseTasks),
-        tasks: phaseTasks
-      };
-    }),
-    tasks: tasks2,
-    parallel: [...status.parallel],
-    ...status.run ? { log: status.run.log, runOpen: status.run.open } : {}
-  };
-}
-function nowView(plans) {
-  const byUnblocks = (a, b) => b.task.pendingUnblocks - a.task.pendingUnblocks;
-  const slices = plans.filter((p) => p.error === void 0).map((p) => {
-    const items = (group) => p.tasks.filter((t) => t.group === group).map((task) => ({ task, parallel: p.parallel.includes(task.id) }));
-    return {
-      plan: p,
-      running: items("in-progress"),
-      owner: items("owner").sort(byUnblocks),
-      available: items("available").sort(byUnblocks),
-      next: items("blocked").sort((a, b) => a.task.waitingOn.length - b.task.waitingOn.length)
-    };
-  });
-  const size = (r) => r.running.length + r.owner.length + r.available.length + r.next.length;
-  const priority = (r) => r.owner.length > 0 ? 0 : r.available.length > 0 ? 1 : 2;
-  const withContent = slices.filter((r) => size(r) > 0).sort((a, b) => priority(a) - priority(b));
-  const action = slices.some((r) => r.running.length + r.owner.length + r.available.length > 0);
-  const empty = action || slices.length === 0 ? null : slices.some((r) => r.next.length > 0) ? "waiting" : "done";
-  return { plans: withContent, empty };
 }
 
 // core/reader/src/util.ts
@@ -4122,6 +4070,152 @@ async function readPlanInboxFromFiles(files, planFolder, preloadedStatus) {
 // core/reader/src/inbox-edit.ts
 var CLEAR_NEXT_STEP = `${["Next", "step:"].join(" ")} \u2014`;
 
+// core/panel/src/view.ts
+function planStateOfView(p) {
+  return p.state ?? planStateOf(
+    p.tasks.map((t) => ({ status: t.group })),
+    false
+  );
+}
+function isActivePlan(p) {
+  return planStateOfView(p) === "active";
+}
+var IDEA_ACTIONS = ["refine", "map", "open", "new", "folder"];
+function ideasView(ideas, actions) {
+  return {
+    actions: [...actions],
+    items: ideas.map((i) => ({
+      id: i.file,
+      title: i.title,
+      status: i.status,
+      questions: i.openQuestions,
+      ...i.status === "mapped" && i.plan ? { plan: i.plan } : {}
+    }))
+  };
+}
+function percentage(done, total) {
+  return total > 0 ? Math.round(done / total * 100) : 0;
+}
+function depthOf(id) {
+  return id.split(".").length - 1;
+}
+function viewTasks(tasks2, now) {
+  const unblocks = /* @__PURE__ */ new Map();
+  for (const t of tasks2) {
+    for (const b of t.blocked_by) {
+      const list = unblocks.get(b);
+      if (list) list.push(t.id);
+      else unblocks.set(b, [t.id]);
+    }
+  }
+  const done = new Set(tasks2.filter((t) => t.group === "done").map((t) => t.id));
+  return tasks2.map((t) => ({
+    id: t.id,
+    title: t.title,
+    file: t.file,
+    group: t.group,
+    type: t.type,
+    track: t.track,
+    tier: t.tier,
+    repos: [...t.repos],
+    blockedBy: [...t.blocked_by],
+    waitingOn: [...t.waiting_on],
+    unblocks: unblocks.get(t.id) ?? [],
+    pendingUnblocks: t.unblocks,
+    started: t.started,
+    finished: t.finished,
+    nextStep: t.next_step,
+    phase: t.file.split("/")[0] ?? "",
+    depth: depthOf(t.id),
+    duration: t.finished !== null ? minutesBetween(t.started, t.finished) : t.group === "in-progress" ? minutesBetween(t.started, now) : null,
+    ...t.replaced_by ? { replacement: t.replaced_by } : {},
+    ...t.given_up_with ? { giveUpRoot: t.given_up_with } : {},
+    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {},
+    ...t.paused ? { paused: true, pausedOn: t.blocked_by.filter((b) => !done.has(b)) } : {},
+    ...t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {},
+    ...t.role ? { role: t.role } : {},
+    ...t.tokens !== void 0 ? { tokens: t.tokens } : {},
+    ...t.goal ? { goal: t.goal } : {}
+  }));
+}
+function countOf(tasks2) {
+  const c = {};
+  for (const t of tasks2) c[t.group] = (c[t.group] ?? 0) + 1;
+  return c;
+}
+function planView(plan, now, strings2 = stringsFor()) {
+  if ("error" in plan) {
+    return {
+      id: plan.folder,
+      name: plan.name,
+      pct: 0,
+      done: 0,
+      total: 0,
+      phases: [],
+      tasks: [],
+      parallel: [],
+      error: errorText(plan.error, strings2)
+    };
+  }
+  const { status } = plan;
+  const tasks2 = viewTasks(status.tasks, now);
+  const byPhase = /* @__PURE__ */ new Map();
+  for (const t of tasks2) {
+    const list = byPhase.get(t.phase);
+    if (list) list.push(t);
+    else byPhase.set(t.phase, [t]);
+  }
+  return {
+    id: plan.folder,
+    name: plan.name,
+    badge: decideBadge(status),
+    pct: status.progress.pct,
+    done: status.progress.done,
+    total: status.progress.total,
+    phases: status.phases.map((f) => {
+      const phaseTasks = byPhase.get(f.dir) ?? [];
+      return {
+        title: f.title,
+        done: f.done,
+        total: f.total,
+        pct: percentage(f.done, f.total),
+        dir: f.dir,
+        inProgress: f.in_progress,
+        abandoned: f.abandoned === true,
+        counts: countOf(phaseTasks),
+        tasks: phaseTasks
+      };
+    }),
+    tasks: tasks2,
+    parallel: [...status.parallel],
+    ...status.run ? { log: status.run.log, runOpen: status.run.open } : {},
+    state: status.plan_state ?? planStateOf(
+      status.tasks.map((t) => ({ status: t.group })),
+      false
+    ),
+    ...status.timeline ? { timeline: status.timeline.map((e) => ({ ...e, tasks: [...e.tasks] })) } : {}
+  };
+}
+function nowView(plans) {
+  const byUnblocks = (a, b) => b.task.pendingUnblocks - a.task.pendingUnblocks;
+  const slices = plans.filter((p) => p.error === void 0).map((p) => {
+    const items = (group) => p.tasks.filter((t) => t.group === group).map((task) => ({ task, parallel: p.parallel.includes(task.id) }));
+    return {
+      plan: p,
+      running: items("in-progress"),
+      owner: items("owner").sort(byUnblocks),
+      available: items("available").sort(byUnblocks),
+      next: items("blocked").sort((a, b) => a.task.waitingOn.length - b.task.waitingOn.length)
+    };
+  });
+  const size = (r) => r.running.length + r.owner.length + r.available.length + r.next.length;
+  const priority = (r) => r.owner.length > 0 ? 0 : r.available.length > 0 ? 1 : 2;
+  const withContent = slices.filter((r) => size(r) > 0).sort((a, b) => priority(a) - priority(b));
+  const action = slices.some((r) => r.running.length + r.owner.length + r.available.length > 0);
+  const empty = action || slices.length === 0 ? null : slices.some((r) => r.next.length > 0) ? "waiting" : "done";
+  return { plans: withContent, empty };
+}
+
 // core/panel/src/util.ts
 function recordOf(x) {
   return isRecord(x) ? x : {};
@@ -4314,7 +4408,7 @@ function isIdeasView(x) {
 }
 
 // core/panel/src/types.ts
-var TABS = ["now", "plans", "ideas"];
+var TABS = ["now", "plans", "history", "ideas"];
 
 // core/panel/src/messages.ts
 var PLUGIN_STATES = /* @__PURE__ */ new Set(["active-project", "active-user", "inactive", "not-installed", "error", "checking", "installing"]);
@@ -4326,11 +4420,28 @@ function isCheck(x) {
 function isEnvironment(x) {
   return isRecord(x) && typeof x.ok === "boolean" && Array.isArray(x.checks) && x.checks.every(isCheck);
 }
+function isTextOrNull2(x) {
+  return x === null || typeof x === "string";
+}
+function isCount(x) {
+  return typeof x === "number" && Number.isInteger(x) && x >= 0;
+}
+function isSummaryPhase(x) {
+  return isRecord(x) && isCount(x.phase) && typeof x.started === "string" && typeof x.finished === "string";
+}
+function isSummaryData(x) {
+  if (!isRecord(x)) return false;
+  return typeof x.plan === "string" && isTextOrNull2(x.started) && isTextOrNull2(x.finished) && isTextOrNull2(x.archived) && Array.isArray(x.phases) && x.phases.every(isSummaryPhase) && isCount(x.tasksDone) && isCount(x.tasksCancelled) && isCount(x.tasksAbandoned) && isCount(x.subtasks) && isCount(x.escalations) && isCount(x.runs) && isCount(x.tokens) && isTextOrNull2(x.pr);
+}
+function isHistoryInput(x) {
+  if (!isRecord(x)) return false;
+  return typeof x.folder === "string" && x.folder.length > 0 && typeof x.name === "string" && (x.summary === null || isSummaryData(x.summary)) && typeof x.narrative === "string";
+}
 function isHostMessage(m) {
   if (!isRecord(m)) return false;
   switch (m.type) {
     case "status":
-      return Array.isArray(m.plans) && m.plans.every(isPlanView) && typeof m.updated === "string" && (m.ideas === void 0 || isIdeasView(m.ideas));
+      return Array.isArray(m.plans) && m.plans.every(isPlanView) && typeof m.updated === "string" && (m.ideas === void 0 || isIdeasView(m.ideas)) && (m.history === void 0 || Array.isArray(m.history) && m.history.every(isHistoryInput));
     case "loading":
       return typeof m.active === "boolean";
     case "plugin":
@@ -4432,13 +4543,14 @@ function readSaved(x) {
     advanced: g.advanced === true,
     view: g.view === "status" ? "status" : "phase",
     pages,
+    ...typeof g.summary === "string" && g.summary !== "" ? { summary: g.summary } : {},
     ...g.version !== void 0 ? hostData(g) : {}
   };
 }
 
 // core/panel/src/state.ts
 function fromSaved(saved) {
-  const { expanded, tab, openPhases, filters, advanced, view, pages, last, plugin, environment, notices } = saved;
+  const { expanded, tab, openPhases, filters, advanced, view, pages, last, plugin, environment, notices, summary: summary3 } = saved;
   return {
     expanded,
     tab,
@@ -4451,7 +4563,8 @@ function fromSaved(saved) {
     plugin,
     environment,
     notices: notices ?? [],
-    loading: false
+    loading: false,
+    ...summary3 !== void 0 ? { summary: summary3 } : {}
   };
 }
 function toSaved(s) {
@@ -4467,7 +4580,8 @@ function toSaved(s) {
     last: s.last,
     plugin: s.plugin,
     environment: s.environment,
-    notices: [...s.notices]
+    notices: [...s.notices],
+    ...s.summary !== void 0 ? { summary: s.summary } : {}
   };
 }
 function toggled(list, v) {
@@ -4488,6 +4602,7 @@ function receiveStatus(s, m) {
   let detailStays = false;
   if (detail && "idea" in detail) detailStays = m.ideas?.items.some((i) => i.id === detail.idea) === true;
   else if (detail) detailStays = m.plans.find((p) => p.id === detail.plan)?.tasks.some((t) => t.id === detail.id) === true;
+  const summaryStays = s.summary !== void 0 && (m.history ?? []).some((h) => h.folder === s.summary);
   return {
     ...s,
     last: m,
@@ -4495,7 +4610,8 @@ function receiveStatus(s, m) {
     openPhases,
     pages,
     menuOpen: s.menuOpen !== void 0 && ids.has(s.menuOpen) ? s.menuOpen : void 0,
-    detail: detailStays ? detail : void 0
+    detail: detailStays ? detail : void 0,
+    summary: summaryStays ? s.summary : void 0
   };
 }
 function receive(s, m) {
@@ -4558,6 +4674,7 @@ function setView(s, view) {
 }
 function clearFilters(s) {
   const f = s.filters;
+  if (s.tab === "history") return s;
   if (s.tab === "now") return { ...s, filters: { ...f, now: { ...EMPTY_NOW_FILTERS, groups: [] } } };
   if (s.tab === "ideas") return { ...s, filters: { ...f, ideas: { ...EMPTY_IDEAS_FILTERS, states: [] } } };
   return { ...s, filters: { ...f, plans: { ...EMPTY_FILTERS, groups: [] } } };
@@ -4568,7 +4685,7 @@ function showMore(s, plan, phase) {
 }
 function setField(s, name, value) {
   const f = s.filters;
-  if (name === "q") return { ...s, filters: { ...f, [s.tab]: { ...f[s.tab], q: value } } };
+  if (name === "q") return s.tab === "history" ? s : { ...s, filters: { ...f, [s.tab]: { ...f[s.tab], q: value } } };
   if (name === "plan") return { ...s, filters: { ...f, now: { ...f.now, plan: value } } };
   return { ...s, filters: { ...f, plans: { ...f.plans, [name]: value } } };
 }
@@ -4608,13 +4725,14 @@ function tabCounters(plans, ideas) {
     ofOwner,
     counters: {
       now: tasksIn("in-progress") + ofOwner + tasksIn("available"),
-      plans: plans.length,
+      plans: plans.filter(isActivePlan).length,
+      history: plans.filter((p) => planStateOfView(p) === "done").length,
       ideas: ideas?.items.filter((i) => i.status !== "mapped" && i.status !== "invalid").length ?? 0
     }
   };
 }
 function tabLabels(x) {
-  return { now: x.t("view.now"), plans: x.t("view.plans"), ideas: x.t("ideas.title") };
+  return { now: x.t("view.now"), plans: x.t("view.plans"), history: x.t("history.title"), ideas: x.t("ideas.title") };
 }
 
 // core/panel/src/confirmation-model.ts
@@ -4636,6 +4754,7 @@ function skillCommand(action, plugin = "plan-relay") {
   if ("map" in action) return skill("map", action.map);
   if ("plan" in action) return skill("plan", `${action.plan} ${action.id}`);
   if ("idea" in action) return skill("idea");
+  if ("archive" in action) return skill("archive", action.archive);
   return skill("run", `agent_plans/${action.run}`);
 }
 function skillPrompt(action, plugin = "plan-relay") {
@@ -7135,7 +7254,7 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks
 var TITLE = "Plan Relay";
 var REFRESH_GLYPH = "\u21BB";
 var NO_RUNS2 = /* @__PURE__ */ new Map();
-var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
+var TAB_KEYS = { now: "1", plans: "2", history: "3", ideas: "4" };
 function body2(el, s, x, actions, runs, inbox) {
   const { act, agent, details, ideaDetails } = actions;
   let row3;
