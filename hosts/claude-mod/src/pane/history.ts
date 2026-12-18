@@ -41,6 +41,12 @@ interface Ctx {
   agent: Agent;
 }
 
+/**
+ * The archived plan whose summary was just closed: its line takes the focus on the next draw of the list, once, as the line
+ * of a task whose detail closes does. The pane draws one History at a time, so one slot is enough.
+ */
+let focusBack: string | undefined;
+
 /** The key of a done plan's «Archive» button, where its state (queued, sent, dropped) shows in its place. */
 export const archiveKey = (plan: string): string => `archive:${plan}`;
 
@@ -132,6 +138,8 @@ function list(c: Ctx, view: HistoryView): RenderElement {
             ],
           }),
         ];
+  const focused = focusBack;
+  focusBack = undefined;
   const archived =
     view.archived.length === 0
       ? []
@@ -146,6 +154,7 @@ function list(c: Ctx, view: HistoryView): RenderElement {
                   glyph: TASK_GLYPHS.done,
                   title: h.name,
                   right: cardRight(c.x, h),
+                  ...(focused === h.id ? { autoFocus: true } : {}),
                   onPress: () => c.act((st) => openSummary(st, h.id)),
                 }),
                 ...cardFacts(c, h),
@@ -225,7 +234,10 @@ function summaryScreen(c: Ctx, screen: SummaryScreenView): RenderElement {
             plain: true,
             autoFocus: true,
             label: `‹ ${c.x.t('history.summaryBack')}`,
-            onPress: () => c.act(closeSummary),
+            onPress: () => {
+              focusBack = h.id;
+              c.act(closeSummary);
+            },
           }),
           Text({ key: 'summary-title', bold: true, children: c.x.t('history.summaryTitle', h.name) }),
         ],

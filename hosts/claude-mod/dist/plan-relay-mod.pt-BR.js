@@ -6531,6 +6531,7 @@ function taskDetail(c, p, t, depth = 0) {
 
 // hosts/claude-mod/src/pane/history.ts
 var SEPARATOR2 = " \xB7 ";
+var focusBack;
 var archiveKey = (plan) => `archive:${plan}`;
 function toArchiveRow(c, p) {
   const key = archiveKey(p.id);
@@ -6598,6 +6599,8 @@ function list(c, view) {
       ]
     })
   ];
+  const focused = focusBack;
+  focusBack = void 0;
   const archived = view.archived.length === 0 ? [] : [
     card(c.el, {
       key: "history-card:archived",
@@ -6609,6 +6612,7 @@ function list(c, view) {
             glyph: TASK_GLYPHS.done,
             title: h.name,
             right: cardRight(c.x, h),
+            ...focused === h.id ? { autoFocus: true } : {},
             onPress: () => c.act((st) => openSummary(st, h.id))
           }),
           ...cardFacts(c, h)
@@ -6675,7 +6679,10 @@ function summaryScreen(c, screen) {
             plain: true,
             autoFocus: true,
             label: `\u2039 ${c.x.t("history.summaryBack")}`,
-            onPress: () => c.act(closeSummary)
+            onPress: () => {
+              focusBack = h.id;
+              c.act(closeSummary);
+            }
           }),
           Text({ key: "summary-title", bold: true, children: c.x.t("history.summaryTitle", h.name) })
         ]

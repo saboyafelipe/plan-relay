@@ -208,6 +208,14 @@ describe('the summary screen', () => {
     expect(byKey(s.draw(), 'history')).toBeDefined();
   });
 
+  it('closing it hands the focus back to the line of the plan it showed, on the next draw only', () => {
+    const s = open({ card: CARD, narrative: 'The store landed.' });
+    expect(byKey(s.draw(), `history-line:${GAMMA}`)).toBeUndefined();
+    press(s.draw(), 'summary-back');
+    expect(byKey(s.draw(), `history-line:${GAMMA}`)?.props.autoFocus).toBe(true);
+    expect(byKey(s.draw(), `history-line:${GAMMA}`)?.props.autoFocus).toBeUndefined();
+  });
+
   it('says the dates, the duration, the counts, the tokens, the pull request, the phases and the narrative', () => {
     const tree = open({ card: CARD, narrative: 'The store **landed**.' }).draw();
     expect(text(tree, 'summary-title')).toBe(x.t('history.summaryTitle', 'gamma'));
