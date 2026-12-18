@@ -53,6 +53,8 @@ export class PanelController {
   private ignoreFocus = false;
   /** Where focus returns when the detail closes: the row of the task it opened from (does not change when navigating from task to task). */
   private detailOrigin: string | undefined;
+  /** Where focus returns when the History summary closes: the card that opened it. */
+  private summaryOrigin: string | undefined;
   /** The last tab reported to the host: clicking the tab that is already active does not repeat the report. */
   private noticedTab: Tab | undefined;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -150,7 +152,7 @@ export class PanelController {
       // The summary screen is a modal too: Escape closes it (the native close would leave the state open), Tab stays inside.
       if (event.key === 'Escape') {
         event.preventDefault();
-        this.update(S.closeSummary(this.state));
+        this.closeSummary();
       } else if (event.key === 'Tab') trapDetailTab(this.root, event);
     } else if (this.state.menuOpen === undefined) {
       const tab = tabForKey(event);
@@ -262,6 +264,20 @@ export class PanelController {
     if (returnFocus && origin) this.focus(origin);
   }
 
+  private openSummary(plan: string): void {
+    if (this.state.summary === undefined) this.summaryOrigin = `[data-action="open-summary"][data-plan="${quote(plan)}"]`;
+    this.update(S.openSummary(this.state, plan));
+  }
+
+  /** Closes the summary screen and returns focus to the card it opened from (nothing to do if the card is gone). */
+  private closeSummary(): void {
+    const origin = this.summaryOrigin;
+    this.summaryOrigin = undefined;
+    this.ignoreFocus = true;
+    this.update(S.closeSummary(this.state));
+    if (origin) this.focus(origin);
+  }
+
   /** Selects a tab; with `focus`, focus goes to the new tab (arrows, Home and End move focus and select). */
   private selectTab(tab: Tab, focus = false): void {
     if (focus) this.ignoreFocus = true;
@@ -334,8 +350,8 @@ export class PanelController {
     },
     more: (c) => this.update(S.showMore(this.state, c.plan, c.phase)),
     toggle: (c) => this.update(S.toggleCard(this.state, c.plan)),
-    openSummary: (c) => this.update(S.openSummary(this.state, c.plan)),
-    closeSummary: () => this.update(S.closeSummary(this.state)),
+    openSummary: (c) => this.openSummary(c.plan),
+    closeSummary: () => this.closeSummary(),
   };
 
   /** A click that stays in the page goes to its transition; the rest goes to the host. */
