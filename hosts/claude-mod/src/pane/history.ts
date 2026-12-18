@@ -6,8 +6,9 @@
 import type { Strings } from '@plan-relay/i18n';
 import {
   closeSummary,
-  minutesText,
   openSummary,
+  readableDate,
+  shortDuration,
   type HistoryCardView,
   type HistoryInput,
   type HistoryView,
@@ -83,6 +84,28 @@ function cardRight(x: Strings, h: HistoryCardView): string {
   );
 }
 
+/** The link of a plan's pull request, when it has one. */
+function prLink(c: Ctx, key: string, pr: string | null): RenderElement[] {
+  return pr === null || pr === '' ? [] : [c.el.Markdown({ key, text: `[${c.x.t('history.pr')}](${pr})` })];
+}
+
+/**
+ * What an archived plan's card adds below its line, as the panel's card does: the duration and the tokens in a dim caption,
+ * and the link of the pull request. The phases over time stay on the summary screen, in text.
+ */
+function cardFacts(c: Ctx, h: HistoryCardView): RenderElement[] {
+  const facts = [
+    ...(h.duration === null ? [] : [`${c.x.t('history.duration')}: ${shortDuration(h.duration, c.x)}`]),
+    ...(h.tokens > 0 ? [c.x.t('history.tokens', countText(c.x, h.tokens))] : []),
+  ];
+  return [
+    ...(facts.length === 0
+      ? []
+      : [c.el.Text({ key: `history-facts:${h.id}`, dimColor: true, size: 'caption', wrap: 'wrap', children: facts.join(SEPARATOR) })]),
+    ...prLink(c, `history-pr:${h.id}`, h.pr),
+  ];
+}
+
 /** A heading of a card. */
 function heading(c: Ctx, key: string, text: string): RenderElement {
   return c.el.Text({ key, size: 'caption', dimColor: true, children: text });
@@ -117,7 +140,7 @@ function list(c: Ctx, view: HistoryView): RenderElement {
             key: 'history-card:archived',
             children: [
               heading(c, 'history-title:archived', c.x.t('history.archivedSection', view.archived.length)),
-              ...view.archived.map((h) =>
+              ...view.archived.flatMap((h) => [
                 taskLine(c.el, {
                   key: `history-line:${h.id}`,
                   glyph: TASK_GLYPHS.done,
@@ -125,7 +148,8 @@ function list(c: Ctx, view: HistoryView): RenderElement {
                   right: cardRight(c.x, h),
                   onPress: () => c.act((st) => openSummary(st, h.id)),
                 }),
-              ),
+                ...cardFacts(c, h),
+              ]),
             ],
           }),
         ];
@@ -162,10 +186,11 @@ function counts(x: Strings, h: HistoryCardView): string {
 function summaryScreen(c: Ctx, screen: SummaryScreenView): RenderElement {
   const { Box, Button, Markdown, Text } = c.el;
   const h = screen.card;
+  // The dates as the panel writes them; the duration is a length, so no «ago».
   const dates = [
-    ...(h.started === null ? [] : [fact(c, 'started', c.x.t('history.started'), h.started)]),
-    ...(h.finished === null ? [] : [fact(c, 'finished', c.x.t('history.finished'), h.finished)]),
-    ...(h.duration === null ? [] : [fact(c, 'duration', c.x.t('history.duration'), minutesText(h.duration, c.x))]),
+    ...(h.started === null ? [] : [fact(c, 'started', c.x.t('history.started'), readableDate(h.started))]),
+    ...(h.finished === null ? [] : [fact(c, 'finished', c.x.t('history.finished'), readableDate(h.finished))]),
+    ...(h.duration === null ? [] : [fact(c, 'duration', c.x.t('history.duration'), shortDuration(h.duration, c.x))]),
   ];
   const phases =
     h.phases.length === 0
@@ -173,10 +198,14 @@ function summaryScreen(c: Ctx, screen: SummaryScreenView): RenderElement {
       : [
           heading(c, 'summary-title:phases', c.x.t('history.phases')),
           ...h.phases.map((f) =>
-            Text({ key: `summary-phase:${f.phase}`, wrap: 'wrap', children: c.x.t('history.phase', f.phase, f.started, f.finished) }),
+            Text({
+              key: `summary-phase:${f.phase}`,
+              wrap: 'wrap',
+              children: c.x.t('history.phase', f.phase, readableDate(f.started), readableDate(f.finished)),
+            }),
           ),
         ];
-  const pr = h.pr === null ? [] : [Markdown({ key: 'summary-pr', text: `[${c.x.t('history.pr')}](${h.pr})` })];
+  const pr = prLink(c, 'summary-pr', h.pr);
   const narrative =
     screen.narrative === ''
       ? [Text({ key: 'summary-empty', dimColor: true, children: c.x.t('history.summaryEmpty') })]
@@ -203,7 +232,14 @@ function summaryScreen(c: Ctx, screen: SummaryScreenView): RenderElement {
       }),
       ...(h.archived === null
         ? []
-        : [Text({ key: 'summary-archived', dimColor: true, size: 'caption', children: c.x.t('history.archivedOn', h.archived) })]),
+        : [
+            Text({
+              key: 'summary-archived',
+              dimColor: true,
+              size: 'caption',
+              children: c.x.t('history.archivedOn', readableDate(h.archived)),
+            }),
+          ]),
       ...dates,
       Text({ key: 'summary-counts', wrap: 'wrap', children: counts(c.x, h) }),
       ...(h.tokens > 0

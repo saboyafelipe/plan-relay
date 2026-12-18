@@ -1769,6 +1769,10 @@ function minutesBetween(started, finished) {
   if (a === void 0 || b === void 0 || b < a) return null;
   return Math.floor((b - a) / 6e4);
 }
+function readableDate(text3) {
+  const m = text3 === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text3);
+  return m ? `${m[1]} ${m[2]} UTC` : "\u2014";
+}
 function shortDuration(minutes, strings2 = stringsFor()) {
   if (minutes < 60) return strings2.t("duration.shortMin", minutes);
   const hours = Math.floor(minutes / 60);
@@ -6357,7 +6361,6 @@ function newIdeaButton(c) {
 // hosts/claude-mod/src/pane/detail.ts
 var SEPARATOR = " \xB7 ";
 var INDENT2 = 2;
-var GOAL_LINES = 2;
 var keyOf = (ref) => `${ref.plan}
 ${ref.id}`;
 var detailKey = (ref) => `${ref.plan}:${ref.id}`;
@@ -6481,7 +6484,8 @@ function timelineRows(c, p, t, k) {
           (e, i) => Text({
             key: `detail-event:${i}:${k}`,
             wrap: "wrap",
-            children: [e.time, c.x.t(`taskinfo.timeline-${e.kind}`), ...e.session === null ? [] : [e.session]].join(SEPARATOR)
+            // The session ID is the hooks' bookkeeping, not something to read: the panel leaves it out too.
+            children: [readableDate(e.time), c.x.t(`taskinfo.timeline-${e.kind}`), ...e.ref ? [e.ref] : []].join(SEPARATOR)
           })
         )
       ]
@@ -6494,7 +6498,7 @@ function taskDetail(c, p, t, depth = 0) {
   const k = detailKey(ref);
   const step = t.nextStep && t.nextStep !== "\u2014" ? [Text({ key: `detail-next:${k}`, wrap: "wrap", children: `${c.x.t("detail.nextStep")}: ${t.nextStep}` })] : [];
   const goal2 = t.goal ?? c.details.goal(ref);
-  const aim = goal2 === void 0 ? [] : [Text({ key: `detail-goal:${k}`, wrap: "wrap", maxLines: GOAL_LINES, children: goal2 })];
+  const aim = goal2 === void 0 ? [] : [Text({ key: `detail-goal:${k}`, wrap: "wrap", children: goal2 })];
   const used = t.tokens === void 0 ? [] : [
     Text({
       key: `detail-tokens:${k}`,
@@ -6561,6 +6565,19 @@ function cardRight(x, h) {
     SEPARATOR2
   );
 }
+function prLink(c, key, pr) {
+  return pr === null || pr === "" ? [] : [c.el.Markdown({ key, text: `[${c.x.t("history.pr")}](${pr})` })];
+}
+function cardFacts(c, h) {
+  const facts = [
+    ...h.duration === null ? [] : [`${c.x.t("history.duration")}: ${shortDuration(h.duration, c.x)}`],
+    ...h.tokens > 0 ? [c.x.t("history.tokens", countText(c.x, h.tokens))] : []
+  ];
+  return [
+    ...facts.length === 0 ? [] : [c.el.Text({ key: `history-facts:${h.id}`, dimColor: true, size: "caption", wrap: "wrap", children: facts.join(SEPARATOR2) })],
+    ...prLink(c, `history-pr:${h.id}`, h.pr)
+  ];
+}
 function heading(c, key, text3) {
   return c.el.Text({ key, size: "caption", dimColor: true, children: text3 });
 }
@@ -6586,15 +6603,16 @@ function list(c, view) {
       key: "history-card:archived",
       children: [
         heading(c, "history-title:archived", c.x.t("history.archivedSection", view.archived.length)),
-        ...view.archived.map(
-          (h) => taskLine(c.el, {
+        ...view.archived.flatMap((h) => [
+          taskLine(c.el, {
             key: `history-line:${h.id}`,
             glyph: TASK_GLYPHS.done,
             title: h.name,
             right: cardRight(c.x, h),
             onPress: () => c.act((st) => openSummary(st, h.id))
-          })
-        )
+          }),
+          ...cardFacts(c, h)
+        ])
       ]
     })
   ];
@@ -6626,17 +6644,21 @@ function summaryScreen(c, screen) {
   const { Box, Button, Markdown, Text } = c.el;
   const h = screen.card;
   const dates = [
-    ...h.started === null ? [] : [fact(c, "started", c.x.t("history.started"), h.started)],
-    ...h.finished === null ? [] : [fact(c, "finished", c.x.t("history.finished"), h.finished)],
-    ...h.duration === null ? [] : [fact(c, "duration", c.x.t("history.duration"), minutesText(h.duration, c.x))]
+    ...h.started === null ? [] : [fact(c, "started", c.x.t("history.started"), readableDate(h.started))],
+    ...h.finished === null ? [] : [fact(c, "finished", c.x.t("history.finished"), readableDate(h.finished))],
+    ...h.duration === null ? [] : [fact(c, "duration", c.x.t("history.duration"), shortDuration(h.duration, c.x))]
   ];
   const phases = h.phases.length === 0 ? [] : [
     heading(c, "summary-title:phases", c.x.t("history.phases")),
     ...h.phases.map(
-      (f) => Text({ key: `summary-phase:${f.phase}`, wrap: "wrap", children: c.x.t("history.phase", f.phase, f.started, f.finished) })
+      (f) => Text({
+        key: `summary-phase:${f.phase}`,
+        wrap: "wrap",
+        children: c.x.t("history.phase", f.phase, readableDate(f.started), readableDate(f.finished))
+      })
     )
   ];
-  const pr = h.pr === null ? [] : [Markdown({ key: "summary-pr", text: `[${c.x.t("history.pr")}](${h.pr})` })];
+  const pr = prLink(c, "summary-pr", h.pr);
   const narrative = screen.narrative === "" ? [Text({ key: "summary-empty", dimColor: true, children: c.x.t("history.summaryEmpty") })] : [Markdown({ key: "summary-narrative", text: screen.narrative })];
   return card(c.el, {
     key: "summary",
@@ -6658,7 +6680,14 @@ function summaryScreen(c, screen) {
           Text({ key: "summary-title", bold: true, children: c.x.t("history.summaryTitle", h.name) })
         ]
       }),
-      ...h.archived === null ? [] : [Text({ key: "summary-archived", dimColor: true, size: "caption", children: c.x.t("history.archivedOn", h.archived) })],
+      ...h.archived === null ? [] : [
+        Text({
+          key: "summary-archived",
+          dimColor: true,
+          size: "caption",
+          children: c.x.t("history.archivedOn", readableDate(h.archived))
+        })
+      ],
       ...dates,
       Text({ key: "summary-counts", wrap: "wrap", children: counts(c.x, h) }),
       ...h.tokens > 0 ? [Text({ key: "summary-tokens", dimColor: true, children: c.x.t("history.tokens", countText(c.x, h.tokens)) })] : [],
@@ -6908,7 +6937,7 @@ function humanAnswer(c, plan, key, t) {
 }
 
 // hosts/claude-mod/src/pane/inbox.ts
-var GOAL_LINES2 = 2;
+var GOAL_LINES = 2;
 var toggled2 = /* @__PURE__ */ new Map();
 var listSeen = "";
 function isBareId(label) {
@@ -6934,7 +6963,7 @@ function optionText(o, x) {
   return parts.join(" \xB7 ");
 }
 function goal(el, key, text3) {
-  return el.Text({ key, wrap: "wrap", maxLines: GOAL_LINES2, children: text3 });
+  return el.Text({ key, wrap: "wrap", maxLines: GOAL_LINES, children: text3 });
 }
 function decisionRows(el, key, t, d, x) {
   const { Markdown, Text } = el;

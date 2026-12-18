@@ -1,14 +1,14 @@
 // A task's detail, opened below its own line in Plans and in Now: what the task is (state, type, track, tier and how many
-// tasks it unblocks), the tokens it used, the first lines of its goal (the view's, or read from the task's file when the
-// detail opens), the whole next step, the replacement of a cancelled task or the root of an abandoned one, the events of
-// the plan's timeline that cite it, and the actions the task
+// tasks it unblocks), the tokens it used, its whole goal (the view's, or read from the task's file when the detail
+// opens), the whole next step, the replacement of a cancelled task or the root of an abandoned one, the events of the
+// plan's timeline that cite it (date, kind and ref, as the panel writes them), and the actions the task
 // allows (Run or Resume, Copy command, Give up, Reopen), whose confirmation opens inside the detail.
 // Pressing the line again closes it; each line opens and closes its own, so several stay open side by side.
 //
 // Which details are open is the pane's, in `OpenTasks`, not in the PanelState the VS Code panel shares: there the panel
 // model keeps one open task, and this pane keeps a set. A task that leaves the reading leaves the set.
 import type { Strings } from '@plan-relay/i18n';
-import type { PlanView, TaskRef, TaskView } from '@plan-relay/panel/model';
+import { readableDate, type PlanView, type TaskRef, type TaskView } from '@plan-relay/panel/model';
 import { parseGoal, timelineOfTask } from '@plan-relay/reader';
 import { modFiles } from '../data/files';
 import type { Elements, RenderElement } from '../mod-api';
@@ -19,9 +19,6 @@ const SEPARATOR = ' · ';
 
 /** Indentation of a detail under a subtask's line, per level, as the line's own. */
 const INDENT = 2;
-
-/** The goal is cut at two lines, as in the Inbox. */
-const GOAL_LINES = 2;
 
 const keyOf = (ref: TaskRef): string => `${ref.plan}\n${ref.id}`;
 
@@ -174,7 +171,8 @@ export function countText(x: Strings, n: number): string {
   return new Intl.NumberFormat(x.language).format(n);
 }
 
-/** The events of the plan's timeline that cite the task, in file order, under their title; nothing without one. */
+/** The events of the plan's timeline that cite the task, in file order, under their title; nothing without one. A time
+ * outside the timeline's form shows as «—», as in the panel. */
 function timelineRows(c: DetailCtx, p: PlanView, t: TaskView, k: string): RenderElement[] {
   const events = timelineOfTask(p.timeline ?? [], t.id);
   if (events.length === 0) return [];
@@ -189,7 +187,8 @@ function timelineRows(c: DetailCtx, p: PlanView, t: TaskView, k: string): Render
           Text({
             key: `detail-event:${i}:${k}`,
             wrap: 'wrap',
-            children: [e.time, c.x.t(`taskinfo.timeline-${e.kind}`), ...(e.session === null ? [] : [e.session])].join(SEPARATOR),
+            // The session ID is the hooks' bookkeeping, not something to read: the panel leaves it out too.
+            children: [readableDate(e.time), c.x.t(`taskinfo.timeline-${e.kind}`), ...(e.ref ? [e.ref] : [])].join(SEPARATOR),
           }),
         ),
       ],
@@ -210,7 +209,8 @@ export function taskDetail(c: DetailCtx, p: PlanView, t: TaskView, depth = 0): R
       ? [Text({ key: `detail-next:${k}`, wrap: 'wrap', children: `${c.x.t('detail.nextStep')}: ${t.nextStep}` })]
       : [];
   const goal = t.goal ?? c.details.goal(ref);
-  const aim = goal === undefined ? [] : [Text({ key: `detail-goal:${k}`, wrap: 'wrap', maxLines: GOAL_LINES, children: goal })];
+  // Whole, with no cut: the goal has no limit (the panel shows it all too).
+  const aim = goal === undefined ? [] : [Text({ key: `detail-goal:${k}`, wrap: 'wrap', children: goal })];
   const used =
     t.tokens === undefined
       ? []

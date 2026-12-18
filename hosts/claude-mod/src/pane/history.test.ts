@@ -2,6 +2,8 @@ import { stringsFor } from '@plan-relay/i18n';
 import {
   historyView,
   ideasView,
+  minutesText,
+  shortDuration,
   summaryScreenView,
   type HistoryCardView,
   type HistoryInput,
@@ -162,6 +164,16 @@ describe('the History list', () => {
     expect(text(tree, `line:history-line:${DELTA}`)).not.toContain(x.t('history.archivedOn', ''));
   });
 
+  it('below an archived plan’s line, its duration, its tokens and the link of its pull request; a bare one has none', () => {
+    const tree = setUp(fakeModel({ toArchive: [], archived: [CARD, BARE] }).model).draw();
+    expect(text(tree, `history-facts:${GAMMA}`)).toBe(
+      `${x.t('history.duration')}: ${shortDuration(90, x)} · ${x.t('history.tokens', '120,000')}`,
+    );
+    expect(byKey(tree, `history-pr:${GAMMA}`)?.props.text).toBe(`[${x.t('history.pr')}](https://example.com/pull/7)`);
+    expect(byKey(tree, `history-facts:${DELTA}`)).toBeUndefined();
+    expect(byKey(tree, `history-pr:${DELTA}`)).toBeUndefined();
+  });
+
   it('pressing an archived plan opens its summary screen in place of the list', () => {
     const screens = { [GAMMA]: { card: CARD, narrative: 'The store landed.' } };
     const s = setUp(fakeModel({ toArchive: [], archived: [CARD] }, screens).model);
@@ -199,10 +211,12 @@ describe('the summary screen', () => {
   it('says the dates, the duration, the counts, the tokens, the pull request, the phases and the narrative', () => {
     const tree = open({ card: CARD, narrative: 'The store **landed**.' }).draw();
     expect(text(tree, 'summary-title')).toBe(x.t('history.summaryTitle', 'gamma'));
-    expect(text(tree, 'summary-archived')).toBe(x.t('history.archivedOn', '2026-11-21T09:00Z'));
-    expect(text(tree, 'summary-fact:started')).toBe(`${x.t('history.started')}2026-11-01T10:00Z`);
-    expect(text(tree, 'summary-fact:finished')).toBe(`${x.t('history.finished')}2026-11-20T18:00Z`);
-    expect(text(tree, 'summary-fact:duration')).toContain(x.t('history.duration'));
+    // The dates as the panel writes them, and the duration with no «ago»: it is a length, not a time before now.
+    expect(text(tree, 'summary-archived')).toBe(x.t('history.archivedOn', '2026-11-21 09:00 UTC'));
+    expect(text(tree, 'summary-fact:started')).toBe(`${x.t('history.started')}2026-11-01 10:00 UTC`);
+    expect(text(tree, 'summary-fact:finished')).toBe(`${x.t('history.finished')}2026-11-20 18:00 UTC`);
+    expect(text(tree, 'summary-fact:duration')).toBe(`${x.t('history.duration')}${shortDuration(90, x)}`);
+    expect(text(tree, 'summary-fact:duration')).not.toContain(minutesText(90, x));
     expect(text(tree, 'summary-counts')).toBe(
       [
         x.t('history.tasks', 9),
@@ -216,7 +230,7 @@ describe('the summary screen', () => {
     expect(text(tree, 'summary-tokens')).toBe(x.t('history.tokens', '120,000'));
     expect(byKey(tree, 'summary-pr')?.props.text).toBe(`[${x.t('history.pr')}](https://example.com/pull/7)`);
     expect(text(tree, 'summary-title:phases')).toBe(x.t('history.phases'));
-    expect(text(tree, 'summary-phase:0')).toBe(x.t('history.phase', 0, '2026-11-01T10:00Z', '2026-11-10T12:00Z'));
+    expect(text(tree, 'summary-phase:0')).toBe(x.t('history.phase', 0, '2026-11-01 10:00 UTC', '2026-11-10 12:00 UTC'));
     expect(text(tree, 'summary-title:narrative')).toBe(x.t('history.summaryNarrative'));
     expect(byKey(tree, 'summary-narrative')?.props.text).toBe('The store **landed**.');
   });
