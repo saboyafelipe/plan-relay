@@ -29,7 +29,7 @@ The work is split into phases, and phases into tasks that fit in one or two agen
   plan.json         <- name, source document and contract version
   .gitignore        <- keeps out of git the .pause, the contract-break pauses the autopilot marks
   status.sh         <- progress, in progress (and for how long), available, parallel sessions, blocked; --json for machines
-  task.sh           <- changes the state of a task: claim, close, release, cancel, giveup, reopen; trash deletes the plan
+  task.sh           <- changes the state of a task: claim, close, release, cancel, giveup, reopen; trash deletes the plan; archive moves the finished plan to agent_plans/_archive/
   map.sh            <- rewrites MAP.md from the headers
 {{#full}}
   spec/             <- what is being built; decisions in spec/decisions.md
@@ -159,6 +159,7 @@ The verification takes the place of the review: there is no other end-of-phase `
 - **Reopening undoes a give-up,** as a group and only when the owner asks: `sh {{PLAN_PATH}}/task.sh reopen <root>` puts the root and the tasks that fell with it back to `ready` or `draft`. A cancelled task is not reopened.
 - **The reason** is required by `cancel` and `giveup --yes`, one only, and goes to the `## Log`: the root's gets the whole sentence; each task that fell with it gets "abandoned together with <root>". It is refused when empty, or when every word is a single character (`-`, `aaa`, `--- 1`).
 - **Deleting the plan belongs to the owner:** `sh {{PLAN_PATH}}/task.sh trash --yes` moves the whole plan folder to `agent_plans/_trash/<plan>-<YYYYMMDDTHHMMSSZ>` (UTC time; `-2`, `-3`… when the name already exists), from where it is recovered by moving it back. It is refused while another session holds the lock of any task; a task in progress does not hold it back. `_trash/` has a `.gitignore` that keeps it out of git, and what is in it is not a plan.
+- **Archiving a finished plan belongs to the owner:** the normal way is `/plan-relay:archive {{PLAN_NAME}}`, which writes the `SUMMARY.md`, proposes the harvest, cleans up what is left over and ends with `sh {{PLAN_PATH}}/task.sh archive --yes`. The script refuses while any task is not `done`, `cancelled` or `abandoned`, and moves the whole plan folder to `agent_plans/_archive/<plan>/` (`-2`, `-3`… when the name already exists; it never overwrites). `_archive/` follows the versioning of `agent_plans/`, and what is in it is not an active plan: it shows in the panel's History.
 
 ## Types
 

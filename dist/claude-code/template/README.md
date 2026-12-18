@@ -29,7 +29,7 @@ O `PLAN.md` é a fonte da verdade do que se constrói; a task diz o que fazer ag
   plan.json         ← nome, documento de origem e versão do contrato
   .gitignore        ← deixa fora do git o .pause, as pausas por erro de contrato que o piloto marca
   status.sh         ← progresso, em andamento (e há quanto tempo), livres, sessões paralelas, bloqueadas; --json para máquinas
-  task.sh           ← muda o estado de uma task: claim, close, release, cancel, giveup, reopen; trash apaga o plano
+  task.sh           ← muda o estado de uma task: claim, close, release, cancel, giveup, reopen; trash apaga o plano; archive move o plano concluído para agent_plans/_archive/
   map.sh            ← reescreve o MAP.md a partir dos cabeçalhos
 {{#full}}
   spec/             ← o que se constrói; decisões em spec/decisions.md
@@ -159,6 +159,7 @@ Entrada do `## Log`:
 - **Retomar desfaz uma desistência,** como grupo e só a pedido do dono: `sh {{PLAN_PATH}}/task.sh reopen <raiz>` devolve a raiz e as que caíram com ela a `ready` ou `draft`. Uma task cancelada não se retoma.
 - **O motivo** é obrigatório em `cancel` e `giveup --yes`, um só, e vai para o `## Log`: o da raiz, com a frase inteira; o de cada task que caiu junto, com «abandonada junto com <raiz>». Recusa-se vazio ou quando toda palavra tem um caractere só (`-`, `aaa`, `--- 1`).
 - **Apagar o plano é do dono:** `sh {{PLAN_PATH}}/task.sh trash --yes` move a pasta inteira do plano para `agent_plans/_trash/<plano>-<AAAAMMDDTHHMMSSZ>` (hora UTC; `-2`, `-3`… quando o nome já existe), de onde se recupera movendo-a de volta. Recusa enquanto outra sessão tiver o lock de alguma task; task em andamento não impede. O `_trash/` tem um `.gitignore` que o deixa fora do git, e o que está nele não é plano.
+- **Arquivar um plano concluído é do dono:** o caminho normal é `/plan-relay-pt-br:archive {{PLAN_NAME}}`, que escreve o `SUMMARY.md`, propõe a colheita, limpa o que sobrou e termina com `sh {{PLAN_PATH}}/task.sh archive --yes`. O script recusa enquanto houver task que não está `done`, `cancelled` ou `abandoned`, e move a pasta inteira do plano para `agent_plans/_archive/<plano>/` (`-2`, `-3`… quando o nome já existe; nunca sobrescreve). O `_archive/` segue o versionamento de `agent_plans/`, e o que está nele não é plano ativo: aparece no Histórico do painel.
 
 ## Tipos
 
