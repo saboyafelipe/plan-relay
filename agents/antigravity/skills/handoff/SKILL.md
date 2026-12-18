@@ -30,9 +30,13 @@ Para os arquivos tocados e os commits, cada um na sua chamada `run_command`: `gi
 Escolher o primeiro caso que se aplica:
 
 1. **Condutora de um plano** (`{{AGENT_PLUGIN_SKILL_PREFIX}}run <pasta>`): no diário da corrida aberto, `<pasta>/notes/run-<AAAA-MM-DD>.md` (o `run.log` do `sh <pasta>/status.sh --json` quando `run.open` é `true`), numa seção `## Handoff` no fim. Se o diário já tiver `## Handoff`, substituir: vale só a passagem mais recente. Incluir os trabalhadores em curso e as respostas do pré-voo.
+   - Linha do tempo: depois de escrita a passagem, `sh <pasta>/task.sh timeline handoff --tasks <IDs> --ref notes/run-<AAAA-MM-DD>.md`, com os IDs das tasks em curso separados por vírgula, sem espaço, e o diário da corrida.
    - Retomada: `{{AGENT_PLUGIN_SKILL_PREFIX}}run <pasta>`.
 2. **Sessão de trabalho numa task de um plano** (`agent_plans/<nome>/`): na entrada desta sessão no `## Log` da própria task, no formato do `README.md` do plano, terminando em `- Next step: …`. O `Status:` continua `in-progress`; não rodar `task.sh close` nem `release`. Numa task pausada (`paused` no `sh agent_plans/<nome>/status.sh --json`: um ID do `Blocked by:` dela não está `done`), o `Next step:` diz que ela espera o fix, pelo ID, e de onde continuar quando o fix fechar («Espera o fix <fix>; depois que ele fechar, reler os commits dele e <ação>»).
+   - Linha do tempo: depois de escrita a passagem, `sh agent_plans/<nome>/task.sh timeline handoff --tasks <ID> --ref <caminho da task, relativo à pasta do plano>`.
    - Retomada: `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <nome> <ID>`.
+
+Num plano de `scripts_version` abaixo de 27, o `task.sh` recusa o verbo `timeline` com a linha de uso: dizer numa linha que este plano não registra a linha do tempo e seguir, sem repetir o comando. A passagem vale do mesmo jeito.
 3. **Conversa sobre uma ideia** (`agent_plans/_ideas/`): numa seção `## Handoff` no fim do próprio arquivo da ideia (substituindo se já existir).
    - Retomada: abrir uma sessão nova e pedir «continue a ideia `agent_plans/_ideas/<arquivo>.md` a partir da seção Handoff».
 4. **Nenhum dos três:** numa pasta nova criada com `mktemp -d`, escrevendo `handoff.md` com título, foco e data.

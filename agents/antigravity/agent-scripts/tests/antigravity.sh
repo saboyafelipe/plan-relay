@@ -688,7 +688,7 @@ check "run skill documents review_mode in preflight and Args (pt-BR and en)" "$(
 check "run skill documents ask_question preflight before run_workflow" "$(grep -F '{{AGENT_ASK_TOOL}}' "$run_skill" | grep -q 'run_workflow' && printf yes || printf no)" "yes"
 check "run worker mentions finish tool for run_workflow" "$(has_match "$run_worker" 'finish')" "yes"
 
-for s in plan run map refine; do
+for s in plan run map refine archive; do
   check "$s pt-BR skill documents update_steps and update_focus" "$(has_match "$adapter/skills/$s/SKILL.md" 'update_steps'):$(has_match "$adapter/skills/$s/SKILL.md" 'update_focus')" "yes:yes"
   check "$s en skill documents update_steps and update_focus" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'update_steps'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'update_focus')" "yes:yes"
 done
@@ -705,7 +705,7 @@ for s in plan run; do
 done
 check "run JOURNAL.md pt-BR and en document conversation:// links" "$(has_match "$run_journal" 'conversation://'):$(has_match "$adapter/en/skills/run/JOURNAL.md" 'conversation://')" "yes:yes"
 check "run WORKER.md pt-BR and en document conversation:// links" "$(has_match "$run_worker" 'conversation://'):$(has_match "$adapter/en/skills/run/WORKER.md" 'conversation://')" "yes:yes"
-for s in map run refine; do
+for s in map run refine archive; do
   check "$s pt-BR skill documents RequestFeedback ArtifactMetadata" "$(has_match "$adapter/skills/$s/SKILL.md" 'ArtifactMetadata'):$(has_match "$adapter/skills/$s/SKILL.md" 'UserFacing: true'):$(has_match "$adapter/skills/$s/SKILL.md" 'RequestFeedback: true')" "yes:yes:yes"
   check "$s en skill documents RequestFeedback ArtifactMetadata" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'ArtifactMetadata'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'UserFacing: true'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'RequestFeedback: true')" "yes:yes:yes"
 done
@@ -716,6 +716,27 @@ for s in plan run; do
   check "$s pt-BR skill documents show_run_summary and show_plan_graph" "$(has_match "$adapter/skills/$s/SKILL.md" 'show_run_summary'):$(has_match "$adapter/skills/$s/SKILL.md" 'show_plan_graph')" "yes:yes"
   check "$s en skill documents show_run_summary and show_plan_graph" "$(has_match "$adapter/en/skills/$s/SKILL.md" 'show_run_summary'):$(has_match "$adapter/en/skills/$s/SKILL.md" 'show_plan_graph')" "yes:yes"
 done
+
+# Archive and timeline: the archive skill sends the owner to the panel for the conversations and
+# never calls an archive tool; run claims with --run and records run-start and run-end, handoff
+# records its handoff line; an older plan refuses the new verbs and the skill goes on without them.
+# shellcheck disable=SC2016 # the backticks are skill text, not an expansion
+for l in pt-BR en; do
+  case $l in
+    en) d="$adapter/en/skills"; w_panel='«Archive completed»'; w_old='below 27'; w_f='<folder>'; w_n='<name>'; w_p='<path>'; w_d='<YYYY-MM-DD>' ;;
+    *) d="$adapter/skills"; w_panel='«Arquivar concluídas»'; w_old='abaixo de 27'; w_f='<pasta>'; w_n='<nome>'; w_p='<caminho>'; w_d='<AAAA-MM-DD>' ;;
+  esac
+  a_="$d/archive/SKILL.md"
+  check "$l: archive skill exists with its name in the front matter" "$([ -f "$a_" ] && grep -c '^name: archive$' "$a_")" "1"
+  check "$l: archive skill sends the owner to the panel for the conversations" "$(has_match "$a_" "$w_panel")" "yes"
+  check "$l: archive skill: status.sh plan_state, plan-summary.sh with --pr, gh pr view and task.sh archive --yes" "$(has_match "$a_" 'plan_state'):$(has_match "$a_" "plan-summary.sh $w_f --pr <url>"):$(has_match "$a_" "gh pr view plan/$w_n --json url,state"):$(has_match "$a_" "sh $w_f/task.sh archive --yes")" "yes:yes:yes:yes"
+  check "$l: archive skill: ask tool, worktree remove without --force by default, branch -d" "$(has_match "$a_" '{{AGENT_ASK_TOOL}}'):$(has_match "$a_" "git worktree remove $w_p"):$(has_match "$a_" 'git branch -d <branch>')" "yes:yes:yes"
+  check "$l: run skill claims with --run and records run-start and run-end" "$(has_match "$d/run/SKILL.md" "task.sh claim <ID> --run"):$(has_match "$d/run/SKILL.md" "task.sh timeline run-start --ref notes/run-$w_d.md"):$(has_match "$d/run/SKILL.md" "task.sh timeline run-end --ref notes/run-$w_d.md")" "yes:yes:yes"
+  check "$l: handoff skill records the conductor and the task handoff" "$(has_match "$d/handoff/SKILL.md" "task.sh timeline handoff --tasks <IDs> --ref notes/run-$w_d.md"):$(has_match "$d/handoff/SKILL.md" "task.sh timeline handoff --tasks <ID> --ref ${w_p%>} ")" "yes:yes"
+  check "$l: run and handoff skills go on without the new verbs in an older plan" "$(has_match "$d/run/SKILL.md" "$w_old"):$(has_match "$d/handoff/SKILL.md" "$w_old")" "yes:yes"
+done
+check "no Antigravity skill, worker or rule cites pr_archive_ or archive_session" "$(grep -l -e 'pr_archive_' -e 'archive_session' "$adapter/agents/"*.md "$adapter/rules/"*.md "$adapter/skills/"*/*.md "$adapter/en/agents/"*.md "$adapter/en/rules/"*.md "$adapter/en/skills/"*/*.md)" ""
+check "workflow.py claims with --run and falls back to a plain claim in an older plan" "$(grep -c '"claim", tid, "--run"' "$adapter/skills/run/workflow.py"):$(grep -c '"claim", tid\]' "$adapter/skills/run/workflow.py")" "1:1"
 
 # Wide plan in a manual session: the paused task in the briefing, no resume before the fix, the
 # resume sentence of the run, Role: and Owns: in a new task, the files of the task, the handoff.
