@@ -28,7 +28,10 @@ export type LocalClick =
   | { type: 'ideaDetail'; idea: string }
   /** The link to the row of another task of the plan: the replacement of the cancelled one, the root of the abandoned one. */
   | { type: 'go'; plan: string; id: string }
-  | { type: 'close' };
+  | { type: 'close' }
+  /** The «Open summary» of an archived plan: `plan` is its folder. */
+  | { type: 'openSummary'; plan: string }
+  | { type: 'closeSummary' };
 
 /** The click on an element with `data-action`: something that stays in the page or a message to the host. */
 export type Click = LocalClick | WebviewMessage;
@@ -100,6 +103,13 @@ export function clickOf(data: {
     case 'reopen':
       // The host rereads the plan, confirms with the owner and writes: the page only says which task.
       return plan && id ? { type: action, plan, id } : undefined;
+    case 'archive-plan':
+      // The host opens the agent with the archive prompt: the page only says which plan.
+      return plan ? { type: 'archive', plan } : undefined;
+    case 'open-summary':
+      return plan ? { type: 'openSummary', plan } : undefined;
+    case 'close-summary':
+      return { type: 'closeSummary' };
     case 'open':
       return plan && file ? { type: 'open', plan, file } : undefined;
     case 'idea-refine':
