@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { stringsFor } from '@plan-relay/i18n';
 import { planView } from '@plan-relay/panel/model';
-import { discover, discoverIdeas, readStatus } from '@plan-relay/reader';
+import { discover, discoverIdeas, readPlanTimelineFromFiles, readStatus } from '@plan-relay/reader';
 import { nodeFiles } from '@plan-relay/reader/node';
 import { copyExample, temporaryFolder } from '@plan-relay/reader/testing';
 import { memoryFs } from '../testing/fs';
@@ -41,7 +41,8 @@ describe('readPlans', () => {
       discovered.map(async (p) => {
         const base = { workspaceFolder: p.workspaceFolder, name: p.name, folder: p.folder };
         const r = 'error' in p ? p : await readStatus(nodeFiles, p.folder);
-        return 'error' in r ? { ...base, error: r.error } : { ...base, status: r };
+        if ('error' in r) return { ...base, error: r.error };
+        return { ...base, status: { ...r, timeline: await readPlanTimelineFromFiles(nodeFiles, p.folder) } };
       }),
     );
     expect(reading.plans).toEqual(expected);
@@ -81,6 +82,7 @@ describe('readPlans', () => {
       ideas: [],
       inbox: [],
       runs: [],
+      history: [],
     });
   });
 
@@ -148,7 +150,11 @@ describe('readPlans, the owner inbox', () => {
     const without = memoryFs(ownerTree());
     const files = modFiles(without);
     await Promise.all([
-      discover(files, [HOME]).then((found) => Promise.all(found.map(async (p) => ('error' in p ? p : await readStatus(files, p.folder))))),
+      discover(files, [HOME]).then((found) =>
+        Promise.all(
+          found.map(async (p) => ('error' in p ? p : [await readStatus(files, p.folder), await readPlanTimelineFromFiles(files, p.folder)])),
+        ),
+      ),
       discoverIdeas(files, [HOME]),
     ]);
     expect(withInbox.calls.read - without.calls.read).toBe(2);
@@ -184,6 +190,105 @@ describe('readPlans, the owner inbox', () => {
   });
 });
 
+const ARCHIVE = `${HOME}/agent_plans/_archive`;
+const SUMMARY = [
+  'Plan: gamma',
+  'Started: 2026-11-01T10:00Z',
+  'Finished: 2026-11-20T18:00Z',
+  'Archived: 2026-11-21T09:00Z',
+  'Phase 0: 2026-11-01T10:00Z 2026-11-10T12:00Z',
+  'Tasks done: 9',
+  'Tasks cancelled: 1',
+  'Tasks abandoned: 0',
+  'Subtasks: 2',
+  'Escalations: 1',
+  'Runs: 3',
+  'Tokens: 120000',
+  'PR: https://example.com/pull/7',
+  '',
+  '# gamma',
+  '',
+  'The store landed.',
+  '',
+].join('\n');
+
+describe('readPlans, the timeline and the archive', () => {
+  it("each plan read carries the events of its timeline, and a plan without one an empty list", async () => {
+    const tree = {
+      ...ownerTree(),
+      [`${ALPHA}/notes/timeline.tsv`]: '2026-11-13T15:00Z\tclaim\tF0-04\ts1\t-\n2026-11-13T16:00Z\tclose\tF0-04\ts1\tabc123\n',
+    };
+    const reading = await readPlans(modFiles(memoryFs(tree)), HOME);
+    const timelines = reading.plans.map((p) => ('status' in p ? p.status.timeline?.map((e) => [e.kind, e.tasks]) : 'error'));
+    expect(timelines).toEqual([
+      [
+        ['claim', ['F0-04']],
+        ['close', ['F0-04']],
+      ],
+      [],
+    ]);
+  });
+
+  it("a timeline that fails to read leaves the plan's status standing, with no timeline", async () => {
+    const fs = memoryFs(ownerTree());
+    const target = `${ALPHA}/notes/timeline.tsv`;
+    const failing = {
+      ...fs,
+      read: async (path: string) => {
+        if (path === target) throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' });
+        return fs.read(path);
+      },
+      exists: async (path: string) => (path === target ? true : fs.exists(path)),
+    };
+    const reading = await readPlans(modFiles(failing), HOME);
+    const [alpha] = reading.plans;
+    expect(alpha && 'status' in alpha ? alpha.status.timeline : 'error').toBeUndefined();
+  });
+
+  it('reads each archived plan with the data and the narrative of its SUMMARY.md, never mixed with the active ones', async () => {
+    const tree = {
+      ...ownerTree(),
+      [`${ARCHIVE}/gamma/plan.json`]: '{"contract":1,"name":"gamma","source":null,"created":"2026-11-01T10:00Z"}',
+      [`${ARCHIVE}/gamma/SUMMARY.md`]: SUMMARY,
+      [`${ARCHIVE}/gamma/phase-0-base/F0-01-a.md`]: 'Status: done\nType: code\nTrack: base\n\n# F0-01 - A\n',
+      [`${ARCHIVE}/delta/plan.json`]: '{"contract":1,"name":"delta","source":null,"created":"2026-11-01T10:00Z"}',
+    };
+    const fs = memoryFs(tree);
+    const reading = await readPlans(modFiles(fs), HOME);
+    expect(reading.plans.map((p) => p.name)).toEqual(['alpha', 'beta']);
+    expect(reading.history.map((h) => [h.name, h.folder, h.summary?.tokens ?? null, h.narrative])).toEqual([
+      ['delta', `${ARCHIVE}/delta`, null, ''],
+      ['gamma', `${ARCHIVE}/gamma`, 120000, 'The store landed.'],
+    ]);
+    expect(reading.history[1]?.summary?.pr).toBe('https://example.com/pull/7');
+    // Only the archive's plan.json and SUMMARY.md are read: none of an archived plan's tasks.
+    expect(fs.readPaths.filter((p) => p.startsWith(ARCHIVE)).sort()).toEqual(
+      [`${ARCHIVE}/delta/SUMMARY.md`, `${ARCHIVE}/delta/plan.json`, `${ARCHIVE}/gamma/SUMMARY.md`, `${ARCHIVE}/gamma/plan.json`].sort(),
+    );
+  });
+
+  it('a SUMMARY.md that fails to read is an archived plan with no data, and the others are read', async () => {
+    const tree = {
+      ...ownerTree(),
+      [`${ARCHIVE}/gamma/plan.json`]: '{"contract":1,"name":"gamma","source":null,"created":"2026-11-01T10:00Z"}',
+      [`${ARCHIVE}/gamma/SUMMARY.md`]: SUMMARY,
+    };
+    const fs = memoryFs(tree);
+    const target = `${ARCHIVE}/gamma/SUMMARY.md`;
+    const failing = {
+      ...fs,
+      read: async (path: string) => {
+        if (path === target) throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' });
+        return fs.read(path);
+      },
+      exists: async (path: string) => (path === target ? true : fs.exists(path)),
+    };
+    const reading = await readPlans(modFiles(failing), HOME);
+    expect(reading.history).toEqual([{ folder: `${ARCHIVE}/gamma`, name: 'gamma', summary: null, narrative: '' }]);
+    expect(reading.plans.map((p) => p.name)).toEqual(['alpha', 'beta']);
+  });
+});
+
 describe('statusMessage', () => {
   it('the plans as planView gives them, the ideas with no action yet, and the local hour of the read', async () => {
     const { folder: root, remove } = temporaryFolder();
@@ -198,6 +303,7 @@ describe('statusMessage', () => {
         plans: reading.plans.map((p) => planView(p, when, strings)),
         updated: '09:05',
         ideas: { items: [], actions: [] },
+        history: [],
       });
     } finally {
       remove();
