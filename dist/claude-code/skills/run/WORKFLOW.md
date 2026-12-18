@@ -48,6 +48,8 @@ O dono digitou `/plan-relay-pt-br:run`, e esta skill manda chamar `Workflow`: é
    Nenhuma hora vai nos `args`: o script não tem relógio, e as horas do diário vêm dos agentes dele.
 3. A chamada volta na hora, com o ID da corrida (`wf_…`). Gravá-lo no cabeçalho do diário, terminar a resposta e esperar a notificação com o resultado: nada de sondar nem de lançar `Agent`. O dono acompanha a corrida em `/workflows`.
 
+**A sessão e a linha do tempo** (a seção de mesmo nome do `SKILL.md`): o `run-start` e o `run-end` continuam da condutora, nos mesmos pontos do diário que no modo de subagentes, o passo 5 do pré-voo e o passo 2 do fecho. O agente de claim do script reclama com `--run` quando o `scripts_version` do resumo é 27 ou mais, e sem ele abaixo disso; não leva `--desktop-session`, que é da sessão da condutora e não do agente.
+
 ## O resultado
 
 A notificação traz um objeto: `stop`, `journal` (textos na língua do plano), `entries`, `waitingOnOwner`, `refusedCommands`, `notes`, `reviews`, `regressions`, `rootChecks`, `conflicts`, `pauses`, `outsideOwns`, `workspace`, `worktrees` e `progress`.
