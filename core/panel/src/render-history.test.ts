@@ -64,6 +64,30 @@ describe('historyBody', () => {
     expect(html).not.toContain('<a ');
   });
 
+  it('draws the phases band in SVG attributes, since the panel CSP drops inline styles', () => {
+    const html = historyBody({ plans: [], history: [entry()], summary: 'agent_plans/_archive/demo' }, x);
+    expect(html).not.toContain('style=');
+    const bands = parseHtml(html).querySelectorAll('svg.hc-band');
+    // The card and the summary screen.
+    expect(bands).toHaveLength(2);
+    const band = bands[0] as Element;
+    expect(band.getAttribute('viewBox')).toBe('0 0 100 8');
+    expect(band.getAttribute('preserveAspectRatio')).toBe('none');
+    expect(band.getAttribute('aria-label')).toBe(x.t('history.phases'));
+    // Phase 0 runs the first 5 of the plan's 10 hours: from 0, half the width.
+    const seg = band.querySelector('rect.hc-seg') as Element;
+    expect([seg.getAttribute('x'), seg.getAttribute('width')]).toEqual(['0', '50']);
+    expect(seg.querySelector('title')?.textContent).toContain('2026-01-01 05:00 UTC');
+  });
+
+  it('writes the tokens with the grouping of the language, on the card and on the summary', () => {
+    const html = historyBody({ plans: [], history: [entry()], summary: 'agent_plans/_archive/demo' }, x);
+    const tokens = x.t('history.tokens', '1,200');
+    expect(parseHtml(html).querySelector('.hc-stats')?.textContent).toContain(tokens);
+    expect(parseHtml(html).querySelector('.hs-counts')?.textContent).toContain(tokens);
+    expect(html).not.toContain(x.t('history.tokens', 1200));
+  });
+
   it('links the PR only for an http(s) URL', () => {
     const ok = historyBody({ plans: [], history: [entry({}, 'https://github.com/o/r/pull/1')] }, x);
     expect(parseHtml(ok).querySelector('a.hc-pr')?.getAttribute('href')).toBe('https://github.com/o/r/pull/1');

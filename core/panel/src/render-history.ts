@@ -1,6 +1,7 @@
 // The History tab body: the done plans to archive, the cards of the archived plans and the summary screen of one of
 // them. Pure: all the text coming from the plans is escaped.
 import type { Strings } from '@plan-relay/i18n';
+import { formatTokens } from './detail';
 import { readableDate, shortDuration } from './duration';
 import { historyView, phaseBand, summaryScreenView } from './history';
 import { icon } from './icons';
@@ -24,19 +25,23 @@ function prLink(pr: string | null, x: Strings): string {
   return `<a class="hc-pr" href="${escapeHtml(pr)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 }
 
-/** The phases over the plan duration: one segment per phase, positioned in percent. */
+/** The narrowest a phase is drawn, in hundredths of the band, so a phase of no length still shows. */
+const MIN_SEGMENT = 0.5;
+
+/**
+ * The phases over the plan duration: a 100 by 8 SVG that stretches to the card width, one rectangle per phase at its
+ * place. The panel CSP does not allow inline `style`, so the place and the width go in attributes (as the plan's stacked
+ * bar does); the tooltip of each phase is its `<title>`.
+ */
 function band(card: HistoryCardView, x: Strings): string {
   const bars = phaseBand(card);
   if (!bars.length) return '';
-  // Flex row: each segment starts where the previous one ended, so its margin is the gap (negative when phases overlap).
-  let end = 0;
   const segments = bars.map((b) => {
-    const gap = Math.round((b.left - end) * 100) / 100;
-    end = b.left + b.width;
     const title = escapeHtml(x.t('history.phase', b.phase, readableDate(b.started), readableDate(b.finished)));
-    return `<span class="hc-seg" style="margin-left:${gap}%;width:${b.width}%" title="${title}"></span>`;
+    const width = Math.max(b.width, MIN_SEGMENT);
+    return `<rect class="hc-seg" x="${b.left}" y="0" width="${width}" height="8"><title>${title}</title></rect>`;
   });
-  return `<div class="hc-band" role="img" aria-label="${escapeHtml(x.t('history.phases'))}">${segments.join('')}</div>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="hc-band" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(x.t('history.phases'))}">${segments.join('')}</svg>`;
 }
 
 /** The figures of a card: duration, tasks and tokens. */
@@ -44,7 +49,7 @@ function stats(card: HistoryCardView, x: Strings): string {
   const parts = [
     card.duration === null ? '' : `${escapeHtml(x.t('history.duration'))}: ${escapeHtml(shortDuration(card.duration, x))}`,
     escapeHtml(x.t('history.tasks', card.tasksDone)),
-    escapeHtml(x.t('history.tokens', card.tokens)),
+    escapeHtml(x.t('history.tokens', formatTokens(card.tokens, x))),
   ].filter((s) => s !== '');
   return `<div class="hc-stats">${parts.map((s) => `<span>${s}</span>`).join('')}</div>`;
 }
@@ -90,7 +95,7 @@ function summaryScreen(s: SummaryScreenView, x: Strings): string {
     x.t('history.subtasks', c.subtasks),
     x.t('history.escalations', c.escalations),
     x.t('history.runs', c.runs),
-    x.t('history.tokens', c.tokens),
+    x.t('history.tokens', formatTokens(c.tokens, x)),
   ];
   const narrative = s.narrative.trim()
     ? `<pre class="hs-text">${escapeHtml(s.narrative)}</pre>`
