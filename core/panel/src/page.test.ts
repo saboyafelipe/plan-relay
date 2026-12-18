@@ -439,10 +439,12 @@ describe('sections and card menu', () => {
   it('arrows, Home and End move focus between the tabs and select, wrapping at the ends', () => {
     const p = mountPanel({ expanded: [], last: WITH_PLAN });
     const steps: [string, string, string][] = [
-      ['plans', 'ArrowRight', 'ideas'],
+      ['plans', 'ArrowRight', 'history'],
+      ['history', 'ArrowRight', 'ideas'],
       ['ideas', 'ArrowRight', 'now'],
       ['now', 'ArrowLeft', 'ideas'],
-      ['ideas', 'ArrowLeft', 'plans'],
+      ['ideas', 'ArrowLeft', 'history'],
+      ['history', 'ArrowLeft', 'plans'],
       ['plans', 'Home', 'now'],
       ['now', 'End', 'ideas'],
     ];
