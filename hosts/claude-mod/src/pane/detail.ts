@@ -1,6 +1,7 @@
 // A task's detail, opened below its own line in Plans and in Now: what the task is (state, type, track, tier and how many
-// tasks it unblocks), the first lines of its goal (read from the task's file when the detail opens), the whole next
-// step, the replacement of a cancelled task or the root of an abandoned one, and the actions the task
+// tasks it unblocks), the tokens it used, the first lines of its goal (the view's, or read from the task's file when the
+// detail opens), the whole next step, the replacement of a cancelled task or the root of an abandoned one, the events of
+// the plan's timeline that cite it, and the actions the task
 // allows (Run or Resume, Copy command, Give up, Reopen), whose confirmation opens inside the detail.
 // Pressing the line again closes it; each line opens and closes its own, so several stay open side by side.
 //
@@ -8,7 +9,7 @@
 // model keeps one open task, and this pane keeps a set. A task that leaves the reading leaves the set.
 import type { Strings } from '@plan-relay/i18n';
 import type { PlanView, TaskRef, TaskView } from '@plan-relay/panel/model';
-import { parseGoal } from '@plan-relay/reader';
+import { parseGoal, timelineOfTask } from '@plan-relay/reader';
 import { modFiles } from '../data/files';
 import type { Elements, RenderElement } from '../mod-api';
 import { taskActions, type Agent } from './actions';
@@ -126,8 +127,13 @@ export class OpenTasks {
   }
 }
 
-/** The reader of a task's goal: its file, under the plan's folder (the plan's ID), read through the mod's `fs`. */
+/**
+ * The reader of a task's goal: its file, under the plan's folder (the plan's ID), read through the mod's `fs`; a task view
+ * that already carries its goal gives it with no read.
+ */
 export function goalReader(agent: Pick<Agent, 'fs'>, p: PlanView, t: TaskView): GoalReader {
+  const carried = t.goal;
+  if (carried !== undefined) return () => Promise.resolve(carried);
   return async () => {
     const text = await modFiles(agent.fs).read(`${p.id.replace(/\/+$/, '')}/${t.file}`);
     return text === undefined ? undefined : (parseGoal(text) ?? undefined);
@@ -163,6 +169,34 @@ function outcome(x: Strings, t: TaskView): string | undefined {
   return undefined;
 }
 
+/** A count (tokens) grouped as the language of the strings writes it: `120,000`, `120.000`. */
+export function countText(x: Strings, n: number): string {
+  return new Intl.NumberFormat(x.language).format(n);
+}
+
+/** The events of the plan's timeline that cite the task, in file order, under their title; nothing without one. */
+function timelineRows(c: DetailCtx, p: PlanView, t: TaskView, k: string): RenderElement[] {
+  const events = timelineOfTask(p.timeline ?? [], t.id);
+  if (events.length === 0) return [];
+  const { Box, Text } = c.el;
+  return [
+    Box({
+      key: `detail-timeline:${k}`,
+      flexDirection: 'column',
+      children: [
+        Text({ key: `detail-timeline-title:${k}`, dimColor: true, size: 'caption', children: c.x.t('taskinfo.timeline') }),
+        ...events.map((e, i) =>
+          Text({
+            key: `detail-event:${i}:${k}`,
+            wrap: 'wrap',
+            children: [e.time, c.x.t(`taskinfo.timeline-${e.kind}`), ...(e.session === null ? [] : [e.session])].join(SEPARATOR),
+          }),
+        ),
+      ],
+    }),
+  ];
+}
+
 /**
  * The detail of the task `t` of the plan `p`, a block below its line: the lit background, indented as the line, with the
  * summary, the next step, the outcome and the actions. Opened just now, its first action takes the focus.
@@ -175,8 +209,12 @@ export function taskDetail(c: DetailCtx, p: PlanView, t: TaskView, depth = 0): R
     t.nextStep && t.nextStep !== '—'
       ? [Text({ key: `detail-next:${k}`, wrap: 'wrap', children: `${c.x.t('detail.nextStep')}: ${t.nextStep}` })]
       : [];
-  const goal = c.details.goal(ref);
+  const goal = t.goal ?? c.details.goal(ref);
   const aim = goal === undefined ? [] : [Text({ key: `detail-goal:${k}`, wrap: 'wrap', maxLines: GOAL_LINES, children: goal })];
+  const used =
+    t.tokens === undefined
+      ? []
+      : [Text({ key: `detail-tokens:${k}`, dimColor: true, size: 'caption', children: `${c.x.t('taskinfo.tokens')}: ${countText(c.x, t.tokens)}` })];
   const said = outcome(c.x, t);
   const out = said === undefined ? [] : [Text({ key: `detail-outcome:${k}`, wrap: 'wrap', children: said })];
   const block = Box({
@@ -187,9 +225,11 @@ export function taskDetail(c: DetailCtx, p: PlanView, t: TaskView, depth = 0): R
     paddingX: 'sm',
     children: [
       Text({ key: `detail-summary:${k}`, dimColor: true, size: 'caption', wrap: 'wrap', children: summary(c.x, t) }),
+      ...used,
       ...aim,
       ...step,
       ...out,
+      ...timelineRows(c, p, t, k),
       ...taskActions({ el: c.el, x: c.x, agent: c.agent }, p, t, c.details.focusDetail(ref)),
     ],
   });

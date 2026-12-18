@@ -344,6 +344,17 @@ describe('the goal in the detail', () => {
     expect(byKey(s.draw(), goalKey('A1'))).toBeUndefined();
   });
 
+  it('a task view that carries its goal shows it at once, and its file is not read', async () => {
+    const fs = memoryFs({ [FILE]: GOAL });
+    const carried = ALPHA_TASKS.map((t) => (t.id === 'A1' ? { ...t, goal: 'The goal the reader gave.' } : t));
+    const s = setUp([planOf(ALPHA, carried)], fs);
+    press(s.draw(), row('A1'));
+    expect(text(s.draw(), goalKey('A1'))).toBe('The goal the reader gave.');
+    await settle();
+    expect(text(s.draw(), goalKey('A1'))).toBe('The goal the reader gave.');
+    expect(fs.readPaths).toEqual([]);
+  });
+
   it('a task whose detail closed before the read settled keeps no goal', async () => {
     const { s } = withGoal(GOAL);
     press(s.draw(), row('A1'));
@@ -351,5 +362,42 @@ describe('the goal in the detail', () => {
     await settle();
     press(s.draw(), row('A1'));
     expect(byKey(s.draw(), goalKey('A1'))).toBeUndefined();
+  });
+});
+
+describe('the tokens and the timeline in the detail', () => {
+  const TIMELINE = [
+    { time: '2026-11-13T15:00Z', kind: 'claim' as const, tasks: ['A1'], session: 's1', ref: null },
+    { time: '2026-11-13T15:30Z', kind: 'claim' as const, tasks: ['A2'], session: 's2', ref: null },
+    { time: '2026-11-13T16:00Z', kind: 'run-end' as const, tasks: ['A1', 'A2'], session: null, ref: 'notes/run-2026-11-13.md' },
+  ];
+  const withTimeline = (tasks: TaskView[], timeline = TIMELINE) => setUp([{ ...planOf(ALPHA, tasks), timeline }]);
+
+  it('the tokens the task used, in the locale of the strings, after the summary', () => {
+    const s = withTimeline(ALPHA_TASKS.map((t) => (t.id === 'A1' ? { ...t, tokens: 120000 } : t)));
+    press(s.draw(), row('A1'));
+    press(s.draw(), row('A2'));
+    const tree = s.draw();
+    expect(text(tree, `detail-tokens:${ALPHA}:A1`)).toBe(`${x.t('taskinfo.tokens')}: 120,000`);
+    expect(byKey(tree, `detail-tokens:${ALPHA}:A2`)).toBeUndefined();
+  });
+
+  it('the events of the timeline that cite the task, in file order, with the session when there is one', () => {
+    const s = withTimeline(ALPHA_TASKS);
+    press(s.draw(), row('A1'));
+    const tree = s.draw();
+    expect(text(tree, `detail-timeline-title:${ALPHA}:A1`)).toBe(x.t('taskinfo.timeline'));
+    expect([0, 1].map((i) => text(tree, `detail-event:${i}:${ALPHA}:A1`))).toEqual([
+      `2026-11-13T15:00Z · ${x.t('taskinfo.timeline-claim')} · s1`,
+      `2026-11-13T16:00Z · ${x.t('taskinfo.timeline-run-end')}`,
+    ]);
+    expect(byKey(tree, `detail-event:2:${ALPHA}:A1`)).toBeUndefined();
+  });
+
+  it('no timeline read, or no event of the task: no timeline section', () => {
+    for (const s of [setUp(), withTimeline(ALPHA_TASKS, [])]) {
+      press(s.draw(), row('A3'));
+      expect(byKey(s.draw(), `detail-timeline-title:${ALPHA}:A3`)).toBeUndefined();
+    }
   });
 });
