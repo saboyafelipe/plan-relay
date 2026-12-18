@@ -230,6 +230,65 @@ describe('idea actions by keyboard', () => {
   });
 });
 
+// The History tab: a plan with every task done waits to be archived, and an archived plan opens its summary.
+const FOLDER = 'agent_plans/_archive/old';
+const HISTORY_STATUS = {
+  ...STATUS,
+  plans: [{ ...STATUS.plans[0], name: 'finished', tasks: [task('G1-01', { group: 'done' })], phases: [], total: 1, done: 1, pct: 100 }],
+  history: [
+    {
+      folder: FOLDER,
+      name: 'old',
+      summary: {
+        plan: 'old',
+        started: '2026-01-01T00:00Z',
+        finished: '2026-01-01T10:00Z',
+        archived: '2026-01-02T00:00Z',
+        phases: [],
+        tasksDone: 3,
+        tasksCancelled: 0,
+        tasksAbandoned: 0,
+        subtasks: 0,
+        escalations: 0,
+        runs: 1,
+        tokens: 10,
+        pr: null,
+      },
+      narrative: 'Done.',
+    },
+  ],
+};
+const mountHistory = (extra: Record<string, unknown> = {}) => mountPanel({ tab: 'history', last: HISTORY_STATUS, ...extra });
+
+describe('History actions by keyboard', () => {
+  it('«Arquivar» and the card of an archived plan are native buttons that Enter and Space activate', () => {
+    const p = mountHistory();
+    const archive = view(p).getByRole('button', { name: /Arquivar/ });
+    const card = p.control({ action: 'open-summary', plan: FOLDER });
+    for (const button of [archive, card]) {
+      expect(button.tagName).toBe('BUTTON');
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+      expect(button.getAttribute('tabindex')).toBeNull();
+      // The panel leaves both keys to the button (the keydown is not cancelled): the browser turns them into the click.
+      button.focus();
+      expect(p.key('Enter', {}, button)).toBe(false);
+      expect(p.key(' ', {}, button)).toBe(false);
+    }
+  });
+
+  it('a click, which is what Enter and Space become, sends «archive» and opens the summary', () => {
+    const p = mountHistory();
+    const archive = view(p).getByRole('button', { name: /Arquivar/ });
+    archive.focus();
+    p.click(archive);
+    expect(p.sent.at(-1)).toEqual({ type: 'archive', plan: PID });
+    const card = p.control({ action: 'open-summary', plan: FOLDER });
+    card.focus();
+    p.click(card);
+    expect(view(p).getByRole('dialog')).toBeTruthy();
+  });
+});
+
 describe('the live region', () => {
   it('is one node that outlives the redraw and says each host notice once', () => {
     const p = mountPlans();

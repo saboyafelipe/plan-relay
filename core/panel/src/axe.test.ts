@@ -11,6 +11,8 @@ import { confirmationDocument, panelDocument } from './document';
 import { ideasView } from './view';
 import type { IdeaInput } from './input';
 import { bindPanel, SAVED_VERSION, type HostChannel } from './page';
+import { graphSection } from './render-graph';
+import type { GraphView } from './view';
 
 const RESOURCES = { nonce: 'n0', script: 'page.js', style: 'panel.css', origin: 'https://host.test' };
 const STRINGS = stringsFor('pt-BR');
@@ -86,6 +88,75 @@ const IDEAS = ideasView(
   ['refine', 'map', 'open', 'new', 'folder'],
 );
 
+// A plan with every task done (waits in History to be archived) and the data of one archived plan.
+const DONE_TASKS = [task('G1-01', { group: 'available', goal: 'Ship it\nand check it', tokens: 4200, duration: 3600 })];
+const DONE_PLAN = {
+  id: '/ws/agent_plans/finished',
+  name: 'finished',
+  pct: 0,
+  done: 0,
+  total: 1,
+  phases: [{ title: 'phase-0', dir: 'phase-0', done: 0, total: 1, pct: 0, inProgress: 0, abandoned: false, counts: {}, tasks: DONE_TASKS }],
+  tasks: DONE_TASKS,
+  parallel: [],
+  timeline: [
+    { time: '2026-01-01T10:00Z', kind: 'claim', tasks: ['G1-01'], ref: null },
+    { time: '2026-01-01T11:00Z', kind: 'close', tasks: ['G1-01'], ref: null },
+  ],
+};
+const FOLDER = 'agent_plans/_archive/old';
+const HISTORY = [
+  {
+    folder: FOLDER,
+    name: 'old',
+    summary: {
+      plan: 'old',
+      started: '2026-01-01T00:00Z',
+      finished: '2026-01-01T10:00Z',
+      archived: '2026-01-02T00:00Z',
+      phases: [{ phase: 1, started: '2026-01-01T00:00Z', finished: '2026-01-01T10:00Z' }],
+      tasksDone: 3,
+      tasksCancelled: 1,
+      tasksAbandoned: 0,
+      subtasks: 1,
+      escalations: 0,
+      runs: 2,
+      tokens: 1500,
+      pr: 'https://example.test/pr/1',
+    },
+    narrative: 'What happened.\nWhat was decided.',
+  },
+];
+// The same plan with every task done: it waits in History to be archived.
+const ARCHIVABLE = { ...DONE_PLAN, phases: [], tasks: [task('G9-01', { group: 'done' })], pct: 100, done: 1 };
+const STATUS_HISTORY = { ...STATUS, plans: [...STATUS.plans, ARCHIVABLE], history: HISTORY };
+
+const GRAPH_NODE = (id: string, blockedBy: string[], unblocks: string[], group = 'available') => ({
+  id,
+  title: `Title ${id}`,
+  file: `phase-1/${id}.md`,
+  group,
+  type: 'code',
+  track: 'panel',
+  tier: 'mid',
+  blockedBy,
+  unblocks,
+  nextStep: null,
+});
+const GRAPH = {
+  plan: '/ws/agent_plans/demo',
+  planName: 'demo',
+  planRelativePath: 'agent_plans/demo',
+  progress: { done: 1, total: 3, pct: 33 },
+  phases: [{ dir: 'phase-1', title: 'Phase 1', done: 1, total: 3, pct: 33 }],
+  nodes: [GRAPH_NODE('F1-01', [], ['F1-02'], 'done'), GRAPH_NODE('F1-02', ['F1-01'], ['F1-03']), GRAPH_NODE('F1-03', ['F1-02'], [], 'blocked')],
+  criticalPath: ['F1-01', 'F1-02', 'F1-03'],
+  cycleTasks: [],
+  excludedCount: 0,
+  includeDone: true,
+  parallel: [],
+} as unknown as GraphView;
+
 /**
  * Puts the document the host serves in place of the test one: its `lang`, its title and its body, without the script.
  * The stylesheet link goes before parsing: happy-dom would try to fetch it.
@@ -139,6 +210,37 @@ describe('axe-core over the panel', () => {
 
   it('Now: no violation', async () => {
     panelPage({ tab: 'now', last: STATUS });
+    expect(await violations()).toEqual([]);
+  });
+
+  it('History, with a done plan to archive and an archived plan: no violation', async () => {
+    panelPage({ tab: 'history', last: STATUS_HISTORY });
+    expect(await violations()).toEqual([]);
+  });
+
+  it('the summary screen of an archived plan: no violation', async () => {
+    const root = panelPage({ tab: 'history', summary: FOLDER, last: STATUS_HISTORY });
+    expect(root.querySelector('dialog.hs') ?? document.querySelector('dialog.hs')).not.toBeNull();
+    expect(await violations()).toEqual([]);
+  });
+
+  it('the detail of a task with goal, tokens and timeline: no violation', async () => {
+    const root = panelPage({ expanded: [DONE_PLAN.id], last: { ...STATUS, plans: [DONE_PLAN] }, openPhases: { [DONE_PLAN.id]: ['phase-0'] } });
+    const item = root.querySelector<HTMLElement>(`[data-action="detail"][data-id="G1-01"]`);
+    if (!item) throw new Error('no tree item for G1-01');
+    item.click();
+    const dialog = root.querySelector('dialog');
+    expect(dialog?.querySelector('.goal')).not.toBeNull();
+    expect(dialog?.querySelector('.timeline')).not.toBeNull();
+    expect(await violations()).toEqual([]);
+  });
+
+  it('the dependency graph with its text alternative: no violation', async () => {
+    load(panelDocument(RESOURCES, STRINGS));
+    const root = document.getElementById('panel');
+    if (!root) throw new Error('the panel document has no #panel');
+    root.innerHTML = graphSection(GRAPH, STRINGS);
+    expect(root.querySelector('.graph-list')).not.toBeNull();
     expect(await violations()).toEqual([]);
   });
 
