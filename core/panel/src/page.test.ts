@@ -921,9 +921,11 @@ describe('task detail', () => {
     p.click(card());
     let popup = dialog(p) as HTMLDialogElement;
     expect(popup).not.toBeNull();
-    const buttons = within(popup).getAllByRole('button').filter((b) => b.dataset.action === 'close-summary');
+    const buttons = within(popup)
+      .getAllByRole('button')
+      .filter((b) => b.dataset.action === 'close-summary');
     expect(buttons.length).toBeGreaterThan(1);
-    p.click(buttons[buttons.length - 1]);
+    p.click(buttons[buttons.length - 1] as HTMLElement);
     expect(dialog(p)).toBeNull();
     expect(document.activeElement).toBe(card());
     p.click(card());

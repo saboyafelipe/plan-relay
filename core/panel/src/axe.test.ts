@@ -149,7 +149,11 @@ const GRAPH = {
   planRelativePath: 'agent_plans/demo',
   progress: { done: 1, total: 3, pct: 33 },
   phases: [{ dir: 'phase-1', title: 'Phase 1', done: 1, total: 3, pct: 33 }],
-  nodes: [GRAPH_NODE('F1-01', [], ['F1-02'], 'done'), GRAPH_NODE('F1-02', ['F1-01'], ['F1-03']), GRAPH_NODE('F1-03', ['F1-02'], [], 'blocked')],
+  nodes: [
+    GRAPH_NODE('F1-01', [], ['F1-02'], 'done'),
+    GRAPH_NODE('F1-02', ['F1-01'], ['F1-03']),
+    GRAPH_NODE('F1-03', ['F1-02'], [], 'blocked'),
+  ],
   criticalPath: ['F1-01', 'F1-02', 'F1-03'],
   cycleTasks: [],
   excludedCount: 0,
@@ -225,7 +229,11 @@ describe('axe-core over the panel', () => {
   });
 
   it('the detail of a task with goal, tokens and timeline: no violation', async () => {
-    const root = panelPage({ expanded: [DONE_PLAN.id], last: { ...STATUS, plans: [DONE_PLAN] }, openPhases: { [DONE_PLAN.id]: ['phase-0'] } });
+    const root = panelPage({
+      expanded: [DONE_PLAN.id],
+      last: { ...STATUS, plans: [DONE_PLAN] },
+      openPhases: { [DONE_PLAN.id]: ['phase-0'] },
+    });
     const item = root.querySelector<HTMLElement>(`[data-action="detail"][data-id="G1-01"]`);
     if (!item) throw new Error('no tree item for G1-01');
     item.click();

@@ -293,7 +293,10 @@ describe('History actions by keyboard', () => {
     const card = () => p.control({ action: 'open-summary', plan: FOLDER });
     card().focus();
     p.click(card());
-    const closers = () => within(view(p).getByRole('dialog')).getAllByRole('button').filter((b) => b.dataset.action === 'close-summary');
+    const closers = () =>
+      within(view(p).getByRole('dialog'))
+        .getAllByRole('button')
+        .filter((b) => b.dataset.action === 'close-summary');
     p.click(closers().at(-1) as HTMLElement);
     expect(view(p).queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(card());
