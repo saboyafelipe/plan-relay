@@ -279,11 +279,11 @@ if [ -n "$ws" ] && [ "$total" -gt "$done_lines" ]; then
       NF >= 4 && ($2 == "close" || $2 == "release") && $4 == s &&
         $1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]Z$/ &&
         (since == "" || $1 >= since) && (bt == "" || $1 >= bt) {
-        n = split(FILENAME, parts, "/"); bt = $1; tp = parts[n - 2]; ti = $3
+        n = split(FILENAME, parts, "/"); bt = $1; tp = parts[n - 2]; tid = $3
       }
       END {
         if (f1) print t1
-        else if (tp != "" && ((tp SUBSEP ti) in wk) && wk[tp SUBSEP ti] == "0") print tp "\t" ti
+        else if (tp != "" && ((tp SUBSEP tid) in wk) && wk[tp SUBSEP tid] == "0") print tp "\t" tid
       }' - "$@" 2>/dev/null)
   fi
 fi
