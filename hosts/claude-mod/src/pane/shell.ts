@@ -76,6 +76,25 @@ function body(
   return el.Box({ key: 'body', flexDirection: 'column', marginTop: 1, children: [...noticeRows(el), row] });
 }
 
+/**
+ * The elements `el` with a note of whether any control was drawn with `autoFocus`: what the body asks the focus for (a
+ * line given back its focus, a detail just opened, a confirmation's «Back»). The other constructors are `el`'s own, so a
+ * surface with `Svg` keeps it.
+ */
+function noticingFocus(el: Elements): { el: Elements; asked: () => boolean } {
+  let asked = false;
+  const note =
+    <P extends { autoFocus?: true }>(make: (props: P) => RenderElement) =>
+    (props: P) => {
+      if (props.autoFocus === true) asked = true;
+      return make(props);
+    };
+  return {
+    el: { ...el, Button: note(el.Button), Input: note(el.Input), Select: note(el.Select) },
+    asked: () => asked,
+  };
+}
+
 export function shell(
   el: Elements,
   s: PanelState,
@@ -85,6 +104,11 @@ export function shell(
   runs: RunMessage = NO_RUNS,
 ): RenderElement {
   const { Box, Text, Button } = el;
+  // The body first: the active tab takes the focus only when nothing in the body asks for it on this draw. The tab comes
+  // first in the tree, so with its own `autoFocus` it would always win.
+  const noticed = noticingFocus(el);
+  const content = body(noticed.el, s, x, actions, runs, inbox);
+  const tabFocus = noticed.asked() ? {} : { autoFocus: true as const };
   const labels = tabLabels(x);
   const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
   // Once the Inbox is read, the mark counts the cards of «Waiting on you», in-progress ones included, so the two agree.
@@ -95,8 +119,8 @@ export function shell(
   // The terminal marks the active tab in text and draws it primary. A graphical surface draws the mockup's segmented
   // control: the active tab a pill on the track, the others dim text, which tells them apart with no mark and no color.
   const look = (active: boolean) => {
-    if (!graphical) return active ? { variant: 'primary' as const, autoFocus: true as const } : {};
-    return active ? { autoFocus: true as const } : { plain: true as const, dimColor: true };
+    if (!graphical) return active ? { variant: 'primary' as const, ...tabFocus } : {};
+    return active ? tabFocus : { plain: true as const, dimColor: true };
   };
   const tabs = TABS.map((tab) =>
     Button({
@@ -155,7 +179,7 @@ export function shell(
         children: tabs.map((tab) => Box({ width: 0, flexGrow: 1, flexDirection: 'row', justifyContent: 'center', children: [tab] })),
       })
     : Box({ key: 'tabs', flexDirection: 'row', flexWrap: 'wrap', columnGap: 1, marginTop: 1, children: tabs });
-  const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, tabRow, body(el, s, x, actions, runs, inbox)] });
+  const tree = Box({ key: 'pane', flexDirection: 'column', children: [top, tabRow, content] });
   drawn();
   actions.details?.drawn();
   actions.ideaDetails?.drawn();

@@ -107,6 +107,22 @@ describe('shell', () => {
     expect(byKey(tree, 'tab-title')).toBeUndefined();
   });
 
+  it('the active tab yields the focus to what the body asks it for: closing a summary focuses the plan’s line, not the tab', () => {
+    const s = setUp();
+    const folder = '/home/dev/project/agent_plans/_archive/old';
+    s.panes.status({ ...status(), history: [{ folder, name: 'old', summary: null, narrative: '' }] });
+    s.panes.selectTab('p', 'history');
+    // An ordinary draw: nothing in the body asks for the focus, so the active tab keeps it.
+    expect(byKey(s.draw(), 'tab-history')?.props.autoFocus).toBe(true);
+    press(s.draw(), `history-line:${folder}`);
+    press(s.draw(), 'summary-back');
+    const tree = s.draw();
+    expect(byKey(tree, `history-line:${folder}`)?.props.autoFocus).toBe(true);
+    expect(byKey(tree, 'tab-history')?.props.autoFocus).toBeUndefined();
+    // The hand-off is once: the next draw gives the tab its focus back.
+    expect(byKey(s.draw(), 'tab-history')?.props.autoFocus).toBe(true);
+  });
+
   it("the counters are the VS Code panel's for the same reading, dim and tabular, with the owner's mark as glyph and number", () => {
     const s = setUp();
     const message = status();

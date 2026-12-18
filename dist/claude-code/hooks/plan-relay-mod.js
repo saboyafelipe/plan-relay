@@ -7876,16 +7876,30 @@ function body3(el, s, x, actions, runs, inbox) {
   else row3 = ideasBody(el, s, x, act, agent, ideaDetails);
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [...noticeRows(el), row3] });
 }
+function noticingFocus(el) {
+  let asked = false;
+  const note = (make) => (props) => {
+    if (props.autoFocus === true) asked = true;
+    return make(props);
+  };
+  return {
+    el: { ...el, Button: note(el.Button), Input: note(el.Input), Select: note(el.Select) },
+    asked: () => asked
+  };
+}
 function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
   const { Box, Text, Button } = el;
+  const noticed = noticingFocus(el);
+  const content = body3(noticed.el, s, x, actions, runs, inbox);
+  const tabFocus = noticed.asked() ? {} : { autoFocus: true };
   const labels = tabLabels(x);
   const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
   const waiting = inbox?.total ?? ofOwner;
   const ownerMark = (tab) => tab === "now" && waiting > 0 ? [" ", Text({ key: "owner-mark", color: "warning", children: `${TASK_GLYPHS.owner} ${waiting}` })] : [];
   const graphical = hasSvg(el);
   const look = (active) => {
-    if (!graphical) return active ? { variant: "primary", autoFocus: true } : {};
-    return active ? { autoFocus: true } : { plain: true, dimColor: true };
+    if (!graphical) return active ? { variant: "primary", ...tabFocus } : {};
+    return active ? tabFocus : { plain: true, dimColor: true };
   };
   const tabs = TABS.map(
     (tab) => Button({
@@ -7938,7 +7952,7 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
     marginTop: 1,
     children: tabs.map((tab) => Box({ width: 0, flexGrow: 1, flexDirection: "row", justifyContent: "center", children: [tab] }))
   }) : Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, marginTop: 1, children: tabs });
-  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body3(el, s, x, actions, runs, inbox)] });
+  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, content] });
   drawn();
   actions.details?.drawn();
   actions.ideaDetails?.drawn();
