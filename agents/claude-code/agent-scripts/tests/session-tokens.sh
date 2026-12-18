@@ -44,7 +44,7 @@ task() {
   {
     printf 'Status: %s\n' "$3"
     if [ "$4" != - ]; then printf 'Started: %s\n' "$4"; fi
-    if [ "$3" = done ]; then printf 'Finished: %s\n' "$4"; fi
+    if [ "$3" = "done" ]; then printf 'Finished: %s\n' "$4"; fi
     printf 'Type: code\n\n# %s - T\n\n## Done when\n\n- [x] x\n\n## Log\n\n' "$2"
     shift 4
     for l do printf '%s\n' "- $l"; done
@@ -102,9 +102,9 @@ check "a second Stop adds only the delta since the mark" "$(tok "$a" F1-02)" "14
 
 printf '%s\n' "Stop, step 2: the turn that closed or released a task"
 B="$tmp/b"; data="$tmp/data-b"; b=$(plan "$B" p)
-task "$b" F1-01 done 2026-12-16T10:05Z "Session: $S1"
-task "$b" F1-05 done 2026-12-16T08:00Z "Session: $S1"
-task "$b" F1-06 done 2026-12-16T10:45Z "Session: $S9"
+task "$b" F1-01 "done" 2026-12-16T10:05Z "Session: $S1"
+task "$b" F1-05 "done" 2026-12-16T08:00Z "Session: $S1"
+task "$b" F1-06 "done" 2026-12-16T10:45Z "Session: $S9"
 task "$b" F1-07 ready - "Session: $S1"
 timeline "$b" 2026-12-16T09:00Z close F1-05 "$S1"
 timeline "$b" 2026-12-16T10:30Z close F1-01 "$S1"
@@ -117,7 +117,7 @@ check "no task of the session in progress → the delta (lines after the mark) g
   "F1-01=$(tok "$b" F1-01) F1-05=$(tok "$b" F1-05) F1-06=$(tok "$b" F1-06) F1-07=$(tok "$b" F1-07)" "F1-01= F1-05= F1-06= F1-07=50"
 
 B2="$tmp/b2"; data="$tmp/data-b2"; b2=$(plan "$B2" p)
-task "$b2" F1-08 done 2026-12-16T09:30Z "Session: $S1"
+task "$b2" F1-08 "done" 2026-12-16T09:30Z "Session: $S1"
 timeline "$b2" 2026-12-16T10:00Z close F1-08 "$S1"
 { user go; asst m0 500 0 0 500; asst m1 3 4 999 5; } > "$tmp/b2.jsonl"
 mark 2 2026-12-16T10:00Z
@@ -125,8 +125,8 @@ stop "$B2" "$tmp/b2.jsonl" >/dev/null
 check "a close line of the same minute as the mark counts" "$(tok "$b2" F1-08)" "12"
 
 C="$tmp/c"; data="$tmp/data-c"; c=$(plan "$C" p)
-task "$c" F1-05 done 2026-12-16T08:00Z "Session: $S1"
-task "$c" F1-06 done 2026-12-16T08:30Z "Session: $S9"
+task "$c" F1-05 "done" 2026-12-16T08:00Z "Session: $S1"
+task "$c" F1-06 "done" 2026-12-16T08:30Z "Session: $S9"
 timeline "$c" 2026-12-16T09:00Z close F1-05 "$S1"
 timeline "$c" 2026-12-16T09:30Z close F1-06 "$S9"
 { user go; asst m1 1 2 3000 3; } > "$tmp/c.jsonl"
@@ -135,7 +135,7 @@ check "no mark (the first Stop of the session) → any close of the session coun
   "F1-05=$(tok "$c" F1-05) F1-06=$(tok "$c" F1-06)" "F1-05=6 F1-06="
 
 D="$tmp/d"; data="$tmp/data-d"; d=$(plan "$D" p)
-task "$d" F1-01 done 2026-12-16T09:00Z "Session: $S1"
+task "$d" F1-01 "done" 2026-12-16T09:00Z "Session: $S1"
 task "$d" F1-02 in-progress 2026-12-16T10:31Z "Session: $S1"
 timeline "$d" 2026-12-16T10:30Z close F1-01 "$S1"
 timeline "$d" 2026-12-16T10:31Z claim F1-02 "$S1"
@@ -146,7 +146,7 @@ check "a turn that closes a task and claims another gives the whole delta to the
   "F1-01=$(tok "$d" F1-01) F1-02=$(tok "$d" F1-02)" "F1-01= F1-02=40"
 
 E="$tmp/e"; data="$tmp/data-e"; e=$(plan "$E" p)
-task "$e" F1-01 done 2026-12-16T09:00Z "Session: $S1" "Worker: pending"
+task "$e" F1-01 "done" 2026-12-16T09:00Z "Session: $S1" "Worker: pending"
 timeline "$e" 2026-12-16T10:30Z close F1-01 "$S1"
 { user go; asst m0 500 0 0 500; asst m1 25 0 0 25; } > "$tmp/e.jsonl"
 mark 2 2026-12-16T10:00Z
@@ -159,7 +159,7 @@ check "a task with Worker: (even pending) gets nothing from step 2, and the mark
 
 printf '%s\n' "SubagentStop: the worker's task"
 F="$tmp/f"; data="$tmp/data-f"; f=$(plan "$F" p)
-task "$f" F1-02 done 2026-12-16T11:00Z "Session: $S1" "Worker: pending"
+task "$f" F1-02 "done" 2026-12-16T11:00Z "Session: $S1" "Worker: pending"
 task "$f" F1-03 in-progress 2026-12-16T11:00Z "Session: $S1" "Worker: pending"
 task "$f" F1-04 in-progress 2026-12-16T11:00Z "Session: $S1" "Worker: pending"
 wf="$tmp/session/subagents/workflows/wf_abc-123"
@@ -176,11 +176,33 @@ before=$(tasks_sum "$f")
 substop "$F" w3 "$sub/agent-w3.jsonl" >/dev/null
 unchanged=no
 if [ "$(tasks_sum "$f")" = "$before" ]; then unchanged=yes; fi
+# shellcheck disable=SC2016 # the backticks are text of the launch prompt
 prompt=$(printf '%s\n' 'Read /p/skills/run/WORKER.md whole, with the Read tool, before anything else. Your prompt is the text below the `---` line of that file, with these values in place of the marks:' '{{PLAN}} = p' '{{FOLDER}} = agent_plans/p' '{{PLUGIN}} = /p' '{{ID}} = F1-03' '{{DECISION_MODE}} = prepare' '{{RESUME}} = ' 'Follow that prompt from start to end. Your last message is only the final report it asks for.')
 { user "$prompt"; asst m1 7 0 0 3; asst m2 5 5 100 5; } > "$sub/agent-w2.jsonl"
 substop "$F" w2 "$sub/agent-w2.jsonl" >/dev/null
 check "subagent mode: a prompt without {{FOLDER}} and {{ID}} changes nothing; one with them gets Worker: <agent_id> and the whole transcript" \
   "unchanged=$unchanged worker=$(worker "$f" F1-03) tokens=$(tok "$f" F1-03) F1-04=$(worker "$f" F1-04)$(tok "$f" F1-04)" "unchanged=yes worker=w2 tokens=25 F1-04=pending"
+
+task "$f" F1-09 ready - "Session: $S1" "Worker: pending"
+prompt9=$(printf '%s\n' '{{FOLDER}} = agent_plans/p' '{{ID}} = F1-09')
+{ user "$prompt9"; asst m1 4 4 100 4; } > "$sub/agent-w9.jsonl"
+substop "$F" w9 "$sub/agent-w9.jsonl" >/dev/null
+check "a worker whose task went back to ready: task.sh refuses the Worker: line, and the tokens still go to the task" \
+  "worker=$(worker "$f" F1-09) tokens=$(tok "$f" F1-09)" "worker=pending tokens=12"
+
+printf '%s\n' "Stop: the lines of the transcript"
+G="$tmp/g"; data="$tmp/data-g"; g=$(plan "$G" p)
+task "$g" F1-02 in-progress 2026-12-16T11:00Z "Session: $S1" "Desktop session: local_x"
+{ user go; asst m1 1 1 0 1; asst m2 2 2 0 2 | tr -d '\n'; } > "$tmp/g.jsonl"
+stop "$G" "$tmp/g.jsonl" >/dev/null
+first=$(tok "$g" F1-02)
+printf '\n' >> "$tmp/g.jsonl"
+stop "$G" "$tmp/g.jsonl" >/dev/null
+second=$(tok "$g" F1-02)
+{ user go; asst m9 10 0 0 10; } > "$tmp/g.jsonl"
+stop "$G" "$tmp/g.jsonl" >/dev/null
+check "a last line still being written waits for the next Stop and counts once; a Desktop session: line is not the Session:; a transcript shorter than the mark counts from its start" \
+  "$first $second $(tok "$g" F1-02)" "3 9 29"
 
 printf '%s\n' "a plan below scripts_version 27"
 H="$tmp/h"; data="$tmp/data-h"; old=$(plan "$H" p 26); new=$(plan "$H" r)
