@@ -282,10 +282,12 @@ describe('panel.css', () => {
     expect(counter.color).toBe('var(--pr-bg)');
   });
 
-  it('below 380px the four tabs keep icon and counter: the label leaves the view without display: none', () => {
+  it('a tab list under 440px keeps icon and counter: the label leaves the view without display: none', () => {
     expect(rule('.tabs')['container-type']).toBe('inline-size');
-    expect(() => block('container', '(max-width: 300px)')).toThrow();
-    const narrow = block('container', '(max-width: 380px)');
+    // The list itself is the container: a host that draws its actions in the row leaves the list narrower than the row.
+    expect(rule('.tabs-list')['container-type']).toBe('inline-size');
+    expect(() => block('container', '(max-width: 380px)')).toThrow();
+    const narrow = block('container', '(max-width: 440px)');
     const label = rule('.tab-label', narrow);
     expect(label.position).toBe('absolute');
     expect(label).toHaveProperty('clip');

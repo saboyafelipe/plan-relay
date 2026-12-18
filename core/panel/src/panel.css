@@ -537,6 +537,9 @@ code {
   padding: 2px;
   border-radius: 6px;
   background-color: var(--pr-segment-bg);
+  /* The list is the container the narrow mode measures: in a host that draws its actions in the row, the list is
+     narrower than the row. */
+  container-type: inline-size;
 }
 
 .tabs-action {
@@ -624,11 +627,11 @@ code {
   background-color: var(--pr-state-owner);
 }
 
-/* Narrow row: the row is a container; below 380px each segment keeps the icon and the counter
+/* Narrow list: the tab list is the nearest container; below 440px each segment keeps the icon and the counter
    (the name goes in the `title` tooltip). The label leaves the view with the screen-reader-only text technique (not `display: none`,
-   which would remove it from the accessible name). The counter keeps the number: it is what says what asks for you. The limit: four segments
-   with icon, label and counter (~90px each) plus the row indent make ~380px. */
-@container (max-width: 380px) {
+   which would remove it from the accessible name). The counter keeps the number: it is what says what asks for you. The limit: four
+   equal columns, each as wide as the widest segment («History» with icon and counter, ~110px), make ~440px. */
+@container (max-width: 440px) {
   .tab-label {
     position: absolute;
     width: 1px;
