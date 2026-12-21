@@ -101,6 +101,27 @@ function orNull(value: string): string | null {
   return value === '' ? null : value;
 }
 
+function isSpaceOrTab(c: string | undefined): boolean {
+  return c === ' ' || c === '\t';
+}
+
+/**
+ * `<key>: <value>` of one line: the key is what comes before the first `:` (never empty), the value what
+ * follows it without the spaces and tabs around it; null for a line without a key or whose value holds a line
+ * terminator. A scan, not a regex, because `[ \t]*(.*?)[ \t]*$` backtracks polynomially on a long run of tabs.
+ */
+function keyValue(line: string): [string, string] | null {
+  const colon = line.indexOf(':');
+  if (colon <= 0) return null;
+  let start = colon + 1;
+  let end = line.length;
+  while (start < end && isSpaceOrTab(line[start])) start++;
+  while (end > start && isSpaceOrTab(line[end - 1])) end--;
+  const value = line.slice(start, end);
+  if (/[\r\u2028\u2029]/.test(value)) return null;
+  return [line.slice(0, colon), value];
+}
+
 /**
  * The data half of a `SUMMARY.md` text, read by the rules of a task header (up to the first `# ` line, the
  * last of a repeated key, unknown keys ignored); null when the text has no `Plan:`.
@@ -111,10 +132,9 @@ export function parseSummary(text: string): PlanSummaryData | null {
   for (const raw of text.split('\n')) {
     const line = raw.replace(/\r$/, '');
     if (line.startsWith('# ')) break;
-    const m = /^([^:]+):[ \t]*(.*?)[ \t]*$/.exec(line);
-    if (!m) continue;
-    const key = m[1] ?? '';
-    const value = m[2] ?? '';
+    const field = keyValue(line);
+    if (!field) continue;
+    const [key, value] = field;
     const p = /^Phase (\d+)$/.exec(key);
     if (p) {
       const times = value.split(/[ \t]+/).filter((s) => s !== '');

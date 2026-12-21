@@ -189,7 +189,10 @@ function folderName(folder: string): string {
 
 /** The folder that holds `folder`: the path without its last segment (empty when there is none). */
 function parentOf(folder: string): string {
-  const trimmed = folder.replace(/[\\/]+$/, '');
+  // A scan, not a regex: an anchored `[\\/]+$` backtracks on a long run of separators.
+  let end = folder.length;
+  while (end > 0 && (folder[end - 1] === '/' || folder[end - 1] === '\\')) end--;
+  const trimmed = folder.slice(0, end);
   const i = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
   return i < 0 ? '' : trimmed.slice(0, i);
 }

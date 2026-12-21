@@ -170,6 +170,7 @@ describe('plan_state, tokens and goal in the status', () => {
     expect(archived).toContain('_archive');
     plantWith(archived, ['done']);
     expect((await read(archived)).plan_state).toBe('archived');
+    expect((await read(`${archived}///`)).plan_state).toBe('archived');
   });
 });
 

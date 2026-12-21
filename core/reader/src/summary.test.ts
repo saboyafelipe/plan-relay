@@ -170,6 +170,19 @@ describe('parseSummary', () => {
     expect(d?.tasksDone).toBe(0);
   });
 
+  it('trims spaces and tabs around the value, keeps a colon inside it and skips a line without a key', () => {
+    const d = parseSummary('Plan:\t a \t\nPR: https://x/y\n: orphan\nno colon\n');
+    expect(d?.plan).toBe('a');
+    expect(d?.pr).toBe('https://x/y');
+  });
+
+  it('reads a line with a long run of tabs in linear time', () => {
+    const line = `9:${'\t'.repeat(200_000)}x`;
+    const t0 = Date.now();
+    expect(parseSummary(`Plan: a\n${line}\n`)?.plan).toBe('a');
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
   it('returns null without a Plan: key', () => {
     expect(parseSummary('Runs: 1\n# x\n')).toBeNull();
     expect(parseSummary('')).toBeNull();

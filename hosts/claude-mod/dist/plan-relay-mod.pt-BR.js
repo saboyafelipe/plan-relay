@@ -2224,7 +2224,9 @@ function folderName(folder) {
   return parts[parts.length - 1] ?? folder;
 }
 function parentOf(folder) {
-  const trimmed = folder.replace(/[\\/]+$/, "");
+  let end2 = folder.length;
+  while (end2 > 0 && (folder[end2 - 1] === "/" || folder[end2 - 1] === "\\")) end2--;
+  const trimmed = folder.slice(0, end2);
   const i = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
   return i < 0 ? "" : trimmed.slice(0, i);
 }
@@ -3623,16 +3625,29 @@ function count(value) {
 function orNull2(value) {
   return value === "" ? null : value;
 }
+function isSpaceOrTab(c) {
+  return c === " " || c === "	";
+}
+function keyValue(line2) {
+  const colon = line2.indexOf(":");
+  if (colon <= 0) return null;
+  let start = colon + 1;
+  let end2 = line2.length;
+  while (start < end2 && isSpaceOrTab(line2[start])) start++;
+  while (end2 > start && isSpaceOrTab(line2[end2 - 1])) end2--;
+  const value = line2.slice(start, end2);
+  if (/[\r\u2028\u2029]/.test(value)) return null;
+  return [line2.slice(0, colon), value];
+}
 function parseSummary(text3) {
   const keys = /* @__PURE__ */ new Map();
   const phases = /* @__PURE__ */ new Map();
   for (const raw of text3.split("\n")) {
     const line2 = raw.replace(/\r$/, "");
     if (line2.startsWith("# ")) break;
-    const m = /^([^:]+):[ \t]*(.*?)[ \t]*$/.exec(line2);
-    if (!m) continue;
-    const key = m[1] ?? "";
-    const value = m[2] ?? "";
+    const field = keyValue(line2);
+    if (!field) continue;
+    const [key, value] = field;
     const p = /^Phase (\d+)$/.exec(key);
     if (p) {
       const times = value.split(/[ \t]+/).filter((s) => s !== "");
