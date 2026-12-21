@@ -220,7 +220,7 @@ The sh suites share `tools/tests/lib.sh`, which each one sources by a path relat
 
 `suite_start` also exports a prelude, `TZ=UTC`, `LC_ALL=C.UTF-8` and `HOME` set to an empty folder inside the suite's temporary one, so no case depends on the machine's time zone, locale or home.
 
-Linux is covered in CI without `tools/tests/linux.sh`: the `Plugin` job runs the sh suites on `ubuntu-24.04` as well as `macos-26`. `linux.sh` stays as the local way to reproduce a Linux failure in an Ubuntu container.
+Linux is covered in CI without `tools/tests/linux.sh`: the `Plugin` job runs the sh suites on `ubuntu-24.04` as well as `macos-26`. On `macos-26` it runs only the suites of the scripts that run on the user's machine (the plugin, plan and Antigravity scripts, the contract suites that drive them, and `install.sh`); the repository's own checks behave the same on both systems and run on Ubuntu only, since macOS runners are scarcer. `linux.sh` stays as the local way to reproduce a Linux failure in an Ubuntu container.
 
 For the suites that build a test `PATH` out of links and fake tools, it also gives `tool_path <tool>` (the file on the `PATH`, never the bare name `command -v` prints for a builtin), `path_wins <tool>` and `skip <case> <why>`.
 
@@ -284,16 +284,21 @@ npm run package --prefix hosts/antigravity # unified portable multilingual plugi
 # Extension (integration in a real VS Code)
 xvfb-run -a npm run test:integration    # [e2e]
 
-# Plugin (sh suites), on macOS and Ubuntu
+# Plugin (sh suites): the scripts users run, on macOS and Ubuntu
 sh core/scripts/tests/run.sh            # [fast]
 sh agents/claude-code/agent-scripts/tests/run.sh
 sh core/template/tests/run.sh
+sh agents/antigravity/agent-scripts/tests/antigravity.sh
+sh tools/tests/install.sh               # [fast] install.sh: Antigravity from a release (SHA256SUMS), and the claude and code commands it runs
+sh core/contract/conformance/run.sh --self-test core/template/status.sh  # [fast]
+sh core/contract/conformance/edit.sh --self-test core/template/task.sh   # [fast]
+sh core/contract/conformance/maps.sh --self-test core/template/map.sh    # [fast]
+# Plugin (sh suites): the repository checks, on Ubuntu only
 sh tools/tests/build.sh
 sh tools/tests/languages.sh             # every pt-BR text has its English pair in the en/ folders
 sh tools/tests/versions.sh              # every package has the same version in all manifests (tools/versions.sh)
 sh tools/tests/claude-cli-version.sh    # [fast] the Claude Code pinned in tools/claude-cli/ is not older than engines["claude-code"] of hosts/claude-mod
 sh tools/tests/release.sh               # the release logic (tools/release.sh) with a fake gh and a local git remote
-sh tools/tests/install.sh               # [fast] install.sh: Antigravity from a release (SHA256SUMS), and the claude and code commands it runs
 sh tools/build.sh --check               # [fast] dist/ is the build of core/ and agents/claude-code/
 sh tools/script-strings.sh --check      # [fast] the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n, and core/template/header.awk, embedded in the scripts are up to date
 sh tools/tests/header.sh                # [fast] no reader of the task header outside the block generated from header.awk
@@ -303,10 +308,6 @@ sh tools/tests/no-pt-in-tests.sh --self-test  # [fast] no Portuguese identifier,
 sh tools/tests/no-pt-in-code.sh --self-test   # [fast] no Portuguese name, literal or comment in the production code, string-table keys or issue-form ids
 sh tools/tests/no-pt-in-en.sh --self-test     # the English package gate fails on a planted pt-BR script and placeholder
 sh tools/tests/gates.sh --self-test     # [fast] this list and ci.yml agree
-sh core/contract/conformance/run.sh --self-test core/template/status.sh  # [fast]
-sh core/contract/conformance/edit.sh --self-test core/template/task.sh   # [fast]
-sh core/contract/conformance/maps.sh --self-test core/template/map.sh    # [fast]
-sh agents/antigravity/agent-scripts/tests/antigravity.sh
 sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh  # JSON Schema, after npm ci --ignore-scripts
 
 # Shellcheck (every versioned .sh)

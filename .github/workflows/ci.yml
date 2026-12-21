@@ -1,7 +1,7 @@
 # Plan Relay CI on GitHub Actions.
 #
 # On every push to main and every pull request: builds the extension, runs
-# ESLint and Prettier (--check), runs the tests (vitest and the plugin's sh suites, on macOS and Ubuntu, with the
+# ESLint and Prettier (--check), runs the tests (vitest and the plugin's sh suites, on Ubuntu and, for the scripts users run, macOS, with the
 # contract conformance suite and the JSON Schema validation), runs
 # shellcheck on every versioned .sh, checks that the generated plugin in
 # dist/claude-code/ is up to date with core/ and agents/claude-code/ (tools/build.sh
@@ -162,6 +162,10 @@ jobs:
     name: Plugin (sh suites, ${{ matrix.os }})
     # On Ubuntu /bin/sh is dash and awk is mawk; on macOS, bash as sh and the
     # BSD awk. The script suites (core and adapter) also run the ones for check.sh and the context hook.
+    # macOS runs only what runs on the user's machine: the plugin, plan and Antigravity scripts, the
+    # contract suites that drive those scripts, and install.sh. The repository's own checks (build,
+    # languages, versions, release logic, generated text, the JSON Schema) behave the same on both
+    # systems and run on Ubuntu only, where runners are easier to get.
     strategy:
       fail-fast: false
       matrix:
@@ -178,64 +182,27 @@ jobs:
           else sudo apt-get update && sudo apt-get install -y jq; fi
       # Node and the npm workspaces come first: tools/build.sh --check only compares the mod and MCP server bundles with
       # their sources when esbuild (and, for the server, the MCP SDK of hosts/mcp-app) is installed (without it, it
-      # prints "not compared" and exits 0).
+      # prints "not compared" and exits 0). The suites that also run on macOS need node but no npm package.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: ${{ !inputs.release && 'npm' || '' }}
+          cache: ${{ runner.os == 'Linux' && !inputs.release && 'npm' || '' }}
           cache-dependency-path: |
             package-lock.json
             hosts/mcp-app/package-lock.json
-      - run: npm ci --ignore-scripts
-      - run: npm ci --ignore-scripts --prefix hosts/mcp-app
+      - if: runner.os == 'Linux'
+        run: npm ci --ignore-scripts
+      - if: runner.os == 'Linux'
+        run: npm ci --ignore-scripts --prefix hosts/mcp-app
+      # On both systems: the scripts users run.
       - run: sh core/scripts/tests/run.sh
       - run: sh agents/claude-code/agent-scripts/tests/run.sh
       - run: sh core/template/tests/run.sh
-      - run: sh tools/tests/build.sh
-      # Every translatable text has its pair in the other language, with the same markers.
-      - name: Language parity
-        run: sh tools/tests/languages.sh
-      # Each package has a single version across all manifests; the suite proves the red on a copy.
-      - name: Versions per package
-        run: sh tools/tests/versions.sh
-      # The Claude Code pinned for CI is not older than the minimum the mod declares (engines in hosts/claude-mod).
-      - name: Pinned Claude Code version
-        run: sh tools/tests/claude-cli-version.sh
-      # The release.yml logic: info, CHANGELOG notes and the GitHub Release with a fake gh.
-      - name: Tag release
-        run: sh tools/tests/release.sh
+      - run: sh agents/antigravity/agent-scripts/tests/antigravity.sh
       # install.sh: Antigravity from a release (checked against SHA256SUMS), and the claude and code commands it runs.
       - name: Installer
         run: sh tools/tests/install.sh
-      # The plugins versioned in dist/claude-code/ and dist/claude-code-en/ must be the build of core/ + agents/claude-code/.
-      - name: Generated plugin up to date
-        run: sh tools/build.sh --check
-      # The core/i18n texts and core/template/header.awk embedded in the scripts.
-      - name: Script strings up to date
-        run: sh tools/script-strings.sh --check
-      # One reader and one writer of the task header: no Status: reader outside the generated block.
-      - name: Single header reader
-        run: sh tools/tests/header.sh
-      # pt-BR text in the Brazilian second person: no pt-PT form in core/, agents/claude-code/, hosts/vscode/, the root documents and .github/.
-      - name: pt-BR text
-        run: sh tools/tests/pt-br.sh --self-test
-      # No pointer to a document that is not in the repository (decision by number, task ID, spec/…).
-      - name: No internal pointers
-        run: sh tools/tests/internal-pointers.sh --self-test
-      # No Portuguese in the tests and in the integration run (identifiers, comments, error messages); pt-BR texts the tests expect are data.
-      - name: No Portuguese in the tests
-        run: sh tools/tests/no-pt-in-tests.sh --self-test
-      # No Portuguese in the production code: identifiers, literals and comments of core/ and hosts/vscode/src/, the string-table keys, the issue-form ids.
-      - name: No Portuguese in the code
-        run: sh tools/tests/no-pt-in-code.sh --self-test
-      # The English package gate proves its red on a planted pt-BR script and placeholder.
-      - name: No pt-BR in the English package
-        run: sh tools/tests/no-pt-in-en.sh --self-test
-      # Every run: of this file is in the "CI gates" list of docs/development.md, and back.
-      - name: CI gates listed
-        run: sh tools/tests/gates.sh --self-test
-      # Contract 1 (core/contract/contract.md): the conformance suite only needs jq; the
-      # validation against core/contract/schema/ uses the extension's devDependencies ajv.
+      # Contract 1 (core/contract/contract.md): the conformance suite only needs jq.
       # --self-test runs the suite on the template status.sh and proves it fails on broken copies.
       - name: Contract conformance
         run: sh core/contract/conformance/run.sh --self-test core/template/status.sh
@@ -246,8 +213,64 @@ jobs:
       # The refusals of map.sh in a wide plan, with the same self-test on broken copies.
       - name: Contract map cases
         run: sh core/contract/conformance/maps.sh --self-test core/template/map.sh
-      - run: sh agents/antigravity/agent-scripts/tests/antigravity.sh
+      # Ubuntu only from here: the repository's own checks.
+      - if: runner.os == 'Linux'
+        run: sh tools/tests/build.sh
+      # Every translatable text has its pair in the other language, with the same markers.
+      - name: Language parity
+        if: runner.os == 'Linux'
+        run: sh tools/tests/languages.sh
+      # Each package has a single version across all manifests; the suite proves the red on a copy.
+      - name: Versions per package
+        if: runner.os == 'Linux'
+        run: sh tools/tests/versions.sh
+      # The Claude Code pinned for CI is not older than the minimum the mod declares (engines in hosts/claude-mod).
+      - name: Pinned Claude Code version
+        if: runner.os == 'Linux'
+        run: sh tools/tests/claude-cli-version.sh
+      # The release.yml logic: info, CHANGELOG notes and the GitHub Release with a fake gh.
+      - name: Tag release
+        if: runner.os == 'Linux'
+        run: sh tools/tests/release.sh
+      # The plugins versioned in dist/claude-code/ and dist/claude-code-en/ must be the build of core/ + agents/claude-code/.
+      - name: Generated plugin up to date
+        if: runner.os == 'Linux'
+        run: sh tools/build.sh --check
+      # The core/i18n texts and core/template/header.awk embedded in the scripts.
+      - name: Script strings up to date
+        if: runner.os == 'Linux'
+        run: sh tools/script-strings.sh --check
+      # One reader and one writer of the task header: no Status: reader outside the generated block.
+      - name: Single header reader
+        if: runner.os == 'Linux'
+        run: sh tools/tests/header.sh
+      # pt-BR text in the Brazilian second person: no pt-PT form in core/, agents/claude-code/, hosts/vscode/, the root documents and .github/.
+      - name: pt-BR text
+        if: runner.os == 'Linux'
+        run: sh tools/tests/pt-br.sh --self-test
+      # No pointer to a document that is not in the repository (decision by number, task ID, spec/…).
+      - name: No internal pointers
+        if: runner.os == 'Linux'
+        run: sh tools/tests/internal-pointers.sh --self-test
+      # No Portuguese in the tests and in the integration run (identifiers, comments, error messages); pt-BR texts the tests expect are data.
+      - name: No Portuguese in the tests
+        if: runner.os == 'Linux'
+        run: sh tools/tests/no-pt-in-tests.sh --self-test
+      # No Portuguese in the production code: identifiers, literals and comments of core/ and hosts/vscode/src/, the string-table keys, the issue-form ids.
+      - name: No Portuguese in the code
+        if: runner.os == 'Linux'
+        run: sh tools/tests/no-pt-in-code.sh --self-test
+      # The English package gate proves its red on a planted pt-BR script and placeholder.
+      - name: No pt-BR in the English package
+        if: runner.os == 'Linux'
+        run: sh tools/tests/no-pt-in-en.sh --self-test
+      # Every run: of this file is in the "CI gates" list of docs/development.md, and back.
+      - name: CI gates listed
+        if: runner.os == 'Linux'
+        run: sh tools/tests/gates.sh --self-test
+      # The validation against core/contract/schema/ uses the extension's devDependencies ajv.
       - name: JSON Schema (status.sh --json, check.sh --json, plan.json)
+        if: runner.os == 'Linux'
         run: sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh
 
   shellcheck:

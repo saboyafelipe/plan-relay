@@ -1,5 +1,5 @@
 #!/bin/sh
-# scripts_version: 27
+# scripts_version: 28
 # (the stamp above is the same in status.sh, task.sh and map.sh and goes up when any of them changes)
 # Changes a task's state in its header, with the protocol's checks.
 # Usage: sh <plan-dir>/task.sh claim|release|reopen <ID>
@@ -578,20 +578,36 @@ fi
 # KILL two seconds later to what is still there, and the exit code is 124 (the code of GNU timeout). The
 # descendants come from "ps -A -o pid= -o ppid=" (POSIX ps) and awk, since without job control the command
 # shares this script's process group. The temporary files come from mktemp.
-# kill_tree <signal> <pid>: the pid and all its descendants, in one kill.
+# kill_tree <signal> <pid>: the pid and all its descendants. A process that forks between the ps and the
+# kill would leave a child outside the list, orphaned once its parent dies, so the tree is first frozen:
+# STOP to every process found, and a new ps until it finds none that is not stopped yet (a stopped process
+# cannot fork). Then the signal goes to all of them, and CONT lets the ones that ignore it run on.
 kill_tree() {
-  kt_list=$(ps -A -o pid= -o ppid= | awk -v root="$2" '
-    { parent[$1] = $2 }
-    END {
-      list = root; n = 1; q[1] = root
-      while (n > 0) {
-        p = q[n]; n--
-        for (c in parent) if (parent[c] == p && c != root) { list = list " " c; q[++n] = c }
-      }
-      print list
-    }')
+  kt_list=""
+  kt_round=0
+  while [ "$kt_round" -lt 50 ]; do
+    kt_new=$(ps -A -o pid= -o ppid= | awk -v root="$2" -v seen=" $kt_list " '
+      { parent[$1] = $2 }
+      END {
+        list = root; n = 1; q[1] = root
+        while (n > 0) {
+          p = q[n]; n--
+          for (c in parent) if (parent[c] == p && c != root) { list = list " " c; q[++n] = c }
+        }
+        k = split(list, all, " ")
+        for (i = 1; i <= k; i++) if (index(seen, " " all[i] " ") == 0) out = out " " all[i]
+        print out
+      }')
+    [ -n "$kt_new" ] || break
+    # shellcheck disable=SC2086 # the list is split on purpose
+    kill -STOP $kt_new 2>/dev/null
+    kt_list="$kt_list$kt_new"
+    kt_round=$((kt_round + 1))
+  done
   # shellcheck disable=SC2086 # the list is split on purpose
   kill -"$1" $kt_list 2>/dev/null
+  # shellcheck disable=SC2086 # the list is split on purpose
+  kill -CONT $kt_list 2>/dev/null
 }
 # stop_checked: on exit (or HUP/INT/TERM, which exit), stops a command and a watcher that are still running.
 # shellcheck disable=SC2329 # called from the EXIT trap string, which shellcheck does not follow

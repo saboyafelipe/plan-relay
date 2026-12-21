@@ -69,11 +69,20 @@ sleep 1
 n=$(ps -A -o args= | grep -c '[s]leep 41')
 if [ "$n" = 0 ]; then r=0; else r=1; fi; check "no watcher left: $n" "$r"
 
-# 8. a command that ignores TERM is killed after the grace period
-run_close 1 'trap "" TERM; sleep 10'
+# 8. a command that ignores TERM is killed after the grace period. Its own sleep length, so that the count
+# sees only this case.
+run_close 1 'trap "" TERM; sleep 38'
 if [ "$code" = 124 ] && [ "$secs" -le 6 ]; then r=0; else r=1; fi; check "TERM ignored, KILL after grace: code $code, ${secs}s" "$r"
 sleep 1
-n=$(ps -A -o args= | grep -c '[s]leep 10')
+n=$(ps -A -o args= | grep -c '[s]leep 38')
 if [ "$n" = 0 ]; then r=0; else r=1; fi; check "nothing left after KILL: $n" "$r"
+
+# 9. a command that keeps forking: a child born between the ps and the kill of the limit is not left
+# behind when its parent dies
+# shellcheck disable=SC2016 # $p belongs to the command under test, not to this script
+run_close 1 'while :; do sleep 39 & p=$!; sleep 0.01; kill $p; done'
+sleep 1
+n=$(ps -A -o args= | grep -c '[s]leep 39')
+if [ "$n" = 0 ]; then r=0; else r=1; fi; check "no child of a forking command left: $n" "$r"
 
 exit "$fail"
