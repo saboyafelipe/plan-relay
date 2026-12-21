@@ -6,6 +6,6 @@ No laço, não escrever outro `## Handoff` e não chamar a skill `handoff`:
 
 1. Acrescentar ao `## Tasks` a linha «bastão em laço: limite <n>k menor que o custo da retomada (aviso aos <m>k)», com os números do aviso. O diário continua sem `## Closing` e com o `## Handoff` que já tinha.
 2. Numa raiz git, fazer commit do diário como no passo 3 do «Fecho» da skill `run`.
-3. Parar e dizer ao dono, com `PushNotification` e na mensagem final: o contexto em que o aviso chegou e o limite; que o limite é baixo demais para conduzir este plano, porque só retomar já o ultrapassa; e que suba `PLAN_RELAY_CONTEXT_LIMIT` (ou o tire, para valer o padrão de 150k) no ambiente antes de rodar `{{AGENT_PLUGIN_SKILL_PREFIX}}run <pasta>` de novo.
+3. Parar e dizer ao dono, com `PushNotification` e na mensagem final: o contexto em que o aviso chegou e o limite; que o limite é baixo demais para conduzir este plano, porque só retomar já o ultrapassa; e que suba `PLAN_RELAY_CONTEXT_LIMIT` (ou o tire, para valer o padrão de 300k) no ambiente antes de rodar `{{AGENT_PLUGIN_SKILL_PREFIX}}run <pasta>` de novo.
 
 A primeira sessão, que recebe o aviso no pré-voo antes de existir diário, não é laço: segue a regra «No pré-voo» da seção «Bastão» da skill `run` e passa o bastão. O laço só se reconhece na sessão seguinte. Sem laço, o bastão segue a seção «Bastão».

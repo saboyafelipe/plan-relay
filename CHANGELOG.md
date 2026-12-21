@@ -33,6 +33,7 @@ Claude Code plugin.
 
 ### Changed
 
+- The context warning comes near 300k tokens by default instead of 150k, so a session in the Desktop app, which starts with a large share of its context taken, is not sent to hand off early. `PLAN_RELAY_CONTEXT_LIMIT` still sets another limit.
 - Counts agree with their number in English and in Portuguese («1 task run», «2 tasks run») in the pane, the MCP screens and the panels, instead of writing «task(s)». The "Last run" section counts a relaunched task once. The give-up, reopen and selftest messages of the plan scripts put the count after a label (scripts version 25).
 
 ### Fixed
