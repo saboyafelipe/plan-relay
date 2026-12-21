@@ -4,6 +4,10 @@ The changes of each plan-relay version are listed here, per package. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- `task.sh close` no longer leaves a process running when a `## Done when` command hits the time limit while it is starting a child (scripts version 28): the time limit freezes the command and all its descendants with STOP before it sends TERM or KILL, so a child forked between the process listing and the signal is not orphaned.
+
 ## [antigravity-v0.1.0] - 2026-12-17
 
 First release of the Antigravity plugin: one multilingual package (English and Brazilian Portuguese, picked from `PLAN_RELAY_LANG`, the plan or the system), with nothing to build.
