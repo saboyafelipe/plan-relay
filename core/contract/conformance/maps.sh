@@ -35,7 +35,8 @@ if [ "${1-}" = "--self-test" ]; then
   sed 's/if (shape == "wide") check_wide()/if (shape == "never") check_wide()/' "$real" > "$st/shape.sh"
   sed 's/exit (np > 0 ? 3 : 0)/exit 0/' "$real" > "$st/exit.sh"
   sed 's/if (reaches(x, y) || reaches(y, x)) continue//' "$real" > "$st/path.sh"
-  for broken in "shape:the checks of a wide plan never run" "exit:a map with problems exits 0" "path:a path of blockers is ignored"; do
+  sed 's/if (cycle != "") problems\[++np\]/if (0) problems[++np]/' "$real" > "$st/cycle.sh"
+  for broken in "shape:the checks of a wide plan never run" "exit:a map with problems exits 0" "path:a path of blockers is ignored" "cycle:a blocker cycle is not a problem"; do
     name=${broken%%:*}
     what=${broken#*:}
     if cmp -s "$real" "$st/$name.sh"; then echo "  FAIL  self-test: the break \"$what\" did not apply to $real"; bad=1; continue; fi

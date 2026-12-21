@@ -12,6 +12,7 @@ All notable changes to the Plan Relay extension for VS Code. The format follows 
 ### Changed
 
 - "Now" and "Plans" list only the active plans: a plan whose tasks are all finished moves to "History".
+- The Claude Code plugin installs from the `claude-code-stable` branch of the repository (the last released version) when no marketplace is configured or known, and a known marketplace added at a branch or tag keeps it.
 
 ## [0.1.0] - 2026-11-16
 

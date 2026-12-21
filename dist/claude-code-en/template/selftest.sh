@@ -165,23 +165,19 @@ ko() { printf '  %-5s %s\n' "$(msg selftest.fail)" "$1"; failures=$((failures + 
 
 out=$(sh status.sh)
 if echo "$out" | grep -q -e '(?)' -e 'x-test:status.invalidStatus' -e 'x-test:status.duplicateId'; then ko "$(msg selftest.statusValid)"; else ok "$(msg selftest.statusValid)"; fi
-# map.sh refuses a blocker cycle (in MAP.md) and, in a wide plan, a missing Role: or an Owns: overlap
-# (on stderr). On a refusal the reasons are shown in the package language: map.sh runs again on the
-# copy switched to that language, and the cycle line is the one at the same line of MAP.md (each
-# string is a single line, so the layout does not change with the language).
+# map.sh refuses a blocker cycle and, in a wide plan, a missing Role: or an Owns: overlap (on stderr).
+# On a refusal the reasons are shown in the package language: map.sh runs again on the copy switched
+# to that language.
 sh map.sh >/dev/null 2>&1; map_rc=$?
-cycle_at=$(grep -n '^x-test:map.cycle' MAP.md 2>/dev/null | cut -d: -f1)
-if [ "$map_rc" -eq 0 ] && [ -z "$cycle_at" ]; then ok "$(msg selftest.mapRefusesNothing)"
+if [ "$map_rc" -eq 0 ]; then ok "$(msg selftest.mapRefusesNothing)"
 else
   ko "$(msg selftest.mapRefusesNothing)"
   copy_language "$msg_language"
   reasons=$(sh map.sh 2>&1 >/dev/null)
-  [ -n "$cycle_at" ] && sed -n "${cycle_at}p" MAP.md | sed 's/^/        /'
   [ -n "$reasons" ] && printf '%s\n' "$reasons" | sed 's/^/        /'
   copy_language x-test
   sh map.sh >/dev/null 2>&1
 fi
-
 # map.sh in a wide plan refuses two tasks whose Owns: overlap with no path of blockers between them, and
 # accepts them once one blocks the other (a throwaway plan of its own: the plan under test is not touched).
 mw="$tmp/mapwide"

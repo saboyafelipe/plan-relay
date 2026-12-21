@@ -30,7 +30,8 @@
 #      sh core/contract/conformance/run.sh --self-test <status.sh>
 # proves the suite can fail: <status.sh> must pass, and copies of it broken on purpose (pct
 # rounded down, exit 3 after the JSON, a line on stderr) must each make the suite exit 1.
-# Exits 0 when all of that holds, 1 otherwise.
+# Exits 0 when all of that holds, 1 otherwise. A broken copy only has to fail once, so its run stops
+# at the first failing case (CONFORMANCE_STOP_AT_FAILURE=1); the real script runs every case.
 
 usage() { echo "Usage: sh run.sh [--out <dir>] <status.sh> [case…] | sh run.sh --self-test <status.sh>" >&2; exit 2; }
 
@@ -54,7 +55,7 @@ if [ "${1-}" = "--self-test" ]; then
     name=${broken%%:*}
     what=${broken#*:}
     if cmp -s "$real" "$st/$name.sh"; then echo "  FAIL  self-test: the break \"$what\" did not apply to $real"; bad=1; continue; fi
-    sh "$self" "$st/$name.sh" > "$st/out" 2>&1
+    CONFORMANCE_STOP_AT_FAILURE=1 sh "$self" "$st/$name.sh" > "$st/out" 2>&1
     rc=$?
     if [ "$rc" -eq 1 ]; then echo "  ok    self-test: $what → exits 1"
     else echo "  FAIL  self-test: $what → exited $rc, expected 1"; bad=1; fi
@@ -92,6 +93,7 @@ n=0
 failures=0
 skipped=0
 for dir in "$here"/cases/*/; do
+  [ "$failures" -eq 0 ] || [ -z "${CONFORMANCE_STOP_AT_FAILURE-}" ] || break
   cname=$(basename "$dir")
   if [ $# -gt 0 ]; then
     wanted=0
@@ -174,6 +176,7 @@ if [ $# -gt 0 ]; then
   want_overlap=0
   for c in "$@"; do [ "$c" = overlap ] && want_overlap=1; done
 fi
+[ "$failures" -eq 0 ] || [ -z "${CONFORMANCE_STOP_AT_FAILURE-}" ] || want_overlap=0
 if [ "$want_overlap" = 1 ]; then
   osince=$(jq -r '.since // 0' "$here/overlap.json") || exit 2
   if [ -n "$stamp" ] && [ "$stamp" -lt "$osince" ]; then

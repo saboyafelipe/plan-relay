@@ -87,6 +87,9 @@ const PURE = [
   'buildReverifyPrompt',
   'buildUnpausePrompt',
   'buildOutsidePrompt',
+  'findCycles',
+  'cycleCut',
+  'buildUnstickPrompt',
   'PRECONDITION_SCHEMA',
   'REPORT_SCHEMA',
 ];
@@ -118,12 +121,13 @@ function makePlan(language, tasks) {
       let group = null;
       if (t.status === 'in-progress') group = 'in-progress';
       else if (t.status === 'ready' && t.blockedBy.every(done)) group = t.type === 'decision' || t.type === 'human' ? 'owner' : 'available';
+      else if (t.status === 'ready' && plan.showBlocked) group = 'blocked';
       if (!group) continue;
       const row = { id: t.id, title: t.id, status: t.status, type: t.type, group, repos: [], blocked_by: t.blockedBy, file: `${t.phase}/${t.id}-x.md`, unblocks: 0 };
       if (t.tier !== undefined) row.tier = t.tier;
       rows.push(row);
     }
-    const order = { 'in-progress': 0, available: 1, owner: 2 };
+    const order = { 'in-progress': 0, available: 1, owner: 2, blocked: 3 };
     rows.sort((x, y) => order[x.group] - order[y.group]);
     const total = plan.tasks.length;
     const doneCount = plan.tasks.filter((t) => t.status === 'done').length;
@@ -234,6 +238,17 @@ function fakes(plan, script, opts = {}) {
       const r = opts.reverify ? opts.reverify(prompt, o) : undefined;
       if (r !== undefined) return r;
       return { subtask: '', refusedCommands: [] };
+    }
+    if (o.label.startsWith('unstick')) {
+      const r = opts.unstick ? opts.unstick(prompt, o) : undefined;
+      if (r !== undefined) return r;
+      // the default cuts each edge the prompt lists: "- <folder>/<phase>/<ID>-x.md: remove `<blocker>` …"
+      const cuts = [...prompt.matchAll(/^- \S*\/([^/\s]+)-x\.md: remove `([^`]+)`/gm)].map((m) => {
+        const t = plan.byId(m[1]);
+        if (t) t.blockedBy = t.blockedBy.filter((b) => b !== m[2]);
+        return { task: m[1], blocker: m[2], done: !!t };
+      });
+      return { cuts, mapOk: true, refusedCommands: [] };
     }
     if (o.label.startsWith('outside')) {
       const r = opts.outside ? opts.outside(prompt, o) : undefined;
@@ -364,7 +379,7 @@ function fakes(plan, script, opts = {}) {
     phases,
     launches,
     integrations,
-    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate', 'review', 'fix', 'smoke', 'root checks', 'rebase', 'pause', 'unpause', 'outside'].some((w) => c.label.startsWith(w))),
+    workers: () => calls.filter((c) => !['read', 'claim', 'preconditions', 'worktrees', 'integrate', 'review', 'fix', 'smoke', 'root checks', 'rebase', 'pause', 'unpause', 'outside', 'unstick'].some((w) => c.label.startsWith(w))),
     by: (w) => calls.filter((c) => c.label.startsWith(w)),
   };
 }
@@ -1705,6 +1720,61 @@ check(
     [true, true, true, true],
   );
   check('a worker that completed: its Blocked by does not change', P.buildOutsidePrompt(cfg, { id: 'F1-01', file: 'x.md', asks: ['a — b'], stopped: false }).includes('does not change'), true);
+  check(
+    'the outside agent: the subtask is blocked by the owner only when it is in progress and does not wait on the worker; otherwise the owner waits on the subtask',
+    [op.includes('the owner is `in-progress` and does not wait on F1-01'), op.includes('add the subtask to the `Blocked by:` line of the owner instead'), op.includes('Never put the owner, F1-01, nor a task that waits on F1-01 in the `Blocked by:` of the subtask'), op.includes('`Blocked by:` the owner when it is not done')],
+    [true, true, true, false],
+  );
+  check('the outside agent: map.sh refusing a cycle is fixed, never left behind', op.includes('never leave a cycle behind'), true);
+}
+
+{
+  // unstick: the cycles among open tasks, and the edge to cut in each.
+  const row = (id, group, blocked_by = []) => ({ id, group, blocked_by, file: `phase-1-a/${id}-x.md` });
+  const s = {
+    tasks: [
+      row('F1-07', 'in-progress', ['F1-07.2.1', 'F1-06']),
+      row('F1-07.2', 'blocked', ['F1-07']),
+      row('F1-07.2.1', 'blocked', ['F1-07.2']),
+      row('F1-06', 'done'),
+      row('F1-08', 'blocked', ['F1-07']),
+      row('F1-09', 'cancelled', ['F1-09']),
+    ],
+  };
+  const cycles = P.findCycles(s);
+  check('findCycles: the cycle of the open tasks, in the order of the walk; done and cancelled left out', cycles, [['F1-07', 'F1-07.2.1', 'F1-07.2']]);
+  check('cycleCut: a subtask that waits on the task it belongs to', P.cycleCut(cycles[0], s), { task: 'F1-07.2', blocker: 'F1-07' });
+  check('findCycles: none in a plan without a cycle', P.findCycles({ tasks: [row('F1-01', 'available'), row('F1-02', 'blocked', ['F1-01'])] }), []);
+  const two = { tasks: [row('F1-01', 'in-progress', ['F1-02']), row('F1-02', 'blocked', ['F1-01'])] };
+  check('cycleCut: no subtask, a task not started that waits on one in progress', P.cycleCut(P.findCycles(two)[0], two), { task: 'F1-02', blocker: 'F1-01' });
+  const both = { tasks: [row('F1-01', 'blocked', ['F1-02']), row('F1-02', 'blocked', ['F1-01'])] };
+  check('cycleCut: neither, the owner decides', P.cycleCut(P.findCycles(both)[0], both), null);
+  const up = P.buildUnstickPrompt({ plan: 'demo', folder: 'agent_plans/demo', plugin: '/p' }, [{ task: 'F1-07.2', blocker: 'F1-07', file: 'phase-1-a/F1-07.2-x.md' }]);
+  check('the unstick agent: the edge to cut, then map.sh', [up.includes('- agent_plans/demo/phase-1-a/F1-07.2-x.md: remove `F1-07` from its `Blocked by:` line'), up.includes('`sh agent_plans/demo/map.sh`')], [true, true]);
+}
+
+{
+  // A run that would stop idle on a cycle: the assembly waits on its subtask, which waits on it.
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid', blockedBy: ['F1-01.1'] },
+    { id: 'F1-01.1', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  plan.showBlocked = true;
+  const { f, result } = await run(plan, { 'F1-01.1': [report('F1-01.1', 'COMPLETED')], 'F1-01': [report('F1-01', 'COMPLETED')] });
+  check('a blocker cycle: the run cuts the subtask edge and goes on', [f.by('unstick').length, f.workers().map((c) => c.label.split(' ')[0]), result.stop], [1, ['F1-01.1', 'F1-01'], 'idle']);
+  check('… the journal notes say which edge', result.notes.includes('blocker cycle broken: F1-01.1 no longer waits on F1-01'), true);
+  check('… and nothing waits on the owner', result.waitingOnOwner, []);
+}
+
+{
+  // A cycle with no edge the run may cut goes to the owner, once.
+  const plan = makePlan('en', [
+    { id: 'F1-01', type: 'code', tier: 'mid', blockedBy: ['F1-02'] },
+    { id: 'F1-02', type: 'code', tier: 'mid', blockedBy: ['F1-01'] },
+  ]);
+  plan.showBlocked = true;
+  const { f, result } = await run(plan, {});
+  check('a cycle with no edge to cut: no unstick agent, the owner gets it, the run stops idle', [f.by('unstick').length, result.waitingOnOwner.length, result.stop], [0, 1, 'idle']);
 }
 
 // The plan of a contract break: F1-03 is the contract, F1-04 and F1-05 build on it, F1-06 is done.

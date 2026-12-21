@@ -2417,20 +2417,34 @@ async function readStatus(files, folder, filter2) {
   }
   await Promise.all(phases.map(async (f) => f.title = await phaseTitle(files, folder, f.dir)));
   const wide = planField(planJson, "shape", "") === "wide";
-  const taken = /* @__PURE__ */ new Set();
-  const globs = [];
-  let everything = false;
+  const holders = [];
+  const blockersOf = new Map(read.map((t) => [t.id, t.blocked_by]));
+  const waitsOn = (from, to) => {
+    const seen2 = /* @__PURE__ */ new Set([from]);
+    const stack = [from];
+    while (stack.length > 0) {
+      for (const b of blockersOf.get(stack.pop()) ?? []) {
+        if (b === "" || seen2.has(b)) continue;
+        if (b === to) return true;
+        seen2.add(b);
+        stack.push(b);
+      }
+    }
+    return false;
+  };
   const occupy = (t) => {
-    for (const r of t.repos) taken.add(r);
     const g = validOwns(t.owns ?? []);
-    if (g.length === 0 && wide) everything = true;
-    globs.push(...g);
+    const repos = t.repos.filter((r) => r !== "");
+    holders.push({ id: t.id, paused: t.paused === true, repos, globs: g, all: g.length === 0 && wide });
   };
   const collides = (t) => {
-    if (everything || t.repos.some((r) => taken.has(r))) return true;
     const g = validOwns(t.owns ?? []);
-    if (g.length === 0) return wide && taken.size + globs.length > 0;
-    return listsOverlap(g, globs) !== void 0;
+    return holders.some((h) => {
+      if (h.paused && t.id.startsWith(`${h.id}.`) && waitsOn(h.id, t.id)) return false;
+      if (h.all || t.repos.some((r) => h.repos.includes(r))) return true;
+      if (g.length === 0) return wide && h.repos.length + h.globs.length > 0;
+      return listsOverlap(g, h.globs) !== void 0;
+    });
   };
   for (const t of tasks2.filter((x) => x.group === "in-progress")) occupy(t);
   const parallel = [];

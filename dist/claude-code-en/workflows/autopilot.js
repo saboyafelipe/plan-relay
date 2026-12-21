@@ -79,6 +79,9 @@ export const meta = {
 // this relaunch does not spend the escalation to senior. A request in OUTSIDE-OWNS becomes a
 // subtask of the task that owns the path (or of the assembly task); a worker that did not
 // complete waits for it the same way, without a line in .pause.
+// unstick: a wave with nothing to launch and a blocker cycle among the open tasks gets an agent that
+// cuts one edge of each cycle (a subtask waiting on its own parent first), and the wave reads again;
+// a cycle with no such edge goes to the owner.
 //
 // Everything above the loop marker is pure (no agent call), so the tests run it alone.
 
@@ -1378,11 +1381,14 @@ function buildOutsidePrompt(cfg, o) {
     `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» section when it has one.`,
     `2. \`grep -H "^Owns:" ${f}/phase-*/*.md\`, \`grep -H "^Status:" ${f}/phase-*/*.md\` and \`grep -l "^Role: assembly" ${f}/phase-*/*.md\`.`,
     `3. For each request, the owner is the task other than ${o.id}, not cancelled nor abandoned, with a glob of its \`Owns:\` that matches the path (globs relative to the root, \`*\` and \`?\` inside one segment, \`**\` a whole segment, letters without case). With none, the task with \`Role: assembly\` (the one not done first). With neither, owner and subtask are empty and why says so.`,
-    `4. Create the subtask \`<owner>.<n>\` (the next free n) by the «Subtasks» section: \`Status: ready\`, \`Type: code\`, the change asked as its goal and its \`Done when\`, \`Owns:\` the path asked (narrower than the owner), \`Blocked by:\` the owner when it is not done, the \`Tier:\` by «Tiers», the \`Role:\` of the owner when the plan has \`Role:\` headers. file is its path relative to ${f}.`,
+    `4. Create the subtask \`<owner>.<n>\` (the next free n) by the «Subtasks» section: \`Status: ready\`, \`Type: code\`, the change asked as its goal and its \`Done when\`, \`Owns:\` the path asked (narrower than the owner), the \`Tier:\` by «Tiers», the \`Role:\` of the owner when the plan has \`Role:\` headers. file is its path relative to ${f}. Its edge to the owner comes from where the owner stands, so that ${o.id} never waits, through the subtask, on a task that waits on ${o.id}:`,
+    `   - the owner is \`in-progress\` and does not wait on ${o.id} (no path of \`Blocked by:\` from the owner to ${o.id}, through tasks of any status): \`Blocked by:\` the owner, whose worker may be changing those files now;`,
+    `   - the owner is \`done\`: no \`Blocked by:\`;`,
+    `   - otherwise (the owner has not started, or it waits on ${o.id}, as an assembly or a verification usually does): no \`Blocked by:\` on the owner; add the subtask to the \`Blocked by:\` line of the owner instead (Edit, that line only), so the owner builds on it. Never put the owner, ${o.id}, nor a task that waits on ${o.id} in the \`Blocked by:\` of the subtask.`,
     o.stopped
       ? `5. ${o.id} did not complete and waits for these changes: add each subtask you created to the \`Blocked by:\` line of ${f}/${o.file} (Edit, that line only).`
       : `5. ${o.id} completed: its \`Blocked by:\` does not change.`,
-    `6. When you created a subtask: \`sh ${f}/map.sh\`. If it refuses, fix what its message names in the subtasks you created, and run it again.`,
+    `6. When you created a subtask: \`sh ${f}/map.sh\`. If it refuses, fix what its message names in the subtasks you created, and run it again. A blocker cycle through a subtask you created is fixed by removing from its \`Blocked by:\` the item on the cycle (and, when that is not enough, the subtask from the \`Blocked by:\` of the owner); never leave a cycle behind.`,
     '',
     '## Rules',
     '',
@@ -1391,6 +1397,93 @@ function buildOutsidePrompt(cfg, o) {
     '## Answer',
     '',
     'requests, one item per request in the same order: request (as written above), owner, subtask (the ID created, or empty), file, why (empty when created); refusedCommands, each command the permission system refused (an empty list if none).'
+  ].join('\n')
+}
+
+// ---- unstick: a blocker cycle among the open tasks ----
+
+// The blocker cycles among the tasks that are not done, cancelled nor abandoned, each as the list
+// of its IDs in the order of the walk (A waits on B, B on C, …, the last on A). A cycle leaves every
+// task on it waiting forever, and a wave with nothing to launch would end the run as idle.
+function findCycles(summary) {
+  const tasks = Array.isArray(summary && summary.tasks) ? summary.tasks : []
+  const open = new Map(tasks.filter((t) => t && t.id && !['done', 'cancelled', 'abandoned'].includes(t.group)).map((t) => [t.id, t]))
+  const state = new Map()
+  const stack = []
+  const cycles = []
+  const seen = new Set()
+  const walk = (id) => {
+    state.set(id, 1)
+    stack.push(id)
+    for (const b of Array.isArray(open.get(id).blocked_by) ? open.get(id).blocked_by : []) {
+      if (!open.has(b)) continue
+      if (state.get(b) === 1) {
+        const c = stack.slice(stack.indexOf(b))
+        const key = [...c].sort().join(',')
+        if (!seen.has(key)) { seen.add(key); cycles.push(c) }
+      } else if (!state.has(b)) walk(b)
+    }
+    stack.pop()
+    state.set(id, 2)
+  }
+  for (const id of open.keys()) if (!state.has(id)) walk(id)
+  return cycles
+}
+
+// The edge to cut in a cycle, as { task, blocker }: the task drops the blocker from its Blocked by.
+// First a subtask that waits on a task it belongs to (its ID starts with the blocker's ID and a dot),
+// one whose blocker is in progress (paused, waiting on the cycle) before the others: the subtask
+// exists to serve that task, which builds on it, so the edge runs the wrong way. Then a
+// task that has not started and waits on one in progress. Null when neither: the owner decides.
+function cycleCut(cycle, summary) {
+  const byId = new Map((Array.isArray(summary && summary.tasks) ? summary.tasks : []).map((t) => [t.id, t]))
+  const edges = cycle.map((id, i) => ({ task: id, blocker: cycle[(i + 1) % cycle.length] }))
+  const inProgress = (id) => !!byId.get(id) && byId.get(id).group === 'in-progress'
+  const subs = edges.filter((e) => e.task.startsWith(`${e.blocker}.`))
+  const sub = subs.find((e) => inProgress(e.blocker)) || subs[0]
+  if (sub) return sub
+  const started = edges.find((e) => !!byId.get(e.task) && !inProgress(e.task) && inProgress(e.blocker))
+  return started || null
+}
+
+const UNSTICK_SCHEMA = {
+  type: 'object',
+  properties: {
+    cuts: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { task: { type: 'string' }, blocker: { type: 'string' }, done: { type: 'boolean' } },
+        required: ['task', 'blocker', 'done']
+      }
+    },
+    mapOk: { type: 'boolean' },
+    refusedCommands: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['cuts', 'mapOk', 'refusedCommands']
+}
+
+// cuts: { task, blocker, file } — the file of the task, relative to the plan folder.
+function buildUnstickPrompt(cfg, cuts) {
+  const f = cfg.folder
+  return [
+    `The autopilot of the plan ${cfg.plan} (${f}) has nothing left to launch, because tasks wait on each other in a cycle of \`Blocked by:\`. You cut one edge of each cycle, as listed:`,
+    '',
+    ...cuts.map((c) => `- ${f}/${c.file}: remove \`${c.blocker}\` from its \`Blocked by:\` line (when no item is left, remove the line).`),
+    '',
+    '## Steps',
+    '',
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call.`,
+    '2. For each file above: Read it, then Edit only its `Blocked by:` line as listed. done is true when the item is gone from the line.',
+    `3. \`sh ${f}/map.sh\`. mapOk is true when it exits 0. When it refuses, change nothing else: the workflow reports what it says.`,
+    '',
+    '## Rules',
+    '',
+    ...PLAN_WRITER_RULES,
+    '',
+    '## Answer',
+    '',
+    'cuts, one item per edge above, in the same order: task, blocker, done; mapOk; refusedCommands, each command the permission system refused (an empty list if none).'
   ].join('\n')
 }
 
@@ -1915,6 +2008,47 @@ async function pauseFor(r, brk, report) {
   })
 }
 
+// A wave with nothing to launch and a blocker cycle among the open tasks: an agent cuts one edge of
+// each cycle, and the wave reads the state again. Each cycle is tried once per run; one with no edge
+// to cut, or a cut that failed, goes to the owner. True when an edge was cut.
+const triedCycles = new Set()
+async function unstick(summary) {
+  const fresh = findCycles(summary).filter((c) => !triedCycles.has([...c].sort().join(',')))
+  if (fresh.length === 0) return false
+  const byId = new Map(summary.tasks.map((t) => [t.id, t]))
+  const cuts = []
+  for (const c of fresh) {
+    triedCycles.add([...c].sort().join(','))
+    const cut = cycleCut(c, summary)
+    if (!cut || !byId.get(cut.task) || !isText(byId.get(cut.task).file)) {
+      notes.push(`blocker cycle with no edge the run may cut: ${c.join(' → ')} → ${c[0]}`)
+      waitingOnOwner.push({ id: c.join(','), action: `break the blocker cycle ${c.join(' → ')} → ${c[0]}: remove one item from a Blocked by: on it, then run the plan again` })
+      continue
+    }
+    cuts.push({ ...cut, file: byId.get(cut.task).file })
+  }
+  if (cuts.length === 0) return false
+  phase('Pause')
+  const a = await agent(buildUnstickPrompt(cfg, cuts), {
+    label: 'unstick',
+    phase: 'Pause',
+    agentType: WORKER_AGENT,
+    model: MODELS.junior,
+    schema: UNSTICK_SCHEMA
+  })
+  if (a) refused('unstick', a.refusedCommands)
+  const done = a && Array.isArray(a.cuts) ? a.cuts.filter((x) => x && x.done === true) : []
+  for (const c of cuts) {
+    const ok = done.some((x) => oneLine(x.task) === c.task && oneLine(x.blocker) === c.blocker)
+    notes.push(ok
+      ? `blocker cycle broken: ${c.task} no longer waits on ${c.blocker}`
+      : `blocker cycle not broken: ${c.task} still waits on ${c.blocker}`)
+    if (!ok) waitingOnOwner.push({ id: c.task, action: `remove ${c.blocker} from the Blocked by: of ${c.task} (${cfg.folder}/${c.file}), which closes a blocker cycle, then run the plan again` })
+  }
+  if (a && a.mapOk === false) notes.push('map.sh still refuses the plan after the cycle cuts')
+  return done.length > 0
+}
+
 async function outsideFor(r, report, asks) {
   const id = r.task.id
   const stopped = report.result.trim() !== 'COMPLETED'
@@ -2111,6 +2245,13 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
   }
   if (!state) { stop = 'reader-failed'; break }
   if (halt) { stop = halt; break }
+  if (picked.length === 0 && wave <= cfg.maxWaves && await unstick(state.summary)) {
+    phase('Read')
+    state = await readState(wave, true)
+    if (!state) { stop = 'reader-failed'; break }
+    absorb(state)
+    picked = selectWave(state.summary, { parallel: cfg.parallel, skipped, relaunch, held })
+  }
   if (picked.length === 0) { stop = 'idle'; break }
   // The read after the last wave only checks it: past maxWaves, nothing more is launched.
   if (wave > cfg.maxWaves) { stop = 'max-waves'; break }

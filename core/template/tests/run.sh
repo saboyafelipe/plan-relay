@@ -385,7 +385,7 @@ map_run en
 check "map.sh wide: the problem is in the plan language (pt-BR)" "$(printf '%s' "$map_err" | grep -c 'sem')" "1"
 
 # the contract cases of the map, the same way CI runs them
-check "map.sh: the contract map cases" "$(sh "$template/../contract/conformance/maps.sh" "$template/map.sh" 2>&1 | tail -1 | cut -c1-25)" "maps: 7 case(s), all good"
+check "map.sh: the contract map cases" "$(sh "$template/../contract/conformance/maps.sh" "$template/map.sh" 2>&1 | tail -1 | cut -c1-25)" "maps: 8 case(s), all good"
 
 # the header is read up to the title, whatever its length, and the run log by name, in a long folder name
 long="$tmp/long/agent_plans/a-plan-with-a-folder-name-a-good-deal-longer-than-the-usual-one"

@@ -431,21 +431,38 @@ export async function readStatus(files: Files, folder: string, filter?: string):
   // Parallel: the available ones by unblocks (stable sort), without a busy repository or an overlapping glob.
   // Occupied: the repositories and the globs of the valid `Owns:` of the in-progress tasks, paused ones included.
   // A task with no globs (no `Owns:`, or an invalid one) collides with everything in a wide plan.
+  // A paused task holds nothing against one of its own subtasks (`<its ID>.…`) that it waits on (a path of
+  // `Blocked by:`, any status): its worker stopped until that subtask is done, and the subtask does that work.
   const wide = planField(planJson, 'shape', '') === 'wide';
-  const taken = new Set<string>();
-  const globs: string[] = [];
-  let everything = false;
+  type Holder = { id: string; paused: boolean; repos: string[]; globs: string[]; all: boolean };
+  const holders: Holder[] = [];
+  const blockersOf = new Map(read.map((t) => [t.id, t.blocked_by]));
+  const waitsOn = (from: string, to: string): boolean => {
+    const seen = new Set([from]);
+    const stack = [from];
+    while (stack.length > 0) {
+      for (const b of blockersOf.get(stack.pop() as string) ?? []) {
+        if (b === '' || seen.has(b)) continue;
+        if (b === to) return true;
+        seen.add(b);
+        stack.push(b);
+      }
+    }
+    return false;
+  };
   const occupy = (t: TaskStatus) => {
-    for (const r of t.repos) taken.add(r);
     const g = validOwns(t.owns ?? []);
-    if (g.length === 0 && wide) everything = true;
-    globs.push(...g);
+    const repos = t.repos.filter((r) => r !== '');
+    holders.push({ id: t.id, paused: t.paused === true, repos, globs: g, all: g.length === 0 && wide });
   };
   const collides = (t: TaskStatus) => {
-    if (everything || t.repos.some((r) => taken.has(r))) return true;
     const g = validOwns(t.owns ?? []);
-    if (g.length === 0) return wide && taken.size + globs.length > 0;
-    return listsOverlap(g, globs) !== undefined;
+    return holders.some((h) => {
+      if (h.paused && t.id.startsWith(`${h.id}.`) && waitsOn(h.id, t.id)) return false;
+      if (h.all || t.repos.some((r) => h.repos.includes(r))) return true;
+      if (g.length === 0) return wide && h.repos.length + h.globs.length > 0;
+      return listsOverlap(g, h.globs) !== undefined;
+    });
   };
   for (const t of tasks.filter((x) => x.group === 'in-progress')) occupy(t);
   const parallel: string[] = [];

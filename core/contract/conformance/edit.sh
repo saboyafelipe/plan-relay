@@ -27,7 +27,8 @@
 #      sh core/contract/conformance/edit.sh --self-test <task.sh>
 # proves the suite can fail: <task.sh> must pass, and copies of it broken on purpose (cancel
 # without its ## Log line, giveup without the Given up by: line) must each make the suite exit 1.
-# Exits 0 when all of that holds, 1 otherwise.
+# Exits 0 when all of that holds, 1 otherwise. A broken copy only has to fail once, so its run stops
+# at the first failing case (CONFORMANCE_STOP_AT_FAILURE=1); the real script runs every case.
 
 usage() { echo "Usage: sh edit.sh <task.sh> [case…] | sh edit.sh --self-test <task.sh>" >&2; exit 2; }
 
@@ -46,7 +47,7 @@ if [ "${1-}" = "--self-test" ]; then
     name=${broken%%:*}
     what=${broken#*:}
     if cmp -s "$real" "$st/$name.sh"; then echo "  FAIL  self-test: the break \"$what\" did not apply to $real"; bad=1; continue; fi
-    sh "$self" "$st/$name.sh" > "$st/out" 2>&1
+    CONFORMANCE_STOP_AT_FAILURE=1 sh "$self" "$st/$name.sh" > "$st/out" 2>&1
     rc=$?
     if [ "$rc" -eq 1 ]; then echo "  ok    self-test: $what → exits 1"
     else echo "  FAIL  self-test: $what → exited $rc, expected 1"; bad=1; fi
@@ -107,6 +108,7 @@ stamp=$(sed -n 's/^# scripts_version: \([0-9][0-9]*\)$/\1/p' "$target" | head -1
 skipped=0
 
 for dir in "$here"/edits/*/; do
+  [ "$failures" -eq 0 ] || [ -z "${CONFORMANCE_STOP_AT_FAILURE-}" ] || break
   cname=$(basename "$dir")
   wants "$cname" || continue
   if [ -n "$stamp" ] && [ -f "$dir/since" ] && [ "$stamp" -lt "$(cat "$dir/since")" ]; then
@@ -170,7 +172,7 @@ for dir in "$here"/edits/*/; do
 done
 
 # The reasons table, on a single-task plan.
-if wants reasons; then
+if wants reasons && { [ "$failures" -eq 0 ] || [ -z "${CONFORMANCE_STOP_AT_FAILURE-}" ]; }; then
   total=$(jq '.reasons | length' "$here/reasons.json") || exit 2
   i=0
   bad=0

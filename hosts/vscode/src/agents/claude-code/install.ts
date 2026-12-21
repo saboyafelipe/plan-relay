@@ -46,21 +46,34 @@ function cliResult(output: ProcessOutput | ProcessError, strings: Strings = stri
   return r.outcome === 'ok' ? { ok: true, message } : { ok: false, error: message };
 }
 
-/**
- * The default marketplace source: the public repository, through git (GitHub `owner/repo`). The CLI
- * clones the repository as is; its `marketplace.json` points to the versioned `./dist/claude-code-en`
- * (`plan-relay`) and `./dist/claude-code` (`plan-relay-pt-br`).
- * The repository already exists; installing from this source only works after the first push.
- */
+/** The public repository (GitHub `owner/repo`). */
 export const DEFAULT_SOURCE = 'saboyafelipe/plan-relay';
+
+/**
+ * The branch the release workflow moves to each `claude-code-vX.Y.Z` tag. Adding the marketplace at it
+ * installs what the last tag shipped, not the unreleased `dist/` of `main`.
+ */
+export const STABLE_REF = 'claude-code-stable';
+
+/**
+ * The default marketplace source: the public repository at the stable branch (`owner/repo#ref`). The CLI
+ * clones that ref; its `marketplace.json` points to the versioned `./dist/claude-code-en` (`plan-relay`) and
+ * `./dist/claude-code` (`plan-relay-pt-br`).
+ */
+export const DEFAULT_MARKETPLACE = `${DEFAULT_SOURCE}#${STABLE_REF}`;
 
 export type SourceOrigin = InstallSource['origin'];
 
-/** What `plugin marketplace add` accepts for an already known marketplace: the folder, the git URL or the owner/repo. */
+/**
+ * What `plugin marketplace add` accepts for an already known marketplace: the folder, the git URL or the
+ * owner/repo, with `#ref` when the CLI lists one, so adding it again keeps the ref it was added at.
+ */
 function knownSource(m: Record<string, unknown> | undefined): string | undefined {
   for (const key of ['path', 'url', 'repo']) {
     const v = m?.[key];
-    if (typeof v === 'string' && v) return v;
+    if (typeof v !== 'string' || !v) continue;
+    const ref = m?.ref;
+    return key !== 'path' && typeof ref === 'string' && ref && !v.includes('#') ? `${v}#${ref}` : v;
   }
   return undefined;
 }
@@ -82,7 +95,7 @@ export async function findMarketplace(folder: string, configured: string, deps: 
     const source = knownSource(known);
     if (source) return { source, origin: 'known' };
   }
-  return { source: DEFAULT_SOURCE, origin: 'default' };
+  return { source: DEFAULT_MARKETPLACE, origin: 'default' };
 }
 
 /** Read-only: is the marketplace already in the project's settings? */

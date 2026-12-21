@@ -627,27 +627,48 @@ function duration(s,   d, h, mi) {
 }
 # What a task holds while it runs, for the parallel suggestion: its repositories and the globs of a
 # valid Owns: (an invalid one, or none, has no globs). In a wide plan a task without globs holds
-# everything (the flag everything); occupied counts the repositories and globs taken so far.
-function collides(id,   m, rs, j, g, ng, k, x, xs) {
-  if (everything) return 1
+# everything. Each holder is kept apart, because a paused task holds nothing against one of its own
+# subtasks that it waits on: its worker stopped until that subtask is done, and the subtask exists to
+# do the work it waits for, in its files (contract, "parallel").
+function holds(id,   g, m, rs, j) {
+  nhold++; hid[nhold] = id; hglob[nhold] = ""; hrepo[nhold] = ""; hsome[nhold] = 0
   m = split(repos[id], rs, ",")
-  for (j = 1; j <= m; j++) if (rs[j] != "" && (rs[j] in taken)) return 1
+  for (j = 1; j <= m; j++) if (rs[j] != "") { hrepo[nhold] = hrepo[nhold] "," rs[j] ","; hsome[nhold] = 1 }
   g = owns_valid(owns[id])
-  if (g == "") return (wide && occupied > 0) ? 1 : 0
-  ng = split(g, xs, ",")
-  for (k = 1; k <= ng; k++) {
-    if (xs[k] == "") continue
-    for (x = 1; x <= nglob; x++) if (owns_glob_overlap(xs[k], globs[x])) return 1
+  hall[nhold] = (g == "" && wide)
+  if (g != "") { hglob[nhold] = g; hsome[nhold] = 1 }
+}
+# Whether x waits on y: a path of Blocked by: from x to y, through tasks of any status.
+function waits_on(x, y,   stack, top, seen, cur, m, bs, j, b) {
+  top = 1; stack[1] = x; seen[x] = 1
+  while (top > 0) {
+    cur = stack[top--]
+    m = split(blockers[cur], bs, ",")
+    for (j = 1; j <= m; j++) {
+      b = bs[j]
+      if (b == "" || (b in seen)) continue
+      if (b == y) return 1
+      seen[b] = 1; stack[++top] = b
+    }
   }
   return 0
 }
-function occupy(id,   m, rs, j, g, ng, k, xs) {
-  m = split(repos[id], rs, ",")
-  for (j = 1; j <= m; j++) if (rs[j] != "") { taken[rs[j]] = id; occupied++ }
+function collides(id,   h, m, rs, j, g, ng, k, xs, hn, hx, x) {
   g = owns_valid(owns[id])
-  if (g == "") { if (wide) everything = 1; return }
+  m = split(repos[id], rs, ",")
   ng = split(g, xs, ",")
-  for (k = 1; k <= ng; k++) if (xs[k] != "") { globs[++nglob] = xs[k]; occupied++ }
+  for (h = 1; h <= nhold; h++) {
+    if ((hid[h] in paused) && index(hdr_idof(id), hdr_idof(hid[h]) ".") == 1 && waits_on(hid[h], id)) continue
+    if (hall[h]) return 1
+    for (j = 1; j <= m; j++) if (rs[j] != "" && index(hrepo[h], "," rs[j] ",")) return 1
+    if (g == "") { if (wide && hsome[h]) return 1; continue }
+    hn = split(hglob[h], hx, ",")
+    for (k = 1; k <= ng; k++) {
+      if (xs[k] == "") continue
+      for (x = 1; x <= hn; x++) if (hx[x] != "" && owns_glob_overlap(xs[k], hx[x])) return 1
+    }
+  }
+  return 0
 }
 # The ids of Blocked by: that are not a done task, as "A, B(?)": an id with no file gets the suffix.
 function pending_of(id,   p, m, bs, j, b) {
@@ -732,13 +753,15 @@ END {
   sort_by_unblocks(owners, nowner)
 
   # parallel sessions: available tasks sharing no repo and no file with each other or with those in
-  # progress (paused ones included); only a wide plan makes a task without Owns: hold everything
+  # progress (paused ones included, except against a subtask of their own they wait on); only a wide plan makes a
+  # task without Owns: hold everything
   wide = (shape == "wide")
-  for (i = 1; i <= nprog; i++) occupy(inprog[i])
+  nhold = 0
+  for (i = 1; i <= nprog; i++) holds(inprog[i])
   np = 0; ndef = 0
   for (i = 1; i <= navail; i++) {
     if (collides(avail[i])) { deferred[++ndef] = avail[i]; continue }
-    occupy(avail[i]); par[++np] = avail[i]
+    holds(avail[i]); par[++np] = avail[i]
   }
 
   if (options == 1) {

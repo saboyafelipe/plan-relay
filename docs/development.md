@@ -50,7 +50,7 @@ tools/build.sh                          ← generates dist/claude-code/ and dist
 tools/mod-test.sh                       ← runs the kit tests of hosts/claude-mod/kit/ with `claude plugin test`, on a temporary copy of dist/claude-code-en/ (the kit never goes into dist/)
 tools/script-strings.sh                 ← rewrites the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n embedded in the scripts (the targets list names script, area and folder), and the task header reader and writer of core/template/header.awk; --check verifies
 tools/versions.sh                       ← checks the version of each package in its manifests and a tag against it
-tools/release.sh                        ← the logic of release.yml: check the tag, take the notes from the CHANGELOG, create the GitHub Release
+tools/release.sh                        ← the release logic: bump a package (manifests and CHANGELOG), and for release.yml check the tag, take the notes, create the GitHub Release with SHA256SUMS and verify what shipped; for the owner, move claude-code-stable to a claude-code tag
 tools/publish/                          ← package.json and package-lock.json with only vsce and ovsx, the store CLIs of the publishing jobs
 tools/claude-cli/                       ← package.json and package-lock.json with only the Claude Code CLI of the plugin-validate CI job
 tools/ci-tools.sh                       ← installs the CI linters (shellcheck, actionlint, zizmor, lychee) at fixed versions, each checked by sha256
@@ -89,7 +89,7 @@ eslint.config.mjs, vitest.config.mts    ← ESLint (typescript-eslint and the im
 docs/                                   ← this guide, the autopilot guide (autopilot.md, with its pt-BR pair) and the panel screenshots of the READMEs
 fixtures/demo-project/                  ← test fixture: a project with a plan, used by the tests and opened by the Extension Development Host
 .github/workflows/ci.yml                ← GitHub Actions: the CI gates (docs/development.md, "CI gates"); actions pinned by SHA; release.yml calls it too
-.github/workflows/release.yml           ← release by package tag: the CI at the tag, then GitHub Release, Open VSX and Marketplace (logic in tools/release.sh)
+.github/workflows/release.yml           ← release by package tag: the CI at the tag, then GitHub Release, Open VSX and Marketplace, and a final check (logic in tools/release.sh)
 .github/workflows/codeql.yml            ← CodeQL over the TypeScript and the workflows, once the repository is public
 .github/dependabot.yml                  ← weekly PRs for npm (the workspaces, tools/publish and tools/claude-cli) and the actions
 .prettierrc.json, .prettierignore       ← Prettier, at the root so it covers core/ and hosts/
@@ -123,7 +123,7 @@ claude plugin install plan-relay@plan-relay --scope user
 
 Check with `claude plugin list --json`: the `plan-relay@plan-relay` entry has `enabled: true` and `readFromFolder` points to `dist/claude-code-en` (`plan-relay-pt-br@plan-relay` points to `dist/claude-code`).
 
-The VS Code extension installs through the same commands, with the package of the VS Code display language: `plan-relay-pt-br` for Portuguese, `plan-relay` otherwise. It recognizes either one as installed and opens the prompts with the prefix of the one it found. The source comes from the `planRelay.marketplace` setting (a folder, `owner/repo` or a git URL); when empty, it comes from the open folder if that is a clone of this repository, otherwise from the `plan-relay` marketplace that Claude Code already knows, otherwise from the public repository over git, which the CLI clones as it is.
+The VS Code extension installs through the same commands, with the package of the VS Code display language: `plan-relay-pt-br` for Portuguese, `plan-relay` otherwise. It recognizes either one as installed and opens the prompts with the prefix of the one it found. The source comes from the `planRelay.marketplace` setting (a folder, `owner/repo` or a git URL); when empty, it comes from the open folder if that is a clone of this repository, otherwise from the `plan-relay` marketplace that Claude Code already knows, otherwise from the public repository over git at the `claude-code-stable` branch (`saboyafelipe/plan-relay#claude-code-stable`), which the CLI clones as it is. A known marketplace keeps the ref it was added at.
 
 Uninstall:
 
@@ -251,12 +251,22 @@ sh tools/gates.sh
 
 It runs each command below from the repository root, in order, and prints one line per gate, with the seconds it took: `ok`, `FAILED` (with the end of its output) or `skipped` (with the missing tool and how to get it). It exits 0 only when every gate passed. A missing shellcheck, actionlint, zizmor or lychee is fetched with `tools/ci-tools.sh` (the pinned version, checked by sha256, for Linux x86-64 and macOS) into a temporary folder, so nothing is installed; on macOS, or with a display already set, the integration run goes without `xvfb-run`. Any other missing tool (`claude`, for example) skips its gates, and a skip fails the run unless you pass `--allow-skip`.
 
+Each gate belongs to a layer, the tag its comment starts with, and `--layer` runs one layer and the ones below it. CI always runs them all.
+
+| Layer | Tag | What it holds | When to run it |
+|---|---|---|---|
+| `fast` | `# [fast]` | typecheck, lint, Prettier, vitest, the core script suite, the contract conformance, the generated-text and language checks; about a minute | before closing each change: `sh tools/gates.sh --layer fast` |
+| `full` | no tag | everything but the end-to-end gates: the template, adapter, Antigravity and build suites, the drawing and coverage runs, the packages, shellcheck, the workflows and the links | before a pull request, or at the review of a plan phase: `sh tools/gates.sh --layer full --jobs 4` |
+| `e2e` | `# [e2e]` | a real VS Code (the integration run) and the `claude` CLI (`plugin validate`, the mod kit tests) | before a release, or when the extension host or the plugin manifest changes: `sh tools/gates.sh` |
+
+`--jobs <n>` runs up to `n` of the `sh` suites at once, after the other gates have run one by one; each suite works in its own temporary folder, and the lines come out in the order of the list. A few suites check time limits (the template's checked close, the adapter's window probe), and a machine under heavy load can make one of them fail: run that suite alone before treating the failure as real. A gate tagged `[fast]` should take no more than about fifteen seconds on a laptop; a slower check goes untagged, in `full`.
+
 ```sh
 # Extension (typecheck, tests, .vsix), after npm ci --ignore-scripts and npm ci --ignore-scripts --prefix hosts/{mcp-app,antigravity}
-npm run typecheck                       # tsc -b over the project references
-npm run lint                            # ESLint, with the import boundary of each layer
-npm run format:check                    # Prettier
-npm test                                # vitest
+npm run typecheck                       # [fast] tsc -b over the project references
+npm run lint                            # [fast] ESLint, with the import boundary of each layer
+npm run format:check                    # [fast] Prettier
+npm test                                # [fast] vitest
 npm run test:drawing                    # each screen of the Claude Code pane against its reference
 npm run coverage                        # the same suite with the coverage floors
 npm audit --omit=dev --audit-level=low  # advisories in what the .vsix bundles
@@ -269,29 +279,29 @@ npm run build --prefix hosts/antigravity # esbuild bundle -> dist/{server.mjs,pa
 npm run package --prefix hosts/antigravity # unified portable multilingual plugin tarball, kept as a workflow artifact
 
 # Extension (integration in a real VS Code)
-xvfb-run -a npm run test:integration
+xvfb-run -a npm run test:integration    # [e2e]
 
 # Plugin (sh suites), on macOS and Ubuntu
-sh core/scripts/tests/run.sh
+sh core/scripts/tests/run.sh            # [fast]
 sh agents/claude-code/agent-scripts/tests/run.sh
 sh core/template/tests/run.sh
 sh tools/tests/build.sh
 sh tools/tests/languages.sh             # every pt-BR text has its English pair in the en/ folders
 sh tools/tests/versions.sh              # every package has the same version in all manifests (tools/versions.sh)
-sh tools/tests/claude-cli-version.sh    # the Claude Code pinned in tools/claude-cli/ is not older than engines["claude-code"] of hosts/claude-mod
+sh tools/tests/claude-cli-version.sh    # [fast] the Claude Code pinned in tools/claude-cli/ is not older than engines["claude-code"] of hosts/claude-mod
 sh tools/tests/release.sh               # the release logic (tools/release.sh) with a fake gh
-sh tools/build.sh --check               # dist/ is the build of core/ and agents/claude-code/
-sh tools/script-strings.sh --check      # the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n, and core/template/header.awk, embedded in the scripts are up to date
-sh tools/tests/header.sh                # no reader of the task header outside the block generated from header.awk
-sh tools/tests/pt-br.sh --self-test     # no pt-PT form in the repository text
+sh tools/build.sh --check               # [fast] dist/ is the build of core/ and agents/claude-code/
+sh tools/script-strings.sh --check      # [fast] the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n, and core/template/header.awk, embedded in the scripts are up to date
+sh tools/tests/header.sh                # [fast] no reader of the task header outside the block generated from header.awk
+sh tools/tests/pt-br.sh --self-test     # [fast] no pt-PT form in the repository text
 sh tools/tests/internal-pointers.sh --self-test  # no pointer to a document that is not in the repository
-sh tools/tests/no-pt-in-tests.sh --self-test  # no Portuguese identifier, comment or error message in the tests and the integration run
-sh tools/tests/no-pt-in-code.sh --self-test   # no Portuguese name, literal or comment in the production code, string-table keys or issue-form ids
+sh tools/tests/no-pt-in-tests.sh --self-test  # [fast] no Portuguese identifier, comment or error message in the tests and the integration run
+sh tools/tests/no-pt-in-code.sh --self-test   # [fast] no Portuguese name, literal or comment in the production code, string-table keys or issue-form ids
 sh tools/tests/no-pt-in-en.sh --self-test     # the English package gate fails on a planted pt-BR script and placeholder
-sh tools/tests/gates.sh --self-test     # this list and ci.yml agree
-sh core/contract/conformance/run.sh --self-test core/template/status.sh
-sh core/contract/conformance/edit.sh --self-test core/template/task.sh
-sh core/contract/conformance/maps.sh --self-test core/template/map.sh
+sh tools/tests/gates.sh --self-test     # [fast] this list and ci.yml agree
+sh core/contract/conformance/run.sh --self-test core/template/status.sh  # [fast]
+sh core/contract/conformance/edit.sh --self-test core/template/task.sh   # [fast]
+sh core/contract/conformance/maps.sh --self-test core/template/map.sh    # [fast]
 sh agents/antigravity/agent-scripts/tests/antigravity.sh
 sh core/contract/conformance/validate.sh core/template/status.sh dist/claude-code/scripts/check.sh  # JSON Schema, after npm ci --ignore-scripts
 
@@ -307,10 +317,10 @@ zizmor --offline .github/workflows
 sh tools/tests/links.sh
 
 # Plugin (claude plugin validate)
-claude plugin validate --strict .
-claude plugin validate --strict dist/claude-code
-claude plugin validate --strict dist/claude-code-en
-sh tools/mod-test.sh                    # the mod kit tests (claude plugin test) on a copy of dist/claude-code-en
+claude plugin validate --strict .       # [e2e]
+claude plugin validate --strict dist/claude-code     # [e2e]
+claude plugin validate --strict dist/claude-code-en  # [e2e]
+sh tools/mod-test.sh                    # [e2e] the mod kit tests (claude plugin test) on a copy of dist/claude-code-en
 ```
 
 Around the list: `tools/ci-tools.sh` installs shellcheck, actionlint, zizmor and lychee for those jobs, at the versions it pins; `.github/workflows/codeql.yml` runs CodeQL (`javascript-typescript` and `actions`) on `main` and on pull requests once the repository is public; and `release.yml` calls this whole workflow at the tag before it publishes anything.
@@ -425,11 +435,11 @@ The repository has three packages, each with its own version and its own tag:
 
 The plugin version is not the `scripts_version` of the plan scripts: that one goes up only when `status.sh`, `task.sh` or `map.sh` change.
 
-1. Raise the version in all the package's manifests. For the extension, at the root: `npm version X.Y.Z --no-git-tag-version --workspace=hosts/vscode` (changes the extension's `package.json` and the root lock together). For Claude Code: edit `agents/claude-code/.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, run `npm version X.Y.Z --no-git-tag-version --workspace=hosts/claude-mod` (the hooks module and the root lock), and run `sh tools/build.sh` for the `dist/` copies. For Antigravity: `npm version X.Y.Z --no-git-tag-version --prefix hosts/antigravity`.
-2. Replace the title of the CHANGELOG's `## [Unreleased]` section with the version, with the date, and open an empty `[Unreleased]` above it. The extension uses `## [X.Y.Z] - YYYY-MM-DD` in `hosts/vscode/CHANGELOG.md` (which is what the store shows); the Claude Code and Antigravity plugins use `## [claude-code-vX.Y.Z] - YYYY-MM-DD` and `## [antigravity-vX.Y.Z] - YYYY-MM-DD` in the root `CHANGELOG.md`, and the extension's part of that file goes to a `## [vscode-vX.Y.Z]` section. The GitHub Release notes are the body of that section, and the release refuses when it is missing or empty.
+1. On a branch cut from `main`, run `sh tools/release.sh bump <package>-vX.Y.Z` (`--date YYYY-MM-DD` to pick the date; today, UTC, by default). It raises every manifest of the package that `tools/versions.sh --manifests` lists, and turns the body of the CHANGELOG's `## [Unreleased]` into the version's section, leaving an empty `[Unreleased]` above it. It refuses, writing nothing, when `[Unreleased]` is empty, the section already exists or the version is the current one. For Claude Code, run `sh tools/build.sh` afterwards for the `dist/` copies. By hand, the same is: `npm version X.Y.Z --no-git-tag-version --workspace=hosts/vscode` for the extension; `agents/claude-code/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `npm version X.Y.Z --no-git-tag-version --workspace=hosts/claude-mod` and `sh tools/build.sh` for Claude Code; `npm version X.Y.Z --no-git-tag-version --prefix hosts/antigravity` for Antigravity.
+2. Review the CHANGELOG section `bump` wrote. The root `[Unreleased]` can hold entries of more than one package: move the ones of another package back. The extension uses `## [X.Y.Z] - YYYY-MM-DD` in `hosts/vscode/CHANGELOG.md` (which is what the store shows); the Claude Code and Antigravity plugins use `## [claude-code-vX.Y.Z] - YYYY-MM-DD` and `## [antigravity-vX.Y.Z] - YYYY-MM-DD` in the root `CHANGELOG.md`, and the extension's part of that file goes to a `## [vscode-vX.Y.Z]` section. The GitHub Release notes are the body of that section, and the release refuses when it is missing or empty.
 3. Check: `sh tools/versions.sh` exits 0 and lists the version of each package; when something diverges, it says which manifest and with what value. `sh tools/release.sh notes vscode-vX.Y.Z` (or `claude-code-vX.Y.Z`, `antigravity-vX.Y.Z`) prints the notes the release will use.
-4. Commit with the manifests and the CHANGELOG.
-5. Tag the package, checked beforehand: `sh tools/versions.sh --tag vscode-vX.Y.Z` (or `claude-code-vX.Y.Z`, `antigravity-vX.Y.Z`) exits 0, and then `git tag <tag>` and the tag push.
+4. Commit with the manifests and the CHANGELOG, open the PR and squash it.
+5. Tag the squash commit on `main`, checked beforehand: after `git pull`, `sh tools/versions.sh --tag vscode-vX.Y.Z` (or `claude-code-vX.Y.Z`, `antigravity-vX.Y.Z`) exits 0, and then `git tag <tag>` and the tag push. Push one tag at a time. For a `claude-code-vX.Y.Z` tag, then run `sh tools/release.sh stable claude-code-vX.Y.Z`, which moves `claude-code-stable` to it (see below).
 
 `sh tools/versions.sh --version <package>` prints the package version, for scripts and workflows.
 
@@ -438,8 +448,10 @@ The plugin version is not the `scripts_version` of the plan scripts: that one go
 Pushing the tag runs `.github/workflows/release.yml`; no other workflow fires on a tag.
 
 - **`vscode-vX.Y.Z`:** the `check` job runs `sh tools/release.sh info` (well-formed tag, version equal to the manifests', pre-release or not) and `notes`; the `ci` job calls `ci.yml` at the tag, the same workflow and gates as a pull request, with no npm or VS Code cache, and its extension job packages the `.vsix` (as a pre-release when the minor is odd); then, in parallel, `github` creates the GitHub Release with the `.vsix` and the notes, `marketplace` publishes to the Visual Studio Marketplace and `openvsx` publishes to Open VSX. The two store jobs install `vsce` and `ovsx` from `tools/publish/` with `npm ci --ignore-scripts`, nothing else.
-- **`claude-code-vX.Y.Z`:** `check`, the same `ci` job and `github`, which creates the release with the notes only. The plugin installs through the git marketplace, which reads the repository at the tag; there is no store and no attachment.
+- **`claude-code-vX.Y.Z`:** `check`, the same `ci` job, `github`, which creates the release with the notes only, and `verify`. There is no store: users add the marketplace at the `claude-code-stable` branch (`claude plugin marketplace add saboyafelipe/plan-relay#claude-code-stable`, the README and the VS Code extension's default), so moving that branch to the tag is what ships the plugin. The owner moves it right after the tag push, with `sh tools/release.sh stable claude-code-vX.Y.Z`: a plain `git push` of the tag's commit to the branch, never forced, so only a fast-forward goes through. No job does it, because the workflow token never has the `workflows` permission and GitHub refuses to move a ref over commits that change `.github/workflows/`. A marketplace added without a ref reads `main`, whose `dist/` already holds unreleased work under the released version number.
 - **`antigravity-vX.Y.Z`:** `check`, the same `ci` job (whose `antigravity` job packages the unified portable multilingual `.tar.gz` bundle as the `antigravity-plugin` artifact) and `github`, which attests the tarball (`actions/attest` when the repository is public) and creates the GitHub Release with the tarball and the notes from the root `CHANGELOG.md`.
+
+- **Every tag, last:** `verify` (`sh tools/release.sh verify`) checks from outside what the tag shipped. It downloads the Release assets and checks them against the `SHA256SUMS` the `github` job attaches; for the extension it waits, up to 20 attempts 30 seconds apart, until Open VSX (its API) and the Marketplace (`vsce show`) serve the version; for Claude Code it waits, with the same attempts, until `claude-code-stable` is at the tag, and installs both plugins from it with the pinned CLI of `tools/claude-cli/`, in an empty `HOME`, expecting the tag's version. It runs when no earlier job failed, and a red `verify` publishes nothing and removes nothing: it says what did not arrive.
 
 Nothing publishes unless every CI job is green at the tag.
 
@@ -449,11 +461,15 @@ The `github` job also attests the build provenance of the `.vsix` (`actions/atte
 
 **Credentials.** The Marketplace keeps no token: the publisher has a Trusted Publishing policy that trusts this repository's `release.yml`, in the `release` environment, and the job exchanges the GitHub OIDC token for a 15-minute credential (`vsce publish --oidc`). Open VSX uses the `OVSX_PAT` secret of the `release` environment; without it, `ovsx` tries Open VSX's trusted publishing. Open VSX only registers a trusted publisher for an extension that already has a version published with a token, so the first publication needs `OVSX_PAT`; after it, the secret can go. The names are in the comment at the top of the workflow.
 
+**`claude-code-stable` on GitHub.** The ruleset «claude-code-stable: forward only» blocks its deletion and any non-fast-forward update, so `sh tools/release.sh stable` can advance it and nothing can rewind it. A wrong release is fixed with a new patch tag, which moves the branch forward.
+
+**Antigravity Marketplace.** It has no publishing API, CLI or trusted publishing: a listing goes through Google's partner intake form, by hand, after a release. The form asks for a plugin that passes `agy plugin validate --strict` and a complete `plugin.json` (`name`, `displayName`, `description`, `version`, `logo`, `author`, `suggestedPrompts`), a `README.md` and the logo in the bundle. `agents/antigravity/agent-scripts/tests/antigravity.sh` checks the bundle for the `README.md` (from `hosts/antigravity/plugin-readme.md`) and the `plugin.json` fields; run `agy plugin validate --strict` on the extracted tarball before submitting it. Once listed, the plugin opens at `antigravity://plugin/plan-relay?marketplace=antigravity-plugins-partners`.
+
 ### Redo a publication that failed
 
 One store may fail and the other not (for example, Open VSX published and the Marketplace refused). After fixing the cause (credential, policy, name), run the workflow by hand on that same tag: in the Actions tab, «Release» → «Run workflow» → «Use workflow from» = the tag `vscode-vX.Y.Z` and `tag` = `vscode-vX.Y.Z`, or `gh workflow run release.yml --ref vscode-vX.Y.Z -f tag=vscode-vX.Y.Z`. Run it on the tag, not on `main`: the `release` environment only allows the `vscode-v*` tags, and it checks the ref the run was started on, not the `tag` input.
 
-The workflow redoes the check, the CI and the `.vsix` from the tag (run on the tag, the workflow files are the tag's too); each store skips the version it already has (`--skip-duplicate`), and the GitHub Release that already exists only receives the `.vsix` again. If the cause was in the code, it is not redone: raise the version and a new tag goes out (a published version cannot be replaced in the stores).
+The workflow redoes the check, the CI and the `.vsix` from the tag (run on the tag, the workflow files are the tag's too); each store skips the version it already has (`--skip-duplicate`), and the GitHub Release that already exists only receives the `.vsix` again. For a `claude-code-v*` tag, `sh tools/release.sh stable <tag>` can run again (nothing changes when the branch is already at the tag), and every redo ends with `verify`. If the cause was in the code, it is not redone: raise the version and a new tag goes out (a published version cannot be replaced in the stores).
 
 ## 5-hour window
 

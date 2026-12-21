@@ -41,7 +41,7 @@ const isShellOnly = (c: string) => existsSync(join(CASES, c, 'expected.tsv'));
 const cases = all.filter((c) => since(c) <= READER_VERSION && !isShellOnly(c));
 
 describe('reader conformance (core/contract/conformance/cases)', () => {
-  it('finds the thirty-six cases, one of them for the shell only', () => {
+  it('finds the thirty-seven cases, one of them for the shell only', () => {
     expect(all.filter(isShellOnly)).toStrictEqual(['options']);
     expect(all).toStrictEqual([
       'abandoned-chain',
@@ -65,6 +65,7 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'owns-wide-unowned',
       'parallel',
       'paused',
+      'paused-waits-on',
       'phase-order',
       'plan-state-done',
       'plan-state-empty',

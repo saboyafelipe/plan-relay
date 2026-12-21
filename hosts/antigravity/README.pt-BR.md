@@ -16,18 +16,22 @@ Para o que é o plan-relay e o contrato compartilhado dos planos, veja o [README
 
 ## Instalação
 
-### Agent Marketplace (1 clique)
+### Antigravity Marketplace
 
-Instale o **Plan Relay** (`plan-relay`) em um clique pelo **Agent Marketplace** do Antigravity após a publicação (ou incorpore `<plugin-card catalog-id="<marketplace-id>"></plugin-card>` em documentação compatível do Antigravity depois que o ID de catálogo for atribuído). O pacote publicado é único e multilíngue (`en` e `pt-BR`).
+O Plan Relay ainda não está listado. A listagem passa pelo cadastro de parceiros da Google, que não tem API de publicação; por isso é um passo manual, fora do release. Depois de listado, o plugin abre em `antigravity://plugin/plan-relay?marketplace=antigravity-plugins-partners`.
 
 ### Por uma GitHub Release
 
-Baixe o pacote único multilíngue `plan-relay-antigravity-<versao>.tar.gz` da última GitHub Release `antigravity-v*` e extraia na pasta de plugins do Antigravity:
+Baixe o pacote único multilíngue `plan-relay-antigravity-<versao>.tar.gz` e o `SHA256SUMS` da última GitHub Release `antigravity-v*`, confira o pacote e extraia na pasta de plugins do Antigravity:
 
 ```sh
+sha256sum -c SHA256SUMS            # macOS: shasum -a 256 -c SHA256SUMS
+gh attestation verify plan-relay-antigravity-<versao>.tar.gz --repo saboyafelipe/plan-relay
 mkdir -p ~/.gemini/config/plugins
 tar -xzf plan-relay-antigravity-<versao>.tar.gz -C ~/.gemini/config/plugins
 ```
+
+O `gh attestation verify` é opcional: ele prova que o pacote saiu do workflow de release, na tag.
 
 O Antigravity descobre `~/.gemini/config/plugins/plan-relay/` automaticamente (basta ter `node` e `jq` no `PATH`, sem precisar compilar).
 

@@ -4,13 +4,21 @@
 #                       packages the .vsix), creates the GitHub Release with the .vsix and the notes
 #                       from hosts/vscode/CHANGELOG.md, publishes to Open VSX and the Visual Studio
 #                       Marketplace. An odd minor ships as a pre-release.
-#   claude-code-vX.Y.Z  checks the version, runs the whole CI at the tag and creates the GitHub
-#                       Release with the notes from the root CHANGELOG.md. The plugin is distributed
-#                       through the git marketplace, which reads the repository at the tag: there is
-#                       no store and no attachment.
+#   claude-code-vX.Y.Z  checks the version, runs the whole CI at the tag, creates the GitHub
+#                       Release with the notes from the root CHANGELOG.md. Users add the marketplace
+#                       at the claude-code-stable branch (owner/repo#claude-code-stable), which the
+#                       owner moves to the tag with `sh tools/release.sh stable <tag>` after the tag
+#                       push: the job token can never move a ref over commits that change
+#                       .github/workflows/. verify waits for the branch to reach the tag.
 #   antigravity-vX.Y.Z  checks the version, runs the whole CI at the tag (ci.yml, which packages
 #                       the unified portable .tar.gz bundle) and creates the GitHub Release with
 #                       the tarball, build provenance attestation, and the notes from the root CHANGELOG.md.
+#                       The Antigravity Marketplace has no publishing API: a listing goes through
+#                       Google's partner intake form, by hand (docs/development.md, "Publish a version").
+#
+# Every Release with assets also carries a SHA256SUMS of them. The last job, verify, checks from outside
+# what the tag shipped (tools/release.sh verify): the assets against SHA256SUMS, the version on both
+# stores, and for Claude Code the stable branch at the tag and a real install of both plugins from it.
 #
 # Nothing publishes before the CI job is green: it is the same workflow as pushes and pull requests
 # (workflow_call), checked out at the tag, so a release passes every gate on the code it ships.
@@ -188,3 +196,39 @@ jobs:
         run: |
           if [ "$PRE_RELEASE" = true ]; then set -- --pre-release; fi
           tools/publish/node_modules/.bin/ovsx publish "$VSIX" --skip-duplicate "$@"
+
+  # Checks from outside what the tag shipped: the Release assets against their SHA256SUMS, the version
+  # on Open VSX and the Marketplace (retried while they index it), the Claude Code stable branch at the
+  # tag (retried while the owner moves it) and a real install of both plugins from it. Runs when nothing before it failed.
+  verify:
+    name: Verify the publication
+    needs: [check, github, marketplace, openvsx]
+    if: ${{ !cancelled() && needs.github.result == 'success' && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: '' # zizmor: ignore[cache-poisoning] empty, and no automatic cache below: nothing is restored
+          package-manager-cache: false
+      - if: needs.check.outputs.package == 'vscode'
+        run: |
+          npm ci --ignore-scripts --prefix tools/publish
+          echo "VSCE=$GITHUB_WORKSPACE/tools/publish/node_modules/.bin/vsce" >> "$GITHUB_ENV"
+      # The pinned CLI of plugin-validate in ci.yml, its native binary used directly.
+      - if: needs.check.outputs.package == 'claude-code'
+        run: |
+          npm ci --ignore-scripts --prefix tools/claude-cli
+          echo "CLAUDE=$GITHUB_WORKSPACE/tools/claude-cli/node_modules/@anthropic-ai/claude-code-linux-x64/claude" >> "$GITHUB_ENV"
+      - name: Verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/release.sh verify "$TAG"
