@@ -3255,7 +3255,12 @@ async def main() -> Dict[str, Any]:
                         _run_cmd(["git", "-C", repo_root, "add", "--", os.path.join(plan_rel, task_rel)])
                         _run_cmd(["git", "-C", repo_root, "commit", "-m", f"{plan_name}: update next step {tid}", "--", os.path.join(plan_rel, task_rel)])
             else:
-                rc_claim, _, err_claim = _run_cmd(["sh", task_sh, "claim", tid])
+                # The conductor claims for a worker (--run). Scripts older than version 27 refuse
+                # the option with the usage line and claim nothing, so the plain claim follows;
+                # any other refusal is refused again by the plain claim.
+                rc_claim, _, err_claim = _run_cmd(["sh", task_sh, "claim", tid, "--run"])
+                if rc_claim != 0:
+                    rc_claim, _, err_claim = _run_cmd(["sh", task_sh, "claim", tid])
                 if rc_claim != 0:
                     log(f"claim refused for {tid}: {err_claim.strip()}")
                     skipped_ids.add(tid)

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { inlineCssImports } from './css/inline-imports';
 
 // A class renamed on one side only (the HTML in TypeScript or the stylesheet) fails silently: the rule stops applying and
 // nothing breaks. This test requires the pair in both directions.
@@ -8,7 +9,8 @@ const read = (name: string): string => readFileSync(join(dir, name), 'utf8');
 // The render is split by region (render.ts and render-<region>.ts): every one of them emits classes.
 const renderFiles = readdirSync(dir).filter((name) => /^render(-[a-z]+)?\.ts$/.test(name));
 const sources = [...renderFiles, 'page.ts', 'page-dom.ts', 'controller.ts', 'confirmation.ts', 'document.ts', 'icons.ts'].map(read);
-const css = read('panel.css').replace(/\/\*[\s\S]*?\*\//g, '');
+// panel.css with its module files (`@import './css/<module>.css'`) in place, as the hosts bundle it.
+const css = inlineCssImports('panel.css', read).replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Classes assembled at run time (`status-${…}`): the stylesheet may carry any name with these prefixes. */
 const DYNAMIC_PREFIXES = ['status-', 'idea-color-', 'seg-', 'plugin-', 'group-', 'ic-'];

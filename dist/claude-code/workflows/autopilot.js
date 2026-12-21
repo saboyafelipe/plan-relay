@@ -877,11 +877,19 @@ function buildReaderPrompt(cfg, opts) {
   ].join('\n')
 }
 
-function buildClaimPrompt(cfg, ids) {
+// The claim of a run writes `Worker: pending` in the task's `## Log` (`--run`), which the
+// SubagentStop hook swaps for the worker. task.sh knows the option from scripts_version 27 on;
+// an older plan refuses it with the usage line, so its claims go without it.
+function claimsRun(summary) {
+  return !!summary && typeof summary.scripts_version === 'number' && summary.scripts_version >= 27
+}
+
+function buildClaimPrompt(cfg, ids, opts = {}) {
+  const run = opts.run === true ? ' --run' : ''
   return [
     'Run each of these commands exactly as written, one per Bash call, and nothing else:',
     '',
-    ...ids.map((id) => `- \`sh ${cfg.folder}/task.sh claim ${id}\``),
+    ...ids.map((id) => `- \`sh ${cfg.folder}/task.sh claim ${id}${run}\``),
     '',
     'Return claims, one item per command: id (the task ID), claimed (true when the command exited 0) and output (what it printed); ' +
       'and refusedCommands, each command the permission system refused (an empty list if none).'
@@ -2253,7 +2261,7 @@ for (let wave = 1; wave <= cfg.maxWaves + 1; wave++) {
   const claimedIds = new Set()
   if (fresh.length > 0) {
     phase('Claim')
-    const c = await agent(buildClaimPrompt(cfg, fresh), {
+    const c = await agent(buildClaimPrompt(cfg, fresh, { run: claimsRun(state.summary) }), {
       label: `claim (wave ${wave})`,
       phase: 'Claim',
       model: MODELS.junior,

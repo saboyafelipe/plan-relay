@@ -115,6 +115,22 @@ const keysOf = (tree: UiNode, prefix: string) =>
     .map((w) => w.node.props.key)
     .filter((k): k is string => typeof k === 'string' && k.startsWith(prefix));
 
+describe('only the active plans', () => {
+  it('a done plan, by its state or by its tasks, leaves Plans for History; a plan in error stays', () => {
+    const done = [task('C1', 'done', 'phase-1')];
+    const finished = { ...beta(), id: `${BETA}-done`, name: 'finished', tasks: done, phases: [phase('phase-1', 'One', done)] };
+    const archived: PlanView = { ...beta(), id: `${BETA}-archived`, name: 'archived', state: 'archived' };
+    const tree = setUp([alpha(), finished, archived, broken()]).draw();
+    expect(keysOf(tree, 'card:')).toEqual([`card:${ALPHA}`, `card:${BROKEN}`]);
+  });
+
+  it('with no active plan, the line that says there is none', () => {
+    const done = [task('C1', 'done', 'phase-1')];
+    const tree = setUp([{ ...beta(), tasks: done, phases: [phase('phase-1', 'One', done)] }]).draw();
+    expect(textOf(byKey(tree, 'empty') as UiNode)).toBe(x.t('panel.empty', 'agent_plans/'));
+  });
+});
+
 describe('the Last run section of a card', () => {
   const runs = new Map([[ALPHA, runReview(parseRunJournal(JOURNAL, 'notes/run-2026-12-03.md'), x)]]);
   const drawWith = (s: ReturnType<typeof setUp>) =>
@@ -129,6 +145,9 @@ describe('the Last run section of a card', () => {
     const card = byKey(tree, `plan:${ALPHA}`);
     const keys = (card?.children ?? []).map((c) => (typeof c === 'string' ? '' : String(c.props.key)));
     expect(keys.at(-1)).toBe(`run:${ALPHA}`);
+    // The dependencies come right before the last run, closed.
+    expect(keys.at(-2)).toBe(`graph:${ALPHA}`);
+    expect(byKey(tree, `graph-body:${ALPHA}`)).toBeUndefined();
     expect(keys).toContain(`sec:${phaseKey('@done')}`);
     expect(keys).toContain(`sec:${phaseKey('phase-2')}`);
     expect(byKey(tree, `run-toggle:${BETA}`)).toBeUndefined();
@@ -261,9 +280,20 @@ describe('the cards', () => {
 
   it('the primary: Resume run with a run open, none on a completed plan, whose line says all is done', () => {
     const done = [task('C1', 'done', 'phase-1')];
+    // Every task done, but the plan's state still says active (a status read before the plan was worked out as done).
     const tree = setUp([
       alpha({ runOpen: true }),
-      { ...beta(), id: BROKEN, name: 'gamma', done: 1, total: 1, pct: 100, tasks: done, phases: [phase('phase-1', 'One', done)] },
+      {
+        ...beta(),
+        id: BROKEN,
+        name: 'gamma',
+        done: 1,
+        total: 1,
+        pct: 100,
+        tasks: done,
+        phases: [phase('phase-1', 'One', done)],
+        state: 'active',
+      },
     ]).draw();
     expect(label(tree, `run-plan:${ALPHA}`)).toBe(x.t('plans.resumeRun'));
     expect(byKey(tree, `run-plan:${BROKEN}`)).toBeUndefined();
@@ -364,7 +394,7 @@ describe('by phase', () => {
 
   it('a completed plan opens its completed block, and what the person opened stays open', () => {
     const done = [phase('phase-1', 'One', [task('C1', 'done', 'phase-1')])];
-    const s = setUp([{ ...beta(), id: ALPHA, phases: done, tasks: done.flatMap((f) => f.tasks) }]);
+    const s = setUp([{ ...beta(), id: ALPHA, phases: done, tasks: done.flatMap((f) => f.tasks), state: 'active' }]);
     expect(label(s.open(), phaseKey('@done'))).toBe(`${OPEN_MARK} Completed phases`);
     const t = setUp();
     press(t.open(), phaseKey('phase-3'));
@@ -463,7 +493,7 @@ describe('the task rows', () => {
 
   it('an abandoned task with neither give-up root nor owner says its state', () => {
     const tasks = [task('Z3', 'abandoned', 'phase-9')];
-    const s = setUp([{ ...beta(), id: ALPHA, phases: [phase('phase-9', 'Gone', tasks, true)], tasks }]);
+    const s = setUp([{ ...beta(), id: ALPHA, phases: [phase('phase-9', 'Gone', tasks, true)], tasks, state: 'active' }]);
     press(s.open(), phaseKey('@abandoned'));
     press(s.draw(), phaseKey('phase-9'));
     expect(rightOf(s.draw(), rowKey('Z3'))).toBe(x.t('detail.status-abandoned'));

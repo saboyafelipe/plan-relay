@@ -86,6 +86,7 @@ flowchart LR
 2. **Plano.** O estado vive só nos cabeçalhos das tasks (`Status:`, `Blocked by:`…), como o [contrato](core/contract/contract.md) define. O `status.sh` calcula o estado, o `task.sh` é a única forma de mudar `Status:` e o `map.sh` reescreve o `MAP.md`.
 3. **`plan` / `run`.** `/plan-relay-pt-br:plan <plano> [ID]` faz o briefing, reclama, executa e fecha uma task numa sessão. `/plan-relay-pt-br:run` conduz o plano inteiro com trabalhadores em paralelo, para quando precisa do dono e passa o bastão quando o contexto acaba.
 4. **Painel.** A extensão do VS Code ou o servidor MCP do Antigravity acha `agent_plans/*/plan.json` com o `@plan-relay/reader`, que calcula o mesmo estado do `status.sh --json` sem rodar nenhum script do workspace, desenha com o `@plan-relay/panel` e, em cada ação, abre o agente com o prompt (`/plan-relay-pt-br:plan …`, `/plan-relay:plan …`, etc.) na caixa de texto sem enviá-lo (VS Code), envia ao chat ou inicia uma sessão em background via `ConversationService` (Antigravity), ou copia para a área de transferência como fallback.
+5. **Arquivo.** Quando toda task está encerrada, o plano aparece na aba Histórico. `/plan-relay-pt-br:archive <plano>` escreve o `SUMMARY.md`, propõe colher e arquivar as sessões, e move a pasta para `agent_plans/_archive/<plano>/` com `task.sh archive --yes`. Agora e Planos passam a listar só os planos ativos.
 
 ## Glossário
 
@@ -105,6 +106,11 @@ As palavras que o README, as skills e o painel usam, com o nome inglês entre pa
 - **Cancelar / substituta (cancel / replacement):** o agente troca uma task por outra (`Replaced by:`) sem perder trabalho.
 - **Desistir / reabrir (give up / reopen):** o dono tira uma task do plano junto com tudo o que dependia dela; reabrir desfaz isso, em grupo. Cancelar e desistir pedem um **motivo** (reason) numa frase, que vai para o `## Log`.
 - **Ideia (idea):** um plano ainda por mapear, em `agent_plans/_ideas/<slug>.md`. O `refine` a afina por perguntas até ela ficar pronta para mapear; a linha `Open questions:` conta o que ainda está por decidir.
+- **Plano concluído / plano arquivado (done plan / archived plan):** um plano é ativo enquanto alguma task não está `done`, `cancelled` nem `abandoned`, concluído quando todas estão, e arquivado depois que `task.sh archive --yes` o move para `agent_plans/_archive/<plano>/`. O `status.sh --json` diz qual na chave de topo `plan_state` (`active`, `done`, `archived`).
+- **`_archive/` e `SUMMARY.md`:** a pasta dos planos arquivados, que não é um plano para quem procura planos ativos, e o arquivo na raiz de cada um, com uma metade de dados (datas, faixas de fases, contagens, tokens, PR) e uma narrativa que o agente escreve.
+- **Linha do tempo (timeline):** `notes/timeline.tsv`, uma linha por evento do plano (reclamar, fechar, devolver, início e fim de corrida, bastão), acrescentada pelos scripts e lida pelo detalhe da task e pela aba Histórico.
+- **`Tokens:`:** a chave do cabeçalho com os tokens que uma task gastou, somada por um hook e nunca escrita à mão.
+- **Objetivo (goal):** a seção `## Objetivo` (ou `## Goal`) de uma task, lida inteira por todo leitor como a chave `goal` do `status.sh --json`.
 - **Mapear (map):** transformar um documento ou uma ideia num plano; também o `MAP.md`, a lista gerada das tasks por fase.
 - **Corrida / piloto automático / condutora / trabalhador (run / autopilot / conductor / worker):** uma execução do piloto automático; a sessão que o conduz; cada subagente que executa uma task.
 - **Bastão (handoff):** o registro de onde a sessão parou, para outra continuar sem a conversa.

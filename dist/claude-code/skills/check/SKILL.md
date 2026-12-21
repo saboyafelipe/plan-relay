@@ -33,6 +33,7 @@ Para cada recurso, procurar a ferramenta na lista de ferramentas desta sessão, 
 | Recurso | Procurar | Sem ele (reserva) |
 | :--- | :--- | :--- |
 | Ferramentas de sessão do app | `ToolSearch` `select:mcp__ccd_session__start_session` | o `/plan-relay-pt-br:plan` roda a task na sessão atual, sem abrir uma sessão própria. |
+| Gestão de sessões do app | `ToolSearch` `select:mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__archive_session` | o `/plan-relay-pt-br:plan` e o `/plan-relay-pt-br:run` reclamam sem `--desktop-session`, e o `/plan-relay-pt-br:archive` diz que neste agente não há sessão a arquivar; só a aba Code do app Desktop tem essas ferramentas. |
 | Plan mode | `ToolSearch` `select:EnterPlanMode,ExitPlanMode` (as duas) | o `/plan-relay-pt-br:map` apresenta o desenho em texto e espera a resposta na conversa. |
 | Prévia nos cards de pergunta | `ToolSearch` `select:AskUserQuestion`, e o campo `preview` por opção no esquema dela | o `/plan-relay-pt-br:map` e o `/plan-relay-pt-br:refine` mostram as opções em texto antes do card, e o `/plan-relay-pt-br:plan` põe na descrição de cada opção de uma `decision` o que a prévia mostraria. |
 | Workflow | `ToolSearch` `select:Workflow`; o `workflow-disabled` do script diz se foi desligado | o `/plan-relay-pt-br:run` usa o modo de subagentes, com os trabalhadores em background. Ausente com `workflow-disabled` `ok`: a conta ou a versão não o tem (no plano Pro, liga-se em `/config`). |

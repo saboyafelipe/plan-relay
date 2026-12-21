@@ -1,5 +1,17 @@
 // Lightweight interactive SVG DAG view component for `show_plan_graph` (inline chat card, <= 800 px).
+// The derivation (phase, critical flag, edges) and the layout come from the panel graph (core/panel graph-layout.ts),
+// the same as the static drawing of the panel. The drawing stays here: the node selection, the keyboard, the inspector
+// and the model-context actions are DOM work the panel's HTML string does not do.
 import type { Group, Tier } from '../../../../core/reader/src/index.ts';
+import {
+  graphLayout,
+  graphModel,
+  truncateLabel,
+  type GraphLayout,
+  type GraphLayoutEdge,
+  type GraphLayoutNode,
+  type GraphLayoutPhaseBand,
+} from '../../../../core/panel/src/graph-layout.ts';
 import type barEn from './i18n/en.json';
 import { fill } from './fill.ts';
 import { planResourceUri, taskResourceUri, type ModelContextContentBlock, type ModelContextResourceLinkBlock } from './model-context.ts';
@@ -111,41 +123,10 @@ export type PlanGraphFieldsCheck = [
   Assert<SameKeys<keyof PlanGraphPayloadNode, (typeof PLAN_GRAPH_FIELDS.node)[number]>>,
 ];
 
-export interface DagLayoutPhaseBand {
-  dir: string;
-  title: string;
-  done: number;
-  total: number;
-  x: number;
-  width: number;
-}
-
-export interface DagLayoutNode {
-  node: PlanGraphNodeData;
-  col: number;
-  row: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export interface DagLayoutEdge {
-  edge: PlanGraphEdgeData;
-  path: string;
-  fromX: number;
-  fromY: number;
-  toX: number;
-  toY: number;
-}
-
-export interface DagLayoutResult {
-  width: number;
-  height: number;
-  phaseBands: DagLayoutPhaseBand[];
-  nodes: DagLayoutNode[];
-  edges: DagLayoutEdge[];
-}
+export type DagLayoutPhaseBand = GraphLayoutPhaseBand;
+export type DagLayoutNode = GraphLayoutNode<PlanGraphNodeData>;
+export type DagLayoutEdge = GraphLayoutEdge<PlanGraphEdgeData>;
+export type DagLayoutResult = GraphLayout<PlanGraphNodeData, PlanGraphEdgeData>;
 
 export interface PlanGraphViewOptions {
   root: HTMLElement;
@@ -175,14 +156,6 @@ export interface PlanGraphController {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const NODE_W = 164;
-const NODE_H = 48;
-const COL_GAP = 38;
-const ROW_GAP = 10;
-const PHASE_GAP = 16;
-const SIDE_PAD = 12;
-const TOP_PAD = 36;
-const BOTTOM_PAD = 12;
 
 /**
  * Validates an unknown `show_plan_graph` payload and expands it into what the screen draws: each
@@ -196,21 +169,8 @@ export function asPlanGraphPayload(raw: unknown): PlanGraphViewData | undefined 
   if (typeof obj.plan !== 'string' || typeof obj.planName !== 'string') return undefined;
   if (!Array.isArray(obj.nodes) || !Array.isArray(obj.phases) || !Array.isArray(obj.criticalPath)) return undefined;
   const payload = obj as unknown as PlanGraphPayloadData;
-
-  const phaseTitles = new Map(payload.phases.map((p) => [p.dir, p.title]));
-  const critical = new Set(payload.criticalPath);
-  const criticalSteps = new Set(payload.criticalPath.slice(1).map((id, i) => `${payload.criticalPath[i]}\u0000${id}`));
-  const visible = new Set(payload.nodes.map((n) => n.id));
-
-  const nodes: PlanGraphNodeData[] = [];
-  const edges: PlanGraphEdgeData[] = [];
-  for (const node of payload.nodes) {
-    const phase = node.file.split('/')[0] ?? '';
-    nodes.push({ ...node, phase, phaseTitle: phaseTitles.get(phase) ?? phase, onCriticalPath: critical.has(node.id) });
-    for (const blocker of node.blockedBy) {
-      if (visible.has(blocker)) edges.push({ from: blocker, to: node.id, critical: criticalSteps.has(`${blocker}\u0000${node.id}`) });
-    }
-  }
+  // The same derivation as the panel graph (core/panel graph-layout.ts).
+  const { nodes, edges } = graphModel(payload.nodes, payload.phases, payload.criticalPath);
   return { ...payload, nodes, edges };
 }
 
@@ -270,11 +230,6 @@ function formatGraphPlanContext(data: PlanGraphViewData): string {
   return lines.join('\n');
 }
 
-function truncateLabel(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text;
-  return `${text.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
-}
-
 function statusLabel(group: Group, strings: GraphStrings): string {
   switch (group) {
     case 'done':
@@ -314,155 +269,16 @@ function paneStatusLabel(group: Group, strings: GraphStrings): string {
   return statusLabel(group, strings);
 }
 
-function computeEdgePath(
-  fromNode: DagLayoutNode,
-  toNode: DagLayoutNode,
-): { path: string; fromX: number; fromY: number; toX: number; toY: number } {
-  const fromX = fromNode.x + fromNode.width;
-  const fromY = fromNode.y + fromNode.height / 2;
-  const toX = toNode.x;
-  const toY = toNode.y + toNode.height / 2;
-
-  if (toX > fromX + 8) {
-    const dx = Math.max(24, (toX - fromX) * 0.48);
-    const path = `M ${fromX} ${fromY} C ${fromX + dx} ${fromY}, ${toX - dx} ${toY}, ${toX} ${toY}`;
-    return { path, fromX, fromY, toX, toY };
-  }
-
-  // Fallback arc for intra-column or backward cross-phase edges.
-  const startX = fromNode.x + fromNode.width / 2;
-  const startY = fromNode.y;
-  const endX = toNode.x + toNode.width / 2;
-  const endY = toNode.y;
-  const lift = Math.min(startY, endY) - 22;
-  const path = `M ${startX} ${startY} C ${startX} ${lift}, ${endX} ${lift}, ${endX} ${endY}`;
-  return { path, fromX: startX, fromY: startY, toX: endX, toY: endY };
-}
-
 /**
- * Computes left-to-right phase-grouped topological coordinates for SVG DAG rendering.
- * Keeps columns readable at 1:1 scale and routes edges with cubic Bezier curves.
+ * Computes left-to-right phase-grouped topological coordinates for SVG DAG rendering: the layout of the panel graph
+ * (core/panel graph-layout.ts), so both screens place the nodes the same way.
  */
 export function computeDagLayout(
   nodes: readonly PlanGraphNodeData[],
   edges: readonly PlanGraphEdgeData[],
   phases: readonly PlanGraphPhaseData[],
 ): DagLayoutResult {
-  if (nodes.length === 0) {
-    return { width: 320, height: 96, phaseBands: [], nodes: [], edges: [] };
-  }
-
-  const nodeById = new Map<string, PlanGraphNodeData>(nodes.map((n) => [n.id, n]));
-  const phaseOrder: PlanGraphPhaseData[] = [];
-  const seenPhase = new Set<string>();
-  for (const p of phases) {
-    if (nodes.some((n) => n.phase === p.dir)) {
-      phaseOrder.push(p);
-      seenPhase.add(p.dir);
-    }
-  }
-  for (const n of nodes) {
-    if (!seenPhase.has(n.phase)) {
-      seenPhase.add(n.phase);
-      phaseOrder.push({
-        dir: n.phase,
-        title: n.phaseTitle || n.phase,
-        done: 0,
-        total: 0,
-        pct: 0,
-      });
-    }
-  }
-
-  const layoutNodes: DagLayoutNode[] = [];
-  const phaseBands: DagLayoutPhaseBand[] = [];
-  let cursorX = SIDE_PAD;
-  let globalColOffset = 0;
-  let maxRows = 1;
-
-  for (const [phaseIdx, phase] of phaseOrder.entries()) {
-    const phaseNodes = nodes.filter((n) => n.phase === phase.dir);
-    const phaseIdSet = new Set(phaseNodes.map((n) => n.id));
-    const subColMemo = new Map<string, number>();
-    const visiting = new Set<string>();
-
-    const subColOf = (id: string): number => {
-      const cached = subColMemo.get(id);
-      if (cached !== undefined) return cached;
-      if (visiting.has(id)) return 0;
-      visiting.add(id);
-      const item = nodeById.get(id);
-      let best = 0;
-      if (item) {
-        for (const blockerId of item.blockedBy) {
-          if (!phaseIdSet.has(blockerId)) continue;
-          best = Math.max(best, subColOf(blockerId) + 1);
-        }
-      }
-      visiting.delete(id);
-      subColMemo.set(id, best);
-      return best;
-    };
-
-    const bySubCol = new Map<number, PlanGraphNodeData[]>();
-    let maxSubCol = 0;
-    for (const item of phaseNodes) {
-      const sc = subColOf(item.id);
-      if (sc > maxSubCol) maxSubCol = sc;
-      const bucket = bySubCol.get(sc);
-      if (bucket) bucket.push(item);
-      else bySubCol.set(sc, [item]);
-    }
-
-    const colCount = maxSubCol + 1;
-    const bandWidth = colCount * NODE_W + (colCount - 1) * COL_GAP;
-    if (phaseIdx > 0) cursorX += PHASE_GAP;
-
-    phaseBands.push({
-      dir: phase.dir,
-      title: phase.title,
-      done: phase.done,
-      total: phase.total,
-      x: cursorX,
-      width: bandWidth,
-    });
-
-    for (let sc = 0; sc < colCount; sc += 1) {
-      const colNodes = bySubCol.get(sc) ?? [];
-      if (colNodes.length > maxRows) maxRows = colNodes.length;
-      const colX = cursorX + sc * (NODE_W + COL_GAP);
-      for (let row = 0; row < colNodes.length; row += 1) {
-        const node = colNodes[row]!;
-        layoutNodes.push({
-          node,
-          col: globalColOffset + sc,
-          row,
-          x: colX,
-          y: TOP_PAD + row * (NODE_H + ROW_GAP),
-          width: NODE_W,
-          height: NODE_H,
-        });
-      }
-    }
-
-    cursorX += bandWidth + COL_GAP;
-    globalColOffset += colCount;
-  }
-
-  const width = Math.max(320, cursorX - COL_GAP + SIDE_PAD);
-  const height = TOP_PAD + maxRows * NODE_H + Math.max(0, maxRows - 1) * ROW_GAP + BOTTOM_PAD;
-
-  const layoutById = new Map(layoutNodes.map((ln) => [ln.node.id, ln]));
-  const layoutEdges: DagLayoutEdge[] = [];
-  for (const edge of edges) {
-    const fromNode = layoutById.get(edge.from);
-    const toNode = layoutById.get(edge.to);
-    if (!fromNode || !toNode) continue;
-    const geom = computeEdgePath(fromNode, toNode);
-    layoutEdges.push({ edge, ...geom });
-  }
-
-  return { width, height, phaseBands, nodes: layoutNodes, edges: layoutEdges };
+  return graphLayout(nodes, edges, phases);
 }
 
 function createSvgElement<K extends keyof SVGElementTagNameMap>(doc: Document, tag: K): SVGElementTagNameMap[K] {

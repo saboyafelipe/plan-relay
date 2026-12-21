@@ -57,6 +57,7 @@ const PURE = [
   'buildWorkerPrompt',
   'buildReaderPrompt',
   'buildClaimPrompt',
+  'claimsRun',
   'renderEntry',
   'assignTokens',
   'verifyEntries',
@@ -134,6 +135,7 @@ function makePlan(language, tasks) {
       contract: 1,
       name: 'demo',
       language: plan.language,
+      ...(plan.scriptsVersion !== undefined ? { scripts_version: plan.scriptsVersion } : {}),
       progress: { done: doneCount, total, pct: Math.floor((doneCount * 100) / total), in_progress: 0, draft: 0 },
       phases: [{ dir: 'phase-1-a', title: 'Phase 1', done: doneCount, total, in_progress: 0 }],
       tasks: rows,
@@ -307,7 +309,7 @@ function fakes(plan, script, opts = {}) {
     if (o.label.startsWith('claim')) {
       const claims = [];
       for (const t of plan.tasks) {
-        if (!prompt.includes(`task.sh claim ${t.id}\``)) continue;
+        if (!prompt.includes(`task.sh claim ${t.id}\``) && !prompt.includes(`task.sh claim ${t.id} --run\``)) continue;
         const refused = (opts.refuseClaim || []).includes(t.id);
         if (!refused) t.status = 'in-progress';
         claims.push({ id: t.id, claimed: !refused, output: refused ? 'already in progress' : `${t.id} in progress` });
@@ -597,6 +599,12 @@ console.log('prompts');
   check('reader with the window calls window.sh --read <threshold>', readerW.includes('sh /home/dev/plugin/scripts/window.sh --read 85'), true);
   const claim = P.buildClaimPrompt(cfg, ['F1-01', 'F1-03']);
   check('claim prompt has one literal claim per task', ['sh agent_plans/demo/task.sh claim F1-01', 'sh agent_plans/demo/task.sh claim F1-03'].every((c) => claim.includes(c)), true);
+  check('claim prompt without the run option leaves --run out', claim.includes('--run'), false);
+  const claimRun = P.buildClaimPrompt(cfg, ['F1-01', 'F1-03'], { run: true });
+  check('claim prompt with the run option claims with --run, literally', ['- `sh agent_plans/demo/task.sh claim F1-01 --run`', '- `sh agent_plans/demo/task.sh claim F1-03 --run`'].every((c) => claimRun.includes(c)), true);
+  check('claim prompt never passes a desktop session', claimRun.includes('--desktop-session'), false);
+  check('claims run with scripts_version 27 or more', [P.claimsRun({ scripts_version: 27 }), P.claimsRun({ scripts_version: 30 })], [true, true]);
+  check('claims do not run below 27 or without scripts_version', [P.claimsRun({ scripts_version: 26 }), P.claimsRun({}), P.claimsRun(null), P.claimsRun({ scripts_version: '27' })], [false, false, false, false]);
 }
 
 console.log('journal entries (JOURNAL.md)');
@@ -759,6 +767,17 @@ console.log('the loop, with fake agents');
     'F1-03': [report('F1-03', 'COMPLETED')],
   }, { parallel: 1 });
   check('parallel 1 → one worker per wave', f.workers().length === 3 && f.calls.filter((c) => c.label.startsWith('claim')).length, 3);
+}
+{
+  const claimsOf = (f) => f.calls.filter((c) => c.label.startsWith('claim')).map((c) => c.prompt);
+  const plan27 = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'junior' }]);
+  plan27.scriptsVersion = 27;
+  const { f: f27 } = await run(plan27, { 'F1-01': [report('F1-01', 'COMPLETED')] });
+  check('scripts_version 27 → the claim agent claims with --run, and the task runs', [claimsOf(f27).every((p) => p.includes('task.sh claim F1-01 --run`')), f27.workers().length], [true, 1]);
+  const plan26 = makePlan('en', [{ id: 'F1-01', type: 'code', tier: 'junior' }]);
+  plan26.scriptsVersion = 26;
+  const { f: f26 } = await run(plan26, { 'F1-01': [report('F1-01', 'COMPLETED')] });
+  check('scripts_version 26 → the claim agent claims without --run', [claimsOf(f26).some((p) => p.includes('--run')), f26.workers().length], [false, 1]);
 }
 
 {

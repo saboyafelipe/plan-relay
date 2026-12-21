@@ -108,6 +108,7 @@ core/scripts/check.sh:check:core/i18n
 core/scripts/boundary.sh:boundary:core/i18n
 core/scripts/idea.sh:idea:core/i18n
 core/scripts/summary.sh:summary:core/i18n
+core/scripts/plan-summary.sh:plansummary:core/i18n
 agents/claude-code/agent-scripts/check-agent.sh:agentcheck:agents/claude-code/i18n:joined
 agents/claude-code/agent-scripts/context-hook.sh:contextHook:agents/claude-code/i18n
 agents/claude-code/agent-scripts/window.sh:window:agents/claude-code/i18n

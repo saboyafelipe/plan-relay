@@ -8,8 +8,8 @@
 # transcript (the lines with message.usage; another agent will have another format).
 # Warns once at 90 % of the limit and then every 50k above it. Silent for the rest of a session
 # (or subagent) once precompact-handoff.sh left its context-<session><key>-precompact mark.
-# Limit: PLAN_RELAY_CONTEXT_LIMIT (tokens), else 150000, which fits a 200k window. Neither
-# stdin nor the transcript tells the window size; whoever uses a 1M one sets the variable.
+# Limit: PLAN_RELAY_CONTEXT_LIMIT (tokens), else 300000, for the larger windows of current models. Neither
+# stdin nor the transcript tells the window size; whoever wants another limit sets the variable.
 # Marks in <data>/context-<session>-<level>, and context-<session>-<agent>-<level> in a
 # subagent, with <level> near or over-<n>; <data> is --data <dir>, else CLAUDE_PLUGIN_DATA
 # (the hook gets it in its environment), else the default folder
@@ -194,7 +194,7 @@ fi
 [ -n "$session" ] && [ -f "$transcript" ] || emit
 
 limit=${PLAN_RELAY_CONTEXT_LIMIT:-}
-case $limit in ''|0*|*[!0-9]*) limit=150000 ;; esac
+case $limit in ''|0*|*[!0-9]*) limit=300000 ;; esac
 
 # With jq, the usage is read by its key path (.message.usage), so the order of the keys and
 # the objects nested inside it do not matter; a line cut by tail or not JSON is skipped.

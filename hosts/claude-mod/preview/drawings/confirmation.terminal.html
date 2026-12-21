@@ -9,6 +9,7 @@
     .pr-k21:hover.pr-h6{background-color:#8883 !important}
     .pr-k27:hover.pr-h7{background-color:#8883 !important}
     .pr-k29:hover.pr-h8{background-color:#8883 !important}
+    .pr-k31:hover.pr-h9{background-color:#8883 !important}
   </style>
   <div class="pr-box pr-col pr-k0" data-key="pane">
     ; flex-direction:column
@@ -42,12 +43,17 @@
           ; color:var(--pr-c-warning)
           "◆ 2"
         " ]"
-      <button autofocus class="pr-button pr-primary" data-hotkey="2" data-key="tab-plans" type="button">
+      <button class="pr-button pr-primary" data-hotkey="2" data-key="tab-plans" type="button">
         "[ ▸ Plans "
         <span class="pr-text pr-dim">
           "1"
         " ]"
-      <button class="pr-button" data-hotkey="3" data-key="tab-ideas" type="button">
+      <button class="pr-button" data-hotkey="3" data-key="tab-history" type="button">
+        "[ History "
+        <span class="pr-text pr-dim">
+          "0"
+        " ]"
+      <button class="pr-button" data-hotkey="4" data-key="tab-ideas" type="button">
         "[ Ideas "
         <span class="pr-text pr-dim">
           "3"
@@ -405,9 +411,23 @@
                 ; flex-shrink:0
                 <span class="pr-text pr-dim">
                   "waits F0-02, F1-01"
-          <div class="pr-box pr-col pr-k28" data-key="run:/home/dev/project/agent_plans/recipes">
+          <div class="pr-box pr-col pr-k28" data-key="graph:/home/dev/project/agent_plans/recipes">
             ; flex-direction:column
-            <div class="pr-box pr-k29 pr-h8" data-key="line:run-toggle:/home/dev/project/agent_plans/recipes">
+            <div class="pr-box pr-k29 pr-h8" data-key="line:graph-toggle:/home/dev/project/agent_plans/recipes">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; width:100%
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-grow:1
+                ; flex-shrink:1
+                ; min-width:0ch
+                <button class="pr-button pr-plain" data-key="graph-toggle:/home/dev/project/agent_plans/recipes" type="button">
+                  "▸ Dependencies"
+          <div class="pr-box pr-col pr-k30" data-key="run:/home/dev/project/agent_plans/recipes">
+            ; flex-direction:column
+            <div class="pr-box pr-k31 pr-h9" data-key="line:run-toggle:/home/dev/project/agent_plans/recipes">
               ; flex-direction:row
               ; align-items:center
               ; column-gap:1ch

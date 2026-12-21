@@ -232,6 +232,19 @@ describe('nothing to show', () => {
     expect(byType(tree, 'Button')).toEqual([]);
   });
 
+  it('a plan whose state still says active with every task done: says so too', () => {
+    const tree = setUp([plan(DONE, 'finished', [task('D1', 'done')], { state: 'active' })]).draw();
+    expect(textOf(byKey(tree, 'notice') ?? '')).toBe(x.t('now.allDone'));
+  });
+
+  it('a done plan is left out: with one active plan left, the lines do not start with its name', () => {
+    const tree = setUp([
+      plan(DONE, 'finished', [task('D1', 'done')]),
+      plan(BETA, 'beta', [task('B2', 'in-progress', { duration: 5 })]),
+    ]).draw();
+    expect(rightOf(tree, BETA, 'B2')).not.toContain('beta');
+  });
+
   it('only waiting tasks: says nothing is free and still lists them', () => {
     const tree = setUp([plan(ALPHA, 'alpha', [task('W1', 'blocked', { waitingOn: ['W0'] })])]).draw();
     expect(textOf(byKey(tree, 'notice') ?? '')).toBe(x.t('now.nothingFree'));

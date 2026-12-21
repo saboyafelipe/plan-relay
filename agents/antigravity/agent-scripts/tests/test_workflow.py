@@ -639,6 +639,58 @@ class WorkflowOrchestrationTest(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_claim_marks_the_run_and_an_older_plan_falls_back_to_a_plain_claim(self):
+        async def run():
+            with tempfile.TemporaryDirectory() as td:
+                plugin_dir = make_plugin_dir(td)
+
+                # Current scripts: the claim carries --run, so the task log shows the pending worker.
+                ws_new = os.path.join(td, "ws-new")
+                plan_new, ph_new = make_plan(ws_new, profile="lean")
+                write_task(ph_new, "F1-01", "a", tier="junior")
+                seen_new: List[str] = []
+
+                async def h_new(ag):
+                    seen_new.append(read_text(os.path.join(ph_new, "F1-01-a.md")))
+                    mark_done_and_close(plan_new, "F1-01")
+                    return {"result": "COMPLETED", "task": "F1-01", "done": "done", "next_step": "—"}
+
+                g_new, calls_new, _, _ = make_runtime_primitives(ws_new, h_new)
+                g_new["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir}
+                await load_workflow_module(g_new)["main"]()
+                self.assertEqual(len(calls_new), 1)
+                self.assertIn("Status: in-progress", seen_new[0])
+                self.assertIn("Worker: pending", seen_new[0])
+
+                # Older scripts refuse --run with the usage line: the claim is retried without it.
+                ws_old = os.path.join(td, "ws-old")
+                plan_old, ph_old = make_plan(ws_old, profile="lean")
+                os.rename(os.path.join(plan_old, "task.sh"), os.path.join(plan_old, "task-real.sh"))
+                with open(os.path.join(plan_old, "task.sh"), "w", encoding="utf-8") as fh:
+                    fh.write(
+                        "#!/bin/sh\n"
+                        "for a in \"$@\"; do\n"
+                        "  if [ \"$a\" = --run ]; then echo 'Usage: task.sh claim <ID>' >&2; exit 2; fi\n"
+                        "done\n"
+                        "exec sh \"$(dirname \"$0\")/task-real.sh\" \"$@\"\n"
+                    )
+                write_task(ph_old, "F1-01", "a", tier="junior")
+                seen_old: List[str] = []
+
+                async def h_old(ag):
+                    seen_old.append(read_text(os.path.join(ph_old, "F1-01-a.md")))
+                    mark_done_and_close(plan_old, "F1-01")
+                    return {"result": "COMPLETED", "task": "F1-01", "done": "done", "next_step": "—"}
+
+                g_old, calls_old, _, _ = make_runtime_primitives(ws_old, h_old)
+                g_old["args"] = {"plan_folder": "agent_plans/demo", "plugin_root": plugin_dir}
+                await load_workflow_module(g_old)["main"]()
+                self.assertEqual(len(calls_old), 1)
+                self.assertIn("Status: in-progress", seen_old[0])
+                self.assertNotIn("Worker: pending", seen_old[0])
+
+        asyncio.run(run())
+
     def test_worker_report_contract_break_and_outside_owns_are_read(self):
         async def run():
             with tempfile.TemporaryDirectory() as td:

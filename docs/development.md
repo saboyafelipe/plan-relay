@@ -50,6 +50,7 @@ tools/build.sh                          ← generates dist/claude-code/ and dist
 tools/mod-test.sh                       ← runs the kit tests of hosts/claude-mod/kit/ with `claude plugin test`, on a temporary copy of dist/claude-code-en/ (the kit never goes into dist/)
 tools/script-strings.sh                 ← rewrites the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n embedded in the scripts (the targets list names script, area and folder), and the task header reader and writer of core/template/header.awk; --check verifies
 tools/versions.sh                       ← checks the version of each package in its manifests and a tag against it
+install.sh                              ← the user installer at the root: install, update, uninstall and status of each host from the released packages, or from a clone with --from (README, "Install, update and remove"); tools/tests/install.sh proves it
 tools/release.sh                        ← the release logic: bump a package (manifests and CHANGELOG), and for release.yml check the tag, take the notes, create the GitHub Release with SHA256SUMS and verify what shipped; for the owner, move claude-code-stable to a claude-code tag
 tools/publish/                          ← package.json and package-lock.json with only vsce and ovsx, the store CLIs of the publishing jobs
 tools/claude-cli/                       ← package.json and package-lock.json with only the Claude Code CLI of the plugin-validate CI job
@@ -102,6 +103,8 @@ A plugin reads only files from its own folder, which is why the installable is g
 The plugin version lives in `agents/claude-code/.claude-plugin/plugin.json` and is repeated in both `.claude-plugin/marketplace.json` entries; they go up together. The extension version lives in `hosts/vscode/package.json`.
 
 ## Install the plugin from a clone
+
+`sh install.sh <claude-code|antigravity|vscode> install --from <clone>` does the steps below for each host, and `update --from <clone>` rebuilds after a change (README, "Install, update and remove"). By hand:
 
 The marketplace is the root of this repository and is registered by its **absolute** path. The root `.claude/settings.json` is not versioned: whoever clones the repository registers the marketplace with the commands below.
 
@@ -289,7 +292,8 @@ sh tools/tests/build.sh
 sh tools/tests/languages.sh             # every pt-BR text has its English pair in the en/ folders
 sh tools/tests/versions.sh              # every package has the same version in all manifests (tools/versions.sh)
 sh tools/tests/claude-cli-version.sh    # [fast] the Claude Code pinned in tools/claude-cli/ is not older than engines["claude-code"] of hosts/claude-mod
-sh tools/tests/release.sh               # the release logic (tools/release.sh) with a fake gh
+sh tools/tests/release.sh               # the release logic (tools/release.sh) with a fake gh and a local git remote
+sh tools/tests/install.sh               # [fast] install.sh: Antigravity from a release (SHA256SUMS), and the claude and code commands it runs
 sh tools/build.sh --check               # [fast] dist/ is the build of core/ and agents/claude-code/
 sh tools/script-strings.sh --check      # [fast] the texts of core/i18n, agents/claude-code/i18n and agents/antigravity/i18n, and core/template/header.awk, embedded in the scripts are up to date
 sh tools/tests/header.sh                # [fast] no reader of the task header outside the block generated from header.awk
@@ -492,7 +496,7 @@ No skill cites `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` or `${CLAUDE_SKI
 - `window.sh`: cache in `<data>/window.json`.
 - `context-hook.sh`: only acts in a project with `agent_plans/` (in the session's `cwd` or in `CLAUDE_PROJECT_DIR`); in the others it exits right away, without reading the transcript or creating a file. Marks `<data>/context-<session>-<level>`, with the level `near` or `over-<n>`, and those older than 7 days are deleted when the hook writes a new one. It also passes on the run conductor's pauses: when a plan folder has a `.pause` file (one line per pause, `<fix ID> <affected IDs by comma> <fix commit or ->`, kept out of git), every subagent gets each line once as «Pause requested by <fix> for <IDs>», in the same `additionalContext` as the context warning, and the hook writes `<data>/pause-<session>-<agent_id>-<fix>`, deleted with the `context-*` marks. The main session gets nothing, and without a `.pause` file the check costs one glob. The Antigravity `context-hook.sh` does the same in `PreInvocation`, through `injectSteps` without `metadata`: a worker is a conversation whose `rootConversationId` is not its own `conversationId`, and its mark is `<data>/pause-<root>-<conversation>-<fix>`.
 
-  The limit in tokens comes from `PLAN_RELAY_CONTEXT_LIMIT`, 150000 by default, which fits a 200k window; warning at 90 % and then every 50k above. With a 1M window, set the variable in the Claude Code environment, for example `"env": {"PLAN_RELAY_CONTEXT_LIMIT": "500000"}` in `settings.json`. The hook's JSON is read with `jq`, and with `sed` when there is no `jq`.
+  The limit in tokens comes from `PLAN_RELAY_CONTEXT_LIMIT`, 300000 by default; warning at 90 % and then every 50k above. For another limit (a smaller window, or a later handoff in a 1M one), set the variable in the Claude Code environment, for example `"env": {"PLAN_RELAY_CONTEXT_LIMIT": "500000"}` in `settings.json`. The hook's JSON is read with `jq`, and with `sed` when there is no `jq`.
 
 ## Plans in a git repository
 

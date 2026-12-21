@@ -48,6 +48,8 @@ export interface PanelState {
   readonly loading: boolean;
   /** The task or the idea whose detail is open; lives only in the page, is not saved. */
   readonly detail?: TaskRef | IdeaRef | undefined;
+  /** The archived plan folder whose summary screen is open in History; saved, so the screen outlives the view. */
+  readonly summary?: string | undefined;
 }
 
 /** The fields the search bar writes: the search of the active tab, track and tier of Plans, plan of Now. */
@@ -58,7 +60,7 @@ export function isFieldName(x: unknown): x is FieldName {
 }
 
 export function fromSaved(saved: Saved): PanelState {
-  const { expanded, tab, openPhases, filters, advanced, view, pages, last, plugin, environment, notices } = saved;
+  const { expanded, tab, openPhases, filters, advanced, view, pages, last, plugin, environment, notices, summary } = saved;
   return {
     expanded,
     tab,
@@ -72,6 +74,7 @@ export function fromSaved(saved: Saved): PanelState {
     environment,
     notices: notices ?? [],
     loading: false,
+    ...(summary !== undefined ? { summary } : {}),
   };
 }
 
@@ -90,6 +93,7 @@ export function toSaved(s: PanelState): Saved {
     plugin: s.plugin,
     environment: s.environment,
     notices: [...s.notices],
+    ...(s.summary !== undefined ? { summary: s.summary } : {}),
   };
 }
 
@@ -117,6 +121,8 @@ function receiveStatus(s: PanelState, m: StatusMessage): PanelState {
   let detailStays = false;
   if (detail && 'idea' in detail) detailStays = m.ideas?.items.some((i) => i.id === detail.idea) === true;
   else if (detail) detailStays = m.plans.find((p) => p.id === detail.plan)?.tasks.some((t) => t.id === detail.id) === true;
+  // The summary screen stays while its archived plan is still in the History the host sent.
+  const summaryStays = s.summary !== undefined && (m.history ?? []).some((h) => h.folder === s.summary);
   return {
     ...s,
     last: m,
@@ -125,6 +131,7 @@ function receiveStatus(s: PanelState, m: StatusMessage): PanelState {
     pages,
     menuOpen: s.menuOpen !== undefined && ids.has(s.menuOpen) ? s.menuOpen : undefined,
     detail: detailStays ? detail : undefined,
+    summary: summaryStays ? s.summary : undefined,
   };
 }
 
@@ -207,9 +214,10 @@ export function setView(s: PanelState, view: TasksView): PanelState {
   return { ...s, view };
 }
 
-/** «Clear» empties the filters of the active tab only: the filter of the others stays. */
+/** «Clear» empties the filters of the active tab only: the filter of the others stays. History has none. */
 export function clearFilters(s: PanelState): PanelState {
   const f = s.filters;
+  if (s.tab === 'history') return s;
   if (s.tab === 'now') return { ...s, filters: { ...f, now: { ...EMPTY_NOW_FILTERS, groups: [] } } };
   if (s.tab === 'ideas') return { ...s, filters: { ...f, ideas: { ...EMPTY_IDEAS_FILTERS, states: [] } } };
   return { ...s, filters: { ...f, plans: { ...EMPTY_FILTERS, groups: [] } } };
@@ -221,10 +229,10 @@ export function showMore(s: PanelState, plan: string, phase: string): PanelState
   return { ...s, pages: { ...s.pages, [key]: Math.max(s.pages[key] ?? PER_PAGE, PER_PAGE) + PER_PAGE } };
 }
 
-/** A field of the bar: the search goes to the active tab, the plan selector to Now, track and tier to Plans. */
+/** A field of the bar: the search goes to the active tab (History has none), the plan selector to Now, track and tier to Plans. */
 export function setField(s: PanelState, name: FieldName, value: string): PanelState {
   const f = s.filters;
-  if (name === 'q') return { ...s, filters: { ...f, [s.tab]: { ...f[s.tab], q: value } } };
+  if (name === 'q') return s.tab === 'history' ? s : { ...s, filters: { ...f, [s.tab]: { ...f[s.tab], q: value } } };
   if (name === 'plan') return { ...s, filters: { ...f, now: { ...f.now, plan: value } } };
   return { ...s, filters: { ...f, plans: { ...f.plans, [name]: value } } };
 }
@@ -255,6 +263,16 @@ export function goToTask(s: PanelState, task: TaskRef): { to: 'row' | 'detail' |
       pages,
     },
   };
+}
+
+/** A card of History opens the summary screen of that archived plan, on the History tab. */
+export function openSummary(s: PanelState, folder: string): PanelState {
+  return { ...selectTab(s, 'history'), summary: folder };
+}
+
+/** The summary screen closes back to the History list. */
+export function closeSummary(s: PanelState): PanelState {
+  return { ...s, summary: undefined };
 }
 
 /** The link of the mapped idea: Plans with the card of that plan open; a plan that was not read, only the tab. */

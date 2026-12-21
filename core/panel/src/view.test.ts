@@ -1,6 +1,8 @@
-import type { ErrorInput, StatusInput, TaskGroup, PlanInput, TaskInput } from './input';
+import type { ErrorInput, HistoryInput, PlanSummaryData, StatusInput, TaskGroup, PlanInput, TaskInput } from './input';
 import type { PlanStatus } from '@plan-relay/reader';
-import { depthOf, nowView, planView } from './view';
+import { depthOf, isActivePlan, nowView, planView } from './view';
+import { historyView } from './history';
+import { graphView } from './graph';
 import { stringsFor } from '@plan-relay/i18n';
 import { LARGE_PLAN_PHASES, largePlan } from './testing/large-plan';
 
@@ -105,7 +107,104 @@ describe('planView', () => {
   it('accepts the status with extra contract keys, without copying them into the view', () => {
     const full = { ...STATUS, contract: 1, name: 'test-plan', language: 'pt-BR', profile: 'default', scripts_version: 2 };
     const v = planView({ ...PLAN, status: full }, NOW);
-    expect(Object.keys(v).sort()).toEqual(['badge', 'done', 'id', 'log', 'name', 'parallel', 'pct', 'phases', 'runOpen', 'tasks', 'total']);
+    expect(Object.keys(v).sort()).toEqual([
+      'badge',
+      'done',
+      'id',
+      'log',
+      'name',
+      'parallel',
+      'pct',
+      'phases',
+      'runOpen',
+      'state',
+      'tasks',
+      'total',
+    ]);
+  });
+
+  it('the plan state is the plan_state received, or the one the tasks give for older scripts', () => {
+    expect(planView(PLAN, NOW).state).toBe('active');
+    expect(planView({ ...PLAN, status: { ...STATUS, plan_state: 'archived' } }, NOW).state).toBe('archived');
+    const finished = [task('F0-01', 'done'), task('F0-02', 'cancelled'), task('F1-01', 'abandoned')];
+    expect(planView({ ...PLAN, status: { ...STATUS, tasks: finished } }, NOW).state).toBe('done');
+    expect(planView({ ...PLAN, status: { ...STATUS, tasks: [] } }, NOW).state).toBe('active');
+    expect(planView({ ...PLAN, status: { ...STATUS, tasks: [task('F0-01', 'done'), task('F0-02', 'invalid')] } }, NOW).state).toBe(
+      'active',
+    );
+  });
+
+  it('carries the tokens and the goal of a task, and the plan timeline, only when the host sent them', () => {
+    const timeline = [{ time: '2026-11-13T10:00Z', kind: 'claim' as const, tasks: ['F0-02'], session: 's1', ref: null }];
+    const tasks = [task('F0-01', 'done', { tokens: 0, goal: 'Line one\nLine two' }), task('F0-02', 'in-progress')];
+    const v = planView({ ...PLAN, status: { ...STATUS, tasks, timeline } }, NOW);
+    expect(v.tasks[0]).toMatchObject({ tokens: 0, goal: 'Line one\nLine two' });
+    expect(v.tasks[1]).not.toHaveProperty('tokens');
+    expect(v.tasks[1]).not.toHaveProperty('goal');
+    expect(v.timeline).toEqual(timeline);
+    expect(planView(PLAN, NOW)).not.toHaveProperty('timeline');
+  });
+});
+
+describe('isActivePlan', () => {
+  const view = (tasks: TaskInput[], plan_state?: 'active' | 'done' | 'archived') =>
+    planView({ ...PLAN, status: { ...STATUS, tasks, ...(plan_state ? { plan_state } : {}) } }, NOW);
+
+  it('is true for an active plan, false for a done one and for an archived one', () => {
+    expect(isActivePlan(view([task('F0-01', 'done'), task('F0-02', 'available')]))).toBe(true);
+    expect(isActivePlan(view([task('F0-01', 'done'), task('F0-02', 'cancelled')]))).toBe(false);
+    expect(isActivePlan(view([task('F0-01', 'done')], 'archived'))).toBe(false);
+  });
+
+  it('without a state in the view (an older host), works it out from the tasks; a plan without tasks is active', () => {
+    const { state: _, ...done } = view([task('F0-01', 'done')]);
+    expect(isActivePlan(done)).toBe(false);
+    expect(isActivePlan({ tasks: [] })).toBe(true);
+  });
+});
+
+describe('historyView (red until the History leaf)', () => {
+  const done = planView(
+    { ...PLAN, folder: '/ws/agent_plans/done', name: 'done', status: { ...STATUS, tasks: [task('F0-01', 'done')] } },
+    NOW,
+  );
+  const active = planView(PLAN, NOW);
+  const summary = (plan: string, archived: string): PlanSummaryData => ({
+    plan,
+    started: '2026-11-01T09:00Z',
+    finished: '2026-11-03T09:00Z',
+    archived,
+    phases: [{ phase: 0, started: '2026-11-01T09:00Z', finished: '2026-11-02T09:00Z' }],
+    tasksDone: 3,
+    tasksCancelled: 1,
+    tasksAbandoned: 0,
+    subtasks: 1,
+    escalations: 0,
+    runs: 2,
+    tokens: 1200,
+    pr: null,
+  });
+  const history: HistoryInput[] = [
+    { folder: '/ws/agent_plans/_archive/old', name: 'old', summary: summary('old', '2026-11-04T10:00Z'), narrative: 'Old.' },
+    { folder: '/ws/agent_plans/_archive/new', name: 'new', summary: summary('new', '2026-11-09T10:00Z'), narrative: 'New.' },
+  ];
+
+  it('puts the done plans on top, to archive, and leaves the active ones out', () => {
+    expect(historyView([active, done], []).toArchive.map((p) => p.id)).toEqual(['/ws/agent_plans/done']);
+  });
+
+  it('gives a card per archived plan, from the latest Archived: down, with duration in minutes', () => {
+    const cards = historyView([], history).archived;
+    expect(cards.map((c) => c.name)).toEqual(['new', 'old']);
+    expect(cards[0]).toMatchObject({ id: '/ws/agent_plans/_archive/new', duration: 2880, tasksDone: 3, tokens: 1200, pr: null });
+  });
+});
+
+describe('graphView (red until the graph leaf)', () => {
+  it('builds the graph of the plan view, with the critical path', () => {
+    const g = graphView(planView(PLAN, NOW));
+    expect(g.nodes.map((n) => n.id)).toContain('F1-04');
+    expect(g.criticalPath.length).toBeGreaterThan(0);
   });
 
   it('a plan with an error has no tasks or phases', () => {

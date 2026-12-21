@@ -43,6 +43,8 @@ printf '%s\n' "== tools/tests/versions.sh"
 sh tools/tests/versions.sh || rc=1
 printf '%s\n' "== tools/tests/release.sh"
 sh tools/tests/release.sh || rc=1
+printf '%s\n' "== tools/tests/install.sh"
+sh tools/tests/install.sh || rc=1
 printf '%s\n' "== tools/build.sh --check"
 sh tools/build.sh --check || rc=1
 printf '%s\n' "== tools/script-strings.sh --check"

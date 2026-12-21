@@ -15,26 +15,71 @@ Today plan-relay ships adapters and panels for **Claude Code** + **VS Code** (`h
 - **Claude Code** or **Antigravity**, where the plugin's skills run.
 - **`jq`** on the PATH. The panel footer warns you when it is missing.
 - **On Windows,** Git Bash or WSL: the scripts are `sh`. Task files saved with CRLF line endings are read like LF ones, but CI runs only on macOS and Linux: Windows is not tested there.
-- **Node and npm,** to build/install the Antigravity plugin (`install-plugin.mjs`) or build the VS Code extension from a clone.
+- **Node** for the Antigravity plugin, which runs its MCP server with it; **Node and npm** to build either package from a clone.
+
+## Install, update and remove
+
+[`install.sh`](install.sh) installs, updates, removes and lists Plan Relay on each host, from the released packages. It needs no clone:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/saboyafelipe/plan-relay/main/install.sh | sh -s -- <host> <action>
+```
+
+To read it before it runs, download it first: `curl -fsSLO https://raw.githubusercontent.com/saboyafelipe/plan-relay/main/install.sh`, then `sh install.sh <host> <action>`. The examples below use that form.
+
+| Action | Claude Code | Antigravity | VS Code |
+|---|---|---|---|
+| Install | `sh install.sh claude-code install` | `sh install.sh antigravity install` | `sh install.sh vscode install` |
+| Update | `sh install.sh claude-code update` | `sh install.sh antigravity update` | `sh install.sh vscode update` |
+| Remove | `sh install.sh claude-code uninstall` | `sh install.sh antigravity uninstall` | `sh install.sh vscode uninstall` |
+| What is installed, from where, and its skills | `sh install.sh claude-code status` | `sh install.sh antigravity status` | `sh install.sh vscode status` |
+| Install or rebuild from a clone | `sh install.sh claude-code install --from <clone>` | `sh install.sh antigravity install --from <clone>` | `sh install.sh vscode install --from <clone>` |
+
+- **Claude Code:** adds the marketplace at the `claude-code-stable` branch, which holds the last released version, and installs `plan-relay` (skills in English) or `plan-relay-pt-br` (skills in Brazilian Portuguese, commands `/plan-relay-pt-br:…`). The package follows `$LANG`; `--lang en` or `--lang pt-BR` picks it. Install one of the two, not both. `--scope project` installs it in the current project instead of for your user. Open a new session after an install or an update.
+- **Antigravity:** downloads the bundle of the latest `antigravity-v*` release, checks it against the release's `SHA256SUMS` and extracts it to `~/.gemini/config/plugins/plan-relay/`, where Antigravity finds it; `--version X.Y.Z` picks a release. A failed check installs nothing and keeps the copy you had. The plugin needs `node` and `jq` on the `PATH`. Restart Antigravity, or open a new conversation, to load it.
+- **VS Code:** installs `saboyafelipe.plan-relay` from the marketplace with the editor's CLI; `--editor cursor` (or `codium`…) for another editor. While only a pre-release exists, it installs the pre-release. The extension can also install the Claude Code plugin from its panel.
+
+**From a clone,** to try what is not released yet: `--from <clone>` works with `install` and `update` on every host. Run `npm ci --ignore-scripts` in the clone first (and `npm ci --ignore-scripts --prefix hosts/mcp-app` for Antigravity); the script says what is missing.
+
+- **Claude Code:** the marketplace becomes the clone, which Claude Code reads on every session; `update --from` rebuilds its `dist/` (`tools/build.sh`) after a change in `core/` or `agents/`. A marketplace already added from another origin stays until you add `--switch`, which removes the plugin from every scope and installs it again in `--scope`.
+- **Antigravity:** builds the plugin from the clone into the same folder. It is a copy, so run `update --from` after each change. `status` says where each copy came from (`release …` or `local <clone> @ <commit>`), and `install` without `--from` replaces a local copy with the release, even at the same version.
+- **VS Code:** packages the clone's `.vsix` and installs it over the store's. Turn off auto-update for the extension, or the store's next version replaces it.
+
+By hand, the same steps are:
+
+- **Claude Code:** `claude plugin marketplace add saboyafelipe/plan-relay#claude-code-stable` and `claude plugin install plan-relay@plan-relay`; `claude plugin marketplace update plan-relay` and `claude plugin update plan-relay@plan-relay`; `claude plugin uninstall plan-relay@plan-relay` and `claude plugin marketplace remove plan-relay`; `claude plugin list`. A marketplace added without `#claude-code-stable` reads `main`, the development state: remove it and add it again.
+- **Antigravity:** download `plan-relay-antigravity-<version>.tar.gz` and `SHA256SUMS` from the release, `sha256sum -c SHA256SUMS`, then `tar -xzf plan-relay-antigravity-<version>.tar.gz -C ~/.gemini/config/plugins`; remove the `plan-relay` folder to uninstall. With the Antigravity CLI, `agy plugin list` and `agy plugin uninstall plan-relay` also work. [hosts/antigravity/README.md](hosts/antigravity/README.md) has the details.
+- **VS Code:** `code --install-extension saboyafelipe.plan-relay` (`--pre-release` while only a pre-release exists), `--force` to update, `code --uninstall-extension saboyafelipe.plan-relay`, `code --list-extensions --show-versions`.
 
 ## First use
 
-1. Install the plugin: `claude plugin marketplace add saboyafelipe/plan-relay#claude-code-stable`, then `claude plugin install plan-relay@plan-relay`. The `#claude-code-stable` branch holds the last released version; without it you get the development state of `main`. If you added the marketplace without it, run `claude plugin marketplace remove plan-relay` and add it again. Its skills talk to you in English. For skills in Brazilian Portuguese, install `plan-relay-pt-br@plan-relay` instead; its commands start with `/plan-relay-pt-br:` (`/plan-relay-pt-br:map`, `/plan-relay-pt-br:plan`…). Install one of the two, not both. The VS Code extension installs the one that matches the language of VS Code.
-2. Install the VS Code extension from the marketplace: `saboyafelipe.plan-relay`. If the marketplace does not list it yet, build it from a clone and install the `.vsix`, as in "Install the extension from a clone" in [docs/development.md](docs/development.md#install-the-extension-from-a-clone).
-3. In a Claude Code session at the root of your project, map a document: `/plan-relay:map <document>.md`. The skill designs the tasks, waits for your approval and writes the plan to `agent_plans/<name>/`.
-4. Open the project in VS Code, trust the workspace when asked, open the panel ("Plan Relay" icon in the secondary side bar) and click "Run" on a free task, or "Run plan" for autopilot.
-5. If something is missing from your environment, `/plan-relay:check` tells you what it is and how to fix it.
+1. Install the Claude Code plugin and the VS Code extension, as in the section above: `sh install.sh claude-code install` and `sh install.sh vscode install`.
+2. In a Claude Code session at the root of your project, map a document: `/plan-relay:map <document>.md`. The skill designs the tasks, waits for your approval and writes the plan to `agent_plans/<name>/`.
+3. Open the project in VS Code, trust the workspace when asked, open the panel ("Plan Relay" icon in the secondary side bar) and click "Run" on a free task, or "Run plan" for autopilot.
+4. If something is missing from your environment, `/plan-relay:check` tells you what it is and how to fix it.
 
-Using **Antigravity** instead of Claude Code + VS Code? Install the unified multilingual MCP App + plugin package (1-click via Antigravity Agent Marketplace or portable tarball) as described in [hosts/antigravity/README.md](hosts/antigravity/README.md).
+Using **Antigravity** instead of Claude Code + VS Code? `sh install.sh antigravity install` installs the multilingual plugin (panel, skills, worker and hooks); [hosts/antigravity/README.md](hosts/antigravity/README.md) describes it.
 
 ## The pane in Claude Code
 
-Claude Code itself shows the plans too, in a "Plan Relay" pane that the plugin brings, with the same tabs as the VS Code panel (Now, Plans, Ideas).
+Claude Code itself shows the plans too, in a "Plan Relay" pane that the plugin brings, with the same tabs as the VS Code panel (Now, Plans, History, Ideas).
 
 - **Where it appears:** it opens by itself in the terminal (when the window has 144 columns or more) and in the Code tab of the Desktop app, whenever the project has `agent_plans/` at its root. In VS Code it does not open, because the extension already shows the panel there. `/plan-relay-panel` reopens it on any surface, even in a project without `agent_plans/`. In the Desktop app, while the pane is closed in a project with `agent_plans/`, an «Open Plan Relay» button in the band above the prompt reopens it with a click, since no menu of the app can open a plugin's pane.
 - **Minimum version:** Claude Code 2.1.337 or newer. `/plan-relay:check` warns you when the installed one is older, and only the pane is left out: the skills keep working.
 - **Actions:** the buttons that need the agent (run a task, run the plan, map or refine an idea) run the skill in the current session. Giving up a task, reopening it and deleting a plan are done by the pane itself, after a confirmation, with the plan's own `task.sh`. A deleted plan goes to `agent_plans/_trash/`, where you can recover it (in VS Code it goes to the system trash).
 - **What differs from the VS Code panel:** a short list, in [docs/claude-code-pane.md](docs/claude-code-pane.md).
+
+## From a finished plan to the archive
+
+The panel has four tabs. Now and Plans show only the active plans, those with a task that is not yet `done`, `cancelled` or `abandoned`. A plan whose tasks are all finished leaves them and goes to History.
+
+1. **Finished.** The plan is still in `agent_plans/<plan>/`. History lists it at the top, under "Done, to archive", with an "Archive" button.
+2. **Archive.** "Archive" (or `/plan-relay:archive <plan>`) runs the `archive` skill. It refuses a plan with an open task, writes the plan's `SUMMARY.md`, offers to harvest what is worth keeping, and, in the Desktop app, offers to archive the sessions the tasks ran in (Antigravity: use "Archive completed" in the panel). It also cleans up leftover worktrees and local branches, asking before anything that is not safe, and ends with `sh agent_plans/<plan>/task.sh archive --yes`.
+3. **Archived.** The whole folder is now in `agent_plans/_archive/<plan>/`, which is not a plan for anything that looks for active plans. A name that is taken becomes `<plan>-2`, `-3`… History lists the archived plans below the finished ones, the most recent first.
+
+The `SUMMARY.md` has two halves. The data half is generated from the task headers, the autopilot journals and the timeline: the dates, the time range of each phase, the tasks done, cancelled and abandoned, the subtasks, the escalations, the runs, the tokens and the link to the plan's pull request. The narrative half is text the agent writes under the title: what was delivered, the decisions that matter and the lessons. Each session's tokens are summed into a `Tokens:` line of the task header by a hook, and the events of the plan (claims, closes, runs, handoffs) are appended to `notes/timeline.tsv`.
+
+In History, an archived plan has a card with its duration, tasks, a strip of its phases in time, the tokens and the pull request link. A click opens the summary screen. A task's detail shows its goal, its tokens and its timeline, and the panel can draw the dependency graph of a plan with its critical path.
 
 ## In the Claude Desktop app
 
@@ -138,7 +183,7 @@ Claude Code and Antigravity are proven today across all three levels. Level 1 ho
 - **5-hour quota:** autopilot in Claude Code can read your subscription usage with a real call to Claude Code. It is off until you turn it on, from the panel's ⋯ menu ("5-hour window gate…") or with `PLAN_RELAY_WINDOW=on`. See [docs/development.md](docs/development.md#5-hour-window) for the costs.
 - **Pane in the Desktop app:** "View graph", "View run summary" and "Full steps ›" exist only in the Desktop app's pane, not in the terminal or in VS Code. The "Last run" section of the pane has no telemetry per model, no approve/review of an autopilot decision (the plugin's server is read-only, so that stays in Antigravity), no `git` state of the commits waiting for a push and no button to open the journal; the run summary screen has the telemetry, the time and the tokens of each task, and the `git` state. The tokens come from the journal's `- Tokens:` line, which only the run with background subagents writes. Each answer in "Waiting on you" costs one turn of the agent and waits for the session to be free. More in [docs/claude-code-pane.md](docs/claude-code-pane.md).
 - **Workflow mode:** the worktrees live in `<project>-worktrees/<plan>`, outside the project folder. The run integrates and checks finished work by itself. A cherry-pick that conflicts gets a worker that rebases the task's branch onto the plan branch and joins the two sides, and the task is integrated again. Only when the two sides cannot both stand does the task stay `in-progress`, with its commits on the branch `wf/<plan>/<ID>` and the choice for you to make. The journal of an interrupted run, resumed in a new session, is only in the `## Log` of each task. The conductor removes the worktrees, and only the integrated ones.
-- **Run without Workflow mode:** the conductor drives the workers from the session's own context. In the Code tab of the Desktop app, the app itself takes about 86k tokens of that context before the run reads the plan (system prompt, tools, connectors and the list of skills), and the context warning comes near 150k (`PLAN_RELAY_CONTEXT_LIMIT`). The session reaches the warning sooner than the size of the plan suggests and hands off; the next session resumes from the journal. Each worker report also reaches the conductor twice, as the agent's message and as the task notification, which the app decides. Workflow mode runs the loop outside the session's context and does not have this limit.
+- **Run without Workflow mode:** the conductor drives the workers from the session's own context. In the Code tab of the Desktop app, the app itself takes about 86k tokens of that context before the run reads the plan (system prompt, tools, connectors and the list of skills), and the context warning comes near 300k (`PLAN_RELAY_CONTEXT_LIMIT`). The session reaches the warning sooner than the size of the plan suggests and hands off; the next session resumes from the journal. Each worker report also reaches the conductor twice, as the agent's message and as the task notification, which the app decides. Workflow mode runs the loop outside the session's context and does not have this limit.
 - **Antigravity global session launch:** MCP child processes do not receive Antigravity language-server credentials until an agent turn runs a command and registers them over the in-memory FIFO bridge; until then, actions in `global` view copy prompts to the clipboard cleanly without blocking.
 
 ## Accessibility

@@ -9,6 +9,11 @@ export function discoverPlans(folders: string[]): Promise<DiscoveredPlan[]> {
   return discover(nodeFiles, folders);
 }
 
+/** The archived plans (`agent_plans/_archive/*`) of the folders, apart from the active ones. */
+export function discoverArchivedPlans(folders: string[]): Promise<DiscoveredPlan[]> {
+  return discover(nodeFiles, folders, { archive: true });
+}
+
 export function readPlanStatus(planDir: string): Promise<PlanStatus | Failure> {
   return readStatus(nodeFiles, planDir);
 }

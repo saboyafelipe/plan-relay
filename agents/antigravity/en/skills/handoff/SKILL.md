@@ -30,9 +30,13 @@ For the files touched and the commits, each in its own `run_command` call: `git 
 Pick the first case that applies:
 
 1. **Conductor of a plan** (`{{AGENT_PLUGIN_SKILL_PREFIX}}run <folder>`): in the open run journal, `<folder>/notes/run-<YYYY-MM-DD>.md` (the `run.log` of `sh <folder>/status.sh --json` when `run.open` is `true`), in a `## Handoff` section at the end. If the journal already has `## Handoff`, replace it: only the latest handoff counts. Include the workers in progress and the preflight answers.
+   - Timeline: once the handoff is written, `sh <folder>/task.sh timeline handoff --tasks <IDs> --ref notes/run-<YYYY-MM-DD>.md`, with the IDs of the tasks in progress separated by commas, without spaces, and the run's journal.
    - Resume: `{{AGENT_PLUGIN_SKILL_PREFIX}}run <folder>`.
 2. **Work session on a task of a plan** (`agent_plans/<name>/`): in this session's entry in the task's own `## Log`, in the format of the plan's `README.md`, ending in `- Next step: …`. `Status:` stays `in-progress`; do not run `task.sh close` or `release`. A paused task (`paused` in `sh agent_plans/<name>/status.sh --json`: an ID of its `Blocked by:` is not `done`): the `Next step:` says it waits on the fix, by ID, and where to continue once the fix closes ("Waits on the fix <fix>; after it closes, reread its commits and <action>").
+   - Timeline: once the handoff is written, `sh agent_plans/<name>/task.sh timeline handoff --tasks <ID> --ref <path of the task, relative to the plan folder>`.
    - Resume: `{{AGENT_PLUGIN_SKILL_PREFIX}}plan <name> <ID>`.
+
+In a plan with `scripts_version` below 27, `task.sh` refuses the `timeline` verb with the usage line: say in one line that this plan does not record the timeline and go on, without repeating the command. The handoff counts all the same.
 3. **Conversation about an idea** (`agent_plans/_ideas/`): in a `## Handoff` section at the end of the idea's own file (replacing if one already exists).
    - Resume: open a new session and ask "continue the idea `agent_plans/_ideas/<file>.md` from the Handoff section".
 4. **None of the three:** in a new folder created with `mktemp -d`, writing `handoff.md` with title, focus and date.

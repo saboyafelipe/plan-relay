@@ -22,7 +22,7 @@ function withoutStamp(x: unknown): unknown {
 // The version of the scripts that the reader tracks: a case with a since file above it is left out,
 // as in run.sh with a status.sh of a lower stamp. It rises with what the case asks for (9 since
 // abandoned and the cancel and giveUp keys; 22 since CRLF, a space in a file name and a duplicated id).
-const READER_VERSION = 26;
+const READER_VERSION = 27;
 
 function since(caseName: string): number {
   try {
@@ -41,7 +41,7 @@ const isShellOnly = (c: string) => existsSync(join(CASES, c, 'expected.tsv'));
 const cases = all.filter((c) => since(c) <= READER_VERSION && !isShellOnly(c));
 
 describe('reader conformance (core/contract/conformance/cases)', () => {
-  it('finds the thirty-two cases, one of them for the shell only', () => {
+  it('finds the thirty-seven cases, one of them for the shell only', () => {
     expect(all.filter(isShellOnly)).toStrictEqual(['options']);
     expect(all).toStrictEqual([
       'abandoned-chain',
@@ -55,6 +55,7 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'filter',
       'filter-id',
       'filter-words',
+      'goal',
       'groups',
       'next-step',
       'options',
@@ -66,6 +67,9 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'paused',
       'paused-waits-on',
       'phase-order',
+      'plan-state-done',
+      'plan-state-empty',
+      'plan-state-invalid',
       'repeated-key',
       'replaced',
       'run-closed',
@@ -76,6 +80,7 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'status-not-first',
       'tier',
       'title-prefix',
+      'tokens',
     ]);
   });
 
@@ -92,7 +97,14 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
     } catch {
       return undefined;
     }
-    return words.filter((w) => !['--all', '--options', '--json'].includes(w)).at(-1);
+    // --session takes a value, the next word: neither is the filter.
+    const rest: string[] = [];
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i] ?? '';
+      if (w === '--session') i++;
+      else if (!['--all', '--options', '--json'].includes(w)) rest.push(w);
+    }
+    return rest.at(-1);
   }
 
   it.each(cases)('%s', async (caseName) => {
@@ -101,7 +113,9 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
     const got = await readStatus(nodeFiles, join(dir, 'agent_plans', plan), filterOf(dir));
     if ('error' in got) throw new Error(JSON.stringify(got.error));
     const expected: unknown = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8'));
-    expect(withoutStamp(got)).toStrictEqual(withoutStamp(expected));
+    // A case written before scripts version 27 has no plan_state in its expected.json: the reader always has it.
+    const { plan_state: _state, ...rest } = withoutStamp(got) as Record<string, unknown>;
+    expect(since(caseName) < 27 ? rest : withoutStamp(got)).toStrictEqual(withoutStamp(expected));
     expect(got.scripts_version).toBeNull();
     expect(validateStatus(got)).not.toHaveProperty('error');
   });
@@ -173,6 +187,9 @@ function argumentsOf(caseName: string): { verb: string; id: string; reason: stri
     else if (lines[i] === '--yes') r.yes = true;
     // The folder of the checked close: close is a verb of the shell only, so its cases are skipped here.
     else if (lines[i] === '--cwd') i++;
+    // The session of a claim or a timeline line: the value is the next argument, and the pure functions here
+    // write no session marker, so it is read and left out.
+    else if (lines[i] === '--session') i++;
     // task.sh refuses an option it does not know with the usage; a case with one would run differently here.
     else if (lines[i] !== '--json') throw new Error(`${caseName}: argument ${lines[i]} that this runner does not read`);
   }
@@ -183,15 +200,19 @@ const allEditCases = readdirSync(EDITS, { withFileTypes: true })
   .filter((e) => e.isDirectory())
   .map((e) => e.name)
   .sort();
+const SKIPPED_EDIT_CASES = 37;
 // claim, close and release are task.sh verbs that core/ does not implement: their cases run only against the shell.
-const SHELL_ONLY_VERBS = ['claim', 'close', 'release'];
-const editCases = allEditCases.filter((c) => !SHELL_ONLY_VERBS.includes(argumentsOf(c).verb));
+// So are session, tokens, timeline and archive, which write the session markers, the tokens, the timeline and the
+// move of the plan. The verb is read before the other arguments, which differ from verb to verb.
+const SHELL_ONLY_VERBS = ['claim', 'close', 'release', 'session', 'tokens', 'timeline', 'archive'];
+const verbOf = (caseName: string) => readFileSync(join(EDITS, caseName, 'args'), 'utf8').split('\n')[0] ?? '';
+const editCases = allEditCases.filter((c) => !SHELL_ONLY_VERBS.includes(verbOf(c)));
 
 describe('edit conformance (core/contract/conformance/edits)', () => {
-  it('finds the fifty cases, skips the sixteen of claim, close and release, and has the texts of the others in the table', () => {
-    expect(allEditCases).toHaveLength(50);
-    expect(allEditCases.length - editCases.length).toBe(16);
-    expect(Object.keys(X_TEST_TABLE)).toHaveLength(15);
+  it('finds the seventy-one cases, skips those of the shell-only verbs, and has the texts of the others in the table', () => {
+    expect(allEditCases).toHaveLength(71);
+    expect(allEditCases.length - editCases.length).toBe(SKIPPED_EDIT_CASES);
+    expect(Object.keys(X_TEST_TABLE)).toHaveLength(21);
   });
 
   // The «Texts» table of edits/README.md has to match core/i18n: pt-BR, en and x-test, key by key.
@@ -204,7 +225,7 @@ describe('edit conformance (core/contract/conformance/edits)', () => {
     const rows = [
       ...readFileSync(join(EDITS, 'README.md'), 'utf8').matchAll(/^\| `(task\.[A-Za-z]+)` \| `([^`]*)` \| `([^`]*)` \| `([^`]*)` \|$/gm),
     ];
-    expect(rows).toHaveLength(15);
+    expect(rows).toHaveLength(21);
     for (const [, key = '', pt, eng, xt] of rows) {
       expect(ptBR[key], `${key} pt-BR`).toBe(pt);
       expect(en[key], `${key} en`).toBe(eng);
@@ -256,7 +277,10 @@ describe('edit conformance (core/contract/conformance/edits)', () => {
     }
   });
 
-  it.skip.each(allEditCases.filter((c) => !editCases.includes(c)))('%s (shell only: core/ has no claim, close or release)', () => {});
+  it.skip.each(allEditCases.filter((c) => !editCases.includes(c)))(
+    '%s (shell only: core/ has no claim, close, release, session, tokens, timeline or archive)',
+    () => {},
+  );
 });
 
 describe('reason conformance (core/contract/conformance/reasons.json)', () => {

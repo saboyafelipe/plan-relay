@@ -41,6 +41,13 @@ Pick the first case that applies:
 4. **None of the three:** in a new folder inside the system's temporary folder. Create it with `mktemp -d` (the output is the path) and write `handoff.md` there, starting with a title holding the focus and the date.
    - Resume: open a new session in the same directory and ask "continue from `<path>/handoff.md`". The temporary folder may be cleaned by the system; tell the user so.
 
+**The plan's timeline** (cases 1 and 2): once the handoff is written, one command records it in `<folder>/notes/timeline.tsv`, which the panel and the plan summary read.
+
+- Case 1: `sh <folder>/task.sh timeline handoff --tasks <IDs> --ref notes/run-<YYYY-MM-DD>.md`, with the IDs of the tasks of the workers still running separated by commas, with no space (`F1-03,F1-04`), and the journal path relative to the plan folder, with the suffix if it has one. With no worker running, no `--tasks`: `sh <folder>/task.sh timeline handoff --ref notes/run-<YYYY-MM-DD>.md`.
+- Case 2: `sh agent_plans/<name>/task.sh timeline handoff --tasks <ID> --ref <task file>`, with the task path relative to the plan folder (`phase-1-base/F1-03-index.md`).
+
+A plan with old scripts (`scripts_version` below 27) does not know the verb and answers with the usage line: say so in one line of the answer and go on, without repeating the command. The handoff is already written and holds without the timeline.
+
 The `## Handoff` section (cases 1, 3 and 4) has this shape, with the markers as they are, in a plan in any language (`Next step:` is what the resume looks for):
 
 ```

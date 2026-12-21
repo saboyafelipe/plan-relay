@@ -2,12 +2,32 @@
 // It depends on no host: no editor API here. The panel
 // CSS (panel.css) uses only --pr-* variables, which the host defines from its theme.
 
-export type { StatusInput, PhaseInput, TaskGroup, IdeaInput, TaskTier, PlanInput, TaskInput } from './input';
+export type {
+  StatusInput,
+  PhaseInput,
+  TaskGroup,
+  IdeaInput,
+  TaskTier,
+  PlanInput,
+  TaskInput,
+  HistoryInput,
+  PlanState,
+  PlanSummaryData,
+  TimelineEvent,
+} from './input';
+export { historyView, summaryScreenView } from './history';
+export { graphView } from './graph';
 export {
   IDEA_ACTIONS,
   depthOf,
   ideasView,
   planView,
+  isActivePlan,
+  planStateOfView,
+  type HistoryView,
+  type HistoryCardView,
+  type SummaryScreenView,
+  type GraphView,
   type IdeaAction,
   type CountByGroup,
   type PhaseView,
@@ -20,11 +40,23 @@ export { decideBadge, badgeLabel, CARD_BADGES, type Badge, type CardBadge } from
 export { since } from './duration';
 export { errorText } from './error';
 export { ACTION_ICONS, STATUS_ICONS, ring, stackedBar, icon, statusIcon, type SegmentColor, type IconName, type Segment } from './icons';
-export { pageKey, escapeHtml, openPhasesByDefault, PER_PAGE, render, statusText } from './render';
+export {
+  pageKey,
+  escapeHtml,
+  openPhasesByDefault,
+  PER_PAGE,
+  render,
+  statusText,
+  historyBody,
+  graphSection,
+  type HistoryBodyInput,
+} from './render';
 export { environmentView, type EnvironmentView } from './footer';
+export { inlineCssImports } from './css/inline-imports';
 export {
   isWebviewMessage,
   isHostMessage,
+  isHistoryInput,
   type EnvironmentInput,
   type EnvironmentMessage,
   type CheckStatus,

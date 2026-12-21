@@ -4,7 +4,7 @@
 // A directory with only the plan file of the old format gives an entry with an error that says
 // how to convert it: nothing of it is read, but the plan does not vanish from the panel unexplained.
 import type { Files } from './files';
-import { PLAN_FILE, readerError, validatePlanJson, type ReaderError, type PlanJson } from './contract';
+import { ARCHIVE_DIR, PLAN_FILE, readerError, validatePlanJson, type ReaderError, type PlanJson } from './contract';
 import { errorMessage } from './util';
 
 /** The name of the plan file before contract 1; only looked up to give the old-format error. */
@@ -44,8 +44,8 @@ async function readPlan(files: Files, base: Base): Promise<DiscoveredPlan | unde
   return { ...base, plan: plan };
 }
 
-async function plansOfFolder(files: Files, workspaceFolder: string): Promise<DiscoveredPlan[]> {
-  const root = files.join(workspaceFolder, 'agent_plans');
+async function plansOfFolder(files: Files, workspaceFolder: string, archive: boolean): Promise<DiscoveredPlan[]> {
+  const root = archive ? files.join(workspaceFolder, 'agent_plans', ARCHIVE_DIR) : files.join(workspaceFolder, 'agent_plans');
   let entries;
   try {
     entries = (await files.list(root)) ?? [];
@@ -60,8 +60,13 @@ async function plansOfFolder(files: Files, workspaceFolder: string): Promise<Dis
   return read.filter((p): p is DiscoveredPlan => p !== undefined);
 }
 
-/** The plans of each workspace folder, in the order of the folders and, within each, by name. */
-export async function discover(files: Files, folders: string[]): Promise<DiscoveredPlan[]> {
-  const perFolder = await Promise.all(folders.map((p) => plansOfFolder(files, p)));
+/**
+ * The plans of each workspace folder, in the order of the folders and, within each, by name. With `archive`, the
+ * archived plans instead (`agent_plans/_archive/*`, each folder a plan, `-2`, `-3`… included), never mixed
+ * with the active ones.
+ */
+export async function discover(files: Files, folders: string[], options: { archive?: boolean } = {}): Promise<DiscoveredPlan[]> {
+  const archive = options.archive === true;
+  const perFolder = await Promise.all(folders.map((p) => plansOfFolder(files, p, archive)));
   return perFolder.flat();
 }

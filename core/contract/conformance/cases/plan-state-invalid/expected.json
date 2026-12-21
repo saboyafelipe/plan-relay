@@ -1,0 +1,45 @@
+{
+  "contract": 1,
+  "name": "odd",
+  "language": "en",
+  "profile": "full",
+  "scripts_version": 26,
+  "progress": {
+    "done": 1,
+    "total": 1,
+    "pct": 100,
+    "in_progress": 0,
+    "draft": 0
+  },
+  "phases": [
+    {
+      "dir": "phase-1-work",
+      "title": "phase-1-work",
+      "done": 1,
+      "total": 1,
+      "in_progress": 0
+    }
+  ],
+  "tasks": [
+    {
+      "id": "F1-01",
+      "title": "Done",
+      "status": "done",
+      "type": "code",
+      "track": "",
+      "tier": "senior",
+      "repos": [],
+      "blocked_by": [],
+      "waiting_on": [],
+      "group": "done",
+      "unblocks": 0,
+      "started": "2026-01-01T10:00Z",
+      "finished": "2026-01-01T11:00Z",
+      "next_step": null,
+      "file": "phase-1-work/F1-01-done.md"
+    }
+  ],
+  "parallel": [],
+  "run": null,
+  "plan_state": "active"
+}

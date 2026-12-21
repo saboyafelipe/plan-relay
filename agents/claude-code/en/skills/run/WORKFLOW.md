@@ -48,6 +48,8 @@ The owner typed `{{AGENT_PLUGIN_SKILL_PREFIX}}run`, and this skill says to call 
    No time goes into `args`: the script has no clock, and the times of the journal come from its agents.
 3. The call returns at once, with the run ID (`wf_…`). Write it in the journal header, end the answer and wait for the notification with the result: no polling and no `Agent` launch. The owner follows the run in `/workflows`.
 
+**The session and the timeline** (the section of the same name in `SKILL.md`): `run-start` and `run-end` stay with the conductor, at the same points of the journal as in subagent mode, step 5 of the preflight and step 2 of the closing. The script's claim agent claims with `--run` when the summary's `scripts_version` is 27 or more, and without it below that; it carries no `--desktop-session`, which belongs to the conductor's session and not to the agent.
+
 ## The result
 
 The notification brings an object: `stop`, `journal` (texts in the language of the plan), `entries`, `waitingOnOwner`, `refusedCommands`, `notes`, `reviews`, `regressions`, `rootChecks`, `conflicts`, `pauses`, `outsideOwns`, `workspace`, `worktrees` and `progress`.

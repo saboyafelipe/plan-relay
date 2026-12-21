@@ -33,6 +33,7 @@ For each resource, look for its tool in this session's tool list, loaded or defe
 | Resource | Look for | Without it (fallback) |
 | :--- | :--- | :--- |
 | App session tools | `ToolSearch` `select:mcp__ccd_session__start_session` | `/plan-relay:plan` runs the task in the current session, without opening a session of its own. |
+| App session management | `ToolSearch` `select:mcp__ccd_session_mgmt__get_session,mcp__ccd_session_mgmt__list_sessions,mcp__ccd_session_mgmt__archive_session` | `/plan-relay:plan` and `/plan-relay:run` claim without `--desktop-session`, and `/plan-relay:archive` says there is no session to archive in this agent; only the Code tab of the Desktop app has these tools. |
 | Plan mode | `ToolSearch` `select:EnterPlanMode,ExitPlanMode` (both) | `/plan-relay:map` presents the design as text and waits for the answer in the conversation. |
 | Preview in the question cards | `ToolSearch` `select:AskUserQuestion`, and the `preview` field per option in its schema | `/plan-relay:map` and `/plan-relay:refine` show the options as text before the card, and `/plan-relay:plan` puts in the description of each option of a `decision` what the preview would show. |
 | Workflow | `ToolSearch` `select:Workflow`; the script's `workflow-disabled` says whether it was turned off | `/plan-relay:run` uses subagent mode, with workers in the background. Absent with `workflow-disabled` `ok`: the account or the version does not have it (on the Pro plan it is turned on in `/config`). |

@@ -34,6 +34,7 @@ var pt_BR_default = {
   "plans.result": "{0} {0|plano|planos} \xB7 {1} de {2} {2|task|tasks}",
   "plans.resultOne": "1 plano \xB7 {0} de {1} {1|task|tasks}",
   "plans.allDone": "Tudo feito",
+  "plans.noActive": "Nenhum plano ativo. Os terminados est\xE3o no Hist\xF3rico.",
   "plans.resumeRun": "Retomar a condu\xE7\xE3o",
   "view.now": "Agora",
   "now.inProgress": "Em andamento",
@@ -464,7 +465,7 @@ var pt_BR_default = {
   "status.helpAll": "  --all      lista tamb\xE9m as tasks feitas, canceladas, abandonadas e os rascunhos",
   "status.helpOptions": "  --options  s\xF3 as tasks que podem come\xE7ar agora, em TSV, da mais recomendada \xE0 menos",
   "status.helpJson": "  --json     o mesmo estado num objeto JSON, para m\xE1quinas",
-  "task.usage": "Uso: sh {0}/task.sh claim|release|reopen <ID> \xB7 close <ID> [--cwd <pasta>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <motivo> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <motivo> --yes \xB7 trash --yes",
+  "task.usage": "Uso: sh {0}/task.sh claim <ID> [--session <id>] [--desktop-session <id>] [--run] \xB7 release|reopen <ID> \xB7 close <ID> [--cwd <pasta>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <motivo> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <motivo> --yes \xB7 session <ID> [--session <id>] [--desktop-session <id>] [--worker <id>] \xB7 tokens <ID> --add <n> \xB7 timeline run-start|run-end|handoff [--tasks <IDs>] [--ref <caminho>] [--session <id>] \xB7 trash --yes \xB7 archive --yes",
   "task.helpClaim": "  claim    ready, com todo bloqueio feito \u2192 in-progress",
   "task.helpClose": '  close    in-progress, sem "- [ ]" em "## Done when" e com os itens de comando passando de novo \u2192 done',
   "task.helpRelease": "  release  in-progress \u2192 ready (sess\xE3o que desistiu antes de alterar qualquer coisa)",
@@ -472,7 +473,11 @@ var pt_BR_default = {
   "task.helpGiveup": "  giveup   o dono tira a task e as dependentes do plano; sem --yes, s\xF3 mostra o que cairia",
   "task.helpReopen": "  reopen   desfaz uma desist\xEAncia: a raiz e as que ca\xEDram com ela voltam ao estado anterior",
   "task.helpTrash": "  trash    move o plano inteiro para agent_plans/_trash/<plano>-<hora UTC>, s\xF3 com --yes; recusa enquanto outra sess\xE3o tiver o lock de uma das tasks",
-  "task.unknownAction": "A\xE7\xE3o desconhecida: {0} (claim|close|release|cancel|giveup|reopen|trash)",
+  "task.helpSession": "  session  acrescenta a sess\xE3o deste agente (ou o worker de --worker) ao ## Log de uma task in-progress; com --worker, tamb\xE9m de uma done",
+  "task.helpTokens": "  tokens   soma <n> ao Tokens: da task, em qualquer status",
+  "task.helpTimeline": "  timeline acrescenta uma linha run-start, run-end ou handoff a notes/timeline.tsv",
+  "task.helpArchive": "  archive  move o plano inteiro para agent_plans/_archive/<plano>, s\xF3 com --yes; recusa enquanto houver task que n\xE3o est\xE1 done, cancelled nem abandoned",
+  "task.unknownAction": "A\xE7\xE3o desconhecida: {0} (claim|close|release|cancel|giveup|reopen|session|tokens|timeline|trash|archive)",
   "task.notFound": "N\xE3o existe task {0} em {1}/phase-*/",
   "task.ambiguousId": "{0} \xE9 o ID de mais de um arquivo: {1}. Renomeie at\xE9 sobrar um e rode de novo.",
   "task.lockBusy": "Outra sess\xE3o est\xE1 mexendo em {0} agora (lock {1}/{2}). Tente de novo; se persistir e nenhuma sess\xE3o estiver mexendo nela, apague a pasta {1}/{2}.",
@@ -515,6 +520,12 @@ var pt_BR_default = {
   "task.reopenDone": "{0} retomada; tasks no total: {1}",
   "task.trashOutside": "{0} n\xE3o \xE9 uma pasta de plano direto dentro de agent_plans/; nada foi movido.",
   "task.trashFailed": "N\xE3o foi poss\xEDvel mover {0} para {1}; o plano ficou onde estava.",
+  "task.archiveOpen": "O plano tem tasks que n\xE3o est\xE3o done, cancelled nem abandoned: {0}. S\xF3 se arquiva um plano conclu\xEDdo.",
+  "task.archiveOutside": "{0} n\xE3o \xE9 uma pasta de plano direto dentro de agent_plans/; nada foi arquivado.",
+  "task.archiveFailed": "N\xE3o foi poss\xEDvel mover {0} para {1}; o plano ficou onde estava.",
+  "task.sessionNotInProgress": "{0} est\xE1 \xAB{1}\xBB: s\xF3 se acrescenta sess\xE3o a uma task in-progress (com --worker, tamb\xE9m a uma done).",
+  "task.tokensInvalid": "{0}: --add pede um inteiro de 0 para cima, n\xE3o \xAB{1}\xBB.",
+  "task.timelineKind": "\xAB{0}\xBB n\xE3o \xE9 um tipo que este verbo escreve na linha do tempo: run-start, run-end ou handoff.",
   "map.noTask": "Nenhuma task encontrada em {0}/phase-*/",
   "map.title": "Mapa das tasks",
   "map.generated": "Gerado por `sh {0}/map.sh` a partir dos cabe\xE7alhos; n\xE3o editar \xE0 m\xE3o. O estado de cada task fica s\xF3 no cabe\xE7alho do pr\xF3prio arquivo \u2014 `sh {0}/status.sh` mostra-o ao vivo, e o `README.md` diz como se come\xE7a uma sess\xE3o.",
@@ -570,6 +581,10 @@ var pt_BR_default = {
   "idea.alreadyExists": "A ideia j\xE1 existe: {0}",
   "summary.usage": "Uso: sh summary.sh <plan-dir> (pasta com status.sh)",
   "summary.noJq": "summary.sh precisa de jq",
+  "plansummary.usage": "Uso: sh plan-summary.sh <plan-dir> [--pr <url>] (pasta com status.sh; escreve <plan-dir>/SUMMARY.md)",
+  "plansummary.noJq": "plan-summary.sh precisa de jq",
+  "plansummary.openTasks": "O plano tem tasks que n\xE3o est\xE3o done, cancelled nem abandoned: {0}. O resumo s\xF3 se escreve para um plano conclu\xEDdo.",
+  "plansummary.title": "{0} \u2014 resumo",
   "selftest.usage": "Uso: sh selftest.sh <plan-dir> (a pasta precisa de status.sh)",
   "selftest.fail": "FALHA",
   "selftest.statusValid": "status.sh sem (?), estado inv\xE1lido nem ID repetido",
@@ -757,7 +772,46 @@ var pt_BR_default = {
   "action.queued": "Na fila: roda quando a sess\xE3o ficar livre",
   "action.sent": "Enviada",
   "action.dropped": "Descartada: {0}",
-  "action.dismiss": "Dispensar"
+  "action.dismiss": "Dispensar",
+  "history.title": "Hist\xF3rico",
+  "history.toArchive": "Conclu\xEDdos, por arquivar ({0})",
+  "history.archive": "Arquivar",
+  "history.archiveLabel": "Arquivar o plano {0}",
+  "history.archivedSection": "Arquivados ({0})",
+  "history.empty": "Nenhum plano conclu\xEDdo ainda.",
+  "history.duration": "Dura\xE7\xE3o",
+  "history.tasks": "{0} {0|task conclu\xEDda|tasks conclu\xEDdas}",
+  "history.tokens": "{0} tokens gastos",
+  "history.pr": "PR do plano",
+  "history.phases": "Fases no tempo",
+  "history.phase": "Fase {0}: {1} \u2013 {2}",
+  "history.archivedOn": "Arquivado em {0}",
+  "history.openSummary": "Abrir o resumo de {0}",
+  "history.summaryTitle": "Resumo de {0}",
+  "history.summaryBack": "Voltar ao Hist\xF3rico",
+  "history.summaryNarrative": "O que foi entregue",
+  "history.summaryEmpty": "O resumo ainda n\xE3o tem texto.",
+  "history.started": "Come\xE7ou",
+  "history.finished": "Terminou",
+  "history.cancelled": "{0} {0|cancelada|canceladas}",
+  "history.abandoned": "{0} {0|abandonada|abandonadas}",
+  "history.subtasks": "{0} {0|subtask criada|subtasks criadas}",
+  "history.escalations": "{0} {0|escalada|escaladas}",
+  "history.runs": "{0} {0|corrida|corridas} do piloto",
+  "graph.title": "Depend\xEAncias",
+  "graph.criticalPath": "Caminho cr\xEDtico: {0}",
+  "graph.textAlternative": "{0}: depende de {1}; destrava {2}",
+  "graph.none": "nenhuma",
+  "graph.cycle": "Ciclo de bloqueio: {0}",
+  "taskinfo.goal": "Objetivo",
+  "taskinfo.tokens": "Tokens gastos",
+  "taskinfo.timeline": "Linha do tempo",
+  "taskinfo.timeline-claim": "reclamada",
+  "taskinfo.timeline-close": "fechada",
+  "taskinfo.timeline-release": "devolvida",
+  "taskinfo.timeline-run-start": "piloto come\xE7ou",
+  "taskinfo.timeline-run-end": "piloto terminou",
+  "taskinfo.timeline-handoff": "passada adiante"
 };
 
 // core/i18n/en.json
@@ -796,6 +850,7 @@ var en_default = {
   "plans.result": "{0} {0|plan|plans} \xB7 {1} of {2} {2|task|tasks}",
   "plans.resultOne": "1 plan \xB7 {0} of {1} {1|task|tasks}",
   "plans.allDone": "All done",
+  "plans.noActive": "No active plan. The finished ones are in History.",
   "plans.resumeRun": "Resume run",
   "view.now": "Now",
   "now.inProgress": "In progress",
@@ -1226,7 +1281,7 @@ var en_default = {
   "status.helpAll": "  --all      also lists done, cancelled and abandoned tasks and drafts",
   "status.helpOptions": "  --options  only the tasks that can start now, as TSV, most recommended first",
   "status.helpJson": "  --json     the same state as one JSON object, for machines",
-  "task.usage": "Usage: sh {0}/task.sh claim|release|reopen <ID> \xB7 close <ID> [--cwd <folder>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <reason> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <reason> --yes \xB7 trash --yes",
+  "task.usage": "Usage: sh {0}/task.sh claim <ID> [--session <id>] [--desktop-session <id>] [--run] \xB7 release|reopen <ID> \xB7 close <ID> [--cwd <folder>] \xB7 cancel <ID> [--replaced-by <ID>] --reason <reason> \xB7 giveup <ID> [--json] \xB7 giveup <ID> --reason <reason> --yes \xB7 session <ID> [--session <id>] [--desktop-session <id>] [--worker <id>] \xB7 tokens <ID> --add <n> \xB7 timeline run-start|run-end|handoff [--tasks <IDs>] [--ref <path>] [--session <id>] \xB7 trash --yes \xB7 archive --yes",
   "task.helpClaim": "  claim    ready, with every blocker done \u2192 in-progress",
   "task.helpClose": '  close    in-progress, with no "- [ ]" left in "## Done when", and its command items passing again \u2192 done',
   "task.helpRelease": "  release  in-progress \u2192 ready (a session that gave up before changing anything)",
@@ -1234,7 +1289,11 @@ var en_default = {
   "task.helpGiveup": "  giveup   the owner takes the task and its dependents out; without --yes it only shows what would fall",
   "task.helpReopen": "  reopen   undoes a give-up: the root and what fell with it go back to their previous state",
   "task.helpTrash": "  trash    moves the whole plan to agent_plans/_trash/<plan>-<UTC time>, only with --yes; refused while another session holds the lock of one of its tasks",
-  "task.unknownAction": "Unknown action: {0} (claim|close|release|cancel|giveup|reopen|trash)",
+  "task.helpSession": "  session  adds this agent's session (or the worker of --worker) to the ## Log of an in-progress task; with --worker, a done task too",
+  "task.helpTokens": "  tokens   adds <n> to the Tokens: of the task, in any status",
+  "task.helpTimeline": "  timeline appends a run-start, run-end or handoff line to notes/timeline.tsv",
+  "task.helpArchive": "  archive  moves the whole plan to agent_plans/_archive/<plan>, only with --yes; refused while a task is not done, cancelled or abandoned",
+  "task.unknownAction": "Unknown action: {0} (claim|close|release|cancel|giveup|reopen|session|tokens|timeline|trash|archive)",
   "task.notFound": "No task {0} in {1}/phase-*/",
   "task.ambiguousId": "{0} is the ID of more than one file: {1}. Rename them until one is left, then run again.",
   "task.lockBusy": "Another session is working on {0} right now (lock {1}/{2}). Try again; if it persists and no session is working on it, delete the folder {1}/{2}.",
@@ -1277,6 +1336,12 @@ var en_default = {
   "task.reopenDone": "{0} reopened; tasks in all: {1}",
   "task.trashOutside": "{0} is not a plan folder directly inside agent_plans/; nothing was moved.",
   "task.trashFailed": "Could not move {0} to {1}; the plan stayed where it was.",
+  "task.archiveOpen": "The plan has tasks that are not done, cancelled or abandoned: {0}. Only a finished plan is archived.",
+  "task.archiveOutside": "{0} is not a plan folder directly inside agent_plans/; nothing was archived.",
+  "task.archiveFailed": "Could not move {0} to {1}; the plan stayed where it was.",
+  "task.sessionNotInProgress": '{0} is "{1}": a session goes only on an in-progress task (with --worker, a done one too).',
+  "task.tokensInvalid": '{0}: --add takes an integer of 0 or more, not "{1}".',
+  "task.timelineKind": '"{0}" is not a kind this verb writes to the timeline: run-start, run-end or handoff.',
   "map.noTask": "No task found in {0}/phase-*/",
   "map.title": "Task map",
   "map.generated": "Generated by `sh {0}/map.sh` from the headers; do not edit by hand. Each task's state lives only in its own file's header \u2014 `sh {0}/status.sh` shows it live, and `README.md` says how a session starts.",
@@ -1332,6 +1397,10 @@ var en_default = {
   "idea.alreadyExists": "Idea already exists: {0}",
   "summary.usage": "Usage: sh summary.sh <plan-dir> (a folder with status.sh)",
   "summary.noJq": "summary.sh needs jq",
+  "plansummary.usage": "Usage: sh plan-summary.sh <plan-dir> [--pr <url>] (a folder with status.sh; writes <plan-dir>/SUMMARY.md)",
+  "plansummary.noJq": "plan-summary.sh needs jq",
+  "plansummary.openTasks": "The plan has tasks that are not done, cancelled or abandoned: {0}. The summary is written only for a finished plan.",
+  "plansummary.title": "{0} \u2014 summary",
   "selftest.usage": "Usage: sh selftest.sh <plan-dir> (the folder needs status.sh)",
   "selftest.fail": "FAIL",
   "selftest.statusValid": "status.sh without (?), an invalid state or a duplicated ID",
@@ -1519,7 +1588,46 @@ var en_default = {
   "action.queued": "Queued: it runs once the session is free",
   "action.sent": "Sent",
   "action.dropped": "Dropped: {0}",
-  "action.dismiss": "Dismiss"
+  "action.dismiss": "Dismiss",
+  "history.title": "History",
+  "history.toArchive": "Done, to archive ({0})",
+  "history.archive": "Archive",
+  "history.archiveLabel": "Archive the plan {0}",
+  "history.archivedSection": "Archived ({0})",
+  "history.empty": "No finished plan yet.",
+  "history.duration": "Duration",
+  "history.tasks": "{0} {0|task|tasks} done",
+  "history.tokens": "{0} tokens used",
+  "history.pr": "Plan pull request",
+  "history.phases": "Phases over time",
+  "history.phase": "Phase {0}: {1} \u2013 {2}",
+  "history.archivedOn": "Archived {0}",
+  "history.openSummary": "Open the summary of {0}",
+  "history.summaryTitle": "Summary of {0}",
+  "history.summaryBack": "Back to History",
+  "history.summaryNarrative": "What was delivered",
+  "history.summaryEmpty": "The summary has no text yet.",
+  "history.started": "Started",
+  "history.finished": "Finished",
+  "history.cancelled": "{0} cancelled",
+  "history.abandoned": "{0} abandoned",
+  "history.subtasks": "{0} {0|subtask|subtasks} created",
+  "history.escalations": "{0} {0|escalation|escalations}",
+  "history.runs": "{0} autopilot {0|run|runs}",
+  "graph.title": "Dependencies",
+  "graph.criticalPath": "Critical path: {0}",
+  "graph.textAlternative": "{0}: blocked by {1}; unblocks {2}",
+  "graph.none": "none",
+  "graph.cycle": "Blocker cycle: {0}",
+  "taskinfo.goal": "Goal",
+  "taskinfo.tokens": "Tokens used",
+  "taskinfo.timeline": "Timeline",
+  "taskinfo.timeline-claim": "claimed",
+  "taskinfo.timeline-close": "closed",
+  "taskinfo.timeline-release": "released",
+  "taskinfo.timeline-run-start": "autopilot started",
+  "taskinfo.timeline-run-end": "autopilot ended",
+  "taskinfo.timeline-handoff": "handed off"
 };
 
 // core/i18n/src/plural.ts
@@ -1536,8 +1644,8 @@ function rulesFor(language) {
   }
   return rules;
 }
-function pluralForm(count, one, other, language) {
-  return rulesFor(language).select(Number(count)) === "one" ? one : other;
+function pluralForm(count2, one, other, language) {
+  return rulesFor(language).select(Number(count2)) === "one" ? one : other;
 }
 function format(text3, args, language = "en") {
   return text3.replace(/\{(\d+)(\|[^{}|]*\|[^{}|]*)?\}/g, (marker, n, forms) => {
@@ -1661,6 +1769,10 @@ function minutesBetween(started, finished) {
   if (a === void 0 || b === void 0 || b < a) return null;
   return Math.floor((b - a) / 6e4);
 }
+function readableDate(text3) {
+  const m = text3 === null ? null : /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})Z$/.exec(text3);
+  return m ? `${m[1]} ${m[2]} UTC` : "\u2014";
+}
 function shortDuration(minutes, strings2 = stringsFor()) {
   if (minutes < 60) return strings2.t("duration.shortMin", minutes);
   const hours = Math.floor(minutes / 60);
@@ -1702,136 +1814,6 @@ function decideBadge(status) {
   if (status.tasks.some((t) => t.group === "owner")) return "owner";
   if (status.tasks.some((t) => t.group === "in-progress")) return "in-progress";
   return "idle";
-}
-
-// core/panel/src/view.ts
-var IDEA_ACTIONS = ["refine", "map", "open", "new", "folder"];
-function ideasView(ideas, actions) {
-  return {
-    actions: [...actions],
-    items: ideas.map((i) => ({
-      id: i.file,
-      title: i.title,
-      status: i.status,
-      questions: i.openQuestions,
-      ...i.status === "mapped" && i.plan ? { plan: i.plan } : {}
-    }))
-  };
-}
-function percentage(done, total) {
-  return total > 0 ? Math.round(done / total * 100) : 0;
-}
-function depthOf(id) {
-  return id.split(".").length - 1;
-}
-function viewTasks(tasks2, now) {
-  const unblocks = /* @__PURE__ */ new Map();
-  for (const t of tasks2) {
-    for (const b of t.blocked_by) {
-      const list = unblocks.get(b);
-      if (list) list.push(t.id);
-      else unblocks.set(b, [t.id]);
-    }
-  }
-  const done = new Set(tasks2.filter((t) => t.group === "done").map((t) => t.id));
-  return tasks2.map((t) => ({
-    id: t.id,
-    title: t.title,
-    file: t.file,
-    group: t.group,
-    type: t.type,
-    track: t.track,
-    tier: t.tier,
-    repos: [...t.repos],
-    blockedBy: [...t.blocked_by],
-    waitingOn: [...t.waiting_on],
-    unblocks: unblocks.get(t.id) ?? [],
-    pendingUnblocks: t.unblocks,
-    started: t.started,
-    finished: t.finished,
-    nextStep: t.next_step,
-    phase: t.file.split("/")[0] ?? "",
-    depth: depthOf(t.id),
-    duration: t.finished !== null ? minutesBetween(t.started, t.finished) : t.group === "in-progress" ? minutesBetween(t.started, now) : null,
-    ...t.replaced_by ? { replacement: t.replaced_by } : {},
-    ...t.given_up_with ? { giveUpRoot: t.given_up_with } : {},
-    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {},
-    ...t.paused ? { paused: true, pausedOn: t.blocked_by.filter((b) => !done.has(b)) } : {},
-    ...t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {},
-    ...t.role ? { role: t.role } : {}
-  }));
-}
-function countOf(tasks2) {
-  const c = {};
-  for (const t of tasks2) c[t.group] = (c[t.group] ?? 0) + 1;
-  return c;
-}
-function planView(plan, now, strings2 = stringsFor()) {
-  if ("error" in plan) {
-    return {
-      id: plan.folder,
-      name: plan.name,
-      pct: 0,
-      done: 0,
-      total: 0,
-      phases: [],
-      tasks: [],
-      parallel: [],
-      error: errorText(plan.error, strings2)
-    };
-  }
-  const { status } = plan;
-  const tasks2 = viewTasks(status.tasks, now);
-  const byPhase = /* @__PURE__ */ new Map();
-  for (const t of tasks2) {
-    const list = byPhase.get(t.phase);
-    if (list) list.push(t);
-    else byPhase.set(t.phase, [t]);
-  }
-  return {
-    id: plan.folder,
-    name: plan.name,
-    badge: decideBadge(status),
-    pct: status.progress.pct,
-    done: status.progress.done,
-    total: status.progress.total,
-    phases: status.phases.map((f) => {
-      const phaseTasks = byPhase.get(f.dir) ?? [];
-      return {
-        title: f.title,
-        done: f.done,
-        total: f.total,
-        pct: percentage(f.done, f.total),
-        dir: f.dir,
-        inProgress: f.in_progress,
-        abandoned: f.abandoned === true,
-        counts: countOf(phaseTasks),
-        tasks: phaseTasks
-      };
-    }),
-    tasks: tasks2,
-    parallel: [...status.parallel],
-    ...status.run ? { log: status.run.log, runOpen: status.run.open } : {}
-  };
-}
-function nowView(plans) {
-  const byUnblocks = (a, b) => b.task.pendingUnblocks - a.task.pendingUnblocks;
-  const slices = plans.filter((p) => p.error === void 0).map((p) => {
-    const items = (group) => p.tasks.filter((t) => t.group === group).map((task) => ({ task, parallel: p.parallel.includes(task.id) }));
-    return {
-      plan: p,
-      running: items("in-progress"),
-      owner: items("owner").sort(byUnblocks),
-      available: items("available").sort(byUnblocks),
-      next: items("blocked").sort((a, b) => a.task.waitingOn.length - b.task.waitingOn.length)
-    };
-  });
-  const size = (r) => r.running.length + r.owner.length + r.available.length + r.next.length;
-  const priority = (r) => r.owner.length > 0 ? 0 : r.available.length > 0 ? 1 : 2;
-  const withContent = slices.filter((r) => size(r) > 0).sort((a, b) => priority(a) - priority(b));
-  const action = slices.some((r) => r.running.length + r.owner.length + r.available.length > 0);
-  const empty = action || slices.length === 0 ? null : slices.some((r) => r.next.length > 0) ? "waiting" : "done";
-  return { plans: withContent, empty };
 }
 
 // core/reader/src/util.ts
@@ -1883,6 +1865,15 @@ function tierOf(v) {
   return v === "junior" || v === "mid" ? v : "senior";
 }
 var PLAN_FILE = "plan.json";
+var ARCHIVE_DIR = "_archive";
+var SUMMARY_FILE = "SUMMARY.md";
+var TIMELINE_FILE = "notes/timeline.tsv";
+function planStateOf(tasks2, inArchive) {
+  if (inArchive) return "archived";
+  if (tasks2.length === 0) return "active";
+  return tasks2.every((t) => t.status === "done" || t.status === "cancelled" || t.status === "abandoned") ? "done" : "active";
+}
+var TIMELINE_KINDS = ["claim", "close", "release", "run-start", "run-end", "handoff"];
 function readerError(code, ...args) {
   return { code, args };
 }
@@ -1956,8 +1947,8 @@ async function readPlan(files, base) {
   if ("error" in plan) return { ...base, error: { ...readerError("invalid", PLAN_FILE), cause: plan.error } };
   return { ...base, plan };
 }
-async function plansOfFolder(files, workspaceFolder) {
-  const root = files.join(workspaceFolder, "agent_plans");
+async function plansOfFolder(files, workspaceFolder, archive) {
+  const root = archive ? files.join(workspaceFolder, "agent_plans", ARCHIVE_DIR) : files.join(workspaceFolder, "agent_plans");
   let entries;
   try {
     entries = await files.list(root) ?? [];
@@ -1968,8 +1959,9 @@ async function plansOfFolder(files, workspaceFolder) {
   const read = await Promise.all(names.map((name) => readPlan(files, { workspaceFolder, name, folder: files.join(root, name) })));
   return read.filter((p) => p !== void 0);
 }
-async function discover(files, folders) {
-  const perFolder = await Promise.all(folders.map((p) => plansOfFolder(files, p)));
+async function discover(files, folders, options = {}) {
+  const archive = options.archive === true;
+  const perFolder = await Promise.all(folders.map((p) => plansOfFolder(files, p, archive)));
   return perFolder.flat();
 }
 
@@ -2049,8 +2041,8 @@ function globCheck(glob) {
   }
   return void 0;
 }
-function validOwns(list) {
-  const items = list.filter((g) => g !== "");
+function validOwns(list2) {
+  const items = list2.filter((g) => g !== "");
   return items.length > 0 && items.every((g) => globCheck(g) === void 0) ? items : [];
 }
 function segmentsMeet(a, b) {
@@ -2113,6 +2105,7 @@ var TITLE_WITHOUT_ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*[ \t]*(—|-)[ \t]*/;
 var NEXT_STEP = /^[ \t]*([-*][ \t]+)?Next step:[ \t]*/;
 var AUTOPILOT_LOG = /^run-([0-9]{4}-[0-9]{2}-[0-9]{2})(?:-([0-9]+))?\.md$/;
 var STAMP = /^# scripts_version: ([0-9]+)$/;
+var GOAL_HEADING = /^## (Goal|Objetivo)$/;
 function headerList(v) {
   return v.replace(/[ \t]/g, "").split(",").filter((x) => x !== "");
 }
@@ -2135,13 +2128,19 @@ function readHeader(text3) {
     given_up_with: ""
   };
   let inHeader = true;
+  let goalState = 0;
+  const goalLines = [];
   for (const raw of text3.split("\n")) {
     const line2 = raw.replace(/\r$/, "");
     if (!inHeader) {
       if (NEXT_STEP.test(line2)) c.next_step = line2.replace(NEXT_STEP, "");
+      if (goalState === 1) {
+        if (line2.startsWith("## ")) goalState = 2;
+        else goalLines.push(line2);
+      } else if (goalState === 0 && GOAL_HEADING.test(line2)) goalState = 1;
       continue;
     }
-    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
+    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Tokens|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
       line2
     );
     if (m) {
@@ -2167,6 +2166,10 @@ function readHeader(text3) {
           break;
         case "Role":
           c.role = v;
+          break;
+        case "Tokens":
+          if (/^[0-9]+$/.test(v)) c.tokens = Number(v);
+          else delete c.tokens;
           break;
         case "Started":
           c.started = v;
@@ -2194,6 +2197,10 @@ function readHeader(text3) {
       inHeader = false;
     }
   }
+  const blank = (l) => /^[ \t]*$/.test(l);
+  while (goalLines.length > 0 && blank(goalLines[0] ?? "")) goalLines.shift();
+  while (goalLines.length > 0 && blank(goalLines[goalLines.length - 1] ?? "")) goalLines.pop();
+  if (goalLines.length > 0) c.goal = goalLines.join("\n");
   return c;
 }
 function excluded(status) {
@@ -2215,6 +2222,13 @@ function byBytes(a, b) {
 function folderName(folder) {
   const parts = folder.split(/[\\/]/).filter((p) => p !== "");
   return parts[parts.length - 1] ?? folder;
+}
+function parentOf(folder) {
+  let end2 = folder.length;
+  while (end2 > 0 && (folder[end2 - 1] === "/" || folder[end2 - 1] === "\\")) end2--;
+  const trimmed = folder.slice(0, end2);
+  const i = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  return i < 0 ? "" : trimmed.slice(0, i);
 }
 function planField(planJson, field, fallback) {
   if (planJson === void 0) return fallback;
@@ -2381,22 +2395,24 @@ async function readStatus(files, folder, filter2) {
       file: t.file,
       ...t.owns.length === 0 ? {} : { owns: t.owns },
       ...t.role === "" ? {} : { role: t.role },
+      ...t.tokens === void 0 ? {} : { tokens: t.tokens },
+      ...t.goal === void 0 ? {} : { goal: t.goal },
       ...paused ? { paused: true } : {},
       ...t.replaced_by === "" ? {} : { replaced_by: t.replaced_by },
       ...t.given_up_by === "" ? {} : { given_up_by: t.given_up_by },
       ...t.given_up_with === "" ? {} : { given_up_with: t.given_up_with }
     };
   });
-  const counts = /* @__PURE__ */ new Map();
+  const counts2 = /* @__PURE__ */ new Map();
   for (const t of tasks2) {
     const phase = t.file.slice(0, t.file.indexOf("/"));
-    let f = counts.get(phase);
-    if (!f) counts.set(phase, f = { dir: phase, title: phase, done: 0, total: 0, in_progress: 0 });
+    let f = counts2.get(phase);
+    if (!f) counts2.set(phase, f = { dir: phase, title: phase, done: 0, total: 0, in_progress: 0 });
     if (!excluded(t.group)) f.total++;
     if (t.group === "done") f.done++;
     if (t.group === "in-progress") f.in_progress++;
   }
-  const phases = [...counts.values()];
+  const phases = [...counts2.values()];
   for (const f of phases) {
     const ofPhase = read.filter((t) => t.phase === f.dir);
     if (ofPhase.every((t) => excluded(state(t))) && ofPhase.some((t) => state(t) === "abandoned")) f.abandoned = true;
@@ -2445,6 +2461,7 @@ async function readStatus(files, folder, filter2) {
   return {
     contract: 1,
     name: folderName(folder),
+    plan_state: planStateOf(read, folderName(parentOf(folder)) === ARCHIVE_DIR),
     language: planField(planJson, "language", "pt-BR"),
     profile: planField(planJson, "profile", "full"),
     ...shape === "" ? {} : { shape },
@@ -3108,44 +3125,44 @@ function parsePreflightLines(lines) {
       activeList = null;
       continue;
     }
-    const body3 = line2.replace(/^[-*][ \t]+/, "");
-    if (/(?:^|[·•])[ \t]*(?:Paralelo|Parallelism|Parallel):/i.test(body3)) {
+    const body4 = line2.replace(/^[-*][ \t]+/, "");
+    if (/(?:^|[·•])[ \t]*(?:Paralelo|Parallelism|Parallel):/i.test(body4)) {
       activeList = null;
-      const pMatch = /(?:Paralelo|Parallelism|Parallel):[ \t]*(\d+)/i.exec(body3);
+      const pMatch = /(?:Paralelo|Parallelism|Parallel):[ \t]*(\d+)/i.exec(body4);
       if (pMatch?.[1]) preflight.parallel = Number(pMatch[1]);
-      const wsMatch = /Workspace:[ \t]*(inherit|share)\b/i.exec(body3);
+      const wsMatch = /Workspace:[ \t]*(inherit|share)\b/i.exec(body4);
       if (wsMatch?.[1]) preflight.workspaceMode = wsMatch[1].toLowerCase();
-      const decMatch = /(?:Decis\u00f5es|Decisions):[ \t]*(prepare|decide)\b/i.exec(body3);
+      const decMatch = /(?:Decis\u00f5es|Decisions):[ \t]*(prepare|decide)\b/i.exec(body4);
       if (decMatch?.[1]) preflight.decisionMode = decMatch[1].toLowerCase();
       continue;
     }
-    const modeM = /^(?:Mode|Modo):/i.exec(body3);
+    const modeM = /^(?:Mode|Modo):/i.exec(body4);
     if (modeM) {
       activeList = null;
-      const value = body3.slice(modeM[0].length).trim().toLowerCase();
+      const value = body4.slice(modeM[0].length).trim().toLowerCase();
       if (value.startsWith("workflow")) preflight.runMode = "workflow";
       else if (value.startsWith("subagent")) preflight.runMode = "subagents";
       continue;
     }
-    if (/^(?:Condutora|Conductor):/i.test(body3)) {
+    if (/^(?:Condutora|Conductor):/i.test(body4)) {
       activeList = null;
-      const links = extractConversationLinks(body3);
+      const links = extractConversationLinks(body4);
       if (links[0]) preflight.conductor = links[0];
       continue;
     }
-    if (/^(?:Progresso\s+no\s+in\u00edcio|Starting\s+progress|Progress\s+at\s+the\s+start):/i.test(body3)) {
+    if (/^(?:Progresso\s+no\s+in\u00edcio|Starting\s+progress|Progress\s+at\s+the\s+start):/i.test(body4)) {
       activeList = null;
-      preflight.progressStart = parseProgressSnapshot(body3);
+      preflight.progressStart = parseProgressSnapshot(body4);
       continue;
     }
-    const ownerM = /^(?:Fronteira\s+do\s+dono|Owner\s+boundary):(.*)$/i.exec(body3);
+    const ownerM = /^(?:Fronteira\s+do\s+dono|Owner\s+boundary):(.*)$/i.exec(body4);
     if (ownerM) {
       activeList = "owner";
       const val = ownerM[1].trim();
       if (val && !isEmptyDash(val)) preflight.ownerBoundary.push(val);
       continue;
     }
-    const settledM = /^(?:Resolvidas\s+no\s+pr\u00e9-voo|Settled\s+in(?:\s+the)?\s+preflight):(.*)$/i.exec(body3);
+    const settledM = /^(?:Resolvidas\s+no\s+pr\u00e9-voo|Settled\s+in(?:\s+the)?\s+preflight):(.*)$/i.exec(body4);
     if (settledM) {
       activeList = "settled";
       const val = settledM[1].trim();
@@ -3567,6 +3584,236 @@ function parseRunJournal(text3, file = "") {
   };
 }
 
+// core/reader/src/timeline.ts
+var TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/;
+function isKind(value) {
+  return TIMELINE_KINDS.includes(value);
+}
+function orNull(value) {
+  return value === "-" ? null : value;
+}
+function parseTimeline(text3) {
+  const events = [];
+  for (const raw of text3.split("\n")) {
+    const line2 = raw.replace(/\r$/, "");
+    const fields = line2.split("	");
+    if (fields.length !== 5) continue;
+    const [time = "", kind = "", tasks2 = "", session = "", ref = ""] = fields;
+    if (!TIME_RE.test(time) || !isKind(kind)) continue;
+    events.push({
+      time,
+      kind,
+      tasks: tasks2 === "-" ? [] : tasks2.split(",").filter((id) => id !== ""),
+      session: orNull(session),
+      ref: orNull(ref)
+    });
+  }
+  return events;
+}
+async function readPlanTimelineFromFiles(files, planFolder) {
+  const text3 = await files.read(files.join(planFolder, ...TIMELINE_FILE.split("/")));
+  return text3 === void 0 ? [] : parseTimeline(text3);
+}
+function timelineOfTask(events, id) {
+  return events.filter((e) => e.tasks.includes(id));
+}
+
+// core/reader/src/summary.ts
+function count(value) {
+  return /^\d+$/.test(value) ? Number(value) : 0;
+}
+function orNull2(value) {
+  return value === "" ? null : value;
+}
+function isSpaceOrTab(c) {
+  return c === " " || c === "	";
+}
+function keyValue(line2) {
+  const colon = line2.indexOf(":");
+  if (colon <= 0) return null;
+  let start = colon + 1;
+  let end2 = line2.length;
+  while (start < end2 && isSpaceOrTab(line2[start])) start++;
+  while (end2 > start && isSpaceOrTab(line2[end2 - 1])) end2--;
+  const value = line2.slice(start, end2);
+  if (/[\r\u2028\u2029]/.test(value)) return null;
+  return [line2.slice(0, colon), value];
+}
+function parseSummary(text3) {
+  const keys = /* @__PURE__ */ new Map();
+  const phases = /* @__PURE__ */ new Map();
+  for (const raw of text3.split("\n")) {
+    const line2 = raw.replace(/\r$/, "");
+    if (line2.startsWith("# ")) break;
+    const field = keyValue(line2);
+    if (!field) continue;
+    const [key, value] = field;
+    const p = /^Phase (\d+)$/.exec(key);
+    if (p) {
+      const times = value.split(/[ \t]+/).filter((s) => s !== "");
+      const n = Number(p[1]);
+      if (times.length === 2) phases.set(n, { phase: n, started: times[0] ?? "", finished: times[1] ?? "" });
+      else phases.delete(n);
+      continue;
+    }
+    keys.set(key, value);
+  }
+  const plan = keys.get("Plan");
+  if (plan === void 0 || plan === "") return null;
+  return {
+    plan,
+    started: orNull2(keys.get("Started") ?? ""),
+    finished: orNull2(keys.get("Finished") ?? ""),
+    archived: orNull2(keys.get("Archived") ?? ""),
+    phases: [...phases.values()],
+    tasksDone: count(keys.get("Tasks done") ?? ""),
+    tasksCancelled: count(keys.get("Tasks cancelled") ?? ""),
+    tasksAbandoned: count(keys.get("Tasks abandoned") ?? ""),
+    subtasks: count(keys.get("Subtasks") ?? ""),
+    escalations: count(keys.get("Escalations") ?? ""),
+    runs: count(keys.get("Runs") ?? ""),
+    tokens: count(keys.get("Tokens") ?? ""),
+    pr: orNull2(keys.get("PR") ?? "")
+  };
+}
+function summaryNarrative(text3) {
+  const lines = text3.split("\n").map((l) => l.replace(/\r$/, ""));
+  const title = lines.findIndex((l) => l.startsWith("# "));
+  if (title < 0) return "";
+  const body4 = lines.slice(title + 1);
+  let start = 0;
+  let end2 = body4.length;
+  while (start < end2 && (body4[start] ?? "").trim() === "") start++;
+  while (end2 > start && (body4[end2 - 1] ?? "").trim() === "") end2--;
+  return body4.slice(start, end2).join("\n");
+}
+
+// core/reader/src/graph.ts
+function isExcludedGroup(group) {
+  return group === "cancelled" || group === "abandoned";
+}
+function resolveFilterPhase(phases, rawFilter) {
+  const trimmed = rawFilter?.trim();
+  if (!trimmed) return void 0;
+  const exact = phases.find((p) => p.dir === trimmed);
+  if (exact) return exact.dir;
+  const lower = trimmed.toLowerCase();
+  const prefix = phases.find((p) => p.dir.toLowerCase().startsWith(lower));
+  return prefix ? prefix.dir : trimmed;
+}
+function longestChain(activeTasks, byId) {
+  const memo = /* @__PURE__ */ new Map();
+  const visiting = /* @__PURE__ */ new Set();
+  const parent = /* @__PURE__ */ new Map();
+  const cycleSet = /* @__PURE__ */ new Set();
+  const depthOf2 = (id) => {
+    const cached = memo.get(id);
+    if (cached !== void 0) return cached;
+    if (visiting.has(id)) {
+      cycleSet.add(id);
+      return 0;
+    }
+    visiting.add(id);
+    let best = 0;
+    let bestParent = "";
+    const task = byId.get(id);
+    if (task) {
+      for (const blockerId of task.blocked_by) {
+        if (!byId.has(blockerId)) continue;
+        const d = depthOf2(blockerId);
+        if (d > best) {
+          best = d;
+          bestParent = blockerId;
+        }
+      }
+    }
+    visiting.delete(id);
+    if (bestParent) parent.set(id, bestParent);
+    const val = best + 1;
+    memo.set(id, val);
+    return val;
+  };
+  let lastCriticalId = "";
+  let longestDepth = 0;
+  for (const task of activeTasks) {
+    const d = depthOf2(task.id);
+    if (d > longestDepth) {
+      longestDepth = d;
+      lastCriticalId = task.id;
+    }
+  }
+  const criticalPath = [];
+  const seen = /* @__PURE__ */ new Set();
+  let cursor = lastCriticalId || void 0;
+  while (cursor && !seen.has(cursor)) {
+    seen.add(cursor);
+    criticalPath.unshift(cursor);
+    cursor = parent.get(cursor);
+  }
+  return { criticalPath, cycleTasks: [...cycleSet] };
+}
+function buildPlanGraph(options) {
+  const { status } = options;
+  const includeDone = options.includeDone ?? true;
+  const activeTasks = [];
+  const byId = /* @__PURE__ */ new Map();
+  for (const task of status.tasks) {
+    if (isExcludedGroup(task.group)) continue;
+    activeTasks.push(task);
+    if (!byId.has(task.id)) byId.set(task.id, task);
+  }
+  const excludedCount = status.tasks.length - activeTasks.length;
+  const { criticalPath, cycleTasks } = longestChain(activeTasks, byId);
+  const unblocksMap = /* @__PURE__ */ new Map();
+  for (const task of activeTasks) {
+    for (const blockerId of task.blocked_by) {
+      const list2 = unblocksMap.get(blockerId);
+      if (list2) list2.push(task.id);
+      else unblocksMap.set(blockerId, [task.id]);
+    }
+  }
+  const filterPhase = resolveFilterPhase(status.phases, options.filterPhase);
+  const visibleTasks = activeTasks.filter((task) => {
+    const phaseDir = task.file.split("/")[0] ?? "";
+    if (filterPhase && phaseDir !== filterPhase) return false;
+    if (!includeDone && task.group === "done") return false;
+    return true;
+  });
+  const nodes = visibleTasks.map((task) => ({
+    id: task.id,
+    title: task.title,
+    file: task.file,
+    group: task.group,
+    type: task.type,
+    track: task.track,
+    tier: task.tier,
+    blockedBy: [...task.blocked_by],
+    unblocks: unblocksMap.get(task.id) ?? [],
+    nextStep: task.next_step
+  }));
+  const phases = status.phases.map((p) => ({
+    dir: p.dir,
+    title: p.title,
+    done: p.done,
+    total: p.total,
+    pct: p.total > 0 ? Math.round(p.done / p.total * 100) : 0
+  }));
+  return {
+    plan: options.plan,
+    planName: options.planName,
+    planRelativePath: options.planRelativePath,
+    progress: { done: status.progress.done, total: status.progress.total, pct: status.progress.pct },
+    phases,
+    nodes,
+    criticalPath,
+    cycleTasks,
+    excludedCount,
+    ...filterPhase ? { filterPhase } : {},
+    includeDone,
+    parallel: [...status.parallel]
+  };
+}
+
 // core/reader/src/inbox.ts
 var RECOMMENDED_PAREN_RE = /\((?:recomendad[ao]|recommended)\)/i;
 var RECOMMENDED_WORD_RE = /\b(?:recomendad[ao]|recommended)\b[.:]?/i;
@@ -3749,9 +3996,9 @@ function finalizeOptions(rawItems) {
     if (!raw) continue;
     const parsed = parseOptionLine(raw);
     const baseId = normalizeOptionId(parsed.rawId) || `option-${i + 1}`;
-    const count = (seen.get(baseId) ?? 0) + 1;
-    seen.set(baseId, count);
-    const id = count === 1 ? baseId : `${baseId}-${count}`;
+    const count2 = (seen.get(baseId) ?? 0) + 1;
+    seen.set(baseId, count2);
+    const id = count2 === 1 ? baseId : `${baseId}-${count2}`;
     out.push({
       id,
       label: parsed.label,
@@ -3962,15 +4209,15 @@ function readSteps(lines, out) {
     const indent = indentOf(line2);
     if (current3 >= 0 && indent > 0 && line2.slice(indent).startsWith("```")) {
       const info = line2.slice(indent + 3).trim();
-      const body3 = [];
+      const body4 = [];
       i++;
       while (i < lines.length && !lines[i].text.trim().startsWith("```")) {
         const inner = lines[i].text;
-        body3.push(inner.slice(Math.min(indent, indentOf(inner))));
+        body4.push(inner.slice(Math.min(indent, indentOf(inner))));
         i++;
       }
-      while (body3.length > 0 && body3[body3.length - 1].trim() === "") body3.pop();
-      out[current3] = [out[current3], FENCE + info, ...body3, FENCE].join("\n");
+      while (body4.length > 0 && body4[body4.length - 1].trim() === "") body4.pop();
+      out[current3] = [out[current3], FENCE + info, ...body4, FENCE].join("\n");
       continue;
     }
     const m = LIST_ITEM_RE.exec(line2);
@@ -4077,6 +4324,214 @@ async function readPlanInboxFromFiles(files, planFolder, preloadedStatus) {
 
 // core/reader/src/inbox-edit.ts
 var CLEAR_NEXT_STEP = `${["Next", "step:"].join(" ")} \u2014`;
+
+// core/panel/src/view.ts
+function planStateOfView(p) {
+  return p.state ?? planStateOf(
+    p.tasks.map((t) => ({ status: t.group })),
+    false
+  );
+}
+function isActivePlan(p) {
+  return planStateOfView(p) === "active";
+}
+var IDEA_ACTIONS = ["refine", "map", "open", "new", "folder"];
+function ideasView(ideas, actions) {
+  return {
+    actions: [...actions],
+    items: ideas.map((i) => ({
+      id: i.file,
+      title: i.title,
+      status: i.status,
+      questions: i.openQuestions,
+      ...i.status === "mapped" && i.plan ? { plan: i.plan } : {}
+    }))
+  };
+}
+function percentage(done, total) {
+  return total > 0 ? Math.round(done / total * 100) : 0;
+}
+function depthOf(id) {
+  return id.split(".").length - 1;
+}
+function viewTasks(tasks2, now) {
+  const unblocks = /* @__PURE__ */ new Map();
+  for (const t of tasks2) {
+    for (const b of t.blocked_by) {
+      const list2 = unblocks.get(b);
+      if (list2) list2.push(t.id);
+      else unblocks.set(b, [t.id]);
+    }
+  }
+  const done = new Set(tasks2.filter((t) => t.group === "done").map((t) => t.id));
+  return tasks2.map((t) => ({
+    id: t.id,
+    title: t.title,
+    file: t.file,
+    group: t.group,
+    type: t.type,
+    track: t.track,
+    tier: t.tier,
+    repos: [...t.repos],
+    blockedBy: [...t.blocked_by],
+    waitingOn: [...t.waiting_on],
+    unblocks: unblocks.get(t.id) ?? [],
+    pendingUnblocks: t.unblocks,
+    started: t.started,
+    finished: t.finished,
+    nextStep: t.next_step,
+    phase: t.file.split("/")[0] ?? "",
+    depth: depthOf(t.id),
+    duration: t.finished !== null ? minutesBetween(t.started, t.finished) : t.group === "in-progress" ? minutesBetween(t.started, now) : null,
+    ...t.replaced_by ? { replacement: t.replaced_by } : {},
+    ...t.given_up_with ? { giveUpRoot: t.given_up_with } : {},
+    ...t.given_up_by === "owner" ? { ownerGiveUp: true } : {},
+    ...t.paused ? { paused: true, pausedOn: t.blocked_by.filter((b) => !done.has(b)) } : {},
+    ...t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {},
+    ...t.role ? { role: t.role } : {},
+    ...t.tokens !== void 0 ? { tokens: t.tokens } : {},
+    ...t.goal ? { goal: t.goal } : {}
+  }));
+}
+function countOf(tasks2) {
+  const c = {};
+  for (const t of tasks2) c[t.group] = (c[t.group] ?? 0) + 1;
+  return c;
+}
+function planView(plan, now, strings2 = stringsFor()) {
+  if ("error" in plan) {
+    return {
+      id: plan.folder,
+      name: plan.name,
+      pct: 0,
+      done: 0,
+      total: 0,
+      phases: [],
+      tasks: [],
+      parallel: [],
+      error: errorText(plan.error, strings2)
+    };
+  }
+  const { status } = plan;
+  const tasks2 = viewTasks(status.tasks, now);
+  const byPhase = /* @__PURE__ */ new Map();
+  for (const t of tasks2) {
+    const list2 = byPhase.get(t.phase);
+    if (list2) list2.push(t);
+    else byPhase.set(t.phase, [t]);
+  }
+  return {
+    id: plan.folder,
+    name: plan.name,
+    badge: decideBadge(status),
+    pct: status.progress.pct,
+    done: status.progress.done,
+    total: status.progress.total,
+    phases: status.phases.map((f) => {
+      const phaseTasks = byPhase.get(f.dir) ?? [];
+      return {
+        title: f.title,
+        done: f.done,
+        total: f.total,
+        pct: percentage(f.done, f.total),
+        dir: f.dir,
+        inProgress: f.in_progress,
+        abandoned: f.abandoned === true,
+        counts: countOf(phaseTasks),
+        tasks: phaseTasks
+      };
+    }),
+    tasks: tasks2,
+    parallel: [...status.parallel],
+    ...status.run ? { log: status.run.log, runOpen: status.run.open } : {},
+    state: status.plan_state ?? planStateOf(
+      status.tasks.map((t) => ({ status: t.group })),
+      false
+    ),
+    ...status.timeline ? { timeline: status.timeline.map((e) => ({ ...e, tasks: [...e.tasks] })) } : {}
+  };
+}
+function nowView(plans) {
+  const byUnblocks = (a, b) => b.task.pendingUnblocks - a.task.pendingUnblocks;
+  const slices = plans.filter((p) => p.error === void 0).map((p) => {
+    const items = (group) => p.tasks.filter((t) => t.group === group).map((task) => ({ task, parallel: p.parallel.includes(task.id) }));
+    return {
+      plan: p,
+      running: items("in-progress"),
+      owner: items("owner").sort(byUnblocks),
+      available: items("available").sort(byUnblocks),
+      next: items("blocked").sort((a, b) => a.task.waitingOn.length - b.task.waitingOn.length)
+    };
+  });
+  const size = (r) => r.running.length + r.owner.length + r.available.length + r.next.length;
+  const priority = (r) => r.owner.length > 0 ? 0 : r.available.length > 0 ? 1 : 2;
+  const withContent = slices.filter((r) => size(r) > 0).sort((a, b) => priority(a) - priority(b));
+  const action = slices.some((r) => r.running.length + r.owner.length + r.available.length > 0);
+  const empty = action || slices.length === 0 ? null : slices.some((r) => r.next.length > 0) ? "waiting" : "done";
+  return { plans: withContent, empty };
+}
+
+// core/panel/src/history.ts
+var byName = (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+function cardOf(h) {
+  const s = h.summary;
+  return {
+    id: h.folder,
+    name: h.name,
+    started: s?.started ?? null,
+    finished: s?.finished ?? null,
+    archived: s?.archived ?? null,
+    duration: s ? minutesBetween(s.started, s.finished) : null,
+    tasksDone: s?.tasksDone ?? 0,
+    tasksCancelled: s?.tasksCancelled ?? 0,
+    tasksAbandoned: s?.tasksAbandoned ?? 0,
+    subtasks: s?.subtasks ?? 0,
+    escalations: s?.escalations ?? 0,
+    runs: s?.runs ?? 0,
+    tokens: s?.tokens ?? 0,
+    pr: s?.pr ?? null,
+    phases: (s?.phases ?? []).map((f) => ({ phase: f.phase, started: f.started, finished: f.finished }))
+  };
+}
+function historyView(plans, history) {
+  const toArchive = plans.filter((p) => planStateOfView(p) === "done").sort(byName);
+  const archived = history.map(cardOf).sort((a, b) => {
+    if (a.archived !== null && b.archived !== null && a.archived !== b.archived) return a.archived < b.archived ? 1 : -1;
+    if (a.archived === null && b.archived !== null) return 1;
+    if (a.archived !== null && b.archived === null) return -1;
+    return byName(a, b);
+  });
+  return { toArchive, archived };
+}
+function summaryScreenView(history, folder) {
+  const h = history.find((e) => e.folder === folder);
+  return h ? { card: cardOf(h), narrative: h.narrative } : void 0;
+}
+
+// core/panel/src/graph.ts
+function graphView(plan) {
+  return buildPlanGraph({
+    plan: plan.id,
+    planName: plan.name,
+    planRelativePath: plan.id,
+    status: {
+      progress: { done: plan.done, total: plan.total, pct: plan.pct },
+      phases: plan.phases,
+      tasks: plan.tasks.map((t) => ({
+        id: t.id,
+        title: t.title,
+        file: t.file,
+        group: t.group,
+        type: t.type,
+        track: t.track,
+        tier: t.tier,
+        blocked_by: t.blockedBy,
+        next_step: t.nextStep
+      })),
+      parallel: plan.parallel
+    }
+  });
+}
 
 // core/panel/src/util.ts
 function recordOf(x) {
@@ -4270,7 +4725,7 @@ function isIdeasView(x) {
 }
 
 // core/panel/src/types.ts
-var TABS = ["now", "plans", "ideas"];
+var TABS = ["now", "plans", "history", "ideas"];
 
 // core/panel/src/messages.ts
 var PLUGIN_STATES = /* @__PURE__ */ new Set(["active-project", "active-user", "inactive", "not-installed", "error", "checking", "installing"]);
@@ -4282,11 +4737,28 @@ function isCheck(x) {
 function isEnvironment(x) {
   return isRecord(x) && typeof x.ok === "boolean" && Array.isArray(x.checks) && x.checks.every(isCheck);
 }
+function isTextOrNull2(x) {
+  return x === null || typeof x === "string";
+}
+function isCount(x) {
+  return typeof x === "number" && Number.isInteger(x) && x >= 0;
+}
+function isSummaryPhase(x) {
+  return isRecord(x) && isCount(x.phase) && typeof x.started === "string" && typeof x.finished === "string";
+}
+function isSummaryData(x) {
+  if (!isRecord(x)) return false;
+  return typeof x.plan === "string" && isTextOrNull2(x.started) && isTextOrNull2(x.finished) && isTextOrNull2(x.archived) && Array.isArray(x.phases) && x.phases.every(isSummaryPhase) && isCount(x.tasksDone) && isCount(x.tasksCancelled) && isCount(x.tasksAbandoned) && isCount(x.subtasks) && isCount(x.escalations) && isCount(x.runs) && isCount(x.tokens) && isTextOrNull2(x.pr);
+}
+function isHistoryInput(x) {
+  if (!isRecord(x)) return false;
+  return typeof x.folder === "string" && x.folder.length > 0 && typeof x.name === "string" && (x.summary === null || isSummaryData(x.summary)) && typeof x.narrative === "string";
+}
 function isHostMessage(m) {
   if (!isRecord(m)) return false;
   switch (m.type) {
     case "status":
-      return Array.isArray(m.plans) && m.plans.every(isPlanView) && typeof m.updated === "string" && (m.ideas === void 0 || isIdeasView(m.ideas));
+      return Array.isArray(m.plans) && m.plans.every(isPlanView) && typeof m.updated === "string" && (m.ideas === void 0 || isIdeasView(m.ideas)) && (m.history === void 0 || Array.isArray(m.history) && m.history.every(isHistoryInput));
     case "loading":
       return typeof m.active === "boolean";
     case "plugin":
@@ -4378,7 +4850,7 @@ function readSaved(x) {
   const openPhases = {};
   for (const [plan, dirs] of Object.entries(recordOf(g.openPhases))) openPhases[plan] = strings(dirs);
   const pages = {};
-  for (const [list, n] of Object.entries(recordOf(g.pages))) if (typeof n === "number" && Number.isInteger(n) && n > 0) pages[list] = n;
+  for (const [list2, n] of Object.entries(recordOf(g.pages))) if (typeof n === "number" && Number.isInteger(n) && n > 0) pages[list2] = n;
   return {
     version: SAVED_VERSION,
     expanded: strings(g.expanded),
@@ -4388,13 +4860,14 @@ function readSaved(x) {
     advanced: g.advanced === true,
     view: g.view === "status" ? "status" : "phase",
     pages,
+    ...typeof g.summary === "string" && g.summary !== "" ? { summary: g.summary } : {},
     ...g.version !== void 0 ? hostData(g) : {}
   };
 }
 
 // core/panel/src/state.ts
 function fromSaved(saved) {
-  const { expanded, tab, openPhases, filters, advanced, view, pages, last, plugin, environment, notices } = saved;
+  const { expanded, tab, openPhases, filters, advanced, view, pages, last, plugin, environment, notices, summary: summary3 } = saved;
   return {
     expanded,
     tab,
@@ -4407,7 +4880,8 @@ function fromSaved(saved) {
     plugin,
     environment,
     notices: notices ?? [],
-    loading: false
+    loading: false,
+    ...summary3 !== void 0 ? { summary: summary3 } : {}
   };
 }
 function toSaved(s) {
@@ -4423,11 +4897,12 @@ function toSaved(s) {
     last: s.last,
     plugin: s.plugin,
     environment: s.environment,
-    notices: [...s.notices]
+    notices: [...s.notices],
+    ...s.summary !== void 0 ? { summary: s.summary } : {}
   };
 }
-function toggled(list, v) {
-  return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+function toggled(list2, v) {
+  return list2.includes(v) ? list2.filter((x) => x !== v) : [...list2, v];
 }
 function receiveStatus(s, m) {
   const ids = new Set(m.plans.map((p) => p.id));
@@ -4444,6 +4919,7 @@ function receiveStatus(s, m) {
   let detailStays = false;
   if (detail && "idea" in detail) detailStays = m.ideas?.items.some((i) => i.id === detail.idea) === true;
   else if (detail) detailStays = m.plans.find((p) => p.id === detail.plan)?.tasks.some((t) => t.id === detail.id) === true;
+  const summaryStays = s.summary !== void 0 && (m.history ?? []).some((h) => h.folder === s.summary);
   return {
     ...s,
     last: m,
@@ -4451,7 +4927,8 @@ function receiveStatus(s, m) {
     openPhases,
     pages,
     menuOpen: s.menuOpen !== void 0 && ids.has(s.menuOpen) ? s.menuOpen : void 0,
-    detail: detailStays ? detail : void 0
+    detail: detailStays ? detail : void 0,
+    summary: summaryStays ? s.summary : void 0
   };
 }
 function receive(s, m) {
@@ -4514,6 +4991,7 @@ function setView(s, view) {
 }
 function clearFilters(s) {
   const f = s.filters;
+  if (s.tab === "history") return s;
   if (s.tab === "now") return { ...s, filters: { ...f, now: { ...EMPTY_NOW_FILTERS, groups: [] } } };
   if (s.tab === "ideas") return { ...s, filters: { ...f, ideas: { ...EMPTY_IDEAS_FILTERS, states: [] } } };
   return { ...s, filters: { ...f, plans: { ...EMPTY_FILTERS, groups: [] } } };
@@ -4524,7 +5002,7 @@ function showMore(s, plan, phase) {
 }
 function setField(s, name, value) {
   const f = s.filters;
-  if (name === "q") return { ...s, filters: { ...f, [s.tab]: { ...f[s.tab], q: value } } };
+  if (name === "q") return s.tab === "history" ? s : { ...s, filters: { ...f, [s.tab]: { ...f[s.tab], q: value } } };
   if (name === "plan") return { ...s, filters: { ...f, now: { ...f.now, plan: value } } };
   return { ...s, filters: { ...f, plans: { ...f.plans, [name]: value } } };
 }
@@ -4550,6 +5028,12 @@ function goToTask(s, task) {
     }
   };
 }
+function openSummary(s, folder) {
+  return { ...selectTab(s, "history"), summary: folder };
+}
+function closeSummary(s) {
+  return { ...s, summary: void 0 };
+}
 function goToIdeaPlan(s, plan) {
   const id = ideaPlan(s.last?.plans ?? [], plan);
   const expanded = id === void 0 || s.expanded.includes(id) ? s.expanded : [...s.expanded, id];
@@ -4564,13 +5048,14 @@ function tabCounters(plans, ideas) {
     ofOwner,
     counters: {
       now: tasksIn("in-progress") + ofOwner + tasksIn("available"),
-      plans: plans.length,
+      plans: plans.filter(isActivePlan).length,
+      history: plans.filter((p) => planStateOfView(p) === "done").length,
       ideas: ideas?.items.filter((i) => i.status !== "mapped" && i.status !== "invalid").length ?? 0
     }
   };
 }
 function tabLabels(x) {
-  return { now: x.t("view.now"), plans: x.t("view.plans"), ideas: x.t("ideas.title") };
+  return { now: x.t("view.now"), plans: x.t("view.plans"), history: x.t("history.title"), ideas: x.t("ideas.title") };
 }
 
 // core/panel/src/confirmation-model.ts
@@ -4592,6 +5077,7 @@ function skillCommand(action, plugin = "plan-relay") {
   if ("map" in action) return skill("map", action.map);
   if ("plan" in action) return skill("plan", `${action.plan} ${action.id}`);
   if ("idea" in action) return skill("idea");
+  if ("archive" in action) return skill("archive", action.archive);
   return skill("run", `agent_plans/${action.run}`);
 }
 function skillPrompt(action, plugin = "plan-relay") {
@@ -4643,8 +5129,8 @@ function planNotice(name, action, status, strings2 = stringsFor(), trash = strin
   if (status.running > 0) running.push(tasks(status.running, t));
   if (status.runOpen) running.push(t("notice.runOpen"));
   if (running.length === 0) return { strong: false, text: text3, detail: trash };
-  const list = running.length === 1 ? running[0] ?? "" : t("notice.and", running[0] ?? "", running[1] ?? "");
-  return { strong: true, text: text3, detail: t("notice.workRunning", list, trash) };
+  const list2 = running.length === 1 ? running[0] ?? "" : t("notice.and", running[0] ?? "", running[1] ?? "");
+  return { strong: true, text: text3, detail: t("notice.workRunning", list2, trash) };
 }
 
 // core/panel/src/inbox.ts
@@ -4808,6 +5294,13 @@ function runMessage(runs, strings2) {
 
 // hosts/claude-mod/src/data/load.ts
 var IDEA_ACTIONS2 = [];
+async function timelineOf(files, folder) {
+  try {
+    return await readPlanTimelineFromFiles(files, folder);
+  } catch {
+    return void 0;
+  }
+}
 async function loadPlans(files, root) {
   const discovered = await discover(files, [root]);
   return Promise.all(
@@ -4815,15 +5308,36 @@ async function loadPlans(files, root) {
       const base = { workspaceFolder: p.workspaceFolder, name: p.name, folder: p.folder };
       try {
         const r = "error" in p ? p : await readStatus(files, p.folder);
-        return "error" in r ? { ...base, error: r.error } : { ...base, status: r };
+        if ("error" in r) return { ...base, error: r.error };
+        const timeline = await timelineOf(files, p.folder);
+        return { ...base, status: timeline === void 0 ? r : { ...r, timeline } };
       } catch (e) {
         return { ...base, error: readerError("exception", errorMessage(e)) };
       }
     })
   );
 }
+async function loadHistory(files, root) {
+  const archived = await discover(files, [root], { archive: true });
+  return Promise.all(
+    archived.map(async (p) => {
+      let text3;
+      try {
+        text3 = await files.read(files.join(p.folder, SUMMARY_FILE));
+      } catch {
+        text3 = void 0;
+      }
+      return {
+        folder: p.folder,
+        name: p.name,
+        summary: text3 === void 0 ? null : parseSummary(text3),
+        narrative: text3 === void 0 ? "" : summaryNarrative(text3)
+      };
+    })
+  );
+}
 async function readPlans(files, root) {
-  const [plans, ideas] = await Promise.all([loadPlans(files, root), discoverIdeas(files, [root])]);
+  const [plans, ideas, history] = await Promise.all([loadPlans(files, root), discoverIdeas(files, [root]), loadHistory(files, root)]);
   const inbox = await Promise.all(
     plans.map(async (p) => {
       const base = { name: p.name, folder: p.folder };
@@ -4836,7 +5350,7 @@ async function readPlans(files, root) {
       journal: "error" in p ? null : await readLatestJournal(files, p.folder)
     }))
   );
-  return { plans, ideas, inbox, runs };
+  return { plans, ideas, inbox, runs, history };
 }
 function hourMinute(d) {
   const two = (n) => String(n).padStart(2, "0");
@@ -4847,7 +5361,8 @@ function statusMessage(reading, when, strings2) {
     type: "status",
     plans: reading.plans.map((p) => planView(p, when, strings2)),
     updated: hourMinute(when),
-    ideas: ideasView(reading.ideas, IDEA_ACTIONS2)
+    ideas: ideasView(reading.ideas, IDEA_ACTIONS2),
+    history: reading.history
   };
 }
 
@@ -4920,8 +5435,8 @@ function hasSvg(el) {
 function whole(n) {
   return n !== void 0 && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
-function barSegments(counts, total, width) {
-  const states = BAR_STATES.map((group) => ({ group, n: whole(counts[group]) })).filter((s) => s.n > 0);
+function barSegments(counts2, total, width) {
+  const states = BAR_STATES.map((group) => ({ group, n: whole(counts2[group]) })).filter((s) => s.n > 0);
   const sum = states.reduce((acc, s) => acc + s.n, 0);
   const base = Math.max(whole(total), sum);
   if (base === 0) return [];
@@ -4945,8 +5460,8 @@ function withCount(el, key, figure, done, total) {
   });
 }
 var percent = (units) => `${units / 10}%`;
-function barSource(counts, total) {
-  const segments = barSegments(counts, total, BAR_UNITS).flatMap((s) => {
+function barSource(counts2, total) {
+  const segments = barSegments(counts2, total, BAR_UNITS).flatMap((s) => {
     const fill = BAR_COLORS[s.group];
     return fill === void 0 ? [] : [`<rect x="${percent(s.x)}" width="${percent(s.width)}" height="${BAR_HEIGHT}" fill="${fill}"/>`];
   });
@@ -5093,7 +5608,7 @@ function sectionRow(el, d) {
     ...d.autoFocus === true ? { autoFocus: true } : {},
     onPress: d.onPress
   };
-  const count = d.count === void 0 ? [] : [rightColumn(el, d.count)];
+  const count2 = d.count === void 0 ? [] : [rightColumn(el, d.count)];
   if (d.lead !== void 0 && hasSvg(el)) {
     const { Box, Text } = el;
     const button3 = el.Button({
@@ -5112,11 +5627,11 @@ function sectionRow(el, d) {
         })
       ]
     });
-    return row(el, d.key, 0, [grow(el, button3), ...count]);
+    return row(el, d.key, 0, [grow(el, button3), ...count2]);
   }
   const button2 = el.Button({ ...shared, ...d.dim === true ? { dimColor: true } : {} });
   const lead = d.lead === void 0 ? [] : [d.lead];
-  return row(el, d.key, 0, [...lead, grow(el, button2), ...count]);
+  return row(el, d.key, 0, [...lead, grow(el, button2), ...count2]);
 }
 function lineCells(el, d, glyph) {
   const { Box, Text } = el;
@@ -5528,7 +6043,7 @@ async function askReopen(c, p, t, origin) {
   if (typeof status === "string") return notify(status);
   const returning = reopenClosure(status.tasks, t.id);
   if ("refusal" in returning) return notify(refusalText(returning.refusal, p.id, x));
-  const ids = (list) => list.map((v) => v.id).join(",");
+  const ids = (list2) => list2.map((v) => v.id).join(",");
   const shown = ids(returning);
   const more = returning.length - 1;
   confirmWrite(c, origin, {
@@ -5872,6 +6387,362 @@ function newIdeaButton(c) {
   return shown ?? button(c, "new-idea", c.x.t("ideas.new"), () => send(c, { idea: true }, "new-idea")).node;
 }
 
+// hosts/claude-mod/src/pane/detail.ts
+var SEPARATOR = " \xB7 ";
+var INDENT2 = 2;
+var keyOf = (ref) => `${ref.plan}
+${ref.id}`;
+var detailKey = (ref) => `${ref.plan}:${ref.id}`;
+var OpenTasks = class {
+  open = /* @__PURE__ */ new Set();
+  focus;
+  redraw;
+  /** How to read the goal of each open task, to read it again when a new reading arrives. */
+  readers = /* @__PURE__ */ new Map();
+  /** The goals read, by task; a task read with no goal is `''`. Cleared with each new reading. */
+  goals = /* @__PURE__ */ new Map();
+  reading = /* @__PURE__ */ new Set();
+  constructor(redraw = () => void 0) {
+    this.redraw = redraw;
+  }
+  /** The goal read for `ref`, when there is one. */
+  goal(ref) {
+    const goal2 = this.goals.get(keyOf(ref));
+    return goal2 === "" ? void 0 : goal2;
+  }
+  /** Reads the goal of the open task `key`, once: a read in course or a goal already read is not repeated. */
+  load(key, read) {
+    if (this.goals.has(key) || this.reading.has(key)) return;
+    this.reading.add(key);
+    read().then(
+      (goal2) => this.settle(key, goal2 ?? ""),
+      () => this.settle(key, "")
+    );
+  }
+  settle(key, goal2) {
+    this.reading.delete(key);
+    if (!this.open.has(key)) return;
+    this.goals.set(key, goal2);
+    if (goal2 !== "") this.redraw();
+  }
+  has(ref) {
+    return this.open.has(keyOf(ref));
+  }
+  /** How many details are open. */
+  get size() {
+    return this.open.size;
+  }
+  /**
+   * Opens the detail of `ref` below its line, or closes it when open; the others stay as they are. Opening reads the
+   * task's goal with `read` (from `goalReader`), once until the next reading.
+   */
+  toggle(ref, read) {
+    const key = keyOf(ref);
+    if (this.open.delete(key)) this.focus = { ref: key, on: "line" };
+    else {
+      this.open.add(key);
+      this.focus = { ref: key, on: "detail" };
+      if (read !== void 0) {
+        this.readers.set(key, read);
+        this.load(key, read);
+      }
+    }
+    this.redraw();
+  }
+  /** A new reading: the details of tasks no longer in it close, with no focus handed back. */
+  keep(plans) {
+    const present = new Set(plans.flatMap((p) => p.tasks.map((t) => keyOf({ plan: p.id, id: t.id }))));
+    for (const key of [...this.open]) if (!present.has(key)) this.open.delete(key);
+    this.goals.clear();
+    for (const key of [...this.readers.keys()]) if (!this.open.has(key)) this.readers.delete(key);
+    for (const [key, read] of this.readers) this.load(key, read);
+    if (this.focus !== void 0 && !present.has(this.focus.ref)) this.focus = void 0;
+  }
+  /** Whether the line of `ref` takes the focus on this draw: its detail was just closed. */
+  focusLine(ref) {
+    return this.focus?.on === "line" && this.focus.ref === keyOf(ref);
+  }
+  /** Whether the detail of `ref` takes the focus on this draw: it was just opened. */
+  focusDetail(ref) {
+    return this.focus?.on === "detail" && this.focus.ref === keyOf(ref);
+  }
+  /** A draw is over: the focus was handed, once. */
+  drawn() {
+    this.focus = void 0;
+  }
+};
+function goalReader(agent, p, t) {
+  const carried = t.goal;
+  if (carried !== void 0) return () => Promise.resolve(carried);
+  return async () => {
+    const text3 = await modFiles(agent.fs).read(`${p.id.replace(/\/+$/, "")}/${t.file}`);
+    return text3 === void 0 ? void 0 : parseGoal(text3) ?? void 0;
+  };
+}
+function summary(x, t) {
+  const parts = [x.t(`detail.status-${t.group}`)];
+  if (t.type !== "") parts.push(t.type);
+  if (t.track !== "") parts.push(`${x.t("detail.track")} ${t.track}`);
+  parts.push(`${x.t("detail.tier")} ${t.tier}`);
+  if (t.pendingUnblocks > 0) parts.push(x.t("now.unblocks", String(t.pendingUnblocks)));
+  if (t.paused && t.pausedOn?.length) parts.push(x.t("now.paused", t.pausedOn.join(", ")));
+  if (t.owns?.length) parts.push(`${x.t("detail.owns")} ${t.owns.join(", ")}`);
+  if (t.role) parts.push(`${x.t("detail.role")} ${t.role}`);
+  return parts.join(SEPARATOR);
+}
+function outcome(x, t) {
+  if (t.group === "cancelled" && t.replacement) return x.t("panel.replacedBy", t.replacement);
+  if (t.group === "abandoned" && t.giveUpRoot) return x.t("panel.abandonedWith", t.giveUpRoot);
+  if (t.group === "abandoned" && t.ownerGiveUp) return x.t("panel.ownerGiveUp");
+  return void 0;
+}
+function countText(x, n) {
+  return new Intl.NumberFormat(x.language).format(n);
+}
+function timelineRows(c, p, t, k) {
+  const events = timelineOfTask(p.timeline ?? [], t.id);
+  if (events.length === 0) return [];
+  const { Box, Text } = c.el;
+  return [
+    Box({
+      key: `detail-timeline:${k}`,
+      flexDirection: "column",
+      children: [
+        Text({ key: `detail-timeline-title:${k}`, dimColor: true, size: "caption", children: c.x.t("taskinfo.timeline") }),
+        ...events.map(
+          (e, i) => Text({
+            key: `detail-event:${i}:${k}`,
+            wrap: "wrap",
+            // The session ID is the hooks' bookkeeping, not something to read: the panel leaves it out too.
+            children: [readableDate(e.time), c.x.t(`taskinfo.timeline-${e.kind}`), ...e.ref ? [e.ref] : []].join(SEPARATOR)
+          })
+        )
+      ]
+    })
+  ];
+}
+function taskDetail(c, p, t, depth = 0) {
+  const { Box, Text } = c.el;
+  const ref = { plan: p.id, id: t.id };
+  const k = detailKey(ref);
+  const step = t.nextStep && t.nextStep !== "\u2014" ? [Text({ key: `detail-next:${k}`, wrap: "wrap", children: `${c.x.t("detail.nextStep")}: ${t.nextStep}` })] : [];
+  const goal2 = t.goal ?? c.details.goal(ref);
+  const aim = goal2 === void 0 ? [] : [Text({ key: `detail-goal:${k}`, wrap: "wrap", children: goal2 })];
+  const used = t.tokens === void 0 ? [] : [
+    Text({
+      key: `detail-tokens:${k}`,
+      dimColor: true,
+      size: "caption",
+      children: `${c.x.t("taskinfo.tokens")}: ${countText(c.x, t.tokens)}`
+    })
+  ];
+  const said = outcome(c.x, t);
+  const out = said === void 0 ? [] : [Text({ key: `detail-outcome:${k}`, wrap: "wrap", children: said })];
+  const block = Box({
+    key: `detail:${k}`,
+    flexDirection: "column",
+    rowGap: 1,
+    backgroundColor: LIT_BACKGROUND,
+    paddingX: "sm",
+    children: [
+      Text({ key: `detail-summary:${k}`, dimColor: true, size: "caption", wrap: "wrap", children: summary(c.x, t) }),
+      ...used,
+      ...aim,
+      ...step,
+      ...out,
+      ...timelineRows(c, p, t, k),
+      ...taskActions({ el: c.el, x: c.x, agent: c.agent }, p, t, c.details.focusDetail(ref))
+    ]
+  });
+  const level = Math.min(depth, 2);
+  return level > 0 ? Box({ flexDirection: "column", paddingLeft: level * INDENT2, children: [block] }) : block;
+}
+
+// hosts/claude-mod/src/pane/history.ts
+var SEPARATOR2 = " \xB7 ";
+var focusBack;
+var archiveKey = (plan) => `archive:${plan}`;
+function toArchiveRow(c, p) {
+  const key = archiveKey(p.id);
+  const shown = stateRows(c, [key]);
+  const action = shown.length > 0 ? shown : [
+    c.el.Button({
+      key,
+      label: c.x.t("history.archiveLabel", p.name),
+      children: c.x.t("history.archive"),
+      onPress: () => runAction(c.agent.run, { archive: p.name }, c.x, reporter(key, c.agent.redraw))
+    })
+  ];
+  return c.el.Box({
+    key: `to-archive:${p.id}`,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      c.el.Box({
+        flexGrow: 1,
+        flexShrink: 1,
+        minWidth: 0,
+        children: [c.el.Text({ key: `to-archive-name:${p.id}`, children: `${TASK_GLYPHS.done} ${p.name}` })]
+      }),
+      ...action
+    ]
+  });
+}
+function cardRight(x, h) {
+  return [...h.archived === null ? [] : [x.t("history.archivedOn", h.archived.slice(0, 10))], x.t("history.tasks", h.tasksDone)].join(
+    SEPARATOR2
+  );
+}
+function prLink(c, key, pr) {
+  return pr === null || pr === "" ? [] : [c.el.Markdown({ key, text: `[${c.x.t("history.pr")}](${pr})` })];
+}
+function cardFacts(c, h) {
+  const facts = [
+    ...h.duration === null ? [] : [`${c.x.t("history.duration")}: ${shortDuration(h.duration, c.x)}`],
+    ...h.tokens > 0 ? [c.x.t("history.tokens", countText(c.x, h.tokens))] : []
+  ];
+  return [
+    ...facts.length === 0 ? [] : [c.el.Text({ key: `history-facts:${h.id}`, dimColor: true, size: "caption", wrap: "wrap", children: facts.join(SEPARATOR2) })],
+    ...prLink(c, `history-pr:${h.id}`, h.pr)
+  ];
+}
+function heading(c, key, text3) {
+  return c.el.Text({ key, size: "caption", dimColor: true, children: text3 });
+}
+function list(c, view) {
+  const { Box, Text } = c.el;
+  if (view.toArchive.length === 0 && view.archived.length === 0)
+    return Box({
+      key: "history",
+      flexDirection: "column",
+      children: [Text({ key: "history-empty", dimColor: true, children: c.x.t("history.empty") })]
+    });
+  const toArchive = view.toArchive.length === 0 ? [] : [
+    card(c.el, {
+      key: "history-card:to-archive",
+      children: [
+        heading(c, "history-title:to-archive", c.x.t("history.toArchive", view.toArchive.length)),
+        ...view.toArchive.map((p) => toArchiveRow(c, p))
+      ]
+    })
+  ];
+  const focused = focusBack;
+  focusBack = void 0;
+  const archived = view.archived.length === 0 ? [] : [
+    card(c.el, {
+      key: "history-card:archived",
+      children: [
+        heading(c, "history-title:archived", c.x.t("history.archivedSection", view.archived.length)),
+        ...view.archived.flatMap((h) => [
+          taskLine(c.el, {
+            key: `history-line:${h.id}`,
+            glyph: TASK_GLYPHS.done,
+            title: h.name,
+            right: cardRight(c.x, h),
+            ...focused === h.id ? { autoFocus: true } : {},
+            onPress: () => c.act((st) => openSummary(st, h.id))
+          }),
+          ...cardFacts(c, h)
+        ])
+      ]
+    })
+  ];
+  return Box({ key: "history", flexDirection: "column", rowGap: 1, children: [...toArchive, ...archived] });
+}
+function fact(c, id, label, value) {
+  return c.el.Box({
+    key: `summary-fact:${id}`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    children: [
+      c.el.Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [c.el.Text({ dimColor: true, children: label })] }),
+      rightColumn(c.el, value)
+    ]
+  });
+}
+function counts(x, h) {
+  return [
+    x.t("history.tasks", h.tasksDone),
+    ...h.tasksCancelled > 0 ? [x.t("history.cancelled", h.tasksCancelled)] : [],
+    ...h.tasksAbandoned > 0 ? [x.t("history.abandoned", h.tasksAbandoned)] : [],
+    ...h.subtasks > 0 ? [x.t("history.subtasks", h.subtasks)] : [],
+    ...h.escalations > 0 ? [x.t("history.escalations", h.escalations)] : [],
+    ...h.runs > 0 ? [x.t("history.runs", h.runs)] : []
+  ].join(SEPARATOR2);
+}
+function summaryScreen(c, screen) {
+  const { Box, Button, Markdown, Text } = c.el;
+  const h = screen.card;
+  const dates = [
+    ...h.started === null ? [] : [fact(c, "started", c.x.t("history.started"), readableDate(h.started))],
+    ...h.finished === null ? [] : [fact(c, "finished", c.x.t("history.finished"), readableDate(h.finished))],
+    ...h.duration === null ? [] : [fact(c, "duration", c.x.t("history.duration"), shortDuration(h.duration, c.x))]
+  ];
+  const phases = h.phases.length === 0 ? [] : [
+    heading(c, "summary-title:phases", c.x.t("history.phases")),
+    ...h.phases.map(
+      (f) => Text({
+        key: `summary-phase:${f.phase}`,
+        wrap: "wrap",
+        children: c.x.t("history.phase", f.phase, readableDate(f.started), readableDate(f.finished))
+      })
+    )
+  ];
+  const pr = prLink(c, "summary-pr", h.pr);
+  const narrative = screen.narrative === "" ? [Text({ key: "summary-empty", dimColor: true, children: c.x.t("history.summaryEmpty") })] : [Markdown({ key: "summary-narrative", text: screen.narrative })];
+  return card(c.el, {
+    key: "summary",
+    children: [
+      Box({
+        key: "summary-head",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: 1,
+        children: [
+          Button({
+            key: "summary-back",
+            plain: true,
+            autoFocus: true,
+            label: `\u2039 ${c.x.t("history.summaryBack")}`,
+            onPress: () => {
+              focusBack = h.id;
+              c.act(closeSummary);
+            }
+          }),
+          Text({ key: "summary-title", bold: true, children: c.x.t("history.summaryTitle", h.name) })
+        ]
+      }),
+      ...h.archived === null ? [] : [
+        Text({
+          key: "summary-archived",
+          dimColor: true,
+          size: "caption",
+          children: c.x.t("history.archivedOn", readableDate(h.archived))
+        })
+      ],
+      ...dates,
+      Text({ key: "summary-counts", wrap: "wrap", children: counts(c.x, h) }),
+      ...h.tokens > 0 ? [Text({ key: "summary-tokens", dimColor: true, children: c.x.t("history.tokens", countText(c.x, h.tokens)) })] : [],
+      ...pr,
+      ...phases,
+      heading(c, "summary-title:narrative", c.x.t("history.summaryNarrative")),
+      ...narrative
+    ]
+  });
+}
+function historyBody(el, s, x, act, agent, model) {
+  if (s.last === void 0) return el.Box({ key: "history", flexDirection: "column", children: [] });
+  const c = { el, x, act, agent };
+  const history = s.last.history ?? [];
+  const screen = s.summary === void 0 ? void 0 : model.summaryScreenView(history, s.summary);
+  if (screen !== void 0) return summaryScreen(c, screen);
+  return list(c, model.historyView(s.last.plans, history));
+}
+
 // hosts/claude-mod/src/pane/ideas.ts
 var GLYPH_COLORS = {
   refining: "suggestion",
@@ -6163,8 +7034,8 @@ function humanRows(el, key, h) {
       text: `${c.indented ? "  " : ""}${c.checked ? "\u2611" : "\u2610"} ${c.text}`
     })
   );
-  const list = checklist.length === 0 ? [] : [Box({ key: `inbox-checklist:${key}`, flexDirection: "column", children: checklist })];
-  return [...goalRow, ...steps, ...list];
+  const list2 = checklist.length === 0 ? [] : [Box({ key: `inbox-checklist:${key}`, flexDirection: "column", children: checklist })];
+  return [...goalRow, ...steps, ...list2];
 }
 function rightOf(t, x) {
   if (t.kind === "decision") return x.t("inbox.kindDecision");
@@ -6198,7 +7069,7 @@ function waitingCard(c, plan, t, open) {
   const ctx = { el, x, agent };
   const decision = t.decision ? [...decisionRows(el, key, t, t.decision, x), ...decisionAnswer(ctx, plan.planName, key, t, t.decision)] : [];
   const human = t.human ? [...humanRows(el, key, t.human), ...humanAnswer(ctx, plan.planName, key, t)] : [];
-  const body3 = [...decision, ...human];
+  const body4 = [...decision, ...human];
   const see = Box({
     key: `inbox-see-row:${key}`,
     flexDirection: "row",
@@ -6217,7 +7088,7 @@ function waitingCard(c, plan, t, open) {
     children: [
       head2,
       Text({ key: `inbox-where:${key}`, dimColor: true, size: "caption", children: where }),
-      Box({ key: `inbox-body:${key}`, flexDirection: "column", rowGap: 1, marginTop: 1, children: body3 }),
+      Box({ key: `inbox-body:${key}`, flexDirection: "column", rowGap: 1, marginTop: 1, children: body4 }),
       see
     ]
   });
@@ -6227,10 +7098,10 @@ function waitingSection(el, s, inbox, x, agent, act) {
   if (inbox === void 0 || inbox.total === 0 && inbox.errors.length === 0)
     return Box({ key: "inbox", flexDirection: "column", children: [] });
   const items = inbox.views.flatMap((plan) => plan.items.map((t) => ({ plan, t, key: `${plan.planId}:${t.id}` })));
-  const list = items.map((i) => i.key).join("\n");
-  if (list !== listSeen) {
+  const list2 = items.map((i) => i.key).join("\n");
+  if (list2 !== listSeen) {
     toggled2.clear();
-    listSeen = list;
+    listSeen = list2;
   }
   const c = { el, s, x, agent, act };
   const title = Box({
@@ -6254,150 +7125,15 @@ function waitingSection(el, s, inbox, x, agent, act) {
   return Box({ key: "inbox", flexDirection: "column", rowGap: 1, children: [title, ...errors, ...cards] });
 }
 
-// hosts/claude-mod/src/pane/detail.ts
-var SEPARATOR = " \xB7 ";
-var INDENT2 = 2;
-var GOAL_LINES2 = 2;
-var keyOf = (ref) => `${ref.plan}
-${ref.id}`;
-var detailKey = (ref) => `${ref.plan}:${ref.id}`;
-var OpenTasks = class {
-  open = /* @__PURE__ */ new Set();
-  focus;
-  redraw;
-  /** How to read the goal of each open task, to read it again when a new reading arrives. */
-  readers = /* @__PURE__ */ new Map();
-  /** The goals read, by task; a task read with no goal is `''`. Cleared with each new reading. */
-  goals = /* @__PURE__ */ new Map();
-  reading = /* @__PURE__ */ new Set();
-  constructor(redraw = () => void 0) {
-    this.redraw = redraw;
-  }
-  /** The goal read for `ref`, when there is one. */
-  goal(ref) {
-    const goal2 = this.goals.get(keyOf(ref));
-    return goal2 === "" ? void 0 : goal2;
-  }
-  /** Reads the goal of the open task `key`, once: a read in course or a goal already read is not repeated. */
-  load(key, read) {
-    if (this.goals.has(key) || this.reading.has(key)) return;
-    this.reading.add(key);
-    read().then(
-      (goal2) => this.settle(key, goal2 ?? ""),
-      () => this.settle(key, "")
-    );
-  }
-  settle(key, goal2) {
-    this.reading.delete(key);
-    if (!this.open.has(key)) return;
-    this.goals.set(key, goal2);
-    if (goal2 !== "") this.redraw();
-  }
-  has(ref) {
-    return this.open.has(keyOf(ref));
-  }
-  /** How many details are open. */
-  get size() {
-    return this.open.size;
-  }
-  /**
-   * Opens the detail of `ref` below its line, or closes it when open; the others stay as they are. Opening reads the
-   * task's goal with `read` (from `goalReader`), once until the next reading.
-   */
-  toggle(ref, read) {
-    const key = keyOf(ref);
-    if (this.open.delete(key)) this.focus = { ref: key, on: "line" };
-    else {
-      this.open.add(key);
-      this.focus = { ref: key, on: "detail" };
-      if (read !== void 0) {
-        this.readers.set(key, read);
-        this.load(key, read);
-      }
-    }
-    this.redraw();
-  }
-  /** A new reading: the details of tasks no longer in it close, with no focus handed back. */
-  keep(plans) {
-    const present = new Set(plans.flatMap((p) => p.tasks.map((t) => keyOf({ plan: p.id, id: t.id }))));
-    for (const key of [...this.open]) if (!present.has(key)) this.open.delete(key);
-    this.goals.clear();
-    for (const key of [...this.readers.keys()]) if (!this.open.has(key)) this.readers.delete(key);
-    for (const [key, read] of this.readers) this.load(key, read);
-    if (this.focus !== void 0 && !present.has(this.focus.ref)) this.focus = void 0;
-  }
-  /** Whether the line of `ref` takes the focus on this draw: its detail was just closed. */
-  focusLine(ref) {
-    return this.focus?.on === "line" && this.focus.ref === keyOf(ref);
-  }
-  /** Whether the detail of `ref` takes the focus on this draw: it was just opened. */
-  focusDetail(ref) {
-    return this.focus?.on === "detail" && this.focus.ref === keyOf(ref);
-  }
-  /** A draw is over: the focus was handed, once. */
-  drawn() {
-    this.focus = void 0;
-  }
-};
-function goalReader(agent, p, t) {
-  return async () => {
-    const text3 = await modFiles(agent.fs).read(`${p.id.replace(/\/+$/, "")}/${t.file}`);
-    return text3 === void 0 ? void 0 : parseGoal(text3) ?? void 0;
-  };
-}
-function summary(x, t) {
-  const parts = [x.t(`detail.status-${t.group}`)];
-  if (t.type !== "") parts.push(t.type);
-  if (t.track !== "") parts.push(`${x.t("detail.track")} ${t.track}`);
-  parts.push(`${x.t("detail.tier")} ${t.tier}`);
-  if (t.pendingUnblocks > 0) parts.push(x.t("now.unblocks", String(t.pendingUnblocks)));
-  if (t.paused && t.pausedOn?.length) parts.push(x.t("now.paused", t.pausedOn.join(", ")));
-  if (t.owns?.length) parts.push(`${x.t("detail.owns")} ${t.owns.join(", ")}`);
-  if (t.role) parts.push(`${x.t("detail.role")} ${t.role}`);
-  return parts.join(SEPARATOR);
-}
-function outcome(x, t) {
-  if (t.group === "cancelled" && t.replacement) return x.t("panel.replacedBy", t.replacement);
-  if (t.group === "abandoned" && t.giveUpRoot) return x.t("panel.abandonedWith", t.giveUpRoot);
-  if (t.group === "abandoned" && t.ownerGiveUp) return x.t("panel.ownerGiveUp");
-  return void 0;
-}
-function taskDetail(c, p, t, depth = 0) {
-  const { Box, Text } = c.el;
-  const ref = { plan: p.id, id: t.id };
-  const k = detailKey(ref);
-  const step = t.nextStep && t.nextStep !== "\u2014" ? [Text({ key: `detail-next:${k}`, wrap: "wrap", children: `${c.x.t("detail.nextStep")}: ${t.nextStep}` })] : [];
-  const goal2 = c.details.goal(ref);
-  const aim = goal2 === void 0 ? [] : [Text({ key: `detail-goal:${k}`, wrap: "wrap", maxLines: GOAL_LINES2, children: goal2 })];
-  const said = outcome(c.x, t);
-  const out = said === void 0 ? [] : [Text({ key: `detail-outcome:${k}`, wrap: "wrap", children: said })];
-  const block = Box({
-    key: `detail:${k}`,
-    flexDirection: "column",
-    rowGap: 1,
-    backgroundColor: LIT_BACKGROUND,
-    paddingX: "sm",
-    children: [
-      Text({ key: `detail-summary:${k}`, dimColor: true, size: "caption", wrap: "wrap", children: summary(c.x, t) }),
-      ...aim,
-      ...step,
-      ...out,
-      ...taskActions({ el: c.el, x: c.x, agent: c.agent }, p, t, c.details.focusDetail(ref))
-    ]
-  });
-  const level = Math.min(depth, 2);
-  return level > 0 ? Box({ flexDirection: "column", paddingLeft: level * INDENT2, children: [block] }) : block;
-}
-
 // hosts/claude-mod/src/pane/now.ts
 var SCOPE = "";
-var SEPARATOR2 = " \xB7 ";
+var SEPARATOR3 = " \xB7 ";
 function openedSections(s) {
   return new Set(s.openPhases[nowKey(SCOPE)] ?? nowSectionsByDefault());
 }
 function right(r, parts, several) {
   const all = several ? [r.plan.name, ...parts] : parts;
-  return all.length === 0 ? void 0 : all.join(SEPARATOR2);
+  return all.length === 0 ? void 0 : all.join(SEPARATOR3);
 }
 function line(c, r, text3, nextStep) {
   const { el, x } = c;
@@ -6431,16 +7167,16 @@ function line(c, r, text3, nextStep) {
 }
 function section(el, s, group, title, rows, act, x) {
   const open = openedSections(s).has(group);
-  const list = `now:${group}`;
-  const shown = Math.max(s.pages[pageKey(SCOPE, list)] ?? PER_PAGE, PER_PAGE);
+  const list2 = `now:${group}`;
+  const shown = Math.max(s.pages[pageKey(SCOPE, list2)] ?? PER_PAGE, PER_PAGE);
   const rest = rows.length - shown;
-  const body3 = open ? rows.slice(0, shown) : [];
+  const body4 = open ? rows.slice(0, shown) : [];
   const more = open && rest > 0 ? [
     el.Button({
       key: `more:${group}`,
       plain: true,
       label: x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
-      onPress: () => act((st) => showMore(st, SCOPE, list))
+      onPress: () => act((st) => showMore(st, SCOPE, list2))
     })
   ] : [];
   return card(el, {
@@ -6453,15 +7189,23 @@ function section(el, s, group, title, rows, act, x) {
         count: String(rows.length),
         onPress: () => act((st) => toggleNowSection(st, SCOPE, group))
       }),
-      ...body3,
+      ...body4,
       ...more
     ]
   });
 }
 function nowBody(el, s, x, act, agent, details = new OpenTasks()) {
   const { Box, Text } = el;
-  const plans = s.last?.plans ?? [];
-  if (plans.length === 0) return Box({ key: "now", flexDirection: "column", children: [] });
+  const read = s.last?.plans ?? [];
+  if (read.length === 0) return Box({ key: "now", flexDirection: "column", children: [] });
+  const plans = read.filter(isActivePlan);
+  if (plans.length === 0)
+    return Box({
+      key: "now",
+      flexDirection: "column",
+      marginTop: 1,
+      children: [Text({ key: "notice", dimColor: true, children: x.t("now.allDone") })]
+    });
   const c = { el, x, agent, details };
   const view = nowView(plans);
   const several = plans.length > 1;
@@ -6481,7 +7225,7 @@ function nowBody(el, s, x, act, agent, details = new OpenTasks()) {
     ...free.map((r) => {
       const n = r.item.task.pendingUnblocks;
       const parts = [x.t("now.freeTag"), ...n > 0 ? [x.t("now.unblocks", String(n))] : []];
-      return line(c, r, right(r, [parts.join(SEPARATOR2)], several), void 0);
+      return line(c, r, right(r, [parts.join(SEPARATOR3)], several), void 0);
     }),
     ...waiting.map((r) => {
       const on = r.item.task.waitingOn;
@@ -6496,8 +7240,62 @@ function nowBody(el, s, x, act, agent, details = new OpenTasks()) {
   return Box({ key: "now", flexDirection: "column", rowGap: 1, marginTop: 1, children: [...notice, ...cards] });
 }
 
+// hosts/claude-mod/src/pane/graph.ts
+var SECTION = "graph";
+var LIST = "@graph";
+var ARROW = " \u2192 ";
+function graphKey(plan) {
+  return `${plan}\0graph`;
+}
+function body(c, p, g) {
+  const { Button, Text } = c.el;
+  const none = c.x.t("graph.none");
+  const list2 = (ids) => ids.length === 0 ? none : ids.join(", ");
+  const path = g.criticalPath.length === 0 ? [] : [Text({ key: `graph-critical:${p.id}`, wrap: "wrap", children: c.x.t("graph.criticalPath", g.criticalPath.join(ARROW)) })];
+  const cycle = g.cycleTasks.length === 0 ? [] : [Text({ key: `graph-cycle:${p.id}`, color: "error", wrap: "wrap", children: c.x.t("graph.cycle", g.cycleTasks.join(", ")) })];
+  const linked = g.nodes.filter((n) => n.blockedBy.length > 0 || n.unblocks.length > 0);
+  const shown = Math.max(c.s.pages[pageKey(p.id, LIST)] ?? PER_PAGE, PER_PAGE);
+  const lines = linked.slice(0, shown).map(
+    (n) => Text({
+      key: `graph-node:${n.id}:${p.id}`,
+      wrap: "wrap",
+      children: c.x.t("graph.textAlternative", n.id, list2(n.blockedBy), list2(n.unblocks))
+    })
+  );
+  const rest = linked.length - shown;
+  const more = rest > 0 ? [
+    Button({
+      key: `more:${p.id}:${LIST}`,
+      plain: true,
+      label: c.x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
+      onPress: () => c.act((st) => showMore(st, p.id, LIST))
+    })
+  ] : [];
+  return [...path, ...cycle, ...lines, ...more];
+}
+function graphRows(c, p, build) {
+  if (p.tasks.length === 0) return [];
+  const open = (c.s.openPhases[graphKey(p.id)] ?? []).includes(SECTION);
+  const head2 = sectionRow(c.el, {
+    key: `graph-toggle:${p.id}`,
+    open,
+    title: c.x.t("graph.title"),
+    onPress: () => c.act((st) => togglePhase(st, graphKey(p.id), SECTION))
+  });
+  return [
+    c.el.Box({
+      key: `graph:${p.id}`,
+      flexDirection: "column",
+      children: [
+        head2,
+        ...open ? [c.el.Box({ key: `graph-body:${p.id}`, flexDirection: "column", paddingLeft: 2, children: body(c, p, build(p)) })] : []
+      ]
+    })
+  ];
+}
+
 // hosts/claude-mod/src/pane/plan-card.ts
-var SEPARATOR3 = " \xB7 ";
+var SEPARATOR4 = " \xB7 ";
 var MORE_GLYPH = "\u22EF";
 var LEGEND_STATES = ["done", "in-progress", "owner", "blocked", "draft", "available"];
 var ATTENTION_STATES = ["owner", "in-progress", "available", "blocked"];
@@ -6512,7 +7310,7 @@ var BADGE_LOOK = {
 function progressText(p, x) {
   const n = countOf2(p);
   const legend = LEGEND_STATES.filter((g) => (n[g] ?? 0) > 0).map((g) => `${TASK_GLYPHS[g]} ${n[g]} ${x.t(`group.${g}`)}`);
-  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR3);
+  return [x.t("panel.progress", p.pct, p.done, p.total), ...legend].join(SEPARATOR4);
 }
 function countOf2(p) {
   const n = {};
@@ -6626,8 +7424,8 @@ var PRESET_LABELS = {
 };
 function stateChoice(groups) {
   const on = new Set(groups);
-  for (const [name, list] of Object.entries(PRESETS))
-    if (list.length === on.size && list.every((g) => on.has(g))) return name;
+  for (const [name, list2] of Object.entries(PRESETS))
+    if (list2.length === on.size && list2.every((g) => on.has(g))) return name;
   return "custom";
 }
 function applyChoice(s, preset) {
@@ -6682,14 +7480,14 @@ function toolRow(c) {
   });
 }
 function fieldSelect(c, field, values, chosen) {
-  const list = [...values];
-  if (chosen !== "" && !list.includes(chosen)) list.push(chosen);
+  const list2 = [...values];
+  if (chosen !== "" && !list2.includes(chosen)) list2.push(chosen);
   return c.el.Select({
     key: `filter-${field}`,
     label: c.x.t(field === "track" ? "filter.track" : "filter.tier"),
     options: [
       { value: ALL, label: c.x.t(field === "track" ? "filter.allTracks" : "filter.allTiers") },
-      ...list.map((v) => ({ value: v, label: v }))
+      ...list2.map((v) => ({ value: v, label: v }))
     ],
     value: chosen === "" ? ALL : chosen,
     onSelect: (value) => c.act((st) => setField(st, field, value === ALL ? "" : value))
@@ -6702,12 +7500,12 @@ function panelLine(c, key, caption, children) {
 }
 function chips(c, all) {
   const f = c.s.filters.plans;
-  const counts = countByState(all, f);
-  return STATE_ORDER.filter((g) => (counts[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
+  const counts2 = countByState(all, f);
+  return STATE_ORDER.filter((g) => (counts2[g] ?? 0) > 0 || f.groups.includes(g)).map((g) => {
     const on = f.groups.includes(g);
     return c.el.Button({
       key: `chip-${g}`,
-      label: `${on ? `${ACTIVE_MARK} ` : ""}${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)} ${counts[g] ?? 0}`,
+      label: `${on ? `${ACTIVE_MARK} ` : ""}${TASK_GLYPHS[g]} ${c.x.t(`group.${g}`)} ${counts2[g] ?? 0}`,
       ...on ? {} : { plain: true, dimColor: true },
       onPress: () => c.act((st) => toggleChip(st, { group: g }))
     });
@@ -6776,8 +7574,8 @@ function plansToolbar(c) {
 }
 
 // hosts/claude-mod/src/pane/run-review.ts
-var SEPARATOR4 = " \xB7 ";
-var SECTION = "run";
+var SEPARATOR5 = " \xB7 ";
+var SECTION2 = "run";
 function runKey(plan) {
   return `${plan}\0run`;
 }
@@ -6799,7 +7597,7 @@ function gained(x, review) {
     ...toReview > 0 ? [x.t("run.toReview", toReview)] : [],
     ...review.escalations.length > 0 ? [x.t("run.escalated", review.escalations.length)] : []
   ];
-  return parts.length === 0 ? void 0 : parts.join(SEPARATOR4);
+  return parts.length === 0 ? void 0 : parts.join(SEPARATOR5);
 }
 function summary2(x, review) {
   const push = review.view.pendingPush.count;
@@ -6808,13 +7606,13 @@ function summary2(x, review) {
     ...ran > 0 ? [x.t("run.ran", ran)] : [],
     ...review.escalations.length > 0 ? [x.t("run.escalated", review.escalations.length)] : [],
     ...push > 0 ? [x.t("run.toPush", push)] : []
-  ].join(SEPARATOR4);
+  ].join(SEPARATOR5);
 }
-function body(c, p, review) {
+function body2(c, p, review) {
   const { Box, Text } = c.el;
   const { view } = review;
   const line2 = (key, text4, dim = false) => Text({ key: `${key}:${p.id}`, wrap: "wrap", ...dim ? { dimColor: true } : {}, children: text4 });
-  const heading = (id, title) => Text({ key: `run-title:${id}:${p.id}`, size: "caption", dimColor: true, children: title });
+  const heading2 = (id, title) => Text({ key: `run-title:${id}:${p.id}`, size: "caption", dimColor: true, children: title });
   const text3 = summary2(c.x, review);
   const tasks2 = review.tasks.map((t, i) => {
     const group = RESULT_GROUP[t.result];
@@ -6824,7 +7622,7 @@ function body(c, p, review) {
       glyph: TASK_GLYPHS[group],
       ...color === void 0 ? {} : { glyphColor: color },
       id: t.taskId,
-      title: [...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR4),
+      title: [...t.tier ? [t.tier] : [], ...t.model ? [t.model] : []].join(SEPARATOR5),
       right: t.resultLabel,
       // Read only: the line is a Button for the keyboard and the pointer, and pressing it changes nothing.
       onPress: () => void 0
@@ -6849,24 +7647,24 @@ function body(c, p, review) {
       ]
     })
   );
-  const list = (id, title, items) => items.length === 0 ? [] : [heading(id, title), ...items];
+  const list2 = (id, title, items) => items.length === 0 ? [] : [heading2(id, title), ...items];
   return [
     ...text3 === "" ? [] : [Text({ key: `run-recap:${p.id}`, size: "caption", dimColor: true, wrap: "wrap", children: text3 })],
     ...tasks2,
-    ...list("decisions", c.x.t("run.decisions", view.decisions.length), decisions),
-    ...list(
+    ...list2("decisions", c.x.t("run.decisions", view.decisions.length), decisions),
+    ...list2(
       "escalations",
       c.x.t("run.escalations", review.escalations.length),
-      review.escalations.map((e, i) => line2(`run-escalation:${i}`, `${e.taskId}${SEPARATOR4}${e.text}`))
+      review.escalations.map((e, i) => line2(`run-escalation:${i}`, `${e.taskId}${SEPARATOR5}${e.text}`))
     ),
-    ...list(
+    ...list2(
       "conflicts",
       c.x.t("run.conflicts", view.conflicts.length),
       view.conflicts.map(
-        (k, i) => line2(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR4}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
+        (k, i) => line2(`run-conflict:${i}`, `${k.taskId}${k.branch ? `${SEPARATOR5}${c.x.t("run.branch", k.branch)}` : ""} \u2014 ${k.detail}`)
       )
     ),
-    ...list(
+    ...list2(
       "pushes",
       c.x.t("run.pendingPush", view.pendingPush.count),
       view.pendingPush.commits.map((k, i) => line2(`run-push:${i}`, k.message === null ? k.raw : `${k.hash} \u2014 ${k.message}`))
@@ -6901,14 +7699,14 @@ function screenRow(c, p) {
 function runReviewRows(c, p, review) {
   if (review === void 0) return [];
   const { view } = review;
-  const open = (c.s.openPhases[runKey(p.id)] ?? []).includes(SECTION);
+  const open = (c.s.openPhases[runKey(p.id)] ?? []).includes(SECTION2);
   const right2 = gained(c.x, review);
   const head2 = sectionRow(c.el, {
     key: `run-toggle:${p.id}`,
     open,
     title: c.x.t("run.section", view.date ?? view.file, view.statusLabel),
     ...right2 === void 0 ? {} : { count: right2 },
-    onPress: () => c.act((st) => togglePhase(st, runKey(p.id), SECTION))
+    onPress: () => c.act((st) => togglePhase(st, runKey(p.id), SECTION2))
   });
   return [
     c.el.Box({
@@ -6916,7 +7714,7 @@ function runReviewRows(c, p, review) {
       flexDirection: "column",
       children: [
         head2,
-        ...open ? [c.el.Box({ key: `run-body:${p.id}`, flexDirection: "column", paddingLeft: 2, children: body(c, p, review) })] : []
+        ...open ? [c.el.Box({ key: `run-body:${p.id}`, flexDirection: "column", paddingLeft: 2, children: body2(c, p, review) })] : []
       ]
     })
   ];
@@ -6958,8 +7756,8 @@ function taskRow(c, p, t, flat, idWidth) {
   });
   return c.details.has(ref) ? [line2, taskDetail(c, p, t, depth)] : [line2];
 }
-function taskList(c, p, list, tasks2, flat) {
-  const shown = Math.max(c.s.pages[pageKey(p.id, list)] ?? PER_PAGE, PER_PAGE);
+function taskList(c, p, list2, tasks2, flat) {
+  const shown = Math.max(c.s.pages[pageKey(p.id, list2)] ?? PER_PAGE, PER_PAGE);
   const page = tasks2.slice(0, shown);
   const idWidth = page.reduce((most, t) => Math.max(most, t.id.length), ID_COLUMN);
   const rows = page.flatMap((t) => taskRow(c, p, t, flat, idWidth));
@@ -6967,17 +7765,17 @@ function taskList(c, p, list, tasks2, flat) {
   if (rest > 0)
     rows.push(
       c.el.Button({
-        key: `more:${p.id}:${list}`,
+        key: `more:${p.id}:${list2}`,
         plain: true,
         label: c.x.t("panel.showMore", Math.min(rest, PER_PAGE), rest),
-        onPress: () => c.act((st) => showMore(st, p.id, list))
+        onPress: () => c.act((st) => showMore(st, p.id, list2))
       })
     );
   return rows;
 }
-function section2(c, key, head2, toggle, body3) {
+function section2(c, key, head2, toggle, body4) {
   const row3 = sectionRow(c.el, { key, ...head2, onPress: () => c.act(toggle) });
-  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [row3, ...head2.open ? body3() : []] });
+  return c.el.Box({ key: `sec:${key}`, flexDirection: "column", children: [row3, ...head2.open ? body4() : []] });
 }
 function activePhases(p) {
   const shared = openPhasesByDefault(p);
@@ -6998,16 +7796,16 @@ function phaseSection(c, p, f, opened) {
   const tasks2 = c.active ? filter(f.tasks, c.s.filters.plans) : f.tasks;
   if (c.active && tasks2.length === 0) return void 0;
   const drafts = onlyDrafts(f);
-  let count = `${f.done}/${f.total}`;
-  if (f.abandoned) count = c.x.t("panel.abandonedPhase");
-  else if (drafts) count = `${TASK_GLYPHS.draft} ${f.tasks.length} ${c.x.t("detail.status-draft")}`;
+  let count2 = `${f.done}/${f.total}`;
+  if (f.abandoned) count2 = c.x.t("panel.abandonedPhase");
+  else if (drafts) count2 = `${TASK_GLYPHS.draft} ${f.tasks.length} ${c.x.t("detail.status-draft")}`;
   return section2(
     c,
     `phase:${p.id}:${f.dir}`,
     {
       open: c.active || opened.has(f.dir),
       title: f.title,
-      count,
+      count: count2,
       lead: ringFigure(c.el, c.x, { done: f.done, total: f.total, glyph: phaseGlyph(f) }),
       dim: drafts
     },
@@ -7063,13 +7861,13 @@ function planGroups(c, p) {
 function card2(c, p) {
   const expanded = c.active || c.s.expanded.includes(p.id);
   const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
-  const below = expanded ? [...tree, ...runReviewRows(c, p, c.runs.get(p.id))] : [];
+  const below = expanded ? [...tree, ...graphRows(c, p, graphView), ...runReviewRows(c, p, c.runs.get(p.id))] : [];
   return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
 }
 function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks()) {
   const { Box, Text } = el;
   if (s.last === void 0) return Box({ key: "plans", flexDirection: "column", children: [] });
-  const plans = s.last.plans;
+  const plans = s.last.plans.filter(isActivePlan);
   if (plans.length === 0)
     return Box({
       key: "plans",
@@ -7091,8 +7889,9 @@ function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks
 var TITLE = "Plan Relay";
 var REFRESH_GLYPH = "\u21BB";
 var NO_RUNS2 = /* @__PURE__ */ new Map();
-var TAB_KEYS = { now: "1", plans: "2", ideas: "3" };
-function body2(el, s, x, actions, runs, inbox) {
+var HISTORY_MODEL = { historyView, summaryScreenView };
+var TAB_KEYS = { now: "1", plans: "2", history: "3", ideas: "4" };
+function body3(el, s, x, actions, runs, inbox) {
   const { act, agent, details, ideaDetails } = actions;
   let row3;
   if (s.tab === "plans") row3 = plansBody(el, s, x, act, agent, runs, details);
@@ -7102,19 +7901,34 @@ function body2(el, s, x, actions, runs, inbox) {
       flexDirection: "column",
       children: [waitingSection(el, s, inbox, x, agent, act), nowBody(el, s, x, act, agent, details)]
     });
-  } else row3 = ideasBody(el, s, x, act, agent, ideaDetails);
+  } else if (s.tab === "history") row3 = historyBody(el, s, x, act, agent, HISTORY_MODEL);
+  else row3 = ideasBody(el, s, x, act, agent, ideaDetails);
   return el.Box({ key: "body", flexDirection: "column", marginTop: 1, children: [...noticeRows(el), row3] });
+}
+function noticingFocus(el) {
+  let asked = false;
+  const note = (make) => (props) => {
+    if (props.autoFocus === true) asked = true;
+    return make(props);
+  };
+  return {
+    el: { ...el, Button: note(el.Button), Input: note(el.Input), Select: note(el.Select) },
+    asked: () => asked
+  };
 }
 function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
   const { Box, Text, Button } = el;
+  const noticed = noticingFocus(el);
+  const content = body3(noticed.el, s, x, actions, runs, inbox);
+  const tabFocus = noticed.asked() ? {} : { autoFocus: true };
   const labels = tabLabels(x);
   const { counters, ofOwner } = tabCounters(s.last?.plans ?? [], s.last?.ideas);
   const waiting = inbox?.total ?? ofOwner;
   const ownerMark = (tab) => tab === "now" && waiting > 0 ? [" ", Text({ key: "owner-mark", color: "warning", children: `${TASK_GLYPHS.owner} ${waiting}` })] : [];
   const graphical = hasSvg(el);
   const look = (active) => {
-    if (!graphical) return active ? { variant: "primary", autoFocus: true } : {};
-    return active ? { autoFocus: true } : { plain: true, dimColor: true };
+    if (!graphical) return active ? { variant: "primary", ...tabFocus } : {};
+    return active ? tabFocus : { plain: true, dimColor: true };
   };
   const tabs = TABS.map(
     (tab) => Button({
@@ -7167,7 +7981,7 @@ function shell(el, s, x, actions, inbox = void 0, runs = NO_RUNS2) {
     marginTop: 1,
     children: tabs.map((tab) => Box({ width: 0, flexGrow: 1, flexDirection: "row", justifyContent: "center", children: [tab] }))
   }) : Box({ key: "tabs", flexDirection: "row", flexWrap: "wrap", columnGap: 1, marginTop: 1, children: tabs });
-  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, body2(el, s, x, actions, runs, inbox)] });
+  const tree = Box({ key: "pane", flexDirection: "column", children: [top, tabRow, content] });
   drawn();
   actions.details?.drawn();
   actions.ideaDetails?.drawn();

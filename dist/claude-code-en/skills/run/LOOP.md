@@ -6,6 +6,6 @@ In the loop, do not write another `## Handoff` and do not call the `handoff` ski
 
 1. Add to `## Tasks` the line "handoff loop: limit <n>k lower than the cost of resuming (warning at <m>k)", with the numbers from the warning. The journal stays without `## Closing` and with the `## Handoff` it already had.
 2. At a git root, commit the journal as in step 3 of the `run` skill's "Closing".
-3. Stop and tell the owner, with `PushNotification` and in the final message: the context at which the warning arrived and the limit; that the limit is too low to drive this plan, because merely resuming already exceeds it; and that they should raise `PLAN_RELAY_CONTEXT_LIMIT` (or remove it, so the 150k default applies) in the environment before running `/plan-relay:run <folder>` again.
+3. Stop and tell the owner, with `PushNotification` and in the final message: the context at which the warning arrived and the limit; that the limit is too low to drive this plan, because merely resuming already exceeds it; and that they should raise `PLAN_RELAY_CONTEXT_LIMIT` (or remove it, so the 300k default applies) in the environment before running `/plan-relay:run <folder>` again.
 
 The first session, which gets the warning in the preflight before a journal exists, is not a loop: it follows the "In the preflight" rule of the `run` skill's "Baton" section and hands off. The loop is only recognized in the following session. Without a loop, the handoff follows the "Baton" section.

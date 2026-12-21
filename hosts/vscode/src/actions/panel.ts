@@ -18,7 +18,7 @@ import { typeEnabled } from '../notify/alert';
 import { deletePlan, vscodeFs } from './delete';
 import { giveUpTask, writeAll, readPlanToEdit, reopenTask, type Confirmation, type EditDeps } from './give-up';
 import { takeLocks } from './task-lock';
-import { actionTarget, run, copyCommand, execute, type ActionDeps } from './execute';
+import { actionTarget, archive, run, copyCommand, execute, type ActionDeps } from './execute';
 import { ideaTarget, createTasksFromIdea, newIdea, ideasFolder, startRefine, type IdeaTarget } from './ideas';
 import { deleteFromCard, mapIdea, type FlowDeps } from './flow';
 import { givenOption, askForOption, optionLabels } from './modal';
@@ -70,6 +70,16 @@ export class PanelActions {
     }
     const currentRun = 'status' in target.plan ? target.plan.status.run : null;
     await run(target.plan, currentRun, this.actionDeps(answers));
+  }
+
+  /** "Archive" on a done plan from the last read: opens the agent with the archive skill. */
+  async archive(planId: string, answers?: CannedAnswers): Promise<void> {
+    const target = actionTarget(this.wiring.plans(), planId, undefined, this.strings);
+    if ('error' in target) {
+      this.channel.warn(target.error);
+      return;
+    }
+    await archive(target.plan, this.actionDeps(answers));
   }
 
   /** "Copy run command" (or the task's, with `id`) of a plan from the last read: the text is the agent provider's. */

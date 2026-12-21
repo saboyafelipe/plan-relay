@@ -41,6 +41,13 @@ Escolher o primeiro caso que se aplica:
 4. **Nenhum dos três:** numa pasta nova dentro da pasta temporária do sistema. Criá-la com `mktemp -d` (a saída é o caminho) e escrever ali `handoff.md`, começando por um título com o foco e a data.
    - Retomada: abrir uma sessão nova no mesmo diretório e pedir «continue a partir de `<caminho>/handoff.md`». A pasta temporária pode ser limpa pelo sistema; dizer isso ao usuário.
 
+**A linha do tempo do plano** (casos 1 e 2): escrita a passagem, um comando registra-a em `<pasta>/notes/timeline.tsv`, que o painel e o resumo do plano leem.
+
+- Caso 1: `sh <pasta>/task.sh timeline handoff --tasks <IDs> --ref notes/run-<AAAA-MM-DD>.md`, com os IDs das tasks dos trabalhadores ainda em curso separados por vírgula, sem espaço (`F1-03,F1-04`), e o caminho do diário relativo à pasta do plano, com o sufixo se tiver. Sem trabalhador em curso, sem `--tasks`: `sh <pasta>/task.sh timeline handoff --ref notes/run-<AAAA-MM-DD>.md`.
+- Caso 2: `sh agent_plans/<nome>/task.sh timeline handoff --tasks <ID> --ref <arquivo da task>`, com o caminho da task relativo à pasta do plano (`phase-1-base/F1-03-indice.md`).
+
+Um plano de scripts antigos (`scripts_version` abaixo de 27) não conhece o verbo e responde com a linha de uso: dizer isso numa linha da resposta e seguir, sem repetir o comando. A passagem já está escrita e vale sem a linha do tempo.
+
 A seção `## Handoff` (casos 1, 3 e 4) tem esta forma, com os marcadores como estão, também num plano em outra língua (`Next step:` é o que a retomada procura):
 
 ```

@@ -15,6 +15,8 @@ const M = MARK;
 const EXCEPTIONS: Record<string, string[]> = {
   // Task header key from the contract: the reader looks for it in the file, it does not display it.
   'core/reader/src/status.ts': ['Blocked by', 'Replaced by', 'Given up by', 'Given up with'],
+  // Plan summary header keys from the contract: the reader looks for them in SUMMARY.md.
+  'core/reader/src/summary.ts': ['Tasks done', 'Tasks cancelled', 'Tasks abandoned'],
   // Idea header key from the contract: written in the header of new idea files.
   'core/reader/src/ideas.ts': [`Open questions: ${M}`],
   // The lines that cancel, give up and resume write and read in the header (contract).

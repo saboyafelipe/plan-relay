@@ -509,6 +509,55 @@ describe('dispatchActionPrompt', () => {
     expect(onStarted).toHaveBeenCalledTimes(1);
   });
 
+  it('uses ConversationService for archive too, titled with the prompt, and sends no task', async () => {
+    const startConv = vi.fn(async () => ({ started: true, conversationId: 'abcd1234efgh' }));
+    const emitNotice = vi.fn();
+    const onStarted = vi.fn();
+
+    const mode = await dispatchActionPrompt({
+      message: { type: 'archive', plan: PLAN_ID },
+      promptText: '/plan-relay:archive demo',
+      hasMessageCap: false,
+      newSessionChecked: false,
+      conversationServiceAvailable: true,
+      activeWorkspaceDir: WORKSPACE,
+      strings: barEn,
+      sendMessage: vi.fn(async () => ({})),
+      callStartConversation: startConv,
+      writeClipboard: vi.fn(async () => {}),
+      emitNotice,
+      onStarted,
+    });
+
+    expect(mode).toBe('conversation_service');
+    expect(startConv).toHaveBeenCalledWith({
+      plan: PLAN_ID,
+      prompt: '/plan-relay:archive demo',
+      title: '/plan-relay:archive demo',
+      workspaceDir: WORKSPACE,
+    });
+    expect(onStarted).toHaveBeenCalledTimes(1);
+  });
+
+  it('archive falls back to the clipboard when ConversationService is unavailable', async () => {
+    const writeClipboard = vi.fn(async () => {});
+    const mode = await dispatchActionPrompt({
+      message: { type: 'archive', plan: PLAN_ID },
+      promptText: '/plan-relay:archive demo',
+      hasMessageCap: false,
+      newSessionChecked: false,
+      conversationServiceAvailable: false,
+      strings: barEn,
+      sendMessage: vi.fn(async () => ({})),
+      callStartConversation: vi.fn(async () => ({})),
+      writeClipboard,
+      emitNotice: vi.fn(),
+      onStarted: vi.fn(),
+    });
+    expect(mode).toBe('clipboard');
+    expect(writeClipboard).toHaveBeenCalledWith('/plan-relay:archive demo');
+  });
+
   it('falls back to clipboard in global view when ConversationService is unavailable or rejects', async () => {
     const startConv = vi.fn(async () => ({ started: false, fallback: 'clipboard' }));
     const writeClipboard = vi.fn(async () => {});

@@ -6,6 +6,8 @@ import type { Files } from './files';
 import { stripEnd } from './util';
 import { listsOverlap, validOwns } from './owns';
 import {
+  ARCHIVE_DIR,
+  planStateOf,
   readerError,
   tierOf,
   type Run,
@@ -39,7 +41,13 @@ interface Header {
   replaced_by: string;
   given_up_by: string;
   given_up_with: string;
+  /** `Tokens:` of the header, only when the last such line is one or more digits. */
+  tokens?: number;
+  /** The text of the `## Goal` / `## Objetivo` section, only when it has some. */
+  goal?: string;
 }
+
+const GOAL_HEADING = /^## (Goal|Objetivo)$/;
 
 /** A comma-separated list, without spaces or tabs, without empty items. */
 function headerList(v: string): string[] {
@@ -73,15 +81,23 @@ export function readHeader(text: string): Header {
     given_up_with: '',
   };
   let inHeader = true;
+  // The first goal section below the title: `goalState` 0 = not seen, 1 = inside, 2 = ended.
+  let goalState = 0;
+  const goalLines: string[] = [];
   for (const raw of text.split('\n')) {
     const line = raw.replace(/\r$/, '');
     if (!inHeader) {
       if (NEXT_STEP.test(line)) c.next_step = line.replace(NEXT_STEP, '');
+      if (goalState === 1) {
+        if (line.startsWith('## ')) goalState = 2;
+        else goalLines.push(line);
+      } else if (goalState === 0 && GOAL_HEADING.test(line)) goalState = 1;
       continue;
     }
-    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
-      line,
-    );
+    const m =
+      /^(Status|Type|Track|Tier|Repos|Owns|Role|Tokens|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
+        line,
+      );
     if (m) {
       const v = line.slice(m[0].length);
       switch (m[1]) {
@@ -105,6 +121,10 @@ export function readHeader(text: string): Header {
           break;
         case 'Role':
           c.role = v;
+          break;
+        case 'Tokens':
+          if (/^[0-9]+$/.test(v)) c.tokens = Number(v);
+          else delete c.tokens;
           break;
         case 'Started':
           c.started = v;
@@ -132,6 +152,10 @@ export function readHeader(text: string): Header {
       inHeader = false;
     }
   }
+  const blank = (l: string) => /^[ \t]*$/.test(l);
+  while (goalLines.length > 0 && blank(goalLines[0] ?? '')) goalLines.shift();
+  while (goalLines.length > 0 && blank(goalLines[goalLines.length - 1] ?? '')) goalLines.pop();
+  if (goalLines.length > 0) c.goal = goalLines.join('\n');
   return c;
 }
 
@@ -161,6 +185,16 @@ function byBytes(a: string, b: string): number {
 function folderName(folder: string): string {
   const parts = folder.split(/[\\/]/).filter((p) => p !== '');
   return parts[parts.length - 1] ?? folder;
+}
+
+/** The folder that holds `folder`: the path without its last segment (empty when there is none). */
+function parentOf(folder: string): string {
+  // A scan, not a regex: an anchored `[\\/]+$` backtracks on a long run of separators.
+  let end = folder.length;
+  while (end > 0 && (folder[end - 1] === '/' || folder[end - 1] === '\\')) end--;
+  const trimmed = folder.slice(0, end);
+  const i = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+  return i < 0 ? '' : trimmed.slice(0, i);
 }
 
 /**
@@ -369,6 +403,8 @@ export async function readStatus(files: Files, folder: string, filter?: string):
       file: t.file,
       ...(t.owns.length === 0 ? {} : { owns: t.owns }),
       ...(t.role === '' ? {} : { role: t.role }),
+      ...(t.tokens === undefined ? {} : { tokens: t.tokens }),
+      ...(t.goal === undefined ? {} : { goal: t.goal }),
       ...(paused ? { paused: true as const } : {}),
       ...(t.replaced_by === '' ? {} : { replaced_by: t.replaced_by }),
       ...(t.given_up_by === '' ? {} : { given_up_by: t.given_up_by }),
@@ -445,6 +481,7 @@ export async function readStatus(files: Files, folder: string, filter?: string):
   return {
     contract: 1,
     name: folderName(folder),
+    plan_state: planStateOf(read, folderName(parentOf(folder)) === ARCHIVE_DIR),
     language: planField(planJson, 'language', 'pt-BR'),
     profile: planField(planJson, 'profile', 'full'),
     ...(shape === '' ? {} : { shape }),

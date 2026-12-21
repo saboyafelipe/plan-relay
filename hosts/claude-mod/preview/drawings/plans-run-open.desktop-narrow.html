@@ -8,11 +8,12 @@
     .pr-k21:hover.pr-h5{background-color:#8883 !important}
     .pr-k23:hover.pr-h6{background-color:#8883 !important}
     .pr-k25:hover.pr-h7{background-color:#8883 !important}
-    .pr-k26:hover.pr-h8{background-color:#8883 !important}
-    .pr-k27:hover.pr-h9{background-color:#8883 !important}
-    .pr-k28:hover.pr-h10{background-color:#8883 !important}
-    .pr-k29:hover.pr-h11{background-color:#8883 !important}
-    .pr-k30:hover.pr-h12{background-color:#8883 !important}
+    .pr-k27:hover.pr-h8{background-color:#8883 !important}
+    .pr-k28:hover.pr-h9{background-color:#8883 !important}
+    .pr-k29:hover.pr-h10{background-color:#8883 !important}
+    .pr-k30:hover.pr-h11{background-color:#8883 !important}
+    .pr-k31:hover.pr-h12{background-color:#8883 !important}
+    .pr-k32:hover.pr-h13{background-color:#8883 !important}
   </style>
   <div class="pr-box pr-col pr-k0" data-key="pane">
     ; flex-direction:column
@@ -64,7 +65,16 @@
         ; flex-grow:1
         ; justify-content:center
         ; width:0ch
-        <button class="pr-button pr-plain pr-dim" data-hotkey="3" data-key="tab-ideas" type="button">
+        <button class="pr-button pr-plain pr-dim" data-hotkey="3" data-key="tab-history" type="button">
+          "History "
+          <span class="pr-text pr-tabular pr-dim">
+            "0"
+      <div class="pr-box">
+        ; flex-direction:row
+        ; flex-grow:1
+        ; justify-content:center
+        ; width:0ch
+        <button class="pr-button pr-plain pr-dim" data-hotkey="4" data-key="tab-ideas" type="button">
           "Ideas "
           <span class="pr-text pr-tabular pr-dim">
             "3"
@@ -416,9 +426,23 @@
                 ; flex-shrink:0
                 <span class="pr-text pr-size-caption pr-tabular pr-dim">
                   "0/2"
-          <div class="pr-box pr-col pr-k22" data-key="run:/home/dev/project/agent_plans/recipes">
+          <div class="pr-box pr-col pr-k22" data-key="graph:/home/dev/project/agent_plans/recipes">
             ; flex-direction:column
-            <div class="pr-box pr-k23 pr-h6" data-key="line:run-toggle:/home/dev/project/agent_plans/recipes">
+            <div class="pr-box pr-k23 pr-h6" data-key="line:graph-toggle:/home/dev/project/agent_plans/recipes">
+              ; flex-direction:row
+              ; align-items:center
+              ; column-gap:1ch
+              ; width:100%
+              <div class="pr-box">
+                ; flex-direction:row
+                ; flex-grow:1
+                ; flex-shrink:1
+                ; min-width:0ch
+                <button class="pr-button pr-plain" data-key="graph-toggle:/home/dev/project/agent_plans/recipes" type="button">
+                  "▸ Dependencies"
+          <div class="pr-box pr-col pr-k24" data-key="run:/home/dev/project/agent_plans/recipes">
+            ; flex-direction:column
+            <div class="pr-box pr-k25 pr-h7" data-key="line:run-toggle:/home/dev/project/agent_plans/recipes">
               ; flex-direction:row
               ; align-items:center
               ; column-gap:1ch
@@ -435,12 +459,12 @@
                 ; flex-shrink:0
                 <span class="pr-text pr-size-caption pr-tabular pr-dim">
                   "+4 done · 3 to review · 1 escalated"
-            <div class="pr-box pr-col pr-k24" data-key="run-body:/home/dev/project/agent_plans/recipes">
+            <div class="pr-box pr-col pr-k26" data-key="run-body:/home/dev/project/agent_plans/recipes">
               ; flex-direction:column
               ; padding-left:2ch
               <span class="pr-text pr-size-caption pr-dim">
                 "5 tasks run · 1 escalated · 4 commits to push"
-              <div class="pr-box pr-k25 pr-h7" data-key="line:run-task:0:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-k27 pr-h8" data-key="line:run-task:0:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:row
                 ; align-items:center
                 ; column-gap:1ch
@@ -477,7 +501,7 @@
                   ; flex-shrink:0
                   <span class="pr-text pr-size-caption pr-tabular pr-dim">
                     "completed"
-              <div class="pr-box pr-k26 pr-h8" data-key="line:run-task:1:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-k28 pr-h9" data-key="line:run-task:1:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:row
                 ; align-items:center
                 ; column-gap:1ch
@@ -514,7 +538,7 @@
                   ; flex-shrink:0
                   <span class="pr-text pr-size-caption pr-tabular pr-dim">
                     "completed"
-              <div class="pr-box pr-k27 pr-h9" data-key="line:run-task:2:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-k29 pr-h10" data-key="line:run-task:2:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:row
                 ; align-items:center
                 ; column-gap:1ch
@@ -551,7 +575,7 @@
                   ; flex-shrink:0
                   <span class="pr-text pr-size-caption pr-tabular pr-dim">
                     "interrupted"
-              <div class="pr-box pr-k28 pr-h10" data-key="line:run-task:3:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-k30 pr-h11" data-key="line:run-task:3:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:row
                 ; align-items:center
                 ; column-gap:1ch
@@ -588,7 +612,7 @@
                   ; flex-shrink:0
                   <span class="pr-text pr-size-caption pr-tabular pr-dim">
                     "completed"
-              <div class="pr-box pr-k29 pr-h11" data-key="line:run-task:4:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-k31 pr-h12" data-key="line:run-task:4:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:row
                 ; align-items:center
                 ; column-gap:1ch
@@ -624,7 +648,7 @@
                   ; flex-shrink:0
                   <span class="pr-text pr-size-caption pr-tabular pr-dim">
                     "blocked"
-              <div class="pr-box pr-k30 pr-h12" data-key="line:run-task:5:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-k32 pr-h13" data-key="line:run-task:5:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:row
                 ; align-items:center
                 ; column-gap:1ch
@@ -663,9 +687,9 @@
                     "completed"
               <span class="pr-text pr-size-caption pr-dim">
                 "Autopilot decisions (3)"
-              <div class="pr-box pr-col pr-k31" data-key="run-decision:F1-01#1:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-col pr-k33" data-key="run-decision:F1-01#1:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:column
-                <div class="pr-box pr-k32" data-key="run-decision-head:F1-01#1:/home/dev/project/agent_plans/recipes">
+                <div class="pr-box pr-k34" data-key="run-decision-head:F1-01#1:/home/dev/project/agent_plans/recipes">
                   ; flex-direction:row
                   ; align-items:center
                   ; column-gap:1ch
@@ -681,9 +705,9 @@
                     ; flex-shrink:0
                     <span class="pr-text pr-size-caption pr-tabular pr-dim">
                       "to review"
-              <div class="pr-box pr-col pr-k33" data-key="run-decision:F1-02#1:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-col pr-k35" data-key="run-decision:F1-02#1:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:column
-                <div class="pr-box pr-k34" data-key="run-decision-head:F1-02#1:/home/dev/project/agent_plans/recipes">
+                <div class="pr-box pr-k36" data-key="run-decision-head:F1-02#1:/home/dev/project/agent_plans/recipes">
                   ; flex-direction:row
                   ; align-items:center
                   ; column-gap:1ch
@@ -699,9 +723,9 @@
                     ; flex-shrink:0
                     <span class="pr-text pr-size-caption pr-tabular pr-dim">
                       "to review"
-              <div class="pr-box pr-col pr-k35" data-key="run-decision:F1-03#1:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-col pr-k37" data-key="run-decision:F1-03#1:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:column
-                <div class="pr-box pr-k36" data-key="run-decision-head:F1-03#1:/home/dev/project/agent_plans/recipes">
+                <div class="pr-box pr-k38" data-key="run-decision-head:F1-03#1:/home/dev/project/agent_plans/recipes">
                   ; flex-direction:row
                   ; align-items:center
                   ; column-gap:1ch
@@ -735,7 +759,7 @@
                 "4eb9442 — Fill notes with delta"
               <span class="pr-text">
                 "bff4f98 — Add gamma.txt"
-              <div class="pr-box pr-k37" data-key="run-screens:/home/dev/project/agent_plans/recipes">
+              <div class="pr-box pr-k39" data-key="run-screens:/home/dev/project/agent_plans/recipes">
                 ; flex-direction:row
                 ; flex-wrap:wrap
                 ; column-gap:1ch

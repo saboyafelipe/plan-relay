@@ -66,7 +66,7 @@ export interface DispatchActionPromptOptions {
     content: Array<{ type: 'text'; text: string }>;
     _meta?: Record<string, unknown>;
   }) => Promise<unknown>;
-  callStartConversation: (args: { plan: string; taskId?: string; prompt: string; workspaceDir?: string }) => Promise<{
+  callStartConversation: (args: { plan: string; taskId?: string; prompt: string; title?: string; workspaceDir?: string }) => Promise<{
     started?: boolean;
     conversationId?: string;
     model?: string;
@@ -189,12 +189,14 @@ export async function dispatchActionPrompt(
     return 'message';
   }
 
-  if (options.conversationServiceAvailable && (message.type === 'execute' || message.type === 'run')) {
+  if (options.conversationServiceAvailable && (message.type === 'execute' || message.type === 'run' || message.type === 'archive')) {
     try {
       const started = await options.callStartConversation({
         plan: message.plan,
         ...(message.type === 'execute' ? { taskId: message.id } : {}),
         prompt: promptText,
+        // The server titles a conversation without a task "Run <plan>": an archive says what it is.
+        ...(message.type === 'archive' ? { title: promptText } : {}),
         ...(options.activeWorkspaceDir ? { workspaceDir: options.activeWorkspaceDir } : {}),
       });
       if (started.started && started.conversationId) {

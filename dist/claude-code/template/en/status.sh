@@ -1,5 +1,5 @@
 #!/bin/sh
-# scripts_version: 26
+# scripts_version: 27
 # (the stamp above is the same in status.sh, task.sh and map.sh and goes up when any of them changes)
 # Live state of the plan's tasks, read from each file's header. The text output follows the
 # plan.json language (strings from core/i18n embedded below); --json and --options do not change.
@@ -16,6 +16,8 @@
 
 cd "$(dirname "$0")" || exit 1
 name=$(basename "$(pwd)")
+# the folder that holds the plan folder: a plan under _archive is archived
+parent=$(basename "$(dirname "$(pwd)")")
 script=$(basename "$0")
 
 # Language and profile from plan.json (pt-BR and full when missing); scripts version from this file's stamp.
@@ -201,7 +203,7 @@ HEADER_AWK='
 # hdr_line first takes one CR off the end of the line, header or body, so a task saved with CRLF reads
 # like one saved with LF; a program that calls it on every line sees $0 without the CR.
 # The values go to these arrays, by key: state, type, track, tier, repos, blockers, owns, role, started,
-# finished, replaced, gave_up, fell_with, prev_state, title. Any key can be on any header line, Status:
+# finished, tokens, replaced, gave_up, fell_with, prev_state, title. Any key can be on any header line, Status:
 # too; a repeated key keeps its last value. Repos:, Blocked by: and Owns: lose their spaces and tabs; the title
 # loses a leading "<ID> - " or "<ID> — ". hdr_get(id, name) gives the array of that name.
 # An id that more than one file has (a duplicated id) gets a key per file: the id for the first file
@@ -245,6 +247,7 @@ function hdr_line(id,   k, v) {
   else if (k == "Role") role[id] = v
   else if (k == "Started") started[id] = v
   else if (k == "Finished") finished[id] = v
+  else if (k == "Tokens") tokens[id] = v
   else if (k == "Replaced by") replaced[id] = v
   else if (k == "Given up by") gave_up[id] = v
   else if (k == "Given up with") fell_with[id] = v
@@ -263,6 +266,7 @@ function hdr_get(id, name) {
   if (name == "role") return role[id]
   if (name == "started") return started[id]
   if (name == "finished") return finished[id]
+  if (name == "tokens") return tokens[id]
   if (name == "replaced") return replaced[id]
   if (name == "gave_up") return gave_up[id]
   if (name == "fell_with") return fell_with[id]
@@ -276,20 +280,22 @@ function hdr_get(id, name) {
 # on the line where it was, and the lines of ins (separated by line breaks; none when empty) go right
 # after it; every other header line whose start matches the regular expression drop goes away; every
 # other line, blank lines included, stays where it was. With entry not empty, the line "- entry" goes
-# into the "## Log" section (the first line equal to "## Log" below the title, or anywhere in a file
+# (one "- " line per line of entry, when entry holds line breaks, in order) into the "## Log" section (the first line equal to "## Log" below the title, or anywhere in a file
 # without a title, up to the next line
 # that starts with "# " or "## "): right after its last non-blank line or, with the section empty,
 # after "## Log" and a blank line; without the section, the blank lines at the end go away and a
 # blank line, "## Log", a blank line and the entry are added.
 # Lines are compared without a CR at the end, and the whole file is written with the line ending of
 # its first line: a task saved with CRLF stays CRLF, new lines included.
-function hdr_write(fname, tmp, st, ins, drop, entry,   n, l, i, j, t, sl, s, e, p, z, ni, lines, eol) {
-  n = 0; eol = "\n"
+function hdr_write(fname, tmp, st, ins, drop, entry,   n, l, i, j, t, sl, s, e, p, z, ni, lines, eol, ne, ents, out) {
+  n = 0; eol = "\n"; out = ""
   while ((getline l < fname) > 0) {
     if (n == 0 && l ~ /\r$/) eol = "\r\n"
     sub(/\r$/, "", l); hdr_text[++n] = l
   }
   close(fname)
+  ne = split(entry, ents, "\n")
+  for (j = 1; j <= ne; j++) out = out "- " ents[j] eol
   t = n + 1; for (i = 1; i <= n; i++) if (hdr_text[i] ~ /^# /) { t = i; break }
   sl = 0; for (i = 1; i < t; i++) if (hdr_text[i] ~ /^Status:/) sl = i
   s = 0; p = 0; z = n
@@ -309,9 +315,42 @@ function hdr_write(fname, tmp, st, ins, drop, entry,   n, l, i, j, t, sl, s, e, 
     }
     if (i < t && drop != "" && hdr_text[i] ~ drop) continue
     printf "%s%s", hdr_text[i], eol > tmp
-    if (s && i == p) { if (p == s) printf "%s", eol > tmp; printf "- %s%s", entry, eol > tmp }
+    if (s && i == p) { if (p == s) printf "%s", eol > tmp; printf "%s", out > tmp }
   }
-  if (entry != "" && !s) printf "%s## Log%s%s- %s%s", eol, eol, eol, entry, eol > tmp
+  if (entry != "" && !s) printf "%s## Log%s%s%s", eol, eol, eol, out > tmp
+  close(tmp)
+}
+
+# hdr_tokens(fname, tmp, add) writes to tmp the text of fname with the Tokens: header line raised by add
+# (contract, "Tokens"): the current value counts 0 when missing or not a number; the line is rewritten
+# where it is or, without one, goes right after Finished:, else Started:, else Status: (the last of
+# each in the header), else before the first line. Every other line stays as it was, with the line
+# ending of the first line.
+function hdr_tokens(fname, tmp, add,   n, l, i, t, eol, tk, fin, sta, stt, cur, v, line, at) {
+  n = 0; eol = "\n"
+  while ((getline l < fname) > 0) {
+    if (n == 0 && l ~ /\r$/) eol = "\r\n"
+    sub(/\r$/, "", l); hdr_text[++n] = l
+  }
+  close(fname)
+  t = n + 1; for (i = 1; i <= n; i++) if (hdr_text[i] ~ /^# /) { t = i; break }
+  tk = 0; fin = 0; sta = 0; stt = 0
+  for (i = 1; i < t; i++) {
+    if (hdr_text[i] ~ /^Tokens:/) tk = i
+    else if (hdr_text[i] ~ /^Finished:/) fin = i
+    else if (hdr_text[i] ~ /^Started:/) sta = i
+    else if (hdr_text[i] ~ /^Status:/) stt = i
+  }
+  cur = 0
+  if (tk) { v = substr(hdr_text[tk], 8); gsub(/[ \t]/, "", v); if (v ~ /^[0-9]+$/) cur = v + 0 }
+  line = sprintf("Tokens: %.0f", cur + add)
+  at = fin ? fin : (sta ? sta : stt)
+  if (!tk && !at) printf "%s%s", line, eol > tmp
+  for (i = 1; i <= n; i++) {
+    if (tk && i == tk) printf "%s%s", line, eol > tmp
+    else printf "%s%s", hdr_text[i], eol > tmp
+    if (!tk && i == at) printf "%s%s", line, eol > tmp
+  }
   close(tmp)
 }
 '
@@ -514,7 +553,9 @@ if [ "$#" -eq 0 ]; then
     # shape exists only when plan.json has it
     json_shape=""
     if [ -n "$shape" ]; then json_shape=', "shape": "'$(printf '%s' "$shape" | sed 's/\\/\\\\/g; s/"/\\"/g')'"'; fi
-    printf '{"contract": 1, "name": "%s", "language": "%s", "profile": "%s"%s, "scripts_version": %s, "progress":{"done": 0, "total": 0, "pct": 0, "in_progress": 0, "draft": 0}, "phases": [], "tasks": [], "parallel": [], "run": %s}\n' "$json_name" "$json_language" "$json_profile" "$json_shape" "$version" "$run_obj"
+    json_state=active
+    if [ "$parent" = "_archive" ]; then json_state=archived; fi
+    printf '{"contract": 1, "name": "%s", "plan_state": "%s", "language": "%s", "profile": "%s"%s, "scripts_version": %s, "progress":{"done": 0, "total": 0, "pct": 0, "in_progress": 0, "draft": 0}, "phases": [], "tasks": [], "parallel": [], "run": %s}\n' "$json_name" "$json_state" "$json_language" "$json_profile" "$json_shape" "$version" "$run_obj"
     exit 0
   fi
   msg status.noTasks "$name"
@@ -524,7 +565,7 @@ fi
 # One awk pass reads every header; the only date call is the current time, so the processes this
 # script starts do not grow with the number of tasks.
 PR_RUN="$run_obj" awk -v name="$name" -v filter="$filter" -v all="$all" -v options="$options" -v json="$json" \
-    -v language="$language" -v profile="$profile" -v shape="$shape" -v version="$version" \
+    -v language="$language" -v profile="$profile" -v shape="$shape" -v version="$version" -v parent="$parent" \
     -v now="$(date -u +%s)" "$MSG_AWK$HEADER_AWK$OWNS_AWK"'
 BEGIN {
   for (i = 1; i < 32; i++) esc[sprintf("%c", i)] = sprintf("\\u%04x", i)
@@ -540,6 +581,14 @@ FNR == 1 {
 # The duration counts from the first Started: of the header; a value outside the contract form has none.
 hdr_on && !(id in start_seen) && /^Started:/ { start_seen[id] = 1; v = $0; sub(/^Started:[ \t]*/, "", v); v = to_epoch(v); if (v != "") start[id] = v }
 hdr_line(id) { next }
+# The goal: the first "## Goal" / "## Objetivo" section below the title, up to the next "## " line;
+# blank lines at both ends dropped, the others as written (a blank line has only spaces and tabs).
+/^## / { if (goal_st[id] == 1) goal_st[id] = 2; else if (goal_st[id] == "" && ($0 == "## Goal" || $0 == "## Objetivo")) goal_st[id] = 1; heading = 1 }
+goal_st[id] == 1 && !heading {
+  if ($0 ~ /^[ \t]*$/) { if (goal_txt[id] != "") goal_pend[id] = goal_pend[id] "\n" $0 }
+  else { goal_txt[id] = goal_txt[id] goal_pend[id] (goal_txt[id] != "" ? "\n" : "") $0; goal_pend[id] = "" }
+}
+{ heading = 0 }
 # Only a line that starts with "Next step:", after spaces and an optional "- "/"* "; a quote mid-text does not count.
 /^[ \t]*([-*][ \t]+)?Next step:/ { has_next[id] = 1; v = $0; sub(/^[ \t]*([-*][ \t]+)?Next step:[ \t]*/, "", v); last_next[id] = v }
 function matches(id) {
@@ -725,7 +774,13 @@ END {
   pct = counted > 0 ? int(100 * ndone_total / counted + 0.5) : 0
 
   if (json == 1) {
-    printf "{\"contract\": 1, \"name\": %s, \"language\": %s, \"profile\": %s, %s\"scripts_version\": %s,\n", js(name), js(language), js(profile), (shape != "" ? "\"shape\": " js(shape) ", " : ""), version
+    # the state of the plan looks at every task, filtered or not
+    plan_state = (parent == "_archive") ? "archived" : "done"
+    if (parent != "_archive") {
+      if (total == 0) plan_state = "active"
+      for (i = 1; i <= total; i++) { s = state[order[i]]; if (s != "done" && s != "cancelled" && s != "abandoned") { plan_state = "active"; break } }
+    }
+    printf "{\"contract\": 1, \"name\": %s, \"plan_state\": %s, \"language\": %s, \"profile\": %s, %s\"scripts_version\": %s,\n", js(name), js(plan_state), js(language), js(profile), (shape != "" ? "\"shape\": " js(shape) ", " : ""), version
     printf "\"progress\": {\"done\": %d, \"total\": %d, \"pct\": %d, \"in_progress\": %d, \"draft\": %d},\n", ndone_total, counted, pct, nprog, ndraft
     printf "\"phases\": ["
     for (i = 1; i <= nf; i++) {
@@ -748,6 +803,8 @@ END {
       if (jsarr(owns[x], ",") != "[]") printf "\"owns\": %s, ", jsarr(owns[x], ",")
       if (role[x] != "") printf "\"role\": %s, ", js(role[x])
       if (x in paused) printf "\"paused\": true, "
+      if (tokens[x] ~ /^[0-9]+$/) { tk = tokens[x]; sub(/^0+/, "", tk); printf "\"tokens\": %s, ", (tk == "" ? "0" : tk) }
+      if (goal_txt[x] != "") printf "\"goal\": %s, ", js(goal_txt[x])
       if (replaced[x] != "") printf "\"replaced_by\": %s, ", js(replaced[x])
       if (gave_up[x] != "") printf "\"given_up_by\": %s, ", js(gave_up[x])
       if (fell_with[x] != "") printf "\"given_up_with\": %s, ", js(fell_with[x])

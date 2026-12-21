@@ -4,6 +4,7 @@ import type { TaskGroup, IdeaInput, TaskTier, PlanInput, TaskInput } from './inp
 import { errorText } from './error';
 import { decideBadge, type Badge } from './badge';
 import { stringsFor, type Strings } from '@plan-relay/i18n';
+import { planStateOf, type PlanGraph, type PlanState, type TimelineEvent } from '@plan-relay/reader';
 
 /** A task of the plan, with everything the reader delivers and what the view derives. */
 export interface TaskView {
@@ -45,6 +46,10 @@ export interface TaskView {
   /** `Owns:` (the globs as written) and `Role:`, only when the header has them. */
   owns?: string[];
   role?: string;
+  /** `Tokens:`, only when the header has it. */
+  tokens?: number;
+  /** The «Goal» section, only when the task has it. */
+  goal?: string;
 }
 
 /** How many tasks there are in each group (only the groups present). */
@@ -83,7 +88,67 @@ export interface PlanView {
   /** A run is open (`run.open`): the pill on the card. Absent without `run`. */
   runOpen?: boolean;
   error?: string;
+  /**
+   * `active`, `done` or `archived`: the `plan_state` received, or worked out from the tasks for older scripts. Absent on a
+   * plan that could not be read (and on a view built before this field), which counts as active.
+   */
+  state?: PlanState;
+  /** The events of the plan timeline, in file order; only when the host read them. */
+  timeline?: TimelineEvent[];
 }
+
+/** The state of the plan: the one the view carries, or the one its tasks give (a plan without tasks is active). */
+export function planStateOfView(p: Pick<PlanView, 'tasks' | 'state'>): PlanState {
+  return (
+    p.state ??
+    planStateOf(
+      p.tasks.map((t) => ({ status: t.group })),
+      false,
+    )
+  );
+}
+
+/** Now and Plans show only the active plans; a done one waits in History to be archived, and an archived one lives there. */
+export function isActivePlan(p: Pick<PlanView, 'tasks' | 'state'>): boolean {
+  return planStateOfView(p) === 'active';
+}
+
+/** A card of an archived plan in History, from its `SUMMARY.md`. */
+export interface HistoryCardView {
+  /** The archived plan folder: identifies the card and the summary screen in messages. */
+  id: string;
+  name: string;
+  started: string | null;
+  finished: string | null;
+  archived: string | null;
+  /** Minutes from `Started:` to `Finished:`; `null` without both. */
+  duration: number | null;
+  tasksDone: number;
+  tasksCancelled: number;
+  tasksAbandoned: number;
+  subtasks: number;
+  escalations: number;
+  runs: number;
+  tokens: number;
+  pr: string | null;
+  /** The phase band: one entry per `Phase <n>:` line, in file order. */
+  phases: { phase: number; started: string; finished: string }[];
+}
+
+/** The History tab: the done plans waiting to be archived, then the archived ones from the latest `Archived:` down. */
+export interface HistoryView {
+  toArchive: PlanView[];
+  archived: HistoryCardView[];
+}
+
+/** The summary screen of an archived plan: its card and the narrative of `SUMMARY.md`. */
+export interface SummaryScreenView {
+  card: HistoryCardView;
+  narrative: string;
+}
+
+/** The dependency graph of a plan, as the panel draws it (built by `buildPlanGraph` of core/reader). */
+export type GraphView = PlanGraph;
 
 /**
  * What the host handles for ideas: refine, create the tasks (map) and open the file of an idea; and, on the
@@ -169,6 +234,8 @@ function viewTasks(tasks: readonly TaskInput[], now: Date): TaskView[] {
     ...(t.paused ? { paused: true as const, pausedOn: t.blocked_by.filter((b) => !done.has(b)) } : {}),
     ...(t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {}),
     ...(t.role ? { role: t.role } : {}),
+    ...(t.tokens !== undefined ? { tokens: t.tokens } : {}),
+    ...(t.goal ? { goal: t.goal } : {}),
   }));
 }
 
@@ -225,6 +292,13 @@ export function planView(plan: PlanInput, now: Date, strings: Strings = stringsF
     tasks,
     parallel: [...status.parallel],
     ...(status.run ? { log: status.run.log, runOpen: status.run.open } : {}),
+    state:
+      status.plan_state ??
+      planStateOf(
+        status.tasks.map((t) => ({ status: t.group })),
+        false,
+      ),
+    ...(status.timeline ? { timeline: status.timeline.map((e) => ({ ...e, tasks: [...e.tasks] })) } : {}),
   };
 }
 

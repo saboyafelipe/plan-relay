@@ -585,7 +585,11 @@ describe('confirmGiveUp and confirmReopen', () => {
         name: 'cascade',
         status: {
           progress: { done: 0, total: 0, pct: 0 },
-          phases: [{ dir: 'phase-1-core', title: 'Phase 1', done: 0, total: 0, in_progress: 0, abandoned: true }],
+          // A second, still open task keeps the plan active, so it stays in Plans after the give-up.
+          phases: [
+            { dir: 'phase-1-core', title: 'Phase 1', done: 0, total: 0, in_progress: 0, abandoned: true },
+            { dir: 'phase-2-ui', title: 'Phase 2', done: 0, total: 1, in_progress: 0 },
+          ],
           tasks: [
             {
               id: 'F1-02',
@@ -603,6 +607,22 @@ describe('confirmGiveUp and confirmReopen', () => {
               next_step: null,
               file: 'phase-1-core/F1-02.md',
               given_up_by: 'owner',
+            },
+            {
+              id: 'F2-01',
+              title: 'Draw the bar',
+              type: 'code',
+              track: 'ui',
+              tier: 'mid',
+              repos: [],
+              blocked_by: [],
+              waiting_on: [],
+              group: 'available',
+              unblocks: 0,
+              started: null,
+              finished: null,
+              next_step: null,
+              file: 'phase-2-ui/F2-01.md',
             },
           ],
           parallel: [],

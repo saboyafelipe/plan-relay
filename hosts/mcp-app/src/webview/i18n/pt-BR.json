@@ -372,5 +372,15 @@
   "auto.planLabel": "Plano: {0}",
   "auto.grantsCount": "{0} {0|permissão|permissões}",
   "auto.grantsEmpty": "Sem permissões gravadas",
-  "auto.errorFallback": "Não foi possível atualizar as automações."
+  "auto.errorFallback": "Não foi possível atualizar as automações.",
+  "planSummary.title": "Resumo de {0}",
+  "planSummary.loading": "Carregando o resumo do plano…",
+  "planSummary.stalled": "Os dados do resumo não chegaram. Se a sessão parou, peça ao agente para mostrar o resumo do plano de novo.",
+  "planSummary.duration": "Duração",
+  "planSummary.tasks": "{0} {0|task concluída|tasks concluídas}",
+  "planSummary.tokens": "{0} tokens",
+  "planSummary.pr": "Pull request",
+  "planSummary.phases": "Fases no tempo",
+  "planSummary.narrative": "O que foi entregue",
+  "planSummary.noNarrative": "O resumo ainda não tem texto."
 }

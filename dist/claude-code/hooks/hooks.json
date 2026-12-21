@@ -65,6 +65,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}\"/scripts/workflow-tokens.sh",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}\"/scripts/session-tokens.sh",
+            "timeout": 10
           }
         ]
       }
@@ -99,6 +104,11 @@
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}\"/scripts/stop-check-next-step.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}\"/scripts/session-tokens.sh",
+            "timeout": 10
           }
         ]
       }

@@ -3,7 +3,7 @@
 // slow CI machine); the numbers print, so a regression shows before it fails.
 import { largePlan } from '@plan-relay/panel/testing';
 import type { TaskGroup } from '@plan-relay/panel/model';
-import { discover, discoverIdeas, readStatus } from '@plan-relay/reader';
+import { discover, discoverIdeas, readPlanTimelineFromFiles, readStatus } from '@plan-relay/reader';
 import { memoryFs } from '../testing/fs';
 import { fingerprint } from './fingerprint';
 import { modFiles } from './files';
@@ -95,12 +95,38 @@ describe('performance with many plans', () => {
     const plain = memoryFs(manyPlans(PLANS));
     const files = modFiles(plain);
     await Promise.all([
-      discover(files, [ROOT]).then((found) => Promise.all(found.map(async (p) => ('error' in p ? p : await readStatus(files, p.folder))))),
+      discover(files, [ROOT]).then((found) =>
+        Promise.all(
+          found.map(async (p) =>
+            'error' in p ? p : [await readStatus(files, p.folder), await readPlanTimelineFromFiles(files, p.folder)],
+          ),
+        ),
+      ),
       discoverIdeas(files, [ROOT]),
     ]);
     expect(fs.calls.read - plain.calls.read).toBe(PLANS * 2);
     const again = await timed(() => readPlans(modFiles(fs), ROOT));
     console.info(`${PLANS} plans of 20 tasks: full read with the inbox ${again.ms} ms (best of 5)`);
+    expect(again.ms).toBeLessThan(2000);
+  });
+});
+
+describe('performance with a long archive', () => {
+  it('an archived plan costs its plan.json and its SUMMARY.md only, never its tasks; the numbers print', async () => {
+    const ARCHIVED = 60;
+    const files = largePlanFiles();
+    for (const [path, text] of Object.entries(manyPlans(ARCHIVED))) files[path.replace('/agent_plans/', '/agent_plans/_archive/')] = text;
+    for (let p = 0; p < ARCHIVED; p++)
+      files[`${ROOT}/agent_plans/_archive/plan-${String(p).padStart(2, '0')}/SUMMARY.md`] =
+        `Plan: plan-${p}\nTasks done: 20\nTokens: 1000\n\n# plan-${p}\n\nDelivered.\n`;
+    const fs = memoryFs(files);
+    const read = await timed(() => readPlans(modFiles(fs), ROOT), 1);
+    expect(read.result.history).toHaveLength(ARCHIVED);
+    const archiveReads = fs.readPaths.filter((p) => p.includes('/agent_plans/_archive/'));
+    expect(archiveReads).toHaveLength(ARCHIVED * 2);
+    expect(archiveReads.every((p) => p.endsWith('/plan.json') || p.endsWith('/SUMMARY.md'))).toBe(true);
+    const again = await timed(() => readPlans(modFiles(fs), ROOT));
+    console.info(`large plan and ${ARCHIVED} archived plans: full read ${again.ms} ms (best of 5)`);
     expect(again.ms).toBeLessThan(2000);
   });
 });

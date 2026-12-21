@@ -53,6 +53,8 @@ export class PanelController {
   private ignoreFocus = false;
   /** Where focus returns when the detail closes: the row of the task it opened from (does not change when navigating from task to task). */
   private detailOrigin: string | undefined;
+  /** Where focus returns when the History summary closes: the card that opened it. */
+  private summaryOrigin: string | undefined;
   /** The last tab reported to the host: clicking the tab that is already active does not repeat the report. */
   private noticedTab: Tab | undefined;
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -146,6 +148,12 @@ export class PanelController {
         event.preventDefault();
         this.closeDetail(true);
       } else if (event.key === 'Tab') trapDetailTab(this.root, event);
+    } else if (this.state.summary !== undefined && this.state.tab === 'history' && this.state.menuOpen === undefined) {
+      // The summary screen is a modal too: Escape closes it (the native close would leave the state open), Tab stays inside.
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.closeSummary();
+      } else if (event.key === 'Tab') trapDetailTab(this.root, event);
     } else if (this.state.menuOpen === undefined) {
       const tab = tabForKey(event);
       if (tab === undefined) return navigateTree(this.root, event);
@@ -182,8 +190,12 @@ export class PanelController {
     measureFilters(root);
     positionMenu(root);
     // `showModal` traps focus in the popup, makes the rest inert and moves focus to the first control (the close button).
-    const popup = this.state.detail ? root.querySelector<HTMLDialogElement>('dialog.dlg') : null;
-    popup?.showModal();
+    // The summary screen of History is the same kind of popup; its markup carries `open`, which `showModal` refuses.
+    const popup = this.state.detail || this.state.summary !== undefined ? root.querySelector<HTMLDialogElement>('dialog.dlg') : null;
+    if (popup) {
+      popup.removeAttribute('open');
+      popup.showModal();
+    }
     if (this.focusMenu) {
       this.focusMenu = false;
       root.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
@@ -250,6 +262,20 @@ export class PanelController {
     this.ignoreFocus = true;
     this.update({ ...this.state, detail: undefined });
     if (returnFocus && origin) this.focus(origin);
+  }
+
+  private openSummary(plan: string): void {
+    if (this.state.summary === undefined) this.summaryOrigin = `[data-action="open-summary"][data-plan="${quote(plan)}"]`;
+    this.update(S.openSummary(this.state, plan));
+  }
+
+  /** Closes the summary screen and returns focus to the card it opened from (nothing to do if the card is gone). */
+  private closeSummary(): void {
+    const origin = this.summaryOrigin;
+    this.summaryOrigin = undefined;
+    this.ignoreFocus = true;
+    this.update(S.closeSummary(this.state));
+    if (origin) this.focus(origin);
   }
 
   /** Selects a tab; with `focus`, focus goes to the new tab (arrows, Home and End move focus and select). */
@@ -324,6 +350,8 @@ export class PanelController {
     },
     more: (c) => this.update(S.showMore(this.state, c.plan, c.phase)),
     toggle: (c) => this.update(S.toggleCard(this.state, c.plan)),
+    openSummary: (c) => this.openSummary(c.plan),
+    closeSummary: () => this.closeSummary(),
   };
 
   /** A click that stays in the page goes to its transition; the rest goes to the host. */

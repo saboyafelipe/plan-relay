@@ -70,6 +70,7 @@ describe('a target that is not from the last read', () => {
   it.each([
     ['execute', (a: PanelActions) => a.execute('/elsewhere', 'F1-01')],
     ['run', (a: PanelActions) => a.run('/elsewhere')],
+    ['archive', (a: PanelActions) => a.archive('/elsewhere')],
     ['copy', (a: PanelActions) => a.copy('/elsewhere')],
     ['remove', (a: PanelActions) => a.remove('/elsewhere')],
     ['giveUp', (a: PanelActions) => a.giveUp('/elsewhere', 'F1-01')],
@@ -138,6 +139,19 @@ describe('the actions on a plan', () => {
     const { actions } = build();
     await actions.run(planFolder);
     expect(JSON.parse(fake.clipboard)).toEqual({ run: 'test-plan' });
+  });
+
+  it('"Archive" opens the agent with the archive skill for the plan (copied, for a provider that cannot open)', async () => {
+    const { actions, channel } = build();
+    await actions.archive(planFolder);
+    expect(JSON.parse(fake.clipboard)).toEqual({ archive: 'test-plan' });
+    expect(channel.texts().at(-1)).toMatch(/archive: test-plan/);
+  });
+
+  it('"Archive" with the plugin missing and the offer closed opens nothing', async () => {
+    const { actions } = build({ provider: fakeProvider() });
+    await actions.archive(planFolder);
+    expect(fake.clipboard).toBe('');
   });
 
   it('"Copy" copies the provider command and says so', async () => {

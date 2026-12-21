@@ -21,6 +21,12 @@ A VS Code panel for the work plans that coding agents run task by task. The exte
 2. No plan yet: right-click a `.md` document in the Explorer and choose "Create tasks from this plan". Claude Code opens with `/plan-relay:map <document>.md`; the skill designs the tasks and waits for your approval.
 3. In the panel ("Plan Relay" icon in the secondary side bar), click "Run" on a free task, or "Run plan" for autopilot.
 
+## The four tabs
+
+- **Now, Plans and Ideas** list only the active plans and the ideas. A plan whose tasks are all `done`, `cancelled` or `abandoned` leaves Now and Plans.
+- **History** lists the finished plans at the top, under "Done, to archive", each with an "Archive" button that opens Claude Code with the `archive` skill, and the archived plans below, most recent first. An archived plan's card shows its duration, tasks, phases in time, tokens and pull request link, and a click opens the summary screen. The archived folder is `agent_plans/_archive/<plan>/`, with a `SUMMARY.md`.
+- A task's detail also shows its goal, its tokens and its timeline, and the panel draws a plan's dependency graph with the critical path.
+
 ## Settings
 
 | Setting | What it does |

@@ -61,12 +61,12 @@ check "after the over-limit warning above, 50k above → a new level warns" "$(h
 transcript 300
 check "back below → silence" "$(hook)" ""
 
-# default limit: fits a 200k window
-transcript 140000
+# default limit: 300k
+transcript 280000
 s=$(input | CLAUDE_PLUGIN_DATA="$tmp/d5" sh "$hook_sh")
 k=$(printf '%s\n' "$s" | jq -r '.hookSpecificOutput.additionalContext' 2>/dev/null | sed -n 's/.* the \([0-9]*\)k limit.*/\1/p')
-check "default: 140k → warning" "$(printf '%s\n' "$s" | grep -c additionalContext)" "1"
-check "default: limit below 200k" "$( [ -n "$k" ] && [ "$k" -lt 200 ] && printf yes || printf 'no (%s)' "$k")" "yes"
+check "default: 280k → warning" "$(printf '%s\n' "$s" | grep -c additionalContext)" "1"
+check "default: limit is 300k" "$( [ "$k" = 300 ] && printf yes || printf 'no (%s)' "$k")" "yes"
 transcript 1200
 check "the old AGENT_PLANS_LIMITE_CONTEXTO variable no longer counts" "$(input | CLAUDE_PLUGIN_DATA="$tmp/d5v" AGENT_PLANS_LIMITE_CONTEXTO=1000 sh "$hook_sh")" ""
 check "invalid PLAN_RELAY_CONTEXT_LIMIT → default, no error" "$(input | CLAUDE_PLUGIN_DATA="$tmp/d5i" PLAN_RELAY_CONTEXT_LIMIT=abc sh "$hook_sh" 2>&1)" ""

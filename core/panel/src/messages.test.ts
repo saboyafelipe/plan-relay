@@ -17,6 +17,46 @@ function status(plans: unknown[], ideas?: unknown): unknown {
   return { type: 'status', plans, updated: '10:42', ...(ideas === undefined ? {} : { ideas }) };
 }
 
+describe('isHostMessage, the archived plans of History', () => {
+  const summary = {
+    plan: 'old',
+    started: '2026-11-01T09:00Z',
+    finished: null,
+    archived: '2026-11-04T10:00Z',
+    phases: [{ phase: 0, started: '2026-11-01T09:00Z', finished: '2026-11-02T09:00Z' }],
+    tasksDone: 3,
+    tasksCancelled: 0,
+    tasksAbandoned: 0,
+    subtasks: 0,
+    escalations: 0,
+    runs: 1,
+    tokens: 10,
+    pr: 'https://example.com/pull/1',
+  };
+  const archived = { folder: '/ws/agent_plans/_archive/old', name: 'old', summary, narrative: 'Text.' };
+  const withHistory = (history: unknown): unknown => ({ type: 'status', plans: [], updated: '10:42', history });
+
+  it('accepts a status without history, with an empty one and with archived plans (with or without summary)', () => {
+    expect(isHostMessage(status([]))).toBe(true);
+    expect(isHostMessage(withHistory([]))).toBe(true);
+    expect(isHostMessage(withHistory([archived, { ...archived, folder: '/ws/agent_plans/_archive/x', summary: null }]))).toBe(true);
+  });
+
+  it('refuses an archived plan of the wrong shape', () => {
+    for (const bad of [
+      'old',
+      { ...archived, folder: '' },
+      { ...archived, name: 1 },
+      { ...archived, narrative: undefined },
+      { ...archived, summary: { ...summary, tokens: -1 } },
+      { ...archived, summary: { ...summary, phases: [{ phase: 0, started: 'x' }] } },
+      { ...archived, summary: { ...summary, pr: 3 } },
+    ])
+      expect(isHostMessage(withHistory([bad])), JSON.stringify(bad)).toBe(false);
+    expect(isHostMessage(withHistory({}))).toBe(false);
+  });
+});
+
 describe('isHostMessage, the status shape', () => {
   it('accepts the plan views and idea views the panel builds', () => {
     const failed = planView({ folder: '/ws/agent_plans/b', name: 'b', error: { code: 'notJson', args: ['plan.json', 'x'] } }, NOW);
@@ -77,7 +117,13 @@ describe('isWebviewMessage', () => {
     expect(isWebviewMessage({ type: 'reopen', plan: '/ws/agent_plans/a', id: 'F1-03' })).toBe(true);
     expect(isWebviewMessage({ type: 'copy', plan: '/ws/agent_plans/a' })).toBe(true);
     expect(isWebviewMessage({ type: 'copy', plan: '/ws/agent_plans/a', id: 'F1-03' })).toBe(true);
-    for (const tab of ['now', 'plans', 'ideas']) expect(isWebviewMessage({ type: 'tab', tab })).toBe(true);
+    for (const tab of ['now', 'plans', 'history', 'ideas']) expect(isWebviewMessage({ type: 'tab', tab })).toBe(true);
+    expect(isWebviewMessage({ type: 'archive', plan: '/ws/agent_plans/a' })).toBe(true);
+  });
+
+  it('refuses an archive without a plan', () => {
+    for (const x of [{ type: 'archive' }, { type: 'archive', plan: '' }, { type: 'archive', plan: 1 }])
+      expect(isWebviewMessage(x)).toBe(false);
   });
 
   it('refuses the rest', () => {

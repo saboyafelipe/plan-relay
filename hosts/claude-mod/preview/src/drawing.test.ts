@@ -17,6 +17,8 @@ process.env.TZ = 'UTC';
 const ROOT = '/home/dev/project';
 const PLAN = `${ROOT}/agent_plans/recipes`;
 const IDEAS = `${ROOT}/agent_plans/_ideas`;
+const ARCHIVE = `${ROOT}/agent_plans/_archive`;
+const SOUP = `${ROOT}/agent_plans/soup`;
 /** 2026-11-17 09:05 UTC. */
 const NOW = Date.UTC(2026, 10, 17, 9, 5);
 
@@ -45,6 +47,51 @@ function files(): Record<string, string> {
   };
 }
 
+const SUMMARY = [
+  'Plan: bread',
+  'Started: 2026-11-01T10:00Z',
+  'Finished: 2026-11-10T18:00Z',
+  'Archived: 2026-11-11T09:00Z',
+  'Phase 0: 2026-11-01T10:00Z 2026-11-05T12:00Z',
+  'Phase 1: 2026-11-05T12:00Z 2026-11-10T18:00Z',
+  'Tasks done: 9',
+  'Tasks cancelled: 1',
+  'Tasks abandoned: 0',
+  'Subtasks: 2',
+  'Escalations: 1',
+  'Runs: 3',
+  'Tokens: 120000',
+  'PR: https://example.com/pull/7',
+  '',
+  '# bread',
+  '',
+  'The loaf landed.',
+  '',
+].join('\n');
+
+/** An archived plan with its summary, and a finished plan still waiting to be archived. */
+const HISTORY_FILES: Record<string, string> = {
+  [`${ARCHIVE}/bread/plan.json`]: '{"contract":1,"name":"bread","source":null,"created":"2026-11-01T10:00Z"}',
+  [`${ARCHIVE}/bread/SUMMARY.md`]: SUMMARY,
+  [`${ARCHIVE}/jam/plan.json`]: '{"contract":1,"name":"jam","source":null,"created":"2026-10-01T10:00Z"}',
+  [`${SOUP}/plan.json`]: '{"contract":1,"name":"soup","source":null,"created":"2026-11-02T10:00Z"}',
+  [`${SOUP}/phase-0-base/F0-01-boil.md`]:
+    'Status: done\nType: code\nTrack: base\nTier: junior\nStarted: 2026-11-02T10:00Z\nFinished: 2026-11-02T11:00Z\n\n# F0-01 - Boil\n',
+};
+
+/** Tokens on the task in progress, and the plan's timeline events that cite it. */
+const TIMELINE_FILES: Record<string, string> = {
+  [`${PLAN}/phase-0-base/F0-02-bake.md`]:
+    'Status: in-progress\nType: code\nTrack: base\nTier: mid\nBlocked by: F0-01\nTokens: 120000\nStarted: 2026-11-17T07:35Z\n\n# F0-02 - Bake\n\n## Goal\n\nThe oven at the right heat.\n\n## Done when\n\n- [x] Hot\n- [ ] Baked\n',
+  [`${PLAN}/notes/timeline.tsv`]: '2026-11-17T07:35Z\tclaim\tF0-02\ts1\t-\n2026-11-17T08:10Z\trelease\tF0-02\ts1\t-\n',
+};
+
+/** The blocker cycle: the plates wait on the meal that waits on them. */
+const CYCLE_FILES: Record<string, string> = {
+  [`${PLAN}/phase-1-table/F1-01-plates.md`]:
+    'Status: ready\nType: code\nTrack: table\nTier: junior\nBlocked by: F1-02\n\n# F1-01 - Plates\n',
+};
+
 /** The views photographed: the Desktop at its own width and at a narrow one (graphical, with Svg) and the terminal (text only, no Svg). */
 const VIEWS: Record<string, View> = {
   desktop: { surface: 'desktop', columns: 98, theme: 'dark' },
@@ -59,8 +106,8 @@ function nodes(tree: TreeNode): TreeNode[] {
 }
 
 /** A session over the example, after its first read; the clock is still, so only the presses read again. */
-async function opened(view: View): Promise<PreviewSession> {
-  const session = new PreviewSession({ fs: memoryFs(files()), root: ROOT, clock: fakeClock(NOW).clock, language: 'en' });
+async function opened(view: View, extra: Record<string, string> = {}): Promise<PreviewSession> {
+  const session = new PreviewSession({ fs: memoryFs({ ...files(), ...extra }), root: ROOT, clock: fakeClock(NOW).clock, language: 'en' });
   session.tree(view);
   for (let i = 0; i < 400 && session.version === 0; i++) await tick();
   return session;
@@ -96,6 +143,22 @@ const SCREENS: Record<string, readonly string[]> = {
   confirmation: ['tab-plans', `card:${PLAN}`, `phase:${PLAN}:phase-1-table`, `task:${PLAN}:F1-01`, `giveup:${PLAN}:F1-01`],
   ideas: ['tab-ideas'],
   'ideas-detail': ['tab-ideas', `idea:${IDEAS}/b-refining.md`],
+  'history-empty': ['tab-history'],
+  history: ['tab-history'],
+  'history-summary': ['tab-history', `history-line:${ARCHIVE}/bread`],
+  'history-summary-empty': ['tab-history', `history-line:${ARCHIVE}/jam`],
+  'plans-dependencies': ['tab-plans', `card:${PLAN}`, `graph-toggle:${PLAN}`],
+  'plans-dependencies-cycle': ['tab-plans', `card:${PLAN}`, `graph-toggle:${PLAN}`],
+  'task-detail-timeline': ['tab-plans', `card:${PLAN}`, `task:${PLAN}:F0-02`],
+};
+
+/** The files a screen adds over the example plan, by screen. */
+const EXTRA: Record<string, Record<string, string>> = {
+  history: HISTORY_FILES,
+  'history-summary': HISTORY_FILES,
+  'history-summary-empty': HISTORY_FILES,
+  'plans-dependencies-cycle': CYCLE_FILES,
+  'task-detail-timeline': TIMELINE_FILES,
 };
 
 const VOID = new Set(['input', 'img']);
@@ -179,7 +242,7 @@ describe('the drawing of each screen', () => {
   for (const [screen, presses] of Object.entries(SCREENS))
     for (const [name, view] of Object.entries(VIEWS))
       it(`${screen} on the ${name}`, async () => {
-        const session = await opened(view);
+        const session = await opened(view, EXTRA[screen]);
         for (const key of presses) await press(session, view, key);
         await expect(normalize(session.html(view)), `The drawing of ${screen} on the ${name} changed. ${UPDATE}`).toMatchFileSnapshot(
           reference(screen, name),

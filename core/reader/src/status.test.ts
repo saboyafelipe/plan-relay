@@ -1,7 +1,7 @@
 // Reader rules outside the conformance cases: the template fixture, the example project,
 // the stamp and the injected file access. describe, it, expect, beforeEach and afterEach come
 // from the vitest globals.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Files } from './files';
 import { readStatus, readHeader, readStamp, lastHandoff, planField } from './status';
@@ -136,6 +136,44 @@ describe('planField (the top-level key only, as plan-field.awk reads it)', () =>
   });
 });
 
+describe('plan_state, tokens and goal in the status', () => {
+  const task = (status: string, extra = '') => `Status: ${status}\n${extra}\n# F1-01 - x\n\n## Goal\n\nWhy.\n`;
+  const plantWith = (folder: string, statuses: string[]) => {
+    for (const [i, s] of statuses.entries())
+      writeFileSync(join(folder, 'phase-1-work', `F1-0${i + 1}-t.md`), task(s, i === 0 ? 'Tokens: 5\n' : ''));
+  };
+  const empty = (name: string, parent = 'agent_plans') => {
+    const folder = join(tmp.folder, parent, name);
+    mkdirSync(join(folder, 'phase-1-work'), { recursive: true });
+    writeFileSync(join(folder, 'plan.json'), '{"contract":1,"name":"x"}');
+    return folder;
+  };
+
+  it('carries tokens and goal on the task, and omits them when there is none', async () => {
+    const folder = empty('p');
+    plantWith(folder, ['done', 'done']);
+    const r = await read(folder);
+    expect(r.tasks[0]).toMatchObject({ tokens: 5, goal: 'Why.' });
+    expect(r.tasks[1]).not.toHaveProperty('tokens');
+  });
+
+  it('plan_state: active with no task or an invalid one, done when all are finished, archived inside _archive', async () => {
+    expect((await read(empty('a'))).plan_state).toBe('active');
+    const d = empty('d');
+    plantWith(d, ['done', 'cancelled', 'abandoned']);
+    expect((await read(d)).plan_state).toBe('done');
+    const i = empty('i');
+    plantWith(i, ['done', 'bogus']);
+    expect((await read(i)).plan_state).toBe('active');
+    expect((await read(d, 'F1-01')).plan_state).toBe('done');
+    const archived = empty('d', join('agent_plans', '_archive'));
+    expect(archived).toContain('_archive');
+    plantWith(archived, ['done']);
+    expect((await read(archived)).plan_state).toBe('archived');
+    expect((await read(`${archived}///`)).plan_state).toBe('archived');
+  });
+});
+
 describe('readHeader', () => {
   it('stops at the title: a key after the title is not header', () => {
     const c = readHeader('Status: ready\nTrack: a\n\n# F1-01 — T\n\nStatus: done\nTrack: b\n');
@@ -148,6 +186,24 @@ describe('readHeader', () => {
       ['a', 'b', 'c'],
       ['F1-01', 'F0-02'],
     ]);
+  });
+
+  it('Tokens: the last line of the header counts, and only digits are valid', () => {
+    expect(readHeader('Tokens: 12\nTokens: 007\n\n# F1-01 - x\n').tokens).toBe(7);
+    expect(readHeader('Tokens: 0\n\n# F1-01 - x\n').tokens).toBe(0);
+    expect(readHeader('Tokens: 12\nTokens: 12k\n\n# F1-01 - x\n').tokens).toBeUndefined();
+    expect(readHeader('Tokens: -5\n\n# F1-01 - x\n').tokens).toBeUndefined();
+    expect(readHeader('Tokens:\n\n# F1-01 - x\n').tokens).toBeUndefined();
+    expect(readHeader('Status: ready\n\n# F1-01 - x\n\nTokens: 99\n').tokens).toBeUndefined();
+  });
+
+  it('goal: the whole section, blank lines at the ends off, `###` does not end it, a second one does not count', () => {
+    const t = '# F1-01 - x\n\n## Goal\n\n  \nOne.\r\n\n- a\n### Sub\n \t\n## Next\nz\n## Goal\nsecond\n';
+    expect(readHeader(t).goal).toBe('One.\n\n- a\n### Sub');
+    expect(readHeader('# T\n## Objetivo\nTexto\n').goal).toBe('Texto');
+    expect(readHeader('# T\n## Goals\nx\n## Goal:\ny\n').goal).toBeUndefined();
+    expect(readHeader('# T\n## Goal\n \n\t\n## Other\nx\n').goal).toBeUndefined();
+    expect(readHeader('## Goal\nbefore title\n# T\n').goal).toBeUndefined();
   });
 
   it('the last Next step: that starts the line counts, after spaces and - or *', () => {

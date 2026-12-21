@@ -42,6 +42,8 @@ describe('icons', () => {
         // Give up and reopen.
         'giveUp',
         'reopen',
+        // The History tab.
+        'history',
       ].sort(),
     );
   });

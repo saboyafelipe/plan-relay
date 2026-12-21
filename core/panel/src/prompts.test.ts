@@ -29,6 +29,7 @@ const byLanguage: [AgentAction, string, string][] = [
   ],
   [{ map: 'agent_plans/_ideas/soup.md' }, '/plan-relay:map agent_plans/_ideas/soup.md', '/plan-relay-pt-br:map agent_plans/_ideas/soup.md'],
   [{ idea: true }, '/plan-relay:idea', '/plan-relay-pt-br:idea'],
+  [{ archive: 'demo' }, '/plan-relay:archive demo', '/plan-relay-pt-br:archive demo'],
 ];
 
 describe('languagePrompt', () => {

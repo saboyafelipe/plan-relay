@@ -276,6 +276,10 @@ printf '%s\n' "workflow-tokens.sh"
 if sh "$here/workflow-tokens.sh" >"$tmp/workflow-tokens.out" 2>&1; then ok "workflow-tokens.sh suite (tests/workflow-tokens.sh)"
 else ko "workflow-tokens.sh suite (tests/workflow-tokens.sh):"; sed -n '/FAIL/p' "$tmp/workflow-tokens.out"; fi
 
+printf '%s\n' "session-tokens.sh"
+if sh "$here/session-tokens.sh" >"$tmp/session-tokens.out" 2>&1; then ok "session-tokens.sh suite (tests/session-tokens.sh)"
+else ko "session-tokens.sh suite (tests/session-tokens.sh):"; sed -n '/FAIL/p' "$tmp/session-tokens.out"; fi
+
 printf '%s\n' "integrated.sh"
 # A repository with a worker branch whose commit is cherry-picked onto the plan branch: the hash
 # the task log cites is the one of the worker branch until integrated.sh rewrites it.
@@ -386,8 +390,8 @@ check_skills() {
 
   printf '%s\n' "skills $l (one plan skill; the skill names)"
   # Real folders only: a temporary symbolic link outside git is not an adapter skill.
-  check "$l: the skills are check, handoff, idea, map, plan, refine, run and schedule" "$(find "$sk" -mindepth 1 -maxdepth 1 -type d | sed 's|.*/||' | sort | tr '\n' ' ')" "check handoff idea map plan refine run schedule "
-  for n in check handoff idea map plan refine run schedule; do
+  check "$l: the skills are archive, check, handoff, idea, map, plan, refine, run and schedule" "$(find "$sk" -mindepth 1 -maxdepth 1 -type d | sed 's|.*/||' | sort | tr '\n' ' ')" "archive check handoff idea map plan refine run schedule "
+  for n in archive check handoff idea map plan refine run schedule; do
     check "$l: skills/$n/SKILL.md with name: $n" "$(sed -n '2,/^---$/p' "$sk/$n/SKILL.md" 2>/dev/null | grep -c "^name: $n\$")" "1"
   done
   check "$l: no skill cites the old names (mapear, conduzir)" "$(grep -rn -e 'plan-relay:''mapear' -e 'plan-relay:''conduzir' -e 'PREFIX}}''mapear' -e 'PREFIX}}''conduzir' "$sk" | wc -l | tr -d ' ')" "0"
@@ -657,7 +661,7 @@ check_skills() {
 
   printf '%s\n' "COMMANDS.md $l (the command rule in a single file)"
   check "$l: the text of the rule is only in COMMANDS.md" "$(rule_in "$a" "$a/COMMANDS.md" "$sk"/*/*.md)" "COMMANDS.md "
-  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
+  for f in archive/SKILL.md check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
     check "$l: skills/$f cites <plugin>/COMMANDS.md" "$(has "$sk/$f" '<plugin>/COMMANDS.md')" "yes"
   done
   # A skill that only says "read COMMANDS.md" got it read inside a compound command (cat, then the
@@ -667,7 +671,7 @@ check_skills() {
     en) first_read='The first call of this skill is a `Read` of `<plugin>/COMMANDS.md`, alone, before any `Bash`' ;;
     *) first_read='A primeira chamada desta skill é `Read` de `<plugin>/COMMANDS.md`, sozinha, antes de qualquer `Bash`' ;;
   esac
-  for f in check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
+  for f in archive/SKILL.md check/SKILL.md handoff/SKILL.md idea/SKILL.md map/SKILL.md plan/SKILL.md refine/SKILL.md run/SKILL.md schedule/SKILL.md; do
     check "$l: skills/$f: the first call is a Read of COMMANDS.md, alone" "$(grep -c -F "$first_read" "$sk/$f")" "1"
   done
   # The check once went straight to the card of step 5 (reinstall the cached copy) and never wrote the
@@ -750,7 +754,7 @@ for g in "$root/dist/claude-code/skills" "$root/dist/claude-code-en/skills"; do
 done
 
 printf '%s\n' "literal-commands.sh"
-check "skills map, plan, run, handoff, check, idea, refine and schedule without compound commands" "$(sh "$here/literal-commands.sh" >/dev/null 2>&1; printf '%s' $?)" "0"
+check "skills map, plan, run, handoff, check, idea, refine, schedule and archive without compound commands" "$(sh "$here/literal-commands.sh" >/dev/null 2>&1; printf '%s' $?)" "0"
 m="$tmp/skill.md"
 printf '# t\n\nTexto `status=ok|stop` e `sh <plugin>/scripts/a.sh --read 85`.\n\n```json\n{"a": "$(x)"}\n```\n' > "$m"
 check "literals, NAME=x output and a json block → passes" "$(sh "$here/literal-commands.sh" "$m" >/dev/null 2>&1; printf '%s' $?)" "0"

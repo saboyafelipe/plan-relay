@@ -439,10 +439,12 @@ describe('sections and card menu', () => {
   it('arrows, Home and End move focus between the tabs and select, wrapping at the ends', () => {
     const p = mountPanel({ expanded: [], last: WITH_PLAN });
     const steps: [string, string, string][] = [
-      ['plans', 'ArrowRight', 'ideas'],
+      ['plans', 'ArrowRight', 'history'],
+      ['history', 'ArrowRight', 'ideas'],
       ['ideas', 'ArrowRight', 'now'],
       ['now', 'ArrowLeft', 'ideas'],
-      ['ideas', 'ArrowLeft', 'plans'],
+      ['ideas', 'ArrowLeft', 'history'],
+      ['history', 'ArrowLeft', 'plans'],
       ['plans', 'Home', 'now'],
       ['now', 'End', 'ideas'],
     ];
@@ -867,6 +869,70 @@ describe('task detail', () => {
     expect(p.key('Escape', {}, within(second).getAllByRole('button')[0])).toBe(true);
     expect(dialog(p)).toBeNull();
     expect(document.activeElement).toBe(p.control(ROW));
+  });
+
+  it('the History summary screen opens its dialog as a modal and closing it removes the dialog', () => {
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+    const folder = 'agent_plans/_archive/demo';
+    const summary = {
+      plan: 'demo',
+      started: '2026-01-01T00:00Z',
+      finished: '2026-01-01T10:00Z',
+      archived: '2026-01-02T00:00Z',
+      phases: [],
+      tasksDone: 1,
+      tasksCancelled: 0,
+      tasksAbandoned: 0,
+      subtasks: 0,
+      escalations: 0,
+      runs: 1,
+      tokens: 10,
+      pr: null,
+    };
+    const last = { type: 'status', updated: '10:42', plans: [], history: [{ folder, name: 'demo', summary, narrative: 'Done.' }] };
+    const p = mountPanel({ tab: 'history', summary: folder, last });
+    const popup = dialog(p) as HTMLDialogElement;
+    expect(popup).not.toBeNull();
+    expect(showModal.mock.contexts).toEqual([popup]);
+    p.click(p.control({ action: 'close-summary' }, popup));
+    expect(dialog(p)).toBeNull();
+  });
+
+  it('closing the History summary screen by its button or Escape returns focus to the card that opened it', () => {
+    const folder = 'agent_plans/_archive/demo';
+    const summary = {
+      plan: 'demo',
+      started: '2026-01-01T00:00Z',
+      finished: '2026-01-01T10:00Z',
+      archived: '2026-01-02T00:00Z',
+      phases: [],
+      tasksDone: 1,
+      tasksCancelled: 0,
+      tasksAbandoned: 0,
+      subtasks: 0,
+      escalations: 0,
+      runs: 1,
+      tokens: 10,
+      pr: null,
+    };
+    const last = { type: 'status', updated: '10:42', plans: [], history: [{ folder, name: 'demo', summary, narrative: 'Done.' }] };
+    const p = mountPanel({ tab: 'history', last });
+    const card = () => p.control({ action: 'open-summary', plan: folder });
+    p.click(card());
+    let popup = dialog(p) as HTMLDialogElement;
+    expect(popup).not.toBeNull();
+    const buttons = within(popup)
+      .getAllByRole('button')
+      .filter((b) => b.dataset.action === 'close-summary');
+    expect(buttons.length).toBeGreaterThan(1);
+    p.click(buttons[buttons.length - 1] as HTMLElement);
+    expect(dialog(p)).toBeNull();
+    expect(document.activeElement).toBe(card());
+    p.click(card());
+    popup = dialog(p) as HTMLDialogElement;
+    expect(p.key('Escape', {}, within(popup).getAllByRole('button')[0])).toBe(true);
+    expect(dialog(p)).toBeNull();
+    expect(document.activeElement).toBe(card());
   });
 
   it('the close button and a click on the backdrop close it and return focus to the origin row', () => {

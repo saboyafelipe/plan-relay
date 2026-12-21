@@ -452,13 +452,16 @@ if (suggestedPrompts.length > 3) {
 if (!(await fileExists(join(pluginDir, 'skills', 'schedule', 'SKILL.md')))) {
   throw new Error('Missing packaged schedule skill in installed plugin.');
 }
+if (!(await fileExists(join(pluginDir, 'skills', 'archive', 'SKILL.md')))) {
+  throw new Error('Missing packaged archive skill in installed plugin.');
+}
 
 const pluginJson = {
   name: PLUGIN_NAME,
   displayName: 'Plan Relay',
   version,
   description:
-    'Task-based agent plans (agent_plans/) for Antigravity (EN/pt-BR): visual control panel (MCP App), skills (idea, refine, map, plan, run, schedule, check, handoff), and parallel autopilot.',
+    'Task-based agent plans (agent_plans/) for Antigravity (EN/pt-BR): visual control panel (MCP App), skills (idea, refine, map, plan, run, schedule, check, handoff, archive), and parallel autopilot.',
   author: 'saboyafelipe',
   homepage: 'https://github.com/saboyafelipe/plan-relay#readme',
   repository: {

@@ -13,6 +13,10 @@
 # case has stderr) and stdout as JSON (if the case has preview.json, compared with jq -S).
 # A case with a since file above the stamp of task.sh is skipped (and says so), as in run.sh; a
 # task.sh without a stamp runs them all.
+# Since scripts version 27: the verb runs without CLAUDE_CODE_SESSION_ID, or with the first line of the
+# case's session file as its value; the whole agent_plans/ tree is compared, so an archive case expects
+# the plan under after/agent_plans/_archive/; and a case with no since, or one below 27, does not compare
+# a notes/timeline.tsv that its expected tree lacks (the line claim, close and release append since 27).
 # For each reason in reasons.json: in a single-task plan, "cancel F1-01 --reason <input>" must
 # refuse with x-test:task.invalidReason and leave the plan tree byte for byte as it was (valid
 # false), or leave a tree where only the task changed, to "Status: cancelled" and the line
@@ -81,10 +85,18 @@ n=0
 failures=0
 fail() { echo "  FAIL  $1: $2"; failures=$((failures + 1)); }
 
-# run_task <plan dir> <args file>: runs the plan's task.sh with the arguments, one per line
+# The session of whoever runs the suite must not reach the plans (claim, session and timeline read it).
+unset CLAUDE_CODE_SESSION_ID
+
+# run_task <plan dir> <args file> [<session file>]: runs the plan's task.sh with the arguments, one per
+# line, and with CLAUDE_CODE_SESSION_ID set to the first line of the session file when there is one
 run_task() (
   plan=$1
   list=$2
+  if [ -n "${3-}" ] && [ -f "$3" ]; then
+    IFS= read -r CLAUDE_CODE_SESSION_ID < "$3"
+    export CLAUDE_CODE_SESSION_ID
+  fi
   set --
   while IFS= read -r line || [ -n "$line" ]; do set -- "$@" "$line"; done < "$list"
   sh "$plan/task.sh" "$@" > "$tmp/stdout" 2> "$tmp/stderr"
@@ -111,15 +123,29 @@ for dir in "$here"/edits/*/; do
   plan=""
   for p in "$tmp"/case/agent_plans/*/; do plan=${p%/}; done
   cp "$target" "$plan/task.sh" || exit 2
-  run_task "$plan" "$dir/args"
+  run_task "$plan" "$dir/args" "$dir/session"
   rc=$?
   ok=1
   expected=$(cat "$dir/exit")
   if [ "$rc" != "$expected" ]; then fail "$cname" "exited with $rc, expected $expected"; ok=0; fi
-  if [ -n "$(find "$plan" -name '.lock-*' -prune)" ]; then fail "$cname" "a .lock-* was left in the plan folder"; ok=0; fi
-  rm -rf "$plan"/.lock-*
-  rm -f "$plan/task.sh"
+  # The plan may have moved (archive): the locks and the task.sh are looked for in the whole tree.
+  if [ -n "$(find "$tmp/case/agent_plans" -name '.lock-*' -prune)" ]; then fail "$cname" "a .lock-* was left in the plan folder"; ok=0; fi
+  find "$tmp/case/agent_plans" -name '.lock-*' -prune -exec rm -rf {} +
+  find "$tmp/case/agent_plans" -name task.sh -type f -exec rm -f {} +
   if [ -d "$dir/after" ]; then tree="$dir/after/agent_plans"; else tree="$dir/before/agent_plans"; fi
+  # A case written before scripts version 27 knows nothing of the timeline line of claim, close and
+  # release: the file is left out when the expected tree does not have it (and its notes/, if emptied).
+  csince=0
+  [ ! -f "$dir/since" ] || csince=$(cat "$dir/since")
+  if [ "$csince" -lt 27 ]; then
+    for got in "$tmp"/case/agent_plans/*/notes/timeline.tsv; do
+      [ -f "$got" ] || continue
+      rel=${got#"$tmp/case/agent_plans/"}
+      [ ! -f "$tree/$rel" ] || continue
+      rm -f "$got"
+      [ -d "$tree/${rel%/timeline.tsv}" ] || rmdir "${got%/timeline.tsv}" 2>/dev/null
+    done
+  fi
   if ! diff -r "$tree" "$tmp/case/agent_plans" > "$tmp/diff" 2>&1; then
     fail "$cname" "the plan differs from the expected (--- expected, +++ got)"
     sed 's/^/        /' "$tmp/diff"
