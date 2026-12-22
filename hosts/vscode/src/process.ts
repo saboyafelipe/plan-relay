@@ -20,6 +20,8 @@ export interface ProcessOptions {
   name: string;
   /** The language of the error messages (English without it). */
   strings?: Strings;
+  /** Variables added to the inherited environment (data for a fixed script, never a script). */
+  env?: Record<string, string>;
 }
 
 const MAX_OUTPUT = 10 * 1024 * 1024;
@@ -46,7 +48,13 @@ export function runProcess(command: string, args: string[], options: ProcessOpti
       resolveFn(r);
     };
     // windowsHide: on Windows, `detached` would open a console window for the process (the sound's PowerShell).
-    const child = spawn(command, args, { cwd: options.cwd, detached: true, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, {
+      cwd: options.cwd,
+      ...(options.env ? { env: { ...process.env, ...options.env } } : {}),
+      detached: true,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     const kill = () => {
       try {
         if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');

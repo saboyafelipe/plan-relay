@@ -244,6 +244,8 @@ function freshState() {
     workspaceFolders: undefined as { uri: Uri; name: string; index: number }[] | undefined,
     textDocuments: [] as { uri: Uri; isDirty: boolean }[],
     activeTextEditor: undefined as { document: { uri: Uri } } | undefined,
+    /** `window.state`: present (focused and active) by default, so the alerts stay inside VS Code. */
+    windowState: { focused: true, active: true },
     language: 'en',
     trusted: true,
     folderChange: new EventEmitter<unknown>(),
@@ -325,6 +327,9 @@ export const window = {
   },
   get activeTextEditor() {
     return fake.activeTextEditor;
+  },
+  get state() {
+    return fake.windowState;
   },
 };
 

@@ -408,6 +408,8 @@
   "log.interval": "interval: {0} min",
   "log.soundFailed": "notice sound did not play: {0}",
   "log.soundNoPlayer": "notice sound: no known player on {0}",
+  "log.systemNotifyFailed": "system notification did not show: {0}",
+  "log.systemNotifyNoTool": "system notification: no known tool on {0}",
   "log.revealedCommand": "panel revealed (command)",
   "log.enabled": "activated",
   "log.revealFailed": "first-time reveal failed: {0}",

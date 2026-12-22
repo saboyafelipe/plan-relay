@@ -8,6 +8,7 @@ All notable changes to the Plan Relay extension for VS Code. The format follows 
 
 - A "History" tab with the finished plans waiting to be archived, each with an "Archive" button that opens Claude Code with the `archive` skill, and the archived plans as cards with the duration, tasks, phases in time, tokens and pull request link. A click opens the summary screen of the plan.
 - The task detail shows the goal, the tokens used and the timeline of the task, and the panel draws the dependency graph of a plan with its critical path.
+- With the VS Code window in the background or minimized, the `planRelay.notifications.*` notices come as system notifications instead of VS Code ones: `osascript` on macOS (attributed to Script Editor, which asks for permission the first time), `notify-send` on Linux and a Windows PowerShell toast on Windows. They have no buttons, and a missing or failing tool only writes a line to the output channel.
 
 ### Changed
 

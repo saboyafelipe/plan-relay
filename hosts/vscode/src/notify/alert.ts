@@ -51,6 +51,25 @@ export function createAlerter(window: AlertWindow, temporary: Alerter['temporary
   };
 }
 
+/**
+ * Sends each alert to the right place at the moment it goes out: with the VS Code window away (`away()` true), only
+ * to the system notification; with it present, only to `inside`, as before. One event gives one alert, and nothing
+ * repeats when the window comes back. The system notification has no button: it only informs. The sound stays with
+ * `alertEvents`, once per burst on either path.
+ */
+export function awayAwareAlerter(inside: Alerter, away: () => boolean, notify: (text: string) => void): Alerter {
+  return {
+    temporary(title, seconds) {
+      if (away()) notify(title);
+      else inside.temporary(title, seconds);
+    },
+    requested(title, button, onClick) {
+      if (away()) notify(title);
+      else inside.requested(title, button, onClick);
+    },
+  };
+}
+
 /** What the buttons of the alerts that need you do; the host wires each one to the action the panel already has. */
 export interface AlertActions {
   /** "Continue the run": opens the session with the plan's `/plan-relay:run`, like the panel's "Run plan". */

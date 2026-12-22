@@ -34,7 +34,17 @@ Um painel do VS Code para os planos de trabalho que agentes de código executam 
 | `planRelay.refreshIntervalMinutes` | Minutos entre atualizações automáticas do painel. `0` desliga. Padrão: `5`. |
 | `planRelay.claudePath` | Caminho do binário do Claude Code. Vazio usa o da extensão oficial ou o do PATH. |
 | `planRelay.marketplace` | De onde instalar o plugin: a pasta de um clone, um `owner/repo` do GitHub ou uma URL git. Vazio escolhe sozinho. |
-| `planRelay.notifications.*` | Avisos do VS Code, com o painel aberto ou fechado: task que começou (`taskStarted`) ou terminou (`taskCompleted`), corrida aberta (`runOpened`, desligado por padrão) ou encerrada (`runClosed`), que somem depois de `durationSeconds` (padrão `6`); e os que ficam até você fechar, com botão: o bastão passado pela condução (`handoff`) e a task esperando você (`taskWaitingOnOwner`). Também somem sozinhos: task cancelada (`taskCancelled`, com a que a substitui) e desistência (`taskAbandoned`, um aviso por desistência, com quantas tasks caíram junto). Cada um liga e desliga só o seu. `sound`: `off` (padrão), `attention` (só os que pedem você) ou `all`. |
+| `planRelay.notifications.*` | Avisos do VS Code, com o painel aberto ou fechado: task que começou (`taskStarted`) ou terminou (`taskCompleted`), corrida aberta (`runOpened`, desligado por padrão) ou encerrada (`runClosed`), que somem depois de `durationSeconds` (padrão `6`); e os que ficam até você fechar, com botão: o bastão passado pela condução (`handoff`) e a task esperando você (`taskWaitingOnOwner`). Também somem sozinhos: task cancelada (`taskCancelled`, com a que a substitui) e desistência (`taskAbandoned`, um aviso por desistência, com quantas tasks caíram junto). Cada um liga e desliga só o seu. Com a janela do VS Code em segundo plano ou minimizada, cada aviso vem como notificação do sistema, sem botões (veja abaixo). `sound`: `off` (padrão), `attention` (só os que pedem você) ou `all`. |
+
+### Notificações do sistema
+
+Quando a janela do VS Code não está em foco (em segundo plano, atrás de outra janela ou minimizada), os avisos saem como notificações do sistema operacional, no lugar das do VS Code: um evento, um aviso, e nada se repete quando você volta. O VS Code não dá às extensões como distinguir a janela minimizada da que está atrás de outra, então um aviso pode vir do sistema com você olhando a tela. Essas notificações só informam: não têm botão, e clicar numa delas não traz o VS Code para a frente.
+
+- **macOS:** pelo `osascript`, então a notificação vem do Editor de Scripts. Na primeira vez, o macOS pergunta se o Editor de Scripts pode enviar notificações. Se você disse não, ligue de novo em Ajustes do Sistema › Notificações › Editor de Scripts.
+- **Linux:** pelo `notify-send` (pacote `libnotify-bin` ou `libnotify`).
+- **Windows:** como toast do Windows PowerShell, que não precisa de módulo.
+
+Quando a ferramenta falta ou falha, o aviso vai só para o canal de saída "Plan Relay".
 
 ## Limites
 

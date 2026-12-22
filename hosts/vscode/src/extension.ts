@@ -12,8 +12,9 @@ import { activeProvider, type Provider } from './agents/provider';
 import { answersOf } from './canned-answers';
 import type { ExtensionIdentity } from './extension-version';
 import { REVEALED_KEY, shouldReveal } from './first-run';
-import { anyAlertEnabled, createAlerter, type Alerter } from './notify/alert';
+import { anyAlertEnabled, awayAwareAlerter, createAlerter, type Alerter } from './notify/alert';
 import { playSound } from './notify/sound';
+import { notifySystem } from './notify/system';
 import { PanelView, type HostChannel } from './panel-view';
 import { discoverPlans } from './plans/status';
 import { runProcess } from './process';
@@ -27,11 +28,13 @@ function isScope(x: unknown): x is PluginScope {
 }
 
 /**
- * The host's alerts: the temporary one is a progress notification whose promise resolves after the seconds; the one
- * that needs you stays until dismissed (see `createAlerter`).
+ * The host's alerts. With the window present: the temporary one is a progress notification whose promise resolves
+ * after the seconds; the one that needs you stays until dismissed (see `createAlerter`). With the window away (not
+ * focused, or not active: VS Code does not tell a minimized window from one behind another), each alert goes out as a
+ * system notification instead (see `awayAwareAlerter`).
  */
 function hostAlerter(channel: HostChannel, strings: Strings): Alerter {
-  return createAlerter(
+  const inside = createAlerter(
     vscode.window,
     (title, seconds) => {
       void vscode.window.withProgress(
@@ -41,6 +44,20 @@ function hostAlerter(channel: HostChannel, strings: Strings): Alerter {
     },
     (error) => channel.error(strings.t('log.alertFailed', errorMessage(error))),
   );
+  const away = () => !vscode.window.state.focused || !vscode.window.state.active;
+  return awayAwareAlerter(inside, away, systemNotifier(channel, strings));
+}
+
+/**
+ * The system notification: the system's tool, without a shell, in a neutral directory, with the alert text only as
+ * data. It neither waits nor throws: a failure becomes a line in the output channel.
+ */
+function systemNotifier(channel: HostChannel, strings: Strings): (text: string) => void {
+  return (text) => {
+    const runCommand = (command: string, args: string[], env?: Record<string, string>) =>
+      runProcess(command, args, { cwd: tmpdir(), timeoutMs: 10_000, name: command, strings, ...(env ? { env } : {}) });
+    void notifySystem(process.platform, text, runCommand, (line) => channel.warn(line), strings);
+  };
 }
 
 /**

@@ -408,6 +408,8 @@
   "log.interval": "x-test:log.interval {0}",
   "log.soundFailed": "x-test:log.soundFailed {0}",
   "log.soundNoPlayer": "x-test:log.soundNoPlayer {0}",
+  "log.systemNotifyFailed": "x-test:log.systemNotifyFailed {0}",
+  "log.systemNotifyNoTool": "x-test:log.systemNotifyNoTool {0}",
   "log.revealedCommand": "x-test:log.revealedCommand",
   "log.enabled": "x-test:log.enabled",
   "log.revealFailed": "x-test:log.revealFailed {0}",
