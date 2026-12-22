@@ -7,6 +7,7 @@ import {
   DEFAULT_SECONDS,
   MIN_SECONDS,
   alertEvents,
+  anyAlertEnabled,
   alertButton,
   createAlerter,
   secondsOf,
@@ -49,6 +50,26 @@ function actions() {
 const one = (type: 'taskStarted' | 'taskCompleted'): NotifyEvent => ({ ...base, type, id: 'F1-03', title: 'Título' });
 const currentRun = (type: 'runOpened' | 'runClosed'): NotifyEvent => ({ ...base, type, log: 'run.log' });
 const all: NotifyEvent[] = [one('taskStarted'), one('taskCompleted'), currentRun('runOpened'), currentRun('runClosed')];
+
+describe('anyAlertEnabled', () => {
+  const settings = (values: Record<string, unknown>): AlertSettings => ({
+    get: <T>(key: string, fallback: T): T => (key in values ? (values[key] as T) : fallback),
+  });
+
+  it('is true with everything at the defaults', () => {
+    expect(anyAlertEnabled(settings({}))).toBe(true);
+  });
+
+  it('is false when every type is off', () => {
+    const off = Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, false]));
+    expect(anyAlertEnabled(settings(off))).toBe(false);
+  });
+
+  it('is true when a single type is on, even one that is off by default', () => {
+    const off = Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, false]));
+    expect(anyAlertEnabled(settings({ ...off, runOpened: true }))).toBe(true);
+  });
+});
 
 describe('alertEvents', () => {
   it('with the defaults alerts started, finished and closed, and not the run opening', () => {

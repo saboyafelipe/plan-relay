@@ -71,6 +71,11 @@ export function typeEnabled(type: EventType, config: AlertSettings): boolean {
   return config.get<unknown>(type, DEFAULTS[type]) === true;
 }
 
+/** Whether any event type has its alert on; then the panel loads the plans even with the view hidden. */
+export function anyAlertEnabled(config: AlertSettings): boolean {
+  return (Object.keys(DEFAULTS) as EventType[]).some((type) => typeEnabled(type, config));
+}
+
 /** The button text of an alert that needs you; `undefined` for the temporary ones. */
 export function alertButton(e: NotifyEvent, { t }: Strings): string | undefined {
   if (e.type === 'handoff') return t('notify.continueButton');

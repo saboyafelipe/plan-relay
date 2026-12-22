@@ -12,7 +12,7 @@ import { activeProvider, type Provider } from './agents/provider';
 import { answersOf } from './canned-answers';
 import type { ExtensionIdentity } from './extension-version';
 import { REVEALED_KEY, shouldReveal } from './first-run';
-import { createAlerter, type Alerter } from './notify/alert';
+import { anyAlertEnabled, createAlerter, type Alerter } from './notify/alert';
 import { playSound } from './notify/sound';
 import { PanelView, type HostChannel } from './panel-view';
 import { discoverPlans } from './plans/status';
@@ -57,6 +57,14 @@ function soundPlayer(channel: HostChannel, strings: Strings): () => void {
 
 function configuredInterval(): number {
   return vscode.workspace.getConfiguration('planRelay').get<number>('refreshIntervalMinutes', 5);
+}
+
+/**
+ * The options of a request that plan files or the activation trigger: with any alert on, the load runs even with the
+ * view hidden, so the alerts go out with the panel closed. Read on every request, so a setting applies on the next one.
+ */
+function backgroundLoad(): { evenHidden: boolean } {
+  return { evenHidden: anyAlertEnabled(vscode.workspace.getConfiguration('planRelay.notifications')) };
 }
 
 function workspaceFolders(): string[] {
@@ -128,9 +136,15 @@ function panelAndSchedule(
 function watching({ provider, schedule, panel, channel, strings }: Host): vscode.Disposable[] {
   const pluginChanged = () => {
     panel.markPlugin();
-    schedule.request('file');
+    schedule.request('file', backgroundLoad());
   };
-  const watchers = new Watchers(provider.watchedSettings, () => schedule.request('file'), pluginChanged, channel, strings);
+  const watchers = new Watchers(
+    provider.watchedSettings,
+    () => schedule.request('file', backgroundLoad()),
+    pluginChanged,
+    channel,
+    strings,
+  );
   return [
     watchers,
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
@@ -171,7 +185,7 @@ export function activate(context: vscode.ExtensionContext): TestApi | undefined 
   revealOnFirstRun(context, host.panel, channel, strings).catch((error: unknown) => {
     channel.error(strings.t('log.revealFailed', errorMessage(error)));
   });
-  host.schedule.request('activation');
+  host.schedule.request('activation', backgroundLoad());
   return probe ? { probe } : undefined;
 }
 
