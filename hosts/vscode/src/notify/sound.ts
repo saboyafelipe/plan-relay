@@ -20,22 +20,62 @@ export interface SoundCommand {
 /** Runs a process without a shell; the host passes its `runProcess`. */
 export type RunCommand = (command: string, args: string[]) => Promise<ProcessOutput | ProcessError>;
 
-/** The platform's players, in the order they are tried; empty where none is known. */
-export function soundCommands(platform: NodeJS.Platform): SoundCommand[] {
+/**
+ * The sounds a user can pick, per platform: the setting that holds the choice, the fixed list of names and the default
+ * (the sound used before the choice existed). The name only selects a row; it is never put in a command as typed.
+ */
+export const SOUND_CHOICES = {
+  darwin: {
+    setting: 'soundMacOS',
+    names: ['Basso', 'Blow', 'Bottle', 'Frog', 'Funk', 'Glass', 'Hero', 'Morse', 'Ping', 'Pop', 'Purr', 'Sosumi', 'Submarine', 'Tink'],
+    fallback: 'Glass',
+  },
+  linux: {
+    setting: 'soundLinux',
+    names: ['complete', 'bell', 'message', 'message-new-instant', 'dialog-information', 'dialog-warning', 'window-attention', 'alarm-clock-elapsed'],
+    fallback: 'complete',
+  },
+  win32: {
+    setting: 'soundWindows',
+    names: ['Asterisk', 'Beep', 'Exclamation', 'Hand', 'Question'],
+    fallback: 'Asterisk',
+  },
+} as const;
+
+type ChoicePlatform = keyof typeof SOUND_CHOICES;
+
+function isChoicePlatform(platform: NodeJS.Platform): platform is ChoicePlatform {
+  return platform === 'darwin' || platform === 'linux' || platform === 'win32';
+}
+
+/** The listed name for the platform; anything else (another type, a path, a name of another platform) is the default. */
+function pick(platform: ChoicePlatform, name: unknown): string {
+  const { names, fallback } = SOUND_CHOICES[platform];
+  return (names as readonly string[]).find((n) => n === name) ?? fallback;
+}
+
+/** The configured sound of the current platform; `undefined` where no player is known. */
+export function soundChoice(platform: NodeJS.Platform, config: AlertSettings): string | undefined {
+  if (!isChoicePlatform(platform)) return undefined;
+  return pick(platform, config.get<unknown>(SOUND_CHOICES[platform].setting, SOUND_CHOICES[platform].fallback));
+}
+
+/** The platform's players, in the order they are tried, for the chosen sound; empty where none is known. */
+export function soundCommands(platform: NodeJS.Platform, name?: unknown): SoundCommand[] {
+  if (!isChoicePlatform(platform)) return [];
+  const sound = pick(platform, name);
   switch (platform) {
     case 'darwin':
-      return [{ command: '/usr/bin/afplay', args: ['/System/Library/Sounds/Glass.aiff'] }];
+      return [{ command: '/usr/bin/afplay', args: [`/System/Library/Sounds/${sound}.aiff`] }];
     case 'linux':
       return [
-        { command: 'paplay', args: ['/usr/share/sounds/freedesktop/stereo/complete.oga'] },
-        { command: 'canberra-gtk-play', args: ['-i', 'complete'] },
+        { command: 'paplay', args: [`/usr/share/sounds/freedesktop/stereo/${sound}.oga`] },
+        { command: 'canberra-gtk-play', args: ['-i', sound] },
       ];
     case 'win32':
       return [
-        { command: 'powershell', args: ['-NoProfile', '-NonInteractive', '-Command', '[System.Media.SystemSounds]::Asterisk.Play()'] },
+        { command: 'powershell', args: ['-NoProfile', '-NonInteractive', '-Command', `[System.Media.SystemSounds]::${sound}.Play()`] },
       ];
-    default:
-      return [];
   }
 }
 
@@ -61,8 +101,9 @@ export async function playSound(
   runCommand: RunCommand,
   register: (line: string) => void,
   { t }: Strings,
+  name?: string,
 ): Promise<void> {
-  const commandList = soundCommands(platform);
+  const commandList = soundCommands(platform, name);
   if (commandList.length === 0) {
     register(t('log.soundNoPlayer', platform));
     return;

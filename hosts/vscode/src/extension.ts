@@ -13,7 +13,7 @@ import { answersOf } from './canned-answers';
 import type { ExtensionIdentity } from './extension-version';
 import { REVEALED_KEY, shouldReveal } from './first-run';
 import { anyAlertEnabled, awayAwareAlerter, createAlerter, type Alerter } from './notify/alert';
-import { playSound } from './notify/sound';
+import { playSound, soundChoice } from './notify/sound';
 import { notifySystem } from './notify/system';
 import { PanelView, type HostChannel } from './panel-view';
 import { discoverPlans } from './plans/status';
@@ -68,7 +68,8 @@ function soundPlayer(channel: HostChannel, strings: Strings): () => void {
   return () => {
     const runCommand = (command: string, args: string[]) =>
       runProcess(command, args, { cwd: tmpdir(), timeoutMs: 10_000, name: command, strings });
-    void playSound(process.platform, runCommand, (line) => channel.warn(line), strings);
+    const name = soundChoice(process.platform, vscode.workspace.getConfiguration('planRelay.notifications'));
+    void playSound(process.platform, runCommand, (line) => channel.warn(line), strings, name);
   };
 }
 

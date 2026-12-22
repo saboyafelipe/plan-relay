@@ -255,6 +255,87 @@
             "%setting.notifications.sound.all%"
           ]
         },
+        "planRelay.notifications.soundMacOS": {
+          "type": "string",
+          "enum": [
+            "Basso",
+            "Blow",
+            "Bottle",
+            "Frog",
+            "Funk",
+            "Glass",
+            "Hero",
+            "Morse",
+            "Ping",
+            "Pop",
+            "Purr",
+            "Sosumi",
+            "Submarine",
+            "Tink"
+          ],
+          "default": "Glass",
+          "description": "%setting.notifications.soundMacOS%",
+          "enumDescriptions": [
+            "%setting.notifications.soundMacOS.Basso%",
+            "%setting.notifications.soundMacOS.Blow%",
+            "%setting.notifications.soundMacOS.Bottle%",
+            "%setting.notifications.soundMacOS.Frog%",
+            "%setting.notifications.soundMacOS.Funk%",
+            "%setting.notifications.soundMacOS.Glass%",
+            "%setting.notifications.soundMacOS.Hero%",
+            "%setting.notifications.soundMacOS.Morse%",
+            "%setting.notifications.soundMacOS.Ping%",
+            "%setting.notifications.soundMacOS.Pop%",
+            "%setting.notifications.soundMacOS.Purr%",
+            "%setting.notifications.soundMacOS.Sosumi%",
+            "%setting.notifications.soundMacOS.Submarine%",
+            "%setting.notifications.soundMacOS.Tink%"
+          ]
+        },
+        "planRelay.notifications.soundLinux": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "bell",
+            "message",
+            "message-new-instant",
+            "dialog-information",
+            "dialog-warning",
+            "window-attention",
+            "alarm-clock-elapsed"
+          ],
+          "default": "complete",
+          "description": "%setting.notifications.soundLinux%",
+          "enumDescriptions": [
+            "%setting.notifications.soundLinux.complete%",
+            "%setting.notifications.soundLinux.bell%",
+            "%setting.notifications.soundLinux.message%",
+            "%setting.notifications.soundLinux.message-new-instant%",
+            "%setting.notifications.soundLinux.dialog-information%",
+            "%setting.notifications.soundLinux.dialog-warning%",
+            "%setting.notifications.soundLinux.window-attention%",
+            "%setting.notifications.soundLinux.alarm-clock-elapsed%"
+          ]
+        },
+        "planRelay.notifications.soundWindows": {
+          "type": "string",
+          "enum": [
+            "Asterisk",
+            "Beep",
+            "Exclamation",
+            "Hand",
+            "Question"
+          ],
+          "default": "Asterisk",
+          "description": "%setting.notifications.soundWindows%",
+          "enumDescriptions": [
+            "%setting.notifications.soundWindows.Asterisk%",
+            "%setting.notifications.soundWindows.Beep%",
+            "%setting.notifications.soundWindows.Exclamation%",
+            "%setting.notifications.soundWindows.Hand%",
+            "%setting.notifications.soundWindows.Question%"
+          ]
+        },
         "planRelay.claudePath": {
           "type": "string",
           "default": "",
