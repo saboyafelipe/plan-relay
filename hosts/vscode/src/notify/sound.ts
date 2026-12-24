@@ -32,7 +32,16 @@ export const SOUND_CHOICES = {
   },
   linux: {
     setting: 'soundLinux',
-    names: ['complete', 'bell', 'message', 'message-new-instant', 'dialog-information', 'dialog-warning', 'window-attention', 'alarm-clock-elapsed'],
+    names: [
+      'complete',
+      'bell',
+      'message',
+      'message-new-instant',
+      'dialog-information',
+      'dialog-warning',
+      'window-attention',
+      'alarm-clock-elapsed',
+    ],
     fallback: 'complete',
   },
   win32: {

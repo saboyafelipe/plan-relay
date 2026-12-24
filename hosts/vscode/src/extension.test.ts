@@ -377,7 +377,16 @@ describe('the watchers', () => {
 
   it('with an alert on, the activation loads the plans without the view ever resolved', async () => {
     start({ prepare: () => fake.openFolders('/nowhere') });
-    await vi.waitFor(() => expect(fake.channel().texts().some((t) => t.startsWith('refreshed ('))).toBe(true), { timeout: 3000 });
+    await vi.waitFor(
+      () =>
+        expect(
+          fake
+            .channel()
+            .texts()
+            .some((t) => t.startsWith('refreshed (')),
+        ).toBe(true),
+      { timeout: 3000 },
+    );
   });
 
   it('with every alert off, the activation waits until the view resolves', async () => {
@@ -389,9 +398,23 @@ describe('the watchers', () => {
       },
     });
     await new Promise((r) => setTimeout(r, 1200));
-    expect(fake.channel().texts().some((t) => t.startsWith('refreshed ('))).toBe(false);
+    expect(
+      fake
+        .channel()
+        .texts()
+        .some((t) => t.startsWith('refreshed (')),
+    ).toBe(false);
     fake.resolveView(VIEW);
-    await vi.waitFor(() => expect(fake.channel().texts().some((t) => t.startsWith('refreshed ('))).toBe(true), { timeout: 3000 });
+    await vi.waitFor(
+      () =>
+        expect(
+          fake
+            .channel()
+            .texts()
+            .some((t) => t.startsWith('refreshed (')),
+        ).toBe(true),
+      { timeout: 3000 },
+    );
   });
 
   it('a change of folders rebuilds them and drops the old ones', () => {
