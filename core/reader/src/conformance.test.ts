@@ -41,7 +41,7 @@ const isShellOnly = (c: string) => existsSync(join(CASES, c, 'expected.tsv'));
 const cases = all.filter((c) => since(c) <= READER_VERSION && !isShellOnly(c));
 
 describe('reader conformance (core/contract/conformance/cases)', () => {
-  it('finds the fifty-nine cases, one of them for the shell only', () => {
+  it('finds the sixty-three cases, one of them for the shell only', () => {
     expect(all.filter(isShellOnly)).toStrictEqual(['options']);
     expect(all).toStrictEqual([
       'abandoned-chain',
@@ -59,7 +59,10 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'forecast-corrected-4',
       'forecast-corrected-5',
       'forecast-cycle',
+      'forecast-cycle-outside',
       'forecast-duplicate-id',
+      'forecast-duplicate-id-order',
+      'forecast-finished-duplicate',
       'forecast-in-progress',
       'forecast-max-ends-first',
       'forecast-more-workers-slower',
@@ -70,6 +73,7 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'forecast-partial',
       'forecast-priority',
       'forecast-table',
+      'forecast-table-crlf',
       'forecast-table-fields',
       'forecast-table-number',
       'forecast-table-range',

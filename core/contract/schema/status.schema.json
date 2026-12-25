@@ -109,7 +109,7 @@
       "uniqueItems": true
     },
     "forecast": {
-      "description": "What is left of the whole plan, whatever the filter, in minutes by number of workers and in tokens. Present only when some open task of an agent has a known size. Since scripts_version 29; readers treat a missing key as no forecast.",
+      "description": "What is left of the whole plan, whatever the filter, in minutes by number of workers and in tokens. Present only when plan_state is active and some open task of an agent has a known size. Since scripts_version 29; readers treat a missing key as no forecast.",
       "type": "object",
       "required": ["workers", "tokens", "owner", "unsized", "corrected", "table"],
       "properties": {
