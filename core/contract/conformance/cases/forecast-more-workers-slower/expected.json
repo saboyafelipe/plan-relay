@@ -1,0 +1,32 @@
+{
+  "contract": 1,
+  "name": "more-workers-slower",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 7, "pct": 0, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-01", "F1-02", "F1-03", "F1-06"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 7, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "One", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 2, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-01-one.md"},
+    {"id": "F1-02", "title": "Two", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 2, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-02-two.md"},
+    {"id": "F1-03", "title": "Three", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-03-three.md"},
+    {"id": "F1-04", "title": "Four", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-01"], "waiting_on": ["F1-01"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-04-four.md"},
+    {"id": "F1-05", "title": "Five", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-01", "F1-02", "F1-03"], "waiting_on": ["F1-01", "F1-02", "F1-03"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-05-five.md"},
+    {"id": "F1-06", "title": "Six", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-06-six.md"},
+    {"id": "F1-07", "title": "Seven", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-02"], "waiting_on": ["F1-02"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-07-seven.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 31, "max": 64}}, {"workers": 2, "minutes": {"min": 16, "max": 36}}, {"workers": 3, "minutes": {"min": 16, "max": 30}}, {"workers": 4, "minutes": {"min": 15, "max": 23}}],
+    "tokens": {"min": 7000, "max": 14000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "project"
+  }
+}

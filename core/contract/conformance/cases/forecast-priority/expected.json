@@ -1,0 +1,29 @@
+{
+  "contract": 1,
+  "name": "priority",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 4, "pct": 0, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-03", "F1-01", "F1-02"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 4, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "First in the plan", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-01-first-in-the-plan.md"},
+    {"id": "F1-02", "title": "Second in the plan", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-02-second-in-the-plan.md"},
+    {"id": "F1-03", "title": "Unblocks another", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-03-unblocks-another.md"},
+    {"id": "F1-04", "title": "Last", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-03"], "waiting_on": ["F1-03"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-04-last.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 40, "max": 80}}, {"workers": 2, "minutes": {"min": 30, "max": 60}}],
+    "tokens": {"min": 500000, "max": 1000000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

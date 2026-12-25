@@ -41,7 +41,7 @@ const isShellOnly = (c: string) => existsSync(join(CASES, c, 'expected.tsv'));
 const cases = all.filter((c) => since(c) <= READER_VERSION && !isShellOnly(c));
 
 describe('reader conformance (core/contract/conformance/cases)', () => {
-  it('finds the thirty-seven cases, one of them for the shell only', () => {
+  it('finds the fifty-nine cases, one of them for the shell only', () => {
     expect(all.filter(isShellOnly)).toStrictEqual(['options']);
     expect(all).toStrictEqual([
       'abandoned-chain',
@@ -55,6 +55,28 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'filter',
       'filter-id',
       'filter-words',
+      'forecast-chain',
+      'forecast-corrected-4',
+      'forecast-corrected-5',
+      'forecast-cycle',
+      'forecast-duplicate-id',
+      'forecast-in-progress',
+      'forecast-max-ends-first',
+      'forecast-more-workers-slower',
+      'forecast-none',
+      'forecast-outliers',
+      'forecast-owner',
+      'forecast-owns',
+      'forecast-partial',
+      'forecast-priority',
+      'forecast-table',
+      'forecast-table-fields',
+      'forecast-table-number',
+      'forecast-table-range',
+      'forecast-table-repeated',
+      'forecast-table-unknown',
+      'forecast-wide',
+      'forecast-workers',
       'goal',
       'groups',
       'next-step',
@@ -109,7 +131,8 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
 
   it.each(cases)('%s', async (caseName) => {
     const dir = join(CASES, caseName);
-    const [plan = ''] = readdirSync(join(dir, 'agent_plans'));
+    // The plan is the only folder there: the size table of the project (_sizes.tsv) is a file next to it.
+    const plan = readdirSync(join(dir, 'agent_plans'), { withFileTypes: true }).find((e) => e.isDirectory())?.name ?? '';
     const got = await readStatus(nodeFiles, join(dir, 'agent_plans', plan), filterOf(dir));
     if ('error' in got) throw new Error(JSON.stringify(got.error));
     const expected: unknown = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8'));

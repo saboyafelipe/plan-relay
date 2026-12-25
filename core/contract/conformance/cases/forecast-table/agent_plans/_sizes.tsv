@@ -1,0 +1,4 @@
+# size	min	max	tokens-min	tokens-max
+
+small	10	20	100000	200000
+  large   60 180   500000 900000

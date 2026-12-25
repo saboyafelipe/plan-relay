@@ -1,0 +1,28 @@
+{
+  "contract": 1,
+  "name": "duplicate-id",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 3, "pct": 0, "in_progress": 0, "draft": 0},
+  "parallel": [],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 3, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Same id", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "invalid", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-01-other.md"},
+    {"id": "F1-01", "title": "Took 5 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "invalid", "unblocks": 1, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:05Z", "next_step": null, "size": "small", "file": "phase-1-work/F1-01-took-5-min.md"},
+    {"id": "F1-02", "title": "Waits for both files", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-01"], "waiting_on": ["F1-01"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-02-waits-for-both-files.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 18, "max": 40}}, {"workers": 2, "minutes": {"min": 13, "max": 30}}],
+    "tokens": {"min": 265000, "max": 525000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

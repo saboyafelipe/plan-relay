@@ -1,0 +1,34 @@
+{
+  "contract": 1,
+  "name": "outliers",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 7, "total": 9, "pct": 78, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-08"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 7, "total": 9, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Took 1 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:01Z", "next_step": null, "tokens": 150000, "size": "small", "file": "phase-1-work/F1-01-took-1-min.md"},
+    {"id": "F1-02", "title": "Took 2 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:02Z", "next_step": null, "tokens": 150000, "size": "small", "file": "phase-1-work/F1-02-took-2-min.md"},
+    {"id": "F1-03", "title": "Took 120 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T11:00Z", "next_step": null, "tokens": 150000, "size": "small", "file": "phase-1-work/F1-03-took-120-min.md"},
+    {"id": "F1-04", "title": "Took 121 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T11:01Z", "next_step": null, "tokens": 200000, "size": "small", "file": "phase-1-work/F1-04-took-121-min.md"},
+    {"id": "F1-05", "title": "Took 5 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:05Z", "next_step": null, "tokens": 200000, "size": "small", "file": "phase-1-work/F1-05-took-5-min.md"},
+    {"id": "F1-06", "title": "Took 10 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:10Z", "next_step": null, "tokens": 162500, "size": "small", "file": "phase-1-work/F1-06-took-10-min.md"},
+    {"id": "F1-07", "title": "Took 13 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:13Z", "next_step": null, "tokens": 0, "size": "small", "file": "phase-1-work/F1-07-took-13-min.md"},
+    {"id": "F1-08", "title": "Four times the minutes", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-08-four-times-the-minutes.md"},
+    {"id": "F1-09", "title": "After it", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-08"], "waiting_on": ["F1-08"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-09-after-it.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 52, "max": 120}}],
+    "tokens": {"min": 285000, "max": 562500},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": ["senior"], "tokens": ["senior"]},
+    "table": "default"
+  }
+}

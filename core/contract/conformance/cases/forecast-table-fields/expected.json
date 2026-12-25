@@ -1,0 +1,26 @@
+{
+  "contract": 1,
+  "name": "table-fields",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 1, "pct": 0, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-01"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 1, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Uses the default table", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-01-uses-the-default-table.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 5, "max": 10}}],
+    "tokens": {"min": 75000, "max": 150000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "invalid"
+  }
+}

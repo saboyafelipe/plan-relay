@@ -1,0 +1,22 @@
+{
+  "contract": 1,
+  "name": "none",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 1, "total": 3, "pct": 33, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-03"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 1, "total": 3, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Took 20 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:20Z", "next_step": null, "size": "large", "file": "phase-1-work/F1-01-took-20-min.md"},
+    {"id": "F1-02", "title": "Owner task, its size does not count", "status": "ready", "type": "human", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "owner", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-02-owner-task-its-size-does-not-count.md"},
+    {"id": "F1-03", "title": "No size", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-03-no-size.md"},
+    {"id": "F1-04", "title": "Cancelled", "status": "cancelled", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "cancelled", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-04-cancelled.md"},
+    {"id": "F1-05", "title": "Abandoned", "status": "abandoned", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "abandoned", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-05-abandoned.md"}
+  ]
+}
