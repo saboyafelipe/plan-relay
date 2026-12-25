@@ -141,6 +141,31 @@ describe('Schedule', () => {
     schedule.dispose();
   });
 
+  it('an evenHidden request that arrives during a load runs after it, with the view hidden', async () => {
+    const c = loads(1000);
+    const schedule = new Schedule({ load: c.load, intervalMinutes: 0, visible: false });
+    schedule.request('file', { evenHidden: true });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(c.reasons).toEqual(['file']);
+    schedule.request('file', { evenHidden: true });
+    await vi.advanceTimersByTimeAsync(600);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(c.reasons).toEqual(['file', 'file']);
+    expect(c.maxActive()).toBe(1);
+    schedule.dispose();
+  });
+
+  it('a hidden request without evenHidden that arrives during a load still waits for the view', async () => {
+    const c = loads(1000);
+    const schedule = new Schedule({ load: c.load, intervalMinutes: 0, visible: false });
+    schedule.request('file', { evenHidden: true });
+    await vi.advanceTimersByTimeAsync(600);
+    schedule.request('file');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(c.reasons).toEqual(['file']);
+    schedule.dispose();
+  });
+
   it('a load that rejects does not jam the schedule', async () => {
     const reasons: RefreshReason[] = [];
     const schedule = new Schedule({

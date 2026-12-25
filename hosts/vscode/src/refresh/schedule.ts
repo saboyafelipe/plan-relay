@@ -59,6 +59,8 @@ export class Schedule {
   private loading = false;
   /** Request that arrived during a load. */
   private pending: RefreshReason | undefined;
+  private pendingEvenHidden = false;
+  private debounceEvenHidden = false;
   /** Request that arrived while the view was hidden. */
   private deferred: RefreshReason | undefined;
   private finishedTask = false;
@@ -81,12 +83,16 @@ export class Schedule {
       return;
     }
     this.debounceReason = reason;
+    // A burst keeps the permission of its strongest request: one `evenHidden` makes the whole load run hidden.
+    this.debounceEvenHidden = this.debounceEvenHidden || options.evenHidden === true;
     if (this.debounceMark !== undefined) this.clock.cancel(this.debounceMark);
     this.debounceMark = this.clock.after(this.debounceMs, () => {
       this.debounceMark = undefined;
       const m = this.debounceReason ?? reason;
+      const evenHidden = this.debounceEvenHidden;
       this.debounceReason = undefined;
-      this.runCommand(m);
+      this.debounceEvenHidden = false;
+      this.runCommand(m, evenHidden);
     });
   }
 
@@ -124,10 +130,11 @@ export class Schedule {
     this.cancelTimer();
   }
 
-  private runCommand(reason: RefreshReason): void {
+  private runCommand(reason: RefreshReason, evenHidden = false): void {
     if (this.finishedTask) return;
     if (this.loading) {
       this.pending = reason;
+      this.pendingEvenHidden = this.pendingEvenHidden || evenHidden;
       return;
     }
     this.loading = true;
@@ -139,11 +146,13 @@ export class Schedule {
         this.loading = false;
         this.reference = this.clock.now();
         const pending = this.pending;
+        const pendingEvenHidden = this.pendingEvenHidden;
         this.pending = undefined;
+        this.pendingEvenHidden = false;
         if (pending === undefined) {
           this.scheduleTimer();
-        } else if (this.isVisible) {
-          this.runCommand(pending);
+        } else if (this.isVisible || pendingEvenHidden) {
+          this.runCommand(pending, pendingEvenHidden);
         } else {
           this.deferred = pending;
         }

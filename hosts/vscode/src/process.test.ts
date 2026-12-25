@@ -28,6 +28,17 @@ describe('runProcess', () => {
     expect(await sh('echo out; echo err >&2')).toEqual({ stdout: 'out\n', stderr: 'err\n' });
   });
 
+  it('env adds variables to the inherited environment, as data', async () => {
+    const r = await runProcess('sh', ['-c', 'printf "%s|%s" "$PLAN_RELAY_TEXT" "$HOME"'], {
+      cwd: tmpdir(),
+      timeoutMs: 5000,
+      name: 'probe',
+      strings: EN,
+      env: { PLAN_RELAY_TEXT: '$(echo no) `id`' },
+    });
+    expect(r).toEqual({ stdout: `$(echo no) \`id\`|${process.env.HOME ?? ''}`, stderr: '' });
+  });
+
   it('another exit gives the code and the start of stderr', async () => {
     expect(await sh('echo "it broke" >&2; exit 3')).toEqual({ error: `probe ${EN.t('process.exitedWith', 3)}: it broke` });
   });

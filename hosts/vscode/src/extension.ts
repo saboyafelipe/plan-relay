@@ -12,8 +12,9 @@ import { activeProvider, type Provider } from './agents/provider';
 import { answersOf } from './canned-answers';
 import type { ExtensionIdentity } from './extension-version';
 import { REVEALED_KEY, shouldReveal } from './first-run';
-import { createAlerter, type Alerter } from './notify/alert';
-import { playSound } from './notify/sound';
+import { anyAlertEnabled, awayAwareAlerter, createAlerter, type Alerter } from './notify/alert';
+import { playSound, soundChoice } from './notify/sound';
+import { notifySystem } from './notify/system';
 import { PanelView, type HostChannel } from './panel-view';
 import { discoverPlans } from './plans/status';
 import { runProcess } from './process';
@@ -27,11 +28,13 @@ function isScope(x: unknown): x is PluginScope {
 }
 
 /**
- * The host's alerts: the temporary one is a progress notification whose promise resolves after the seconds; the one
- * that needs you stays until dismissed (see `createAlerter`).
+ * The host's alerts. With the window present: the temporary one is a progress notification whose promise resolves
+ * after the seconds; the one that needs you stays until dismissed (see `createAlerter`). With the window away (not
+ * focused, or not active: VS Code does not tell a minimized window from one behind another), each alert goes out as a
+ * system notification instead (see `awayAwareAlerter`).
  */
 function hostAlerter(channel: HostChannel, strings: Strings): Alerter {
-  return createAlerter(
+  const inside = createAlerter(
     vscode.window,
     (title, seconds) => {
       void vscode.window.withProgress(
@@ -41,6 +44,20 @@ function hostAlerter(channel: HostChannel, strings: Strings): Alerter {
     },
     (error) => channel.error(strings.t('log.alertFailed', errorMessage(error))),
   );
+  const away = () => !vscode.window.state.focused || !vscode.window.state.active;
+  return awayAwareAlerter(inside, away, systemNotifier(channel, strings));
+}
+
+/**
+ * The system notification: the system's tool, without a shell, in a neutral directory, with the alert text only as
+ * data. It neither waits nor throws: a failure becomes a line in the output channel.
+ */
+function systemNotifier(channel: HostChannel, strings: Strings): (text: string) => void {
+  return (text) => {
+    const runCommand = (command: string, args: string[], env?: Record<string, string>) =>
+      runProcess(command, args, { cwd: tmpdir(), timeoutMs: 10_000, name: command, strings, ...(env ? { env } : {}) });
+    void notifySystem(process.platform, text, runCommand, (line) => channel.warn(line), strings);
+  };
 }
 
 /**
@@ -51,12 +68,21 @@ function soundPlayer(channel: HostChannel, strings: Strings): () => void {
   return () => {
     const runCommand = (command: string, args: string[]) =>
       runProcess(command, args, { cwd: tmpdir(), timeoutMs: 10_000, name: command, strings });
-    void playSound(process.platform, runCommand, (line) => channel.warn(line), strings);
+    const name = soundChoice(process.platform, vscode.workspace.getConfiguration('planRelay.notifications'));
+    void playSound(process.platform, runCommand, (line) => channel.warn(line), strings, name);
   };
 }
 
 function configuredInterval(): number {
   return vscode.workspace.getConfiguration('planRelay').get<number>('refreshIntervalMinutes', 5);
+}
+
+/**
+ * The options of a request that plan files or the activation trigger: with any alert on, the load runs even with the
+ * view hidden, so the alerts go out with the panel closed. Read on every request, so a setting applies on the next one.
+ */
+function backgroundLoad(): { evenHidden: boolean } {
+  return { evenHidden: anyAlertEnabled(vscode.workspace.getConfiguration('planRelay.notifications')) };
 }
 
 function workspaceFolders(): string[] {
@@ -128,9 +154,15 @@ function panelAndSchedule(
 function watching({ provider, schedule, panel, channel, strings }: Host): vscode.Disposable[] {
   const pluginChanged = () => {
     panel.markPlugin();
-    schedule.request('file');
+    schedule.request('file', backgroundLoad());
   };
-  const watchers = new Watchers(provider.watchedSettings, () => schedule.request('file'), pluginChanged, channel, strings);
+  const watchers = new Watchers(
+    provider.watchedSettings,
+    () => schedule.request('file', backgroundLoad()),
+    pluginChanged,
+    channel,
+    strings,
+  );
   return [
     watchers,
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
@@ -171,7 +203,7 @@ export function activate(context: vscode.ExtensionContext): TestApi | undefined 
   revealOnFirstRun(context, host.panel, channel, strings).catch((error: unknown) => {
     channel.error(strings.t('log.revealFailed', errorMessage(error)));
   });
-  host.schedule.request('activation');
+  host.schedule.request('activation', backgroundLoad());
   return probe ? { probe } : undefined;
 }
 

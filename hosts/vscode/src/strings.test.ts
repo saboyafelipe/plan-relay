@@ -31,6 +31,13 @@ const EXCEPTIONS: Record<string, string[]> = {
   'hosts/vscode/src/extension.ts': ['Plan Relay'], // the output channel name
   'hosts/vscode/src/panel-view.ts': ['Plan Relay'], // the editor panel title
   'hosts/vscode/src/agents/claude-code/open.ts': ['Claude Code'],
+  // The system notification: the brand as its title, and the fixed AppleScript (code, not text) that shows it.
+  'hosts/vscode/src/notify/system.ts': [
+    'Plan Relay',
+    'on run argv',
+    'display notification (item 2 of argv) with title (item 1 of argv)',
+    'end run',
+  ],
   // Ellipsis for truncating a long text, with no word.
   'hosts/vscode/src/process.ts': [`${M}…`],
   // Commands: the install text quotes the CLI (a core/i18n argument).

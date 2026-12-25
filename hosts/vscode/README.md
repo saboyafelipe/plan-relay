@@ -34,7 +34,17 @@ A VS Code panel for the work plans that coding agents run task by task. The exte
 | `planRelay.refreshIntervalMinutes` | Minutes between automatic panel refreshes. `0` turns it off. Default: `5`. |
 | `planRelay.claudePath` | Path to the Claude Code binary. Empty uses the official extension's or the one on the PATH. |
 | `planRelay.marketplace` | Where to install the plugin from: a clone's folder, a GitHub `owner/repo` or a git URL. Empty picks one for you. |
-| `planRelay.notifications.*` | VS Code notices while the panel is open: a task started (`taskStarted`) or finished (`taskCompleted`), a run opened (`runOpened`, off by default) or closed (`runClosed`), which fade after `durationSeconds` (default `6`); and those that stay until you dismiss them, with a button: the baton passed by the run (`handoff`) and a task waiting on you (`taskWaitingOnOwner`). Also fading: a task cancelled (`taskCancelled`, with the one that replaces it) and a give-up (`taskAbandoned`, one notice per give-up with how many tasks fell with it). Each one switches on and off on its own. `sound`: `off` (default), `attention` (only the ones that need you) or `all`. |
+| `planRelay.notifications.*` | VS Code notices, with the panel open or closed: a task started (`taskStarted`) or finished (`taskCompleted`), a run opened (`runOpened`, off by default) or closed (`runClosed`), which fade after `durationSeconds` (default `6`); and those that stay until you dismiss them, with a button: the baton passed by the run (`handoff`) and a task waiting on you (`taskWaitingOnOwner`). Also fading: a task cancelled (`taskCancelled`, with the one that replaces it) and a give-up (`taskAbandoned`, one notice per give-up with how many tasks fell with it). Each one switches on and off on its own. With the VS Code window in the background or minimized, each notice comes as a system notification instead, without buttons (see below). `sound`: `off` (default), `attention` (only the ones that need you) or `all`. `soundMacOS`, `soundLinux` and `soundWindows` pick which sound plays, from a fixed list per system (defaults `Glass`, `complete` and `Asterisk`, the sounds used before); only the one of your system is used. |
+
+### System notifications
+
+When the VS Code window is not focused (in the background, behind another window or minimized), the notices go out as notifications of the operating system, in place of the VS Code ones: one event, one notice, and nothing repeats when you come back. VS Code gives extensions no way to tell a minimized window from one behind another, so a notice may come from the system while you are looking at the screen. These notifications only inform: they have no button, and clicking one does not bring VS Code to the front.
+
+- **macOS:** through `osascript`, so the notification comes from Script Editor. The first time, macOS asks whether Script Editor may send notifications. If you said no, turn it back on in System Settings › Notifications › Script Editor.
+- **Linux:** through `notify-send` (package `libnotify-bin` or `libnotify`).
+- **Windows:** as a toast of Windows PowerShell, which needs no module.
+
+When the tool is missing or fails, the notice goes only to the "Plan Relay" output channel.
 
 ## Limits
 

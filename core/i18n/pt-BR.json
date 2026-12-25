@@ -408,6 +408,8 @@
   "log.interval": "intervalo: {0} min",
   "log.soundFailed": "som dos avisos não tocou: {0}",
   "log.soundNoPlayer": "som dos avisos: nenhum tocador conhecido em {0}",
+  "log.systemNotifyFailed": "notificação do sistema não apareceu: {0}",
+  "log.systemNotifyNoTool": "notificação do sistema: nenhuma ferramenta conhecida em {0}",
   "log.revealedCommand": "painel revelado (comando)",
   "log.enabled": "ativada",
   "log.revealFailed": "revelação na primeira vez falhou: {0}",

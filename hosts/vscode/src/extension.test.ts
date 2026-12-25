@@ -6,6 +6,7 @@ import { stringsFor } from '@plan-relay/i18n';
 import { PanelActions } from './actions/panel';
 import { AgentWiring, VIEW } from './agent';
 import { REVEALED_KEY } from './first-run';
+import { DEFAULTS } from './notify/alert';
 import { Schedule } from './refresh/schedule';
 import { REVEAL_CONTAINER } from './surface';
 import { WATCHED_GLOBS } from './watchers';
@@ -349,7 +350,71 @@ describe('the watchers', () => {
     start({ prepare: () => fake.openFolders('/a') });
     const plans = fake.watchers.find((w) => w.pattern.pattern === WATCHED_GLOBS[0]);
     plans?.changed.fire(Uri.file('/a/agent_plans/p/phase-1-x/F1-01-a.md'));
-    expect(request).toHaveBeenLastCalledWith('file');
+    expect(request).toHaveBeenLastCalledWith('file', { evenHidden: true });
+  });
+
+  it('with every alert off, a plan file that changes waits for the view', () => {
+    const request = vi.spyOn(Schedule.prototype, 'request');
+    start({
+      prepare: () => {
+        fake.openFolders('/a');
+        for (const type of Object.keys(DEFAULTS)) fake.settings.set(`planRelay.notifications.${type}`, false);
+      },
+    });
+    const plans = fake.watchers.find((w) => w.pattern.pattern === WATCHED_GLOBS[0]);
+    plans?.changed.fire(Uri.file('/a/agent_plans/p/phase-1-x/F1-01-a.md'));
+    expect(request).toHaveBeenLastCalledWith('file', { evenHidden: false });
+  });
+
+  it('the setting is read on each request: turning the alerts off applies without reloading the window', () => {
+    const request = vi.spyOn(Schedule.prototype, 'request');
+    start({ prepare: () => fake.openFolders('/a') });
+    const plans = fake.watchers.find((w) => w.pattern.pattern === WATCHED_GLOBS[0]);
+    for (const type of Object.keys(DEFAULTS)) fake.settings.set(`planRelay.notifications.${type}`, false);
+    plans?.changed.fire(Uri.file('/a/agent_plans/p/phase-1-x/F1-01-a.md'));
+    expect(request).toHaveBeenLastCalledWith('file', { evenHidden: false });
+  });
+
+  it('with an alert on, the activation loads the plans without the view ever resolved', async () => {
+    start({ prepare: () => fake.openFolders('/nowhere') });
+    await vi.waitFor(
+      () =>
+        expect(
+          fake
+            .channel()
+            .texts()
+            .some((t) => t.startsWith('refreshed (')),
+        ).toBe(true),
+      { timeout: 3000 },
+    );
+  });
+
+  it('with every alert off, the activation waits until the view resolves', async () => {
+    // A folder without plans: the first-run reveal does not resolve the view.
+    start({
+      prepare: () => {
+        fake.openFolders('/nowhere');
+        for (const type of Object.keys(DEFAULTS)) fake.settings.set(`planRelay.notifications.${type}`, false);
+      },
+    });
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(
+      fake
+        .channel()
+        .texts()
+        .some((t) => t.startsWith('refreshed (')),
+    ).toBe(false);
+    fake.resolveView(VIEW);
+    await vi.waitFor(
+      () =>
+        expect(
+          fake
+            .channel()
+            .texts()
+            .some((t) => t.startsWith('refreshed (')),
+        ).toBe(true),
+      { timeout: 3000 },
+    );
   });
 
   it('a change of folders rebuilds them and drops the old ones', () => {

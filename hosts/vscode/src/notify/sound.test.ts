@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createStrings } from '@plan-relay/i18n';
 import xTest from '@plan-relay/i18n/x-test.json';
-import { soundCommands, soundLevel, playsOnEvent, playSound, type RunCommand } from './sound';
+import { soundCommands, soundLevel, soundChoice, playsOnEvent, playSound, SOUND_CHOICES, type RunCommand } from './sound';
 import type { EventType } from './events';
 import manifest from '../../package.json';
 
@@ -40,6 +40,46 @@ describe('soundCommands', () => {
     ]);
   });
 
+  it('macOS: each listed name picks its own fixed file', () => {
+    for (const name of SOUND_CHOICES.darwin.names) {
+      expect(soundCommands('darwin', name)).toEqual([{ command: '/usr/bin/afplay', args: [`/System/Library/Sounds/${name}.aiff`] }]);
+    }
+    expect(SOUND_CHOICES.darwin.names).toHaveLength(14);
+  });
+
+  it('Linux: each listed name picks the paplay file and the canberra id', () => {
+    for (const name of SOUND_CHOICES.linux.names) {
+      expect(soundCommands('linux', name)).toEqual([
+        { command: 'paplay', args: [`/usr/share/sounds/freedesktop/stereo/${name}.oga`] },
+        { command: 'canberra-gtk-play', args: ['-i', name] },
+      ]);
+    }
+    expect(SOUND_CHOICES.linux.names).toHaveLength(8);
+  });
+
+  it('Windows: each listed name picks its fixed command', () => {
+    for (const name of SOUND_CHOICES.win32.names) {
+      expect(soundCommands('win32', name)).toEqual([
+        { command: 'powershell', args: ['-NoProfile', '-NonInteractive', '-Command', `[System.Media.SystemSounds]::${name}.Play()`] },
+      ]);
+    }
+    expect(SOUND_CHOICES.win32.names).toHaveLength(5);
+  });
+
+  it('an unknown name, or one with a path, plays the default of the platform and never becomes an argument', () => {
+    for (const bad of ['Nope', '../x.aiff', '/tmp/x', '..\\x', 'Glass.aiff', '', 42, null, undefined, '__proto__']) {
+      expect(soundCommands('darwin', bad)).toEqual(soundCommands('darwin'));
+      expect(soundCommands('linux', bad)).toEqual(soundCommands('linux'));
+      expect(soundCommands('win32', bad)).toEqual(soundCommands('win32'));
+      expect(JSON.stringify(soundCommands('darwin', bad))).not.toContain('x.aiff');
+    }
+  });
+
+  it('a name of another platform is not valid here', () => {
+    expect(soundCommands('darwin', 'Asterisk')).toEqual(soundCommands('darwin'));
+    expect(soundCommands('win32', 'Glass')).toEqual(soundCommands('win32'));
+  });
+
   it('other platform: no command', () => {
     expect(soundCommands('aix')).toEqual([]);
   });
@@ -61,6 +101,19 @@ describe('soundLevel and playsOnEvent', () => {
   });
 });
 
+describe('soundChoice', () => {
+  it('reads the setting of the current platform and falls back to its default', () => {
+    const c = config({ soundMacOS: 'Ping', soundLinux: 'bell', soundWindows: 'Hand' });
+    expect(soundChoice('darwin', c)).toBe('Ping');
+    expect(soundChoice('linux', c)).toBe('bell');
+    expect(soundChoice('win32', c)).toBe('Hand');
+    expect(soundChoice('darwin', config())).toBe('Glass');
+    expect(soundChoice('linux', config({ soundLinux: '/tmp/x' }))).toBe('complete');
+    expect(soundChoice('win32', config({ soundWindows: 7 }))).toBe('Asterisk');
+    expect(soundChoice('aix', c)).toBeUndefined();
+  });
+});
+
 describe('playSound', () => {
   function runCommand(answers: Record<string, 'ok' | 'error' | 'lanca'>) {
     const calls: string[] = [];
@@ -79,6 +132,12 @@ describe('playSound', () => {
     await playSound('darwin', r, (l) => void lines.push(l), strings);
     expect(calls).toEqual(['/usr/bin/afplay /System/Library/Sounds/Glass.aiff']);
     expect(lines).toEqual([]);
+  });
+
+  it('plays the chosen sound', async () => {
+    const { calls, r } = runCommand({ '/usr/bin/afplay': 'ok' });
+    await playSound('darwin', r, () => undefined, strings, 'Ping');
+    expect(calls).toEqual(['/usr/bin/afplay /System/Library/Sounds/Ping.aiff']);
   });
 
   it('on Linux, without paplay, tries canberra-gtk-play', async () => {
@@ -122,5 +181,21 @@ describe('manifest', () => {
     expect(s?.default).toBe('off');
     expect(s?.enum).toEqual(['off', 'attention', 'all']);
     expect(s?.enumDescriptions).toHaveLength(3);
+  });
+
+  it.each([
+    ['soundMacOS', 'Glass', 14],
+    ['soundLinux', 'complete', 8],
+    ['soundWindows', 'Asterisk', 5],
+  ])('declares planRelay.notifications.%s with its list, default %s and one description per value', (key, def, count) => {
+    const p = manifest.contributes.configuration.properties as Record<
+      string,
+      { default?: unknown; enum?: string[]; enumDescriptions?: string[]; description?: string }
+    >;
+    const s = p[`planRelay.notifications.${key}`];
+    expect(s?.default).toBe(def);
+    expect(s?.enum).toHaveLength(count);
+    expect(s?.enum).toContain(def);
+    expect(s?.enumDescriptions).toHaveLength(count);
   });
 });

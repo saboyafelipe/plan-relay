@@ -7,6 +7,8 @@ import {
   DEFAULT_SECONDS,
   MIN_SECONDS,
   alertEvents,
+  anyAlertEnabled,
+  awayAwareAlerter,
   alertButton,
   createAlerter,
   secondsOf,
@@ -49,6 +51,26 @@ function actions() {
 const one = (type: 'taskStarted' | 'taskCompleted'): NotifyEvent => ({ ...base, type, id: 'F1-03', title: 'Título' });
 const currentRun = (type: 'runOpened' | 'runClosed'): NotifyEvent => ({ ...base, type, log: 'run.log' });
 const all: NotifyEvent[] = [one('taskStarted'), one('taskCompleted'), currentRun('runOpened'), currentRun('runClosed')];
+
+describe('anyAlertEnabled', () => {
+  const settings = (values: Record<string, unknown>): AlertSettings => ({
+    get: <T>(key: string, fallback: T): T => (key in values ? (values[key] as T) : fallback),
+  });
+
+  it('is true with everything at the defaults', () => {
+    expect(anyAlertEnabled(settings({}))).toBe(true);
+  });
+
+  it('is false when every type is off', () => {
+    const off = Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, false]));
+    expect(anyAlertEnabled(settings(off))).toBe(false);
+  });
+
+  it('is true when a single type is on, even one that is off by default', () => {
+    const off = Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, false]));
+    expect(anyAlertEnabled(settings({ ...off, runOpened: true }))).toBe(true);
+  });
+});
 
 describe('alertEvents', () => {
   it('with the defaults alerts started, finished and closed, and not the run opening', () => {
@@ -204,6 +226,71 @@ describe('alertEvents', () => {
     alertEvents([one('taskStarted')], config(), strings, a, actions());
     expect(a.seen.map((v) => v.seconds)).toEqual([10, 2, 6]);
     expect(secondsOf(config({ durationSeconds: 'x' }))).toBe(6);
+  });
+});
+
+describe('awayAwareAlerter', () => {
+  const waitingOn: NotifyEvent = { ...base, type: 'taskWaitingOnOwner', id: 'F1-03', title: 'T', action: 'x' };
+  const handoffEvent: NotifyEvent = { ...base, type: 'handoff', log: 'run.log', handoff: 'h' };
+  const burst: NotifyEvent[] = [handoffEvent, waitingOn, one('taskStarted'), one('taskCompleted')];
+
+  function setup(away: boolean) {
+    const inside = alerter();
+    const system: string[] = [];
+    const wrapped = awayAwareAlerter(
+      inside,
+      () => away,
+      (text) => void system.push(text),
+    );
+    return { inside, system, wrapped };
+  }
+
+  it('window away: every alert goes only to the system notification, with the same text', () => {
+    const { inside, system, wrapped } = setup(true);
+    expect(alertEvents(burst, config(), strings, wrapped, actions())).toBe(4);
+    expect(system).toEqual(burst.map((e) => alertText(e, strings)));
+    expect(inside.seen).toEqual([]);
+    expect(inside.requests).toEqual([]);
+  });
+
+  it('window present: every alert goes only to the VS Code alerter, as today', () => {
+    const { inside, system, wrapped } = setup(false);
+    expect(alertEvents(burst, config(), strings, wrapped, actions())).toBe(4);
+    expect(system).toEqual([]);
+    expect(inside.seen.map((v) => v.title)).toEqual([alertText(one('taskStarted'), strings), alertText(one('taskCompleted'), strings)]);
+    expect(inside.requests.map((v) => v.title)).toEqual([alertText(handoffEvent, strings), alertText(waitingOn, strings)]);
+  });
+
+  it('reads the window on every alert: one that comes back mid-burst gets the rest inside VS Code', () => {
+    const inside = alerter();
+    const system: string[] = [];
+    const states = [true, false];
+    const wrapped = awayAwareAlerter(
+      inside,
+      () => states.shift() ?? false,
+      (text) => void system.push(text),
+    );
+    alertEvents([one('taskStarted'), one('taskCompleted')], config(), strings, wrapped, actions());
+    expect(system).toEqual([alertText(one('taskStarted'), strings)]);
+    expect(inside.seen.map((v) => v.title)).toEqual([alertText(one('taskCompleted'), strings)]);
+  });
+
+  it('the sound plays once per burst whether the window is away or present', () => {
+    for (const away of [true, false]) {
+      let n = 0;
+      alertEvents(burst, config({ sound: 'all' }), strings, setup(away).wrapped, actions(), () => (n += 1));
+      expect(n).toBe(1);
+    }
+  });
+
+  it('a disabled type goes nowhere, away or present', () => {
+    for (const away of [true, false]) {
+      const { inside, system, wrapped } = setup(away);
+      expect(alertEvents([handoffEvent], config({ handoff: false }), strings, wrapped, actions())).toBe(0);
+      expect(system).toEqual([]);
+      expect(inside.seen).toEqual([]);
+      expect(inside.requests).toEqual([]);
+    }
   });
 });
 
