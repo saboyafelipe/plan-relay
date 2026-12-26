@@ -72,7 +72,7 @@ Uma task `in-progress`: Ramo 2 com ela. Várias: perguntar com `{{AGENT_ASK_TOOL
 
 ## Ramo 4 — criar task ou subtask
 
-Seguir «Subtasks» do `README.md` do plano (incluindo `Tier:` salvo `human`). Num plano `wide`, a task nova leva também `Role:` (`contract`, `leaf`, `assembly` ou `verify`; uma subtask em geral o da mãe) e `Owns:` (globs dos arquivos que ela altera); se o `Owns:` dela sobrepõe o da mãe ou o de outra task sem caminho de `Blocked by:` entre as duas, uma ganha a outra no `Blocked by:` ou o `Owns:` se estreita, porque o `map.sh` recusa a sobreposição com o motivo. Rodar `sh agent_plans/<plano>/map.sh` e conferir `sh agent_plans/<plano>/status.sh --json` sem `invalid` nem `(?)`.
+Seguir «Subtasks» do `README.md` do plano (incluindo, salvo `human`, `Tier:` e `Size:` pelas seções «Níveis» e «Faixas»; a que falta num plano mapeado antes dela lê-se em `<plugin>/template/README.md` ou, num plano `en`, em `<plugin>/template/en/README.md`). As tasks que já existiam sem `Size:` ficam como estão. Num plano `wide`, a task nova leva também `Role:` (`contract`, `leaf`, `assembly` ou `verify`; uma subtask em geral o da mãe) e `Owns:` (globs dos arquivos que ela altera); se o `Owns:` dela sobrepõe o da mãe ou o de outra task sem caminho de `Blocked by:` entre as duas, uma ganha a outra no `Blocked by:` ou o `Owns:` se estreita, porque o `map.sh` recusa a sobreposição com o motivo. Rodar `sh agent_plans/<plano>/map.sh` e conferir `sh agent_plans/<plano>/status.sh --json` sem `invalid` nem `(?)`.
 
 ## Ramo 5 — cancelar uma task (só por substituição)
 

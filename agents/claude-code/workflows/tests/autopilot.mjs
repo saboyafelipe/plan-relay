@@ -1836,6 +1836,7 @@ const CONTRACT_SENTENCE = 'The contract changed in commit fff1234 (fix F1-03.1):
   check('the relaunch after the pause says the commit and the files of the fix', [w[3].prompt.includes('This is a resume'), w[3].prompt.includes(CONTRACT_SENTENCE), w[4].prompt.includes(CONTRACT_SENTENCE)], [true, true, true]);
   check('… the escalation relaunch does not repeat it', w[5].prompt.includes(CONTRACT_SENTENCE), false);
   const un = f.by('unpause');
+  check('the pause agent writes Tier: and Size: on the reverify subtask', ['`Tier:` by «Tiers»', '`Size:` by «Sizes»', '/template/en/README.md'].map((w) => pa[0].prompt.includes(w)), [true, true, true]);
   check('one unpause agent, after the fix closed, that removes the line of .pause', [un.length, un[0].label, un[0].prompt.includes('`rm agent_plans/demo/.pause`'), un[0].model], [1, 'unpause F1-03.1 (wave 3)', true, '{{AGENT_TIER_JUNIOR}}']);
   const first = result.entries.slice(0, 2);
   check('the paused entries wait for nobody and say why', first.map((e) => [e.waiting, e.surprises.includes('paused until F1-03.1 closes')]), [['—', true], ['—', true]]);

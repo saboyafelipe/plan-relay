@@ -68,7 +68,7 @@ Stopping is: doing everything that comes before that point, leaving the `## Log`
 **Giving up and reopening belong to the owner.** You never run `task.sh giveup` or `task.sh reopen`, not even the `giveup` preview. If a task seems no longer worth doing, that goes in the report (`SURPRISES:`), and the owner decides.
 
 **Cancelling, only by replacement.** When your work shows that another task, `ready` or `draft`, no longer makes sense as written:
-1. create the replacement through the README's "Subtasks" section (right phase, tier by the "Tiers" section, full content), usually with the old task's `Blocked by:`;
+1. create the replacement through the README's "Subtasks" section (right phase, tier by the "Tiers" section, size by the "Sizes" section, full content), usually with the old task's `Blocked by:`;
 2. in each task whose `Blocked by:` cites the old one, swap that ID for the replacement's, on that line only;
 3. `sh {{FOLDER}}/task.sh cancel <ID> --replaced-by <replacement> --reason "<reason>"`, the reason in one sentence, in double quotes, with no `$`, backticks or double quotes inside. If the script refuses, read the message: a live dependent you missed, an invalid reason ("The reason is not valid."), or a refusal that means stop and hand back to the owner;
 4. record it in your task's `## Log` and in the report, under `CANCELLED:`.

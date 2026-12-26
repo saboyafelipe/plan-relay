@@ -779,6 +779,10 @@ for l in pt-BR en; do
   check "$l: map skill step 2: the shape line proposes wide or narrow by the question" "$(map_step 2 | grep -F '`shape`' | grep -F '`wide`' | grep -F '`narrow`' | grep -c -F "$w_q")" "1"
   check "$l: map skill step 2: Role: with the four values, Owns: with an edge on overlap" "$(map_step 2 | grep -F '`Role:`' | grep -F '`contract`' | grep -F '`leaf`' | grep -F '`assembly`' | grep -c -F '`verify`' | sed 's/^[1-9][0-9]*$/yes/'):$(map_step 2 | grep -F '`Owns:`' | grep -c -F '`Blocked by:`' | sed 's/^[1-9][0-9]*$/yes/')" "yes:yes"
   check "$l: map skill step 2: the slots line and the test pyramid line" "$(map_step 2 | grep -F -e "$w_slots" | grep -c -F '3'):$(map_step 2 | grep -F -e "$w_pyr" | grep -c -F '`package.json`')" "1:1"
+  case $l in en) w_sizes='"Sizes"' ;; *) w_sizes='«Faixas»' ;; esac
+  check "$l: map skill step 2: Size: in the tasks line, by the sizes section, draft included" "$(map_step 2 | grep -F -e '- **Tasks:**' | grep '`Size:`.*`draft`' | grep -c -F "$w_sizes")" "1"
+  check "$l: map skill step 3: the design shows the Size: of each task" "$(map_step 3 | grep -c -F '`Size:`')" "1"
+  check "$l: plan skill branch 4: Tier: and Size: on the new task, by the sizes section" "$(sed -n '/^## [^ ]* 4 /,/^## [^ ]* 5 /p' "${m_%map/SKILL.md}plan/SKILL.md" | grep -F '`Tier:`' | grep -F '`Size:`' | grep -c -F "$w_sizes")" "1"
   check "$l: map skill step 3: the question time or cost" "$(map_step 3 | grep -c -F "$w_q" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   check "$l: map skill step 4: profile.sh --shape for _template.md, README.md and PHASE.md" "$(grep -c 'profile.sh <[^>]*> --shape <[^>]*> agent_plans/<[^>]*>/_template.md agent_plans/<[^>]*>/_template.md' "$m_"):$(grep -c 'profile.sh <[^>]*> --shape <[^>]*> <[^>]*>/' "$m_")" "1:2"
   check "$l: map skill step 4: the test pyramid markers and shape in plan.json" "$(has_match "$m_" '{{TEST_CONTRACT}}'):$(has_match "$m_" '{{TEST_LOAD}}'):$(grep -c '^ *"shape": "' "$m_")" "yes:yes:1"

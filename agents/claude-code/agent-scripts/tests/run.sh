@@ -485,6 +485,15 @@ check_skills() {
   check "$l: plan/SKILL.md: branch 4 writes the new task's Tier:, by the tiers section" "$(sed -n '/^## [^ ]* 4 /,$p' "$sk/plan/SKILL.md" | grep 'Tier:' | grep -c -i -F "$tiers" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   check "$l: run does not write Tier: (the autopilot does not change the field)" "$(grep -rn '`Tier:`' "$sk/run" | wc -l | tr -d ' ')" "0"
 
+  printf '%s\n' "task size $l (whoever writes the task writes Size:, by the criteria of the plan README)"
+  sizes=$(sed -n 's/^- \*\*Size:\*\*.*\[\([^]]*\)\](#.*/\1/p' "$readme")
+  check "$l: the template README.md cites the sizes section in the - **Size:** line" "$( [ -n "$sizes" ] && printf yes || printf no)" "yes"
+  check "$l: map/SKILL.md: Size: in the list of contract keys" "$(grep -F '`Status:`' "$m" | grep -F '`Blocked by:`' | grep -c '`Size:`')" "1"
+  check "$l: map/SKILL.md: Size: in the tasks line, by the sizes section («${sizes}»), draft included" "$(grep -F -e '- **Tasks:**' "$m" | grep '`Size:`.*`draft`' | grep -c -F "$sizes")" "1"
+  check "$l: map/SKILL.md: the design shows the Size: of each task" "$(sed -n '/^## 3\. /,/^## 4\. /p' "$m" | grep -c '`Size:`')" "1"
+  check "$l: plan/SKILL.md: branch 4 writes the new task's Size:, by the sizes section" "$(sed -n '/^## [^ ]* 4 /,$p' "$sk/plan/SKILL.md" | grep '`Size:`' | grep -c -F "$sizes")" "1"
+  check "$l: run/WORKER.md: the replacement task gets a size, by the sizes section" "$(grep '^1\. ' "$tr_" | grep -c -F "$sizes")" "1"
+
   printf '%s\n' "session per task $l (no sidebar group; the card in the language of the conversation)"
   # The app moves a nested session only together with its parent: the group stayed empty.
   pl="$sk/plan/SKILL.md"
