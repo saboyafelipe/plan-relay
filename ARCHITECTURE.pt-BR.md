@@ -100,7 +100,7 @@ As palavras que o README, as skills e o painel usam, com o nome inglês entre pa
 - **Tipo (type):** `code`, `research`, `prototype`, `decision`, `human`, `review`.
 - **Nível (tier):** `junior`, `mid` ou `senior`: quanto julgamento a task pede, e que modelo o piloto automático usa nela.
 - **Faixa (size):** `small`, `medium` ou `large`, a chave `Size:` de toda task que um agente executa: o intervalo de minutos e de tokens que se espera dela, pela tabela padrão ou pelo `agent_plans/_sizes.tsv` do projeto. As tasks `human` não têm.
-- **Previsão (forecast):** o tempo, para cada número de trabalhadores, e os tokens que leva o que falta de um plano, calculados pelos cabeçalhos e pela tabela de faixas, sem olhar o relógio. O `status.sh --json` a traz na chave opcional `forecast` (veja [Previsão](docs/autopilot.pt-BR.md#previsão) e o [contrato](core/contract/contract.md#forecast)).
+- **Previsão (forecast):** o tempo, para cada número de trabalhadores, e os tokens que leva o que falta de um plano, calculados pelos cabeçalhos e pela tabela de faixas, sem olhar o relógio. O `status.sh --json` a traz na chave opcional `forecast` (veja [Previsão](docs/autopilot.pt-BR.md#forecast) e o [contrato](core/contract/contract.md#forecast)).
 - **Trilha (track):** o fio de trabalho a que a task pertence, para filtrar.
 - **Bloqueada por / desbloqueia (blocked by / unblocks):** as arestas entre tasks; a única coisa que decide se uma task pode começar.
 - **Dono (owner):** a pessoa que decide. As tasks `decision` e `human` esperam por ela.
