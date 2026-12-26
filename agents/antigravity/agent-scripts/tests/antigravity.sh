@@ -765,6 +765,18 @@ for l in pt-BR en; do
   wk="$d/run/WORKER.md"
   check "$l: run worker: three classes of contract error, and a doubt breaks" "$(has_match "$wk" '- **Local:**'):$(has_match "$wk" "$w_adds"):$(has_match "$wk" "$w_breaks"):$(has_match "$wk" "$w_wdoubt")" "yes:yes:yes:yes"
   check "$l: run skill preflight: a wide plan suggests the widest layer, capped at 16" "$(grep -F "$w_sugg" "$d/run/SKILL.md" | grep -c -F ' 16')" "1"
+  # The same preflight shows the forecast: the trade-off table before the questions, the interval
+  # in each parallelism label, and nothing at all in a plan without forecast.
+  case $l in
+    en) w_tab='- **Trade-off table:**'; w_par='- **Parallelism:**'; w_lab='`2 (Recommended): 2 h 40 min to 5 h 50 min`'; w_none='Without `forecast`' ;;
+    *) w_tab='- **Tabela de troca:**'; w_par='- **Paralelo:**'; w_lab='`2 (Recommended): 2 h 40 min a 5 h 50 min`'; w_none='Sem `forecast`' ;;
+  esac
+  for k in workers tokens owner unsized corrected table; do
+    check "$l: run skill preflight: describes forecast.$k" "$(grep -c -F -e "- \`$k\`:" "$d/run/SKILL.md")" "1"
+  done
+  check "$l: run skill preflight: the trade-off table comes before the parallelism question" "$(awk -v t="$w_tab" -v p="$w_par" 'index($0, t) { a = NR } index($0, p) { b = NR } END { print (a && b && a < b) ? "yes" : "no" }' "$d/run/SKILL.md")" "yes"
+  check "$l: run skill preflight: a parallelism label carries the interval" "$(grep -F -e "$w_par" "$d/run/SKILL.md" | grep -c -F "$w_lab")" "1"
+  check "$l: run skill preflight: without forecast it stays as it was" "$(grep -F -e "$w_tab" "$d/run/SKILL.md" | grep -c -F "$w_none")" "1"
 done
 
 # Wide map: the time or cost question, structural phases with Role: and Owns:, slots, the test
