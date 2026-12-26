@@ -8,6 +8,7 @@ export const WATCHED_GLOBS = [
   'agent_plans/*/notes/run-*.md',
   'agent_plans/*/plan.json',
   'agent_plans/_ideas/*.md',
+  'agent_plans/_sizes.tsv',
 ];
 
 export class Watchers implements vscode.Disposable {

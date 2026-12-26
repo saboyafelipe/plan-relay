@@ -32,6 +32,11 @@ describe('isRelevantPlanChange', () => {
     expect(isRelevantPlanChange('demo/task.sh')).toBe(false);
     expect(isRelevantPlanChange('demo/F1-01.md.swp')).toBe(false);
   });
+
+  it('accepts the project size table', () => {
+    expect(isRelevantPlanChange('_sizes.tsv')).toBe(true);
+    expect(isRelevantPlanChange('demo/other.tsv')).toBe(false);
+  });
 });
 
 describe('createPlanWatcher', () => {
@@ -135,6 +140,28 @@ describe('createPlanWatcher', () => {
         await waitFor(() => watcher.revision > rev0);
         await new Promise((r) => setTimeout(r, 200));
         expect(watcher.revision).toBe(rev0 + 1);
+      } finally {
+        await watcher.close();
+      }
+    });
+
+    it.each([
+      ['created', undefined, 'small 5 10 75000 150000\n'],
+      ['edited', 'small 5 10 75000 150000\n', 'small 5 100 75000 150000\n'],
+      ['deleted', 'small 5 10 75000 150000\n', undefined],
+    ])('sees the project size table %s', async (name, before, after) => {
+      const ws = join(tempRoot, `ws-silent-sizes-${name}`);
+      const sizes = join(ws, 'agent_plans', '_sizes.tsv');
+      await mkdir(join(ws, 'agent_plans'), { recursive: true });
+      if (before !== undefined) await writeFile(sizes, before, 'utf8');
+
+      const watcher = createPlanWatcher({ debounceMs: 20, startupCheckMs: 100, watchImpl: silentWatch });
+      try {
+        watcher.syncWorkspaces([ws]);
+        const rev0 = watcher.revision;
+        if (after === undefined) await rm(sizes);
+        else await writeFile(sizes, after, 'utf8');
+        await waitFor(() => watcher.revision > rev0);
       } finally {
         await watcher.close();
       }

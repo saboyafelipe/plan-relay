@@ -353,6 +353,16 @@ describe('the watchers', () => {
     expect(request).toHaveBeenLastCalledWith('file', { evenHidden: true });
   });
 
+  it.each(['created', 'changed', 'deleted'] as const)('the project size table, %s, requests a load', (event) => {
+    const request = vi.spyOn(Schedule.prototype, 'request');
+    start({ prepare: () => fake.openFolders('/a') });
+    const sizes = fake.watchers.find((w) => w.pattern.pattern === 'agent_plans/_sizes.tsv');
+    expect(sizes).toBeDefined();
+    request.mockClear();
+    sizes?.[event].fire(Uri.file('/a/agent_plans/_sizes.tsv'));
+    expect(request).toHaveBeenCalledWith('file', { evenHidden: true });
+  });
+
   it('with every alert off, a plan file that changes waits for the view', () => {
     const request = vi.spyOn(Schedule.prototype, 'request');
     start({
