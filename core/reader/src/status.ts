@@ -3,6 +3,7 @@
 // The reference implementation is core/template/status.sh; the conformance suite
 // (conformance.test.ts) checks the two against the same cases.
 import type { Files } from './files';
+import { forecastOf } from './forecast';
 import { stripEnd } from './util';
 import { listsOverlap, validOwns } from './owns';
 import {
@@ -33,6 +34,8 @@ interface Header {
   repos: string[];
   owns: string[];
   role: string;
+  /** `Size:` as written, empty without one. */
+  size: string;
   blocked_by: string[];
   started: string;
   finished: string;
@@ -71,6 +74,7 @@ export function readHeader(text: string): Header {
     repos: [],
     owns: [],
     role: '',
+    size: '',
     blocked_by: [],
     started: '',
     finished: '',
@@ -95,7 +99,7 @@ export function readHeader(text: string): Header {
       continue;
     }
     const m =
-      /^(Status|Type|Track|Tier|Repos|Owns|Role|Tokens|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
+      /^(Status|Type|Track|Tier|Repos|Owns|Role|Size|Tokens|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
         line,
       );
     if (m) {
@@ -121,6 +125,9 @@ export function readHeader(text: string): Header {
           break;
         case 'Role':
           c.role = v;
+          break;
+        case 'Size':
+          c.size = v;
           break;
         case 'Tokens':
           if (/^[0-9]+$/.test(v)) c.tokens = Number(v);
@@ -177,8 +184,11 @@ function orderKey(phase: string, file: string): string {
   return `${k}\t${phase}/${file}`;
 }
 
+/** The byte order of the UTF-8 texts, which is the order of the code points and not of the UTF-16 units. */
 function byBytes(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+  let i = 0;
+  while (i < a.length && a.charCodeAt(i) === b.charCodeAt(i)) i++;
+  return (a.codePointAt(i) ?? -1) - (b.codePointAt(i) ?? -1);
 }
 
 /** The last segment of a path, with `/` or `\`. */
@@ -320,10 +330,12 @@ export async function readStatus(files: Files, folder: string, filter?: string):
   const entries = await files.list(folder);
   if (entries === undefined) return { error: readerError('folderMissing', folder) };
 
-  const [planJson, statusSh, run] = await Promise.all([
+  const [planJson, statusSh, run, sizes] = await Promise.all([
     files.read(files.join(folder, 'plan.json')),
     files.read(files.join(folder, 'status.sh')),
     readRun(files, folder),
+    // The size table of the project sits next to the plan folders.
+    files.read(files.join(parentOf(folder), '_sizes.tsv')),
   ]);
 
   // The task files (phase-*/F<digit>*.md), in contract order.
@@ -403,6 +415,7 @@ export async function readStatus(files: Files, folder: string, filter?: string):
       file: t.file,
       ...(t.owns.length === 0 ? {} : { owns: t.owns }),
       ...(t.role === '' ? {} : { role: t.role }),
+      ...(t.size === '' ? {} : { size: t.size }),
       ...(t.tokens === undefined ? {} : { tokens: t.tokens }),
       ...(t.goal === undefined ? {} : { goal: t.goal }),
       ...(paused ? { paused: true as const } : {}),
@@ -436,7 +449,8 @@ export async function readStatus(files: Files, folder: string, filter?: string):
   // A task with no globs (no `Owns:`, or an invalid one) collides with everything in a wide plan.
   // A paused task holds nothing against one of its own subtasks (`<its ID>.…`) that it waits on (a path of
   // `Blocked by:`, any status): its worker stopped until that subtask is done, and the subtask does that work.
-  const wide = planField(planJson, 'shape', '') === 'wide';
+  const shape = planField(planJson, 'shape', '');
+  const wide = shape === 'wide';
   type Holder = { id: string; paused: boolean; repos: string[]; globs: string[]; all: boolean };
   const holders: Holder[] = [];
   const blockersOf = new Map(read.map((t) => [t.id, t.blocked_by]));
@@ -477,11 +491,34 @@ export async function readStatus(files: Files, folder: string, filter?: string):
 
   const done = tasks.filter((t) => t.group === 'done').length;
   const total = tasks.filter((t) => !excluded(t.group)).length;
-  const shape = planField(planJson, 'shape', '');
+  const planState = planStateOf(read, folderName(parentOf(folder)) === ARCHIVE_DIR);
+  // Over the whole plan, whatever the filter; a finished or archived plan has nothing left.
+  const forecast =
+    planState === 'active'
+      ? forecastOf(
+          read.map((t) => ({
+            id: t.id,
+            state: state(t),
+            duplicated: duplicated.has(t.id),
+            type: t.type,
+            tier: t.tier,
+            size: t.size,
+            tokens: t.tokens,
+            repos: t.repos,
+            owns: t.owns,
+            blockedBy: t.blocked_by,
+            unblocks: unblocks.get(t.id) ?? 0,
+            started: t.started,
+            finished: t.finished,
+          })),
+          wide,
+          sizes,
+        )
+      : undefined;
   return {
     contract: 1,
     name: folderName(folder),
-    plan_state: planStateOf(read, folderName(parentOf(folder)) === ARCHIVE_DIR),
+    plan_state: planState,
     language: planField(planJson, 'language', 'pt-BR'),
     profile: planField(planJson, 'profile', 'full'),
     ...(shape === '' ? {} : { shape }),
@@ -497,5 +534,6 @@ export async function readStatus(files: Files, folder: string, filter?: string):
     tasks,
     parallel,
     run,
+    ...(forecast === undefined ? {} : { forecast }),
   };
 }
