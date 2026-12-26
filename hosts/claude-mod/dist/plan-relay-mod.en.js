@@ -811,6 +811,18 @@ var pt_BR_default = {
   "history.subtasks": "{0} {0|subtask criada|subtasks criadas}",
   "history.escalations": "{0} {0|escalada|escaladas}",
   "history.runs": "{0} {0|corrida|corridas} do piloto",
+  "forecast.title": "Previs\xE3o do que falta",
+  "forecast.workers": "Trabalhadores",
+  "forecast.time": "Tempo",
+  "forecast.range": "de {0} a {1}",
+  "forecast.enough": "mais trabalhadores n\xE3o encurtam o tempo",
+  "forecast.tokens": "Tokens: de {0} a {1}",
+  "forecast.owner": "Para voc\xEA, sem contar o tempo delas: {0}",
+  "forecast.unsized": "Sem Size: v\xE1lido, fora da conta: {0}",
+  "forecast.minutesCorrected": "Minutos corrigidos pelo que as tasks conclu\xEDdas levaram, no tier: {0}",
+  "forecast.tokensCorrected": "Tokens corrigidos pelo que as tasks conclu\xEDdas gastaram, no tier: {0}",
+  "forecast.table": "{0} est\xE1 malformado: foi ignorado inteiro e vale a tabela padr\xE3o",
+  "forecast.onlyExisting": "Conta s\xF3 as tasks que j\xE1 existem, n\xE3o as subtasks criadas depois.",
   "graph.title": "Depend\xEAncias",
   "graph.criticalPath": "Caminho cr\xEDtico: {0}",
   "graph.textAlternative": "{0}: depende de {1}; destrava {2}",
@@ -1640,6 +1652,18 @@ var en_default = {
   "history.subtasks": "{0} {0|subtask|subtasks} created",
   "history.escalations": "{0} {0|escalation|escalations}",
   "history.runs": "{0} autopilot {0|run|runs}",
+  "forecast.title": "Forecast of what is left",
+  "forecast.workers": "Workers",
+  "forecast.time": "Time",
+  "forecast.range": "{0} to {1}",
+  "forecast.enough": "more workers do not shorten it",
+  "forecast.tokens": "Tokens: {0} to {1}",
+  "forecast.owner": "For you, their time is not counted: {0}",
+  "forecast.unsized": "Without a valid Size:, not counted: {0}",
+  "forecast.minutesCorrected": "Minutes corrected by what the done tasks took, for tier: {0}",
+  "forecast.tokensCorrected": "Tokens corrected by what the done tasks spent, for tier: {0}",
+  "forecast.table": "{0} is malformed: it was ignored whole and the default table is in use",
+  "forecast.onlyExisting": "Counts only the tasks that already exist, not subtasks created later.",
   "graph.title": "Dependencies",
   "graph.criticalPath": "Critical path: {0}",
   "graph.textAlternative": "{0}: blocked by {1}; unblocks {2}",
@@ -4604,6 +4628,7 @@ function viewTasks(tasks2, now) {
     ...t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {},
     ...t.role ? { role: t.role } : {},
     ...t.tokens !== void 0 ? { tokens: t.tokens } : {},
+    ...t.size !== void 0 ? { size: t.size } : {},
     ...t.goal ? { goal: t.goal } : {}
   }));
 }
@@ -4662,7 +4687,8 @@ function planView(plan, now, strings2 = stringsFor()) {
       status.tasks.map((t) => ({ status: t.group })),
       false
     ),
-    ...status.timeline ? { timeline: status.timeline.map((e) => ({ ...e, tasks: [...e.tasks] })) } : {}
+    ...status.timeline ? { timeline: status.timeline.map((e) => ({ ...e, tasks: [...e.tasks] })) } : {},
+    ...status.forecast ? { forecast: structuredClone(status.forecast) } : {}
   };
 }
 function nowView(plans) {
@@ -4745,6 +4771,39 @@ function graphView(plan) {
       parallel: plan.parallel
     }
   });
+}
+
+// core/panel/src/detail.ts
+function formatTokens(count2, x) {
+  return new Intl.NumberFormat(x.language).format(count2);
+}
+
+// core/panel/src/forecast.ts
+var MAX_ROWS = 16;
+var SIZES_FILE = "agent_plans/_sizes.tsv";
+function forecastView(p, x) {
+  const f = p.forecast;
+  if (!f) return void 0;
+  const size = new Map(p.tasks.map((t) => [t.id, t.size]));
+  const written = (id) => {
+    const value = size.get(id);
+    return value === void 0 ? id : `${id} (Size: ${value})`;
+  };
+  const notices = [];
+  if (f.owner.length > 0) notices.push(x.t("forecast.owner", f.owner.join(", ")));
+  if (f.unsized.length > 0) notices.push(x.t("forecast.unsized", f.unsized.map(written).join(", ")));
+  if (f.corrected.minutes.length > 0) notices.push(x.t("forecast.minutesCorrected", f.corrected.minutes.join(", ")));
+  if (f.corrected.tokens.length > 0) notices.push(x.t("forecast.tokensCorrected", f.corrected.tokens.join(", ")));
+  if (f.table === "invalid") notices.push(x.t("forecast.table", SIZES_FILE));
+  return {
+    rows: f.workers.map((l) => ({
+      workers: l.workers,
+      time: x.t("forecast.range", shortDuration(l.minutes.min, x), shortDuration(l.minutes.max, x))
+    })),
+    ...f.workers.length < MAX_ROWS ? { enough: x.t("forecast.enough") } : {},
+    tokens: x.t("forecast.tokens", formatTokens(f.tokens.min, x), formatTokens(f.tokens.max, x)),
+    notices
+  };
 }
 
 // core/panel/src/util.ts
@@ -7454,6 +7513,43 @@ function nowBody(el, s, x, act, agent, details = new OpenTasks()) {
   return Box({ key: "now", flexDirection: "column", rowGap: 1, marginTop: 1, children: [...notice, ...cards] });
 }
 
+// hosts/claude-mod/src/pane/forecast.ts
+function forecastRows(el, x, p) {
+  const f = forecastView(p, x);
+  if (!f) return [];
+  const { Box, Text } = el;
+  const workers = x.t("forecast.workers");
+  const width = Math.max(workers.length, ...f.rows.map((r) => String(r.workers).length));
+  const line2 = (key, first, second, tone) => Box({
+    key: `${key}:${p.id}`,
+    flexDirection: "row",
+    columnGap: 2,
+    children: [
+      Box({ width, flexShrink: 0, children: [Text({ ...tone, wrap: "wrap", children: first })] }),
+      Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [Text({ ...tone, wrap: "wrap", children: second })] })
+    ]
+  });
+  const rows = f.rows.map((row3, i) => {
+    const enough = f.enough !== void 0 && i === f.rows.length - 1 ? ` \xB7 ${f.enough}` : "";
+    return line2(`forecast-row:${row3.workers}`, String(row3.workers), `${row3.time}${enough}`, {});
+  });
+  const after = [f.tokens, ...f.notices, x.t("forecast.onlyExisting")].map(
+    (text3, i) => Text({ key: `forecast-line:${i}:${p.id}`, dimColor: true, wrap: "wrap", children: text3 })
+  );
+  return [
+    Box({
+      key: `forecast:${p.id}`,
+      flexDirection: "column",
+      children: [
+        Text({ key: `forecast-title:${p.id}`, weight: "semibold", wrap: "wrap", children: x.t("forecast.title") }),
+        line2("forecast-head", workers, x.t("forecast.time"), { dimColor: true }),
+        ...rows,
+        ...after
+      ]
+    })
+  ];
+}
+
 // hosts/claude-mod/src/pane/graph.ts
 var SECTION = "graph";
 var LIST = "@graph";
@@ -8074,8 +8170,9 @@ function planGroups(c, p) {
 }
 function card2(c, p) {
   const expanded = c.active || c.s.expanded.includes(p.id);
+  const forecast = expanded && !c.active ? forecastRows(c.el, c.x, p) : [];
   const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
-  const below = expanded ? [...tree, ...graphRows(c, p, graphView), ...runReviewRows(c, p, c.runs.get(p.id))] : [];
+  const below = expanded ? [...forecast, ...tree, ...graphRows(c, p, graphView), ...runReviewRows(c, p, c.runs.get(p.id))] : [];
   return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
 }
 function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks()) {
