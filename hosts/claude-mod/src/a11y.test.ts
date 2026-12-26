@@ -283,6 +283,23 @@ describe('the Dependencies section of an open plan card', () => {
   });
 });
 
+describe('the forecast of an open plan card', () => {
+  const sized = () => ({
+    ...smallPlan(),
+    [`${PLAN}/phase-0-base/F0-02-bake.md`]: 'Status: ready\nType: code\nSize: medium\nTrack: base\n\n# F0-02 - Bake\n',
+  });
+
+  it('closed and open: actions are keyed Buttons, colors are theme keys, and it reads without color', async () => {
+    const pane = await mounted(sized());
+    const closed = await pane.draw();
+    press(closed, `card:${PLAN}`);
+    const open = await pane.draw();
+    expect(byKey(open, `forecast:${PLAN}`)).toBeDefined();
+    expect(allChecks(open)).toEqual([]);
+    expect(colorOnlyProblems({ closed, open })).toEqual([]);
+  });
+});
+
 const ARCHIVED = `${ROOT}/agent_plans/_archive/gamma`;
 const SUMMARY = [
   'Plan: gamma',

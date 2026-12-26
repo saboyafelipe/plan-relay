@@ -32,6 +32,7 @@ import type { RunMessage } from '../data/run';
 import type { Elements, RenderElement } from '../mod-api';
 import type { Agent } from './actions';
 import { OpenTasks, taskDetail, goalReader } from './detail';
+import { forecastRows } from './forecast';
 import { TASK_COLORS, TASK_GLYPHS } from './glyphs';
 import { graphRows } from './graph';
 import type { Act } from './now';
@@ -239,11 +240,15 @@ function planGroups(c: Ctx, p: PlanView): RenderElement[] {
   });
 }
 
-/** A plan's card, with the tree, the dependencies and then the last run under its three lines while open. */
+/**
+ * A plan's card, with the forecast, the tree, the dependencies and then the last run under its three lines while open.
+ * A filter leaves the forecast out, as in the VS Code panel.
+ */
 function card(c: Ctx, p: PlanView): RenderElement {
   const expanded = c.active || c.s.expanded.includes(p.id);
+  const forecast = expanded && !c.active ? forecastRows(c.el, c.x, p) : [];
   const tree = expanded ? (c.s.view === 'status' ? planGroups(c, p) : planPhases(c, p)) : [];
-  const below = expanded ? [...tree, ...graphRows(c, p, graphView), ...runReviewRows(c, p, c.runs.get(p.id))] : [];
+  const below = expanded ? [...forecast, ...tree, ...graphRows(c, p, graphView), ...runReviewRows(c, p, c.runs.get(p.id))] : [];
   return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
 }
 

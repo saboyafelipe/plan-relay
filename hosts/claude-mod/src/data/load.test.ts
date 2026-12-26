@@ -51,6 +51,17 @@ describe('readPlans', () => {
     expect(reading.ideas.map((i) => i.title)).toEqual(['Dark mode']);
   });
 
+  it("reads the project's size table next to the plans: the forecast says it used it", async () => {
+    const dir = `${root}/agent_plans/recipes`;
+    const tree = {
+      [`${dir}/plan.json`]: '{"contract":1,"name":"recipes","source":null,"created":"2026-11-13T15:00Z"}',
+      [`${dir}/phase-0-base/F0-01-a.md`]: 'Status: ready\nType: code\nSize: small\n\n# F0-01 - A\n',
+      [`${root}/agent_plans/_sizes.tsv`]: 'small 1 2 3 4\n',
+    };
+    const [plan] = (await readPlans(modFiles(memoryFs(tree)), root)).plans;
+    expect(plan && 'status' in plan ? plan.status.forecast : undefined).toMatchObject({ table: 'project', tokens: { min: 3, max: 4 } });
+  });
+
   it("a broken plan.json is that plan's error, and the other plans are read", async () => {
     mkdirSync(join(root, 'agent_plans', 'broken'));
     writeFileSync(join(root, 'agent_plans', 'broken', 'plan.json'), '{ not json');
