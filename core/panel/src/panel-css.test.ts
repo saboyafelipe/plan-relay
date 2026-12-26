@@ -414,6 +414,13 @@ describe('panel.css', () => {
     expect(end.gap).toBe('inherit');
   });
 
+  it('the forecast table keeps its column headers whole, and only the times wrap', () => {
+    // The card breaks long words anywhere; inherited by the header, that cut «Workers» in two next to a long time.
+    expect(rule('.forecast')['overflow-wrap']).toBe('anywhere');
+    expect(rule('.forecast th')['white-space']).toBe('nowrap');
+    expect(rule('.forecast th, .forecast td')['white-space']).toBeUndefined();
+  });
+
   it('the ring track is the dimmed arc, as in the prototype, and does not vanish in the dark theme', () => {
     // --pr-track-bg (editorWidget-background) is almost the color of the side bar in Dark Modern: the phase at 0% vanished.
     const background = rule('.ring-background');

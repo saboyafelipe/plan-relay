@@ -248,6 +248,7 @@ code {
 .forecast th {
   font-weight: normal;
   color: var(--pr-muted-fg);
+  white-space: nowrap;
 }
 
 .forecast th[scope='row'] {
