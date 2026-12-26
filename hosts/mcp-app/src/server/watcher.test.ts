@@ -3,7 +3,7 @@ import type { FSWatcher, WatchEventType } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPlanWatcher, isRelevantPlanChange, type WatchFn } from './watcher.ts';
 
 async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 2000): Promise<void> {
@@ -50,16 +50,26 @@ describe('createPlanWatcher', () => {
     await rm(tempRoot, { recursive: true, force: true });
   });
 
+  // The events are delivered by hand: on macOS a real fs.watch can report, late, the folders created just
+  // before it started, and that is one more revision the burst did not cause.
   it('debounces rapid .md and plan.json changes into a monotonic revision and ignores unrelated files', async () => {
     const ws = join(tempRoot, 'ws-debounce');
-    const phaseDir = join(ws, 'agent_plans', 'demo', 'phase-0');
-    await mkdir(phaseDir, { recursive: true });
-    // Let OS directory-creation events settle before attaching fs.watch.
-    await new Promise((r) => setTimeout(r, 50));
+    await mkdir(join(ws, 'agent_plans'), { recursive: true });
 
+    let deliver: (filename: string) => void = () => {
+      throw new Error('agent_plans/ is not watched');
+    };
+    const manualWatch: WatchFn = (_target, options, listener) => {
+      if (options.recursive) deliver = (filename) => listener?.('rename', filename);
+      return Object.assign(new EventEmitter(), { close: () => {} }) as unknown as FSWatcher;
+    };
+
+    vi.useFakeTimers();
     const changes: number[] = [];
     const watcher = createPlanWatcher({
       debounceMs: 60,
+      startupCheckMs: 0,
+      watchImpl: manualWatch,
       onChange: (ev) => changes.push(ev.revision),
     });
 
@@ -68,24 +78,31 @@ describe('createPlanWatcher', () => {
       const initialRev = watcher.revision;
 
       // Unrelated files should not advance revision.
-      await writeFile(join(ws, 'agent_plans', '.DS_Store'), 'x', 'utf8');
-      await writeFile(join(ws, 'agent_plans', 'demo', 'scratch.txt'), 'ignored', 'utf8');
-      await new Promise((r) => setTimeout(r, 120));
-      expect(watcher.revision).toBe(initialRev);
+      deliver('.DS_Store');
+      deliver('demo/scratch.txt');
+      vi.advanceTimersByTime(1000);
       expect(changes).toEqual([]);
 
-      // Rapid burst of .md and plan.json writes should coalesce into a single bump.
-      await writeFile(join(ws, 'agent_plans', 'demo', 'plan.json'), '{"name":"demo"}\n', 'utf8');
-      await writeFile(join(phaseDir, 'F0-01.md'), 'Status: ready\n', 'utf8');
-      await writeFile(join(phaseDir, 'F0-02.md'), 'Status: done\n', 'utf8');
-
-      await waitFor(() => watcher.revision > initialRev);
-      // Wait past one more debounce window to verify no extra bounce occurred for the burst.
-      await new Promise((r) => setTimeout(r, 100));
-      expect(watcher.revision).toBe(initialRev + 1);
+      // Each write of a burst restarts the wait, so the burst coalesces into a single bump.
+      deliver('demo/plan.json');
+      vi.advanceTimersByTime(40);
+      deliver('demo/phase-0/F0-01.md');
+      vi.advanceTimersByTime(40);
+      deliver('demo/phase-0/F0-02.md');
+      vi.advanceTimersByTime(59);
+      expect(changes).toEqual([]);
+      vi.advanceTimersByTime(1);
       expect(changes).toEqual([initialRev + 1]);
+
+      // A change after the burst is a revision of its own.
+      vi.advanceTimersByTime(1000);
+      deliver('demo/phase-0/F0-01.md');
+      vi.advanceTimersByTime(60);
+      expect(changes).toEqual([initialRev + 1, initialRev + 2]);
+      expect(watcher.revision).toBe(initialRev + 2);
     } finally {
       await watcher.close();
+      vi.useRealTimers();
     }
   });
 
