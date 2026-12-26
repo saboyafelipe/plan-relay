@@ -20,6 +20,7 @@ export type {
 export * from './view';
 export { historyView, summaryScreenView } from './history';
 export { graphView } from './graph';
+export { forecastView, type ForecastView } from './forecast';
 export {
   EMPTY_FILTERS,
   EMPTY_NOW_FILTERS,

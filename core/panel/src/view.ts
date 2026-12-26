@@ -4,7 +4,7 @@ import type { TaskGroup, IdeaInput, TaskTier, PlanInput, TaskInput } from './inp
 import { errorText } from './error';
 import { decideBadge, type Badge } from './badge';
 import { stringsFor, type Strings } from '@plan-relay/i18n';
-import { planStateOf, type PlanGraph, type PlanState, type TimelineEvent } from '@plan-relay/reader';
+import { planStateOf, type Forecast, type PlanGraph, type PlanState, type TimelineEvent } from '@plan-relay/reader';
 
 /** A task of the plan, with everything the reader delivers and what the view derives. */
 export interface TaskView {
@@ -48,6 +48,8 @@ export interface TaskView {
   role?: string;
   /** `Tokens:`, only when the header has it. */
   tokens?: number;
+  /** `Size:` as written, only when the header has it. */
+  size?: string;
   /** The «Goal» section, only when the task has it. */
   goal?: string;
 }
@@ -95,6 +97,8 @@ export interface PlanView {
   state?: PlanState;
   /** The events of the plan timeline, in file order; only when the host read them. */
   timeline?: TimelineEvent[];
+  /** The contract `forecast`: what is left of the plan; absent when the status has none. */
+  forecast?: Forecast;
 }
 
 /** The state of the plan: the one the view carries, or the one its tasks give (a plan without tasks is active). */
@@ -235,6 +239,7 @@ function viewTasks(tasks: readonly TaskInput[], now: Date): TaskView[] {
     ...(t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {}),
     ...(t.role ? { role: t.role } : {}),
     ...(t.tokens !== undefined ? { tokens: t.tokens } : {}),
+    ...(t.size !== undefined ? { size: t.size } : {}),
     ...(t.goal ? { goal: t.goal } : {}),
   }));
 }
@@ -299,6 +304,7 @@ export function planView(plan: PlanInput, now: Date, strings: Strings = stringsF
         false,
       ),
     ...(status.timeline ? { timeline: status.timeline.map((e) => ({ ...e, tasks: [...e.tasks] })) } : {}),
+    ...(status.forecast ? { forecast: structuredClone(status.forecast) } : {}),
   };
 }
 

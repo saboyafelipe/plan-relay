@@ -216,6 +216,53 @@ code {
   padding: 0 8px 8px;
 }
 
+/* The forecast card of an open plan, between the actions and the task tree. */
+.forecast {
+  margin: 0 8px 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--pr-border);
+  border-radius: 4px;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.forecast table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast caption {
+  color: var(--pr-fg);
+  font-weight: 600;
+  text-align: left;
+}
+
+.forecast th,
+.forecast td {
+  padding: 1px 8px 1px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.forecast th {
+  font-weight: normal;
+  color: var(--pr-muted-fg);
+}
+
+.forecast th[scope='row'] {
+  color: var(--pr-fg);
+}
+
+.forecast p {
+  margin: 4px 0 0;
+  color: var(--pr-muted-fg);
+}
+
+.forecast-enough {
+  color: var(--pr-muted-fg);
+}
+
 /* Narrow panel (measured on the card, not on the window): the badge drops below the name, so the name has the
    full width, and the phases lose the counters so the title shows at least «Fase N». */
 @container (max-width: 260px) {

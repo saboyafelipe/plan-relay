@@ -80,6 +80,65 @@ describe('plansBody only shows the active plans', () => {
   });
 });
 
+describe('the forecast card of an open plan card', () => {
+  const forecast = {
+    workers: [
+      { workers: 1, minutes: { min: 60, max: 120 } },
+      { workers: 2, minutes: { min: 45, max: 90 } },
+    ],
+    tokens: { min: 75_000, max: 150_000 },
+    owner: ['F0-02'],
+    unsized: [],
+    corrected: { minutes: [], tokens: [] },
+    table: 'default' as const,
+  };
+  const tasks = [task('F1-01', 'available')];
+  const phase = { title: 'Phase 1', done: 0, total: 1, pct: 0, dir: 'phase-0', inProgress: 0, abandoned: false, counts: {}, tasks };
+  const withPlan = (over: Partial<PlanView> = {}): PlanView => plan('sized-plan', { phases: [phase], tasks, ...over });
+  const draw = (p: PlanView, expanded = true, active = false): string =>
+    plansBody(
+      [p],
+      new Set(expanded ? [p.id] : []),
+      undefined,
+      {},
+      {},
+      active
+        ? { filters: { ...EMPTY_FILTERS, q: 'F1' }, view: 'phase', active: true, terms: ['f1'], advanced: false }
+        : { filters: EMPTY_FILTERS, view: 'phase', active: false, terms: [], advanced: false },
+      X,
+    );
+  const parse = (html: string): Document => new DOMParser().parseFromString(`<main>${html}</main>`, 'text/html');
+
+  it('is a table between the actions and the tree, outside it, with a header for each number of workers', () => {
+    const d = parse(draw(withPlan({ forecast })));
+    const card = d.querySelector('.forecast');
+    expect(card?.closest('[role="tree"]')).toBeNull();
+    expect(card?.nextElementSibling?.getAttribute('role')).toBe('tree');
+    expect(card?.querySelector('caption')?.textContent).toBe('Forecast of what is left');
+    expect([...(card?.querySelectorAll('th[scope="col"]') ?? [])].map((e) => e.textContent)).toEqual(['Workers', 'Time']);
+    expect([...(card?.querySelectorAll('th[scope="row"]') ?? [])].map((e) => e.textContent)).toEqual(['1', '2']);
+    const rows = [...(card?.querySelectorAll('tbody tr') ?? [])].map((e) => e.textContent);
+    expect(rows[0]).not.toContain('more workers');
+    expect(rows[1]).toContain('45 min to 1 h 30 min');
+    expect(rows[1]).toContain('more workers do not shorten it');
+    expect(card?.textContent).toContain('Tokens: 75,000 to 150,000');
+    expect(card?.textContent).toContain('F0-02');
+    expect(card?.textContent).toContain('not subtasks created later');
+  });
+
+  it('a plan without a forecast gives the same HTML as before: no card and no empty space', () => {
+    const without = draw(withPlan());
+    const withCard = draw(withPlan({ forecast }));
+    expect(without).not.toContain('forecast');
+    expect(withCard.replace(/<div class="forecast">[\s\S]*?<\/div>/, '')).toBe(without);
+  });
+
+  it('is left out of a closed card and while a search or filter is in effect', () => {
+    expect(draw(withPlan({ forecast }), false)).not.toContain('class="forecast"');
+    expect(draw(withPlan({ forecast }), true, true)).not.toContain('class="forecast"');
+  });
+});
+
 describe('the Dependencies section of an open plan card', () => {
   const chain = (): PlanView => {
     const a = { ...task('F1-01', 'done'), phase: 'phase-1' };

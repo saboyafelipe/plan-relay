@@ -2,6 +2,7 @@
 import type { Key, Strings } from '@plan-relay/i18n';
 import type { TaskGroup } from './input';
 import { countByState, filter } from './filter';
+import { forecastView } from './forecast';
 import { graphView } from './graph';
 import { icon, ring, stackedBar, statusIcon, type SegmentColor } from './icons';
 import { graphSection } from './render-graph';
@@ -218,7 +219,23 @@ ${marks}
   // The actions stay at the top of the card, open or not: in a large plan, at the bottom they forced scrolling down.
   const tree = sections(phases, true);
   const graph = r.active ? '' : graphBlock(p, openPhases.has(GRAPH_BLOCK), x);
-  return `<article class="plan expanded">${head}<div class="body" role="tree" aria-label="${escapeHtml(x.t('tree.label'))}">${tree}</div>${graph}</article>`;
+  const forecast = r.active ? '' : forecastCard(p, x);
+  return `<article class="plan expanded">${head}${forecast}<div class="body" role="tree" aria-label="${escapeHtml(x.t('tree.label'))}">${tree}</div>${graph}</article>`;
+}
+
+/** The forecast of an open card, always visible and outside the task tree. Nothing without a forecast. */
+function forecastCard(p: PlanView, x: Strings): string {
+  const f = forecastView(p, x);
+  if (!f) return '';
+  const rows = f.rows.map((row, i) => {
+    const enough =
+      f.enough !== undefined && i === f.rows.length - 1 ? ` <span class="forecast-enough">· ${escapeHtml(f.enough)}</span>` : '';
+    return `<tr><th scope="row">${row.workers}</th><td>${escapeHtml(row.time)}${enough}</td></tr>`;
+  });
+  const columns = `<th scope="col">${escapeHtml(x.t('forecast.workers'))}</th><th scope="col">${escapeHtml(x.t('forecast.time'))}</th>`;
+  const table = `<table><caption>${escapeHtml(x.t('forecast.title'))}</caption><thead><tr>${columns}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  const lines = [f.tokens, ...f.notices, x.t('forecast.onlyExisting')].map((line) => `<p>${escapeHtml(line)}</p>`).join('');
+  return `<div class="forecast">${table}${lines}</div>`;
 }
 
 /**
