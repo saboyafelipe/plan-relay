@@ -3,6 +3,7 @@ Started: 2026-11-10T09:00Z
 Finished: 2026-11-10T10:30Z
 Type: code
 Track: base
+Size: small
 
 # F0-01 - Estrutura do projeto
 

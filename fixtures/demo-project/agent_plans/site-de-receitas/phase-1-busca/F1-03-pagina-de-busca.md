@@ -1,6 +1,7 @@
 Status: ready
 Type: code
 Track: busca
+Size: medium
 Blocked by: F1-01, F1-02, F0-03
 
 # F1-03 - Página de busca

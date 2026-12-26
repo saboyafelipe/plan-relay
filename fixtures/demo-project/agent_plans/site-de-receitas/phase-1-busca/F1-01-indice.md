@@ -1,6 +1,7 @@
 Status: ready
 Type: code
 Track: busca
+Size: small
 Blocked by: F0-02
 
 # F1-01 - Índice de ingredientes
