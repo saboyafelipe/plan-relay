@@ -281,6 +281,77 @@ printf '{"language": "pt-BR"}\n' > "$ow/plan.json"
 check "paused: the text in pt-BR" "$(sh "$ow/status.sh" | sed -n 's/^  F1-03 .*\((pausada: .*)\)$/\1/p')" "(pausada: espera F1-04, F1-09(?))"
 rm "$ow/plan.json"
 
+# The forecast (contract, "Forecast"; scripts version 29). Its numbers belong to the contract suite; here, the
+# default table against the one in the contract, the cheap check before the globs, and the text.
+fp="$tmp/forecast-plan/agent_plans/f"
+mkdir -p "$fp/phase-1-work" && cp "$template/status.sh" "$fp/"
+# sized <id> <status> <type> <header lines…>: a task file of that plan
+sized() {
+  sid=$1; sst=$2; sty=$3; shift 3
+  { printf 'Status: %s\nType: %s\nTrack: t\n' "$sst" "$sty"; for hl in "$@"; do printf '%s\n' "$hl"; done; printf '\n# %s - Task %s\n' "$sid" "$sid"; } > "$fp/phase-1-work/$sid-x.md"
+}
+# the lines of the forecast in the text: from its heading to the blank line
+forecast_of() { sh "$fp/status.sh" "$@" | sed -n -e '/^FORECAST/,/^$/p' -e '/^NO FORECAST/p' | sed '/^$/d'; }
+printf '{"language": "en"}\n' > "$fp/plan.json"
+# shellcheck disable=SC2016 # the backtick is contract text, not an expansion
+contract_table=$(sed -n '/^### The size table/,/^### Which tasks/s/^| `\([a-z]*\)` | \([0-9]*\) | \([0-9]*\) | \([0-9]*\) | \([0-9]*\) |$/\1 \2 \3 \4 \5/p' "$here/../../contract/contract.md")
+script_table=$(for s in small medium large; do
+  sized F1-01 ready code "Size: $s"
+  sh "$fp/status.sh" --json | jq -r --arg s "$s" '.forecast | "\($s) \(.workers[0].minutes | "\(.min) \(.max)") \(.tokens | "\(.min) \(.max)")"'
+done)
+check "forecast: the contract has a row per size" "$(printf '%s\n' "$contract_table" | cut -d' ' -f1 | tr '\n' ' ')" "small medium large "
+check "forecast: the default table is the one in the contract" "$script_table" "$contract_table"
+# fc_apart only rules out pairs that do not overlap: none of the pairs of the overlap table that do
+# shellcheck disable=SC2016 # an awk program: the $ are awk fields
+check "forecast: the cheap check never rules out globs that overlap" "$(jq -r '.pairs[] | select(.overlap == "yes") | "\(.left)\t\(.right)"' "$here/../../contract/conformance/overlap.json" | awk -F'\t' "$(cat "$template/header.awk" "$template/owns.awk" "$template/forecast.awk")"'
+function to_epoch(v) { return v }
+function tier_of(x) { return x }
+function is_owner(x) { return x }
+{ gsub(/[ \t]/, "", $1); gsub(/[ \t]/, "", $2); m = split($1, g, ","); n = split($2, h, ","); near = 0; pairs++
+  for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) {
+    fc_pre[1, 1] = fc_prefix(g[i]); fc_suf[1, 1] = fc_suffix(g[i]); fc_pre[2, 1] = fc_prefix(h[j]); fc_suf[2, 1] = fc_suffix(h[j])
+    if (g[i] != "" && h[j] != "" && !fc_apart(1, 1, 2, 1)) near = 1
+  }
+  if (!near) print $1 " ~ " $2 }
+END { if (!pairs) print "no pair read" }')" ""
+
+sized F1-01 ready code
+check "forecast: a plan without Size: has no forecast in the text" "$(forecast_of)" ""
+sized F1-01 ready code 'Size: Medium'
+check "forecast: no valid size, and the one written is named" "$(forecast_of)" "NO FORECAST — no task left has a valid size; Size: takes small, medium or large: F1-01 (Size: Medium)"
+check "forecast: size as written in --json, without the forecast key" "$(sh "$fp/status.sh" --json | jq -c '[.tasks[0].size, has("forecast")]')" '["Medium",false]'
+sized F1-02 ready code 'Size: large' 'Blocked by: F1-01'
+sized F1-03 ready code 'Size: large'
+sized F1-04 ready code
+sized F1-05 ready decision
+sized F1-06 draft human 'Size: small'
+# the lines after the heading, whatever the filter
+want_forecast='  1 worker: 30 min to 1 h 0 min
+  2 workers: 15 min to 30 min  · more workers do not shorten it
+  tokens: 350 000 to 700 000
+  for the owner, their time not counted: F1-05, F1-06
+  without a valid Size:, not counted: F1-01 (Size: Medium), F1-04'
+check "forecast: the text by number of workers, tokens, owner tasks and tasks without a size" "$(forecast_of | sed 1d)" "$want_forecast"
+check "forecast: the heading says that only the tasks that exist count" "$(forecast_of | sed -n 1p)" "FORECAST OF WHAT IS LEFT — whole plan; counts only the tasks that already exist, not subtasks created later"
+check "forecast: the filter does not change it" "$(forecast_of F1-05 | sed 1d)" "$want_forecast"
+check "forecast: --options stays without it" "$(sh "$fp/status.sh" --options | cut -f1 | tr '\n' ' ')" "F1-01 F1-03 F1-04 F1-05 "
+printf 'small 5 10 75000\n' > "$fp/../_sizes.tsv"
+check "forecast: a malformed table is named and the default one used" "$(forecast_of | sed 1d)" "$want_forecast
+  agent_plans/_sizes.tsv is malformed: it was ignored whole and the default table is in use"
+printf 'large 1500 3000 1000000 2000000\n' > "$fp/../_sizes.tsv"
+check "forecast: the table of the project, with days and millions" "$(forecast_of | sed -n -e 2p -e 4p)" "  1 worker: 2 d 2 h to 4 d 4 h
+  tokens: 2 000 000 to 4 000 000"
+rm "$fp/../_sizes.tsv"
+# 5 done tasks of 45 minutes, twice the middle of a large one, and 262500 tokens, its middle
+for i in 1 2 3 4 5; do sized "F1-1$i" 'done' code 'Tier: mid' 'Size: large' 'Started: 2026-11-02T08:00Z' 'Finished: 2026-11-02T08:45Z' 'Tokens: 262500'; done
+sized F1-03 ready code 'Tier: mid' 'Size: large'
+check "forecast: the text names the tiers with a correction" "$(forecast_of | sed -n -e 2,3p -e '/corrected/p')" "  1 worker: 45 min to 1 h 30 min
+  2 workers: 30 min to 1 h 0 min  · more workers do not shorten it
+  minutes corrected by what the done tasks took, for tier: mid
+  tokens corrected by what the done tasks spent, for tier: mid"
+printf '{"language": "pt-BR"}\n' > "$fp/plan.json"
+check "forecast: the text in pt-BR" "$(sh "$fp/status.sh" | grep -c -e '^PREVISÃO DO QUE FALTA — ' -e '^  1 trabalhador: de 45 min a 1 h 30 min$' -e '^  do dono, com o tempo fora da conta: F1-05, F1-06$')" "3"
+
 # plan without tasks: --json is still a valid object
 mkdir -p "$tmp/agent_plans/empty" && cp "$template/status.sh" "$tmp/agent_plans/empty/"
 check "empty plan: JSON with total 0" "$(sh "$tmp/agent_plans/empty/status.sh" --json | jq -r '"\(.contract) \(.progress.total) \(.tasks | length)"')" "1 0 0"

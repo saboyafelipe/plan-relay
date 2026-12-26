@@ -87,7 +87,7 @@ HEADER_AWK='
 #   hdr_line(id) { next }
 # hdr_line first takes one CR off the end of the line, header or body, so a task saved with CRLF reads
 # like one saved with LF; a program that calls it on every line sees $0 without the CR.
-# The values go to these arrays, by key: state, type, track, tier, repos, blockers, owns, role, started,
+# The values go to these arrays, by key: state, type, track, tier, repos, blockers, owns, role, size, started,
 # finished, tokens, replaced, gave_up, fell_with, prev_state, title. Any key can be on any header line, Status:
 # too; a repeated key keeps its last value. Repos:, Blocked by: and Owns: lose their spaces and tabs; the title
 # loses a leading "<ID> - " or "<ID> — ". hdr_get(id, name) gives the array of that name.
@@ -130,6 +130,7 @@ function hdr_line(id,   k, v) {
   else if (k == "Blocked by") { gsub(/[ \t]/, "", v); blockers[id] = v }
   else if (k == "Owns") { gsub(/[ \t]/, "", v); owns[id] = v }
   else if (k == "Role") role[id] = v
+  else if (k == "Size") size[id] = v
   else if (k == "Started") started[id] = v
   else if (k == "Finished") finished[id] = v
   else if (k == "Tokens") tokens[id] = v
@@ -149,6 +150,7 @@ function hdr_get(id, name) {
   if (name == "blockers") return blockers[id]
   if (name == "owns") return owns[id]
   if (name == "role") return role[id]
+  if (name == "size") return size[id]
   if (name == "started") return started[id]
   if (name == "finished") return finished[id]
   if (name == "tokens") return tokens[id]

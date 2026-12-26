@@ -63,6 +63,12 @@ printf 'Status: ready\nType: code\nBlocked by: F0-02, F0-03\n\n# F0-04 - depois\
 printf 'Status: talvez\nType: code\n\n# F0-05 - torta\n' > "$r/phase-0-a/F0-05-e.md"
 s=$(sh "$scripts/summary.sh" "$r")
 check "available by unblocks, then owner, then invalid" "$(printf '%s\n' "$s" | jq -r '[.tasks[] | .id] | join(" ")')" "F0-02 F0-01 F0-03 F0-05"
+# the forecast is that of the whole plan: it comes out whole, with the tasks that the summary leaves out
+fc="$here/../../contract/conformance/cases/forecast-partial/agent_plans"
+cp -R "$fc" "$tmp/forecast" || exit 2
+for d in "$tmp"/forecast/*/; do fc=$d; done
+cp "$here/../../template/status.sh" "$fc" || exit 2
+check "forecast equal to that of status.sh --json" "$(sh "$scripts/summary.sh" "$fc" | jq -c '.forecast | [., (.workers | length > 0)]')" "$(sh "$fc/status.sh" --json | jq -c '[.forecast, true]')"
 check "folder without status.sh → exit 1" "$(sh "$scripts/summary.sh" "$tmp/none" >/dev/null 2>&1; printf '%s' $?)" "1"
 
 # widest_layer: over every task not done, cancelled or abandoned, before the groups are filtered,
