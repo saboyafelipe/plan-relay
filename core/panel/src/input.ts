@@ -2,7 +2,7 @@
 // uses. The types are structural on purpose: the reader's validated status (core/reader), or any
 // host's, is accepted as it is, so the panel does not depend on who read it.
 import type { Key } from '@plan-relay/i18n';
-import type { PlanState, PlanSummaryData, TimelineEvent } from '@plan-relay/reader';
+import type { Forecast, PlanState, PlanSummaryData, TimelineEvent } from '@plan-relay/reader';
 
 export type { PlanState, PlanSummaryData, TimelineEvent } from '@plan-relay/reader';
 
@@ -40,6 +40,8 @@ export interface TaskInput {
   paused?: true;
   /** `Tokens:`, only on a task whose header has it with an integer ≥ 0 (scripts version 27). */
   tokens?: number;
+  /** `Size:` as written, only on a task whose header has it (scripts version 29). */
+  size?: string;
   /** The whole «Goal» (or «Objetivo») section, only when the task has it and it is not empty (scripts version 27). */
   goal?: string;
 }
@@ -66,6 +68,8 @@ export interface StatusInput {
   plan_state?: PlanState;
   /** The events of `notes/timeline.tsv`, in file order; absent when the host did not read them. */
   timeline?: TimelineEvent[];
+  /** What is left of the plan (scripts version 29); absent when no open task has a size. */
+  forecast?: Forecast;
 }
 
 /** An archived plan, for the History tab: its folder under `agent_plans/_archive/`, the data of its `SUMMARY.md` and the text below the title. */

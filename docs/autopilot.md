@@ -7,7 +7,7 @@
 ## How to use
 
 1. Open a session at the repository root. In **Claude Code**, use **auto mode** (a background agent's permission request waits for someone who is away, and the run stops there; in the VS Code Agents window auto mode is required). In **Antigravity**, sandboxed `run_command` steps run automatically without prompting.
-2. Run `/plan-relay:run <plan>`. The preflight shows what needs you and asks all its questions at once: how many agents at the same time, whether `decision` tasks are only prepared for you or decided on the spot, which of your own tasks you want to settle before letting go, plus (in Claude Code) the 5-hour window threshold or (in Antigravity) the execution mode (`workflow` via `run_workflow` vs conversational `conversa`) and worktree isolation (`inherit` vs `share` when the plan folder is tracked in git). After that it is autopilot.
+2. Run `/plan-relay:run <plan>`. The preflight shows what needs you and asks all its questions at once: how many agents at the same time, whether `decision` tasks are only prepared for you or decided on the spot, which of your own tasks you want to settle before letting go, plus (in Claude Code) the 5-hour window threshold or (in Antigravity) the execution mode (`workflow` via `run_workflow` vs conversational `conversa`) and worktree isolation (`inherit` vs `share` when the plan folder is tracked in git). When the tasks have a size, the preflight first shows what each number of agents costs in time (see [Forecast](#forecast)). After that it is autopilot.
 3. Follow along, if you like, through the journal `agent_plans/<plan>/notes/run-<YYYY-MM-DD>.md`, or through `sh agent_plans/<plan>/status.sh`.
 4. To stop, say "stop". The conductor stops launching, waits for the agents in progress and closes the journal.
 5. To resume (another day, after a handoff, after deciding what was left waiting), run `/plan-relay:run <plan>` again. The preflight finds the open journal and continues it.
@@ -22,6 +22,45 @@ A plan mapped for time (`"shape": "wide"`, see [the README](../README.md)) is cu
 - **Relaunch.** When the fix is closed (and, with `share`, integrated), the conductor removes the line from `.pause` and relaunches each paused task from its `Next step:`, telling it which commit changed the contract. A pause relaunch does not spend the single escalation to a stronger model. A task already `done` on top of the broken contract gets a review subtask to verify it again against the fix.
 - **No deadlock on the plan's own edges.** A request outside a worker's `Owns:` becomes a subtask that never waits on a task that waits on the worker: when the task that owns the path has not started or waits on the worker (an assembly), the subtask goes into its `Blocked by:` instead. A paused task holds no files against its own subtasks that it waits on, so they can run; against anything else, a contract fix included, it still holds them. `map.sh` refuses a cycle of `Blocked by:` in any plan, and before the run stops for lack of work, it cuts the edge of a subtask that waits on its own parent and goes on.
 - **A known limit.** A pause done by hand, outside the run (editing `Blocked by:` and the `## Log` in a manual session), does not reach a worker that an open run is executing: only the `.pause` file triggers the warning. Pause through the conductor while a run is open.
+
+## Forecast
+
+The forecast says how long what is left of a plan takes, and how many tokens it spends, for each number of agents working at once. It comes from a `Size:` line in the header of every task an agent runs: `small`, `medium` or `large`. `human` tasks have none.
+
+Before it asks how many agents to run, the preflight shows a trade-off table like this one (the numbers are an example):
+
+| Workers | Time |
+| :--- | :--- |
+| 1 | 2 h 45 min to 6 h 27 min |
+| 2 | 1 h 30 min to 3 h 31 min |
+| 3 | 1 h 19 min to 3 h |
+
+Under it come the tokens, which do not depend on the number of agents, your own tasks that are left, the tasks without a size and, when they apply, the notices about the correction and about a malformed size table. The labels of the question carry the same intervals.
+
+- **Reading the interval.** The low end is what the run takes if every task takes the minimum of its size, the high end if every task takes the maximum. It is a duration, not a time of day. A task in progress counts whole. An extra agent does not always help: tasks that wait on each other, or that change the same files or repository, do not run together.
+- **What it does not count.** The time of your own tasks (`decision` and `human`), which are listed apart and still hold the tasks that wait for them; tasks without a valid `Size:`, also listed apart; and the subtasks that will be created later, during the run or after it.
+- **The correction.** Once 5 done tasks of one tier (`junior`, `mid` or `senior`) have their time recorded, the minutes of the tasks left in that tier follow what those took. The tokens are corrected the same way, from the `Tokens:` of the done tasks.
+- **Where it appears.** In the preflight of `run`, in `status.sh` (text and `--json`), and on a card in the Plans tab of the [VS Code panel](../hosts/vscode/README.md), of the [Claude Code pane](claude-code-pane.md) and of the Antigravity panel. The preflight and `status.sh` need the plan's scripts at version 29 or later.
+
+A plan has no forecast when no task left has a valid size.
+
+### The size table
+
+| `Size:` | Minutes | Tokens |
+| :--- | :--- | :--- |
+| `small` | 5 to 10 | 75,000 to 150,000 |
+| `medium` | 8 to 20 | 115,000 to 225,000 |
+| `large` | 15 to 30 | 175,000 to 350,000 |
+
+A project whose tasks run faster or slower than this can say so in `agent_plans/_sizes.tsv`, which applies to every plan of the project. Each line is a size, the minimum and maximum minutes, and the minimum and maximum tokens, separated by spaces or tabs:
+
+```
+# size   min  max  tokens-min  tokens-max
+small    5    10   75000       150000
+large    20   45   200000      400000
+```
+
+Empty lines and lines that start with `#` do not count. A size without a line keeps the default: above, `medium`. The file is malformed when a line does not have exactly 5 fields, names an unknown size or one already named, has a number that is not a positive integer, or has a minimum above its maximum. A malformed file is ignored whole, its good lines included: the default table applies and the forecast says so.
 
 ## What you get at the end
 

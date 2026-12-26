@@ -1,6 +1,7 @@
 Status: ready
 Type: decision
 Track: busca
+Size: small
 
 # F1-02 - Busca no navegador ou índice pré-calculado
 

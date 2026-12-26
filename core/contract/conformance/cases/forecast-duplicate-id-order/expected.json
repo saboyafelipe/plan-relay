@@ -1,0 +1,29 @@
+{
+  "contract": 1,
+  "name": "duplicate-id-order",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 4, "pct": 0, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-02"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 4, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "First by file name", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "invalid", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-01-a-small.md"},
+    {"id": "F1-01", "title": "Its status gives no priority", "status": "in-progress", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "invalid", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-01-b-large.md"},
+    {"id": "F1-02", "title": "Unblocks another", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-02-unblocks-another.md"},
+    {"id": "F1-03", "title": "Last", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-02"], "waiting_on": ["F1-02"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-03-last.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 33, "max": 70}}, {"workers": 2, "minutes": {"min": 20, "max": 40}}, {"workers": 3, "minutes": {"min": 15, "max": 30}}],
+    "tokens": {"min": 440000, "max": 875000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

@@ -1261,7 +1261,7 @@ const PLAN_WRITER_RULES = [
 // task: a done task holds no file, so the subtask collides with nothing and may fix what it finds.
 // id: the task ID, or the placeholder <ID> in a list of steps.
 function reverifySpec(id, fix) {
-  return `create its subtask \`${id}.<n>\` (the next free n) by the «Subtasks» section: \`Type: review\`, \`Status: ready\`, \`Blocked by: ${fix}, ${id}\`, the \`Owns:\` line of ${id} copied as it is when it has one, the \`Tier:\` by «Tiers», the \`Role: verify\` when the plan has \`Role:\` headers, title «reverify ${id} against the fix ${fix}» («reverificar ${id} contra o fix ${fix}» in a pt-BR plan), and a body that says what of the task to check again against the fix.`
+  return `create its subtask \`${id}.<n>\` (the next free n) by the «Subtasks» section: \`Type: review\`, \`Status: ready\`, \`Blocked by: ${fix}, ${id}\`, the \`Owns:\` line of ${id} copied as it is when it has one, the \`Tier:\` by «Tiers», the \`Size:\` by «Sizes», the \`Role: verify\` when the plan has \`Role:\` headers, title «reverify ${id} against the fix ${fix}» («reverificar ${id} contra o fix ${fix}» in a pt-BR plan), and a body that says what of the task to check again against the fix.`
 }
 
 // map.sh refuses two tasks whose Owns overlap with no path of Blocked by between them: a later task
@@ -1281,7 +1281,7 @@ function buildPausePrompt(cfg, b) {
     '',
     '## Steps',
     '',
-    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» section when it has one.`,
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» and «Sizes» sections («Níveis» and «Faixas»); one it does not have is read in ${cfg.plugin}/template/en/README.md.`,
     `2. \`grep -l "^Status:" ${f}/phase-*/${b.fix}-*.md\` — the file of the fix; fixFile is its path relative to ${f} (\`<phase>/<file>\`).`,
     `3. ${edges}`,
     `4. The affected are the IDs the worker named united with the ones of step 3, without ${b.fix}${b.mother ? ` and ${b.mother}` : ''}. For each one, read the \`Status:\` of its file:`,
@@ -1314,7 +1314,7 @@ function buildReverifyPrompt(cfg, r) {
     '',
     '## Steps',
     '',
-    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» section when it has one.`,
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» and «Sizes» sections («Níveis» and «Faixas»); one it does not have is read in ${cfg.plugin}/template/en/README.md.`,
     `2. \`grep -l "^Status:" ${f}/phase-*/${r.id}-*.md\` — the file of ${r.id}; read its header (its \`Status:\` may still be \`in-progress\` when the run closes it at the integration).`,
     `3. For ${r.id}: ${reverifySpec(r.id, r.fix)}`,
     `4. \`sh ${f}/map.sh\`. If it refuses, fix what its message names in the subtask you created, and run it again. ${REVERIFY_MAP_FIX}`,
@@ -1378,10 +1378,10 @@ function buildOutsidePrompt(cfg, o) {
     '',
     '## Steps',
     '',
-    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» section when it has one.`,
+    `1. Read ${cfg.plugin}/COMMANDS.md before the first shell command and follow it in every Bash call. Read the sections «Header» and «Subtasks» of ${f}/README.md («Cabeçalho» and «Subtasks» in a pt-BR plan), and its «Tiers» and «Sizes» sections («Níveis» and «Faixas»); one it does not have is read in ${cfg.plugin}/template/en/README.md.`,
     `2. \`grep -H "^Owns:" ${f}/phase-*/*.md\`, \`grep -H "^Status:" ${f}/phase-*/*.md\` and \`grep -l "^Role: assembly" ${f}/phase-*/*.md\`.`,
     `3. For each request, the owner is the task other than ${o.id}, not cancelled nor abandoned, with a glob of its \`Owns:\` that matches the path (globs relative to the root, \`*\` and \`?\` inside one segment, \`**\` a whole segment, letters without case). With none, the task with \`Role: assembly\` (the one not done first). With neither, owner and subtask are empty and why says so.`,
-    `4. Create the subtask \`<owner>.<n>\` (the next free n) by the «Subtasks» section: \`Status: ready\`, \`Type: code\`, the change asked as its goal and its \`Done when\`, \`Owns:\` the path asked (narrower than the owner), the \`Tier:\` by «Tiers», the \`Role:\` of the owner when the plan has \`Role:\` headers. file is its path relative to ${f}. Its edge to the owner comes from where the owner stands, so that ${o.id} never waits, through the subtask, on a task that waits on ${o.id}:`,
+    `4. Create the subtask \`<owner>.<n>\` (the next free n) by the «Subtasks» section: \`Status: ready\`, \`Type: code\`, the change asked as its goal and its \`Done when\`, \`Owns:\` the path asked (narrower than the owner), the \`Tier:\` by «Tiers», the \`Size:\` by «Sizes», the \`Role:\` of the owner when the plan has \`Role:\` headers. file is its path relative to ${f}. Its edge to the owner comes from where the owner stands, so that ${o.id} never waits, through the subtask, on a task that waits on ${o.id}:`,
     `   - the owner is \`in-progress\` and does not wait on ${o.id} (no path of \`Blocked by:\` from the owner to ${o.id}, through tasks of any status): \`Blocked by:\` the owner, whose worker may be changing those files now;`,
     `   - the owner is \`done\`: no \`Blocked by:\`;`,
     `   - otherwise (the owner has not started, or it waits on ${o.id}, as an assembly or a verification usually does): no \`Blocked by:\` on the owner; add the subtask to the \`Blocked by:\` line of the owner instead (Edit, that line only), so the owner builds on it. Never put the owner, ${o.id}, nor a task that waits on ${o.id} in the \`Blocked by:\` of the subtask.`,

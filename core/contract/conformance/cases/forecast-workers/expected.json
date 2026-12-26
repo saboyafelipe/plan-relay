@@ -1,0 +1,30 @@
+{
+  "contract": 1,
+  "name": "workers",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 5, "pct": 0, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-01", "F1-02", "F1-03", "F1-04", "F1-05"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 5, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Large", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-01-large.md"},
+    {"id": "F1-02", "title": "Small 1", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-02-small-1.md"},
+    {"id": "F1-03", "title": "Small 2", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-03-small-2.md"},
+    {"id": "F1-04", "title": "Small 3", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-04-small-3.md"},
+    {"id": "F1-05", "title": "Small 4", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-05-small-4.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 35, "max": 70}}, {"workers": 2, "minutes": {"min": 20, "max": 40}}, {"workers": 3, "minutes": {"min": 15, "max": 30}}],
+    "tokens": {"min": 475000, "max": 950000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

@@ -3,6 +3,7 @@ Started: 2026-11-11T14:00Z
 Finished: 2026-11-11T16:10Z
 Type: code
 Track: base
+Size: medium
 Blocked by: F0-01
 
 # F0-02 - Gerador do site

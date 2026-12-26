@@ -72,7 +72,7 @@ One `in-progress` task: Branch 2 with it. Several: ask with `{{AGENT_ASK_TOOL}}`
 
 ## Branch 4 — create a task or subtask
 
-Follow "Subtasks" of the plan's `README.md` (including `Tier:` except `human`). In a `wide` plan, the new task also gets `Role:` (`contract`, `leaf`, `assembly` or `verify`; a subtask usually its parent's) and `Owns:` (globs of the files it changes); if its `Owns:` overlaps the parent's or another task's with no `Blocked by:` path between the two, one gets the other in `Blocked by:` or the `Owns:` narrows, because `map.sh` refuses the overlap with the reason. Run `sh agent_plans/<plan>/map.sh` and check `sh agent_plans/<plan>/status.sh --json` without `invalid` or `(?)`.
+Follow "Subtasks" of the plan's `README.md` (including, except on `human`, `Tier:` and `Size:` by the "Tiers" and "Sizes" sections; one missing from a plan mapped before it existed is read in `<plugin>/template/en/README.md` or, for a `pt-BR` plan, in `<plugin>/template/README.md`). Tasks that already existed without `Size:` stay as they are. In a `wide` plan, the new task also gets `Role:` (`contract`, `leaf`, `assembly` or `verify`; a subtask usually its parent's) and `Owns:` (globs of the files it changes); if its `Owns:` overlaps the parent's or another task's with no `Blocked by:` path between the two, one gets the other in `Blocked by:` or the `Owns:` narrows, because `map.sh` refuses the overlap with the reason. Run `sh agent_plans/<plan>/map.sh` and check `sh agent_plans/<plan>/status.sh --json` without `invalid` or `(?)`.
 
 ## Branch 5 — cancel a task (only by replacement)
 

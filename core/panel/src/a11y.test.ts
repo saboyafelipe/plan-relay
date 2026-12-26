@@ -171,6 +171,32 @@ describe('state that is not only colour or a tooltip', () => {
   });
 });
 
+describe('the forecast card is announced as a table', () => {
+  const FORECAST = {
+    workers: [
+      { workers: 1, minutes: { min: 60, max: 120 } },
+      { workers: 2, minutes: { min: 45, max: 90 } },
+    ],
+    tokens: { min: 75_000, max: 150_000 },
+    owner: ['F1-01'],
+    unsized: ['F1-02'],
+    corrected: { minutes: ['mid'], tokens: ['mid'] },
+    table: 'invalid',
+  };
+  const mount = (forecast: typeof FORECAST) =>
+    mountPanel({ expanded: [PID], last: { ...STATUS, plans: [{ ...STATUS.plans[0], forecast }] } });
+
+  it.each([
+    ['every row and notice', FORECAST, 2],
+    ['a single row', { ...FORECAST, workers: FORECAST.workers.slice(0, 1) }, 1],
+  ])('names the table and gives each range the number of workers, with %s', (_, forecast, rows) => {
+    const table = view(mount(forecast)).getByRole('table', { name: 'Previsão do que falta' });
+    expect(within(table).getAllByRole('rowheader')).toHaveLength(rows);
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(2);
+    expect(table.closest('[role="tree"]')).toBeNull();
+  });
+});
+
 describe('idea actions by keyboard', () => {
   it('the tree item of an open idea opens its detail, with «Afinar» and «Criar tasks»', () => {
     const p = mountIdeas();

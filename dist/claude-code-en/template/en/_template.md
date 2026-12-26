@@ -2,6 +2,7 @@ Status: ready
 Type: code
 Track: <track>
 Tier: <junior, mid or senior, by the criteria in the "Tiers" section of README.md — delete the line on human tasks>
+Size: <small, medium or large, by the criteria in the "Sizes" section of README.md — delete the line on human tasks>
 Repos: <changed repositories, comma-separated — delete the line if the task changes none>
 {{#wide}}
 Role: <contract, leaf, assembly or verify, by the "Roles" section of README.md — required on every task>

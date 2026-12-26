@@ -89,10 +89,71 @@
           "additionalProperties": true
         }
       ]
-    }
+    },
+    "forecast": { "$ref": "#/$defs/forecast" }
   },
   "additionalProperties": true,
   "$defs": {
+    "range": {
+      "type": "object",
+      "required": ["min", "max"],
+      "properties": {
+        "min": { "type": "integer", "minimum": 1 },
+        "max": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": true
+    },
+    "tiers": {
+      "type": "array",
+      "items": { "enum": ["junior", "mid", "senior"] },
+      "uniqueItems": true
+    },
+    "forecast": {
+      "description": "What is left of the whole plan, whatever the filter, in minutes by number of workers and in tokens. Present only when plan_state is active and some open task of an agent has a known size. Since scripts_version 29; readers treat a missing key as no forecast.",
+      "type": "object",
+      "required": ["workers", "tokens", "owner", "unsized", "corrected", "table"],
+      "properties": {
+        "workers": {
+          "description": "One entry per number of workers, from 1 up without gaps, without the tail that no longer shortens the time. A number above the last entry reads the last.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": ["workers", "minutes"],
+            "properties": {
+              "workers": { "type": "integer", "minimum": 1, "maximum": 16 },
+              "minutes": { "$ref": "#/$defs/range" }
+            },
+            "additionalProperties": true
+          }
+        },
+        "tokens": { "$ref": "#/$defs/range" },
+        "owner": {
+          "description": "Ids of the open decision and human tasks, which count as no time.",
+          "$ref": "#/$defs/strings"
+        },
+        "unsized": {
+          "description": "Ids of the open tasks of an agent without a known Size:, which count as no time.",
+          "$ref": "#/$defs/strings"
+        },
+        "corrected": {
+          "description": "The tiers whose numbers are corrected by the done tasks of the plan, for each measure.",
+          "type": "object",
+          "required": ["minutes", "tokens"],
+          "properties": {
+            "minutes": { "$ref": "#/$defs/tiers" },
+            "tokens": { "$ref": "#/$defs/tiers" }
+          },
+          "additionalProperties": true
+        },
+        "table": {
+          "description": "The size table in use: the default one, the one of agent_plans/_sizes.tsv, or the default one because that file is malformed.",
+          "enum": ["default", "project", "invalid"]
+        }
+      },
+      "additionalProperties": true
+    },
     "count": { "type": "integer", "minimum": 0 },
     "phase": {
       "type": "object",
@@ -191,6 +252,11 @@
         },
         "role": {
           "description": "The Role: value as written (contract, leaf, assembly or verify in a wide plan; not checked here). Present only when the header has the key with a non-empty value. Since scripts_version 26; readers treat a missing key as no role.",
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "description": "The Size: value as written (small, medium or large; any other value counts as no size). Present only when the header has the key with a non-empty value. Since scripts_version 29; readers treat a missing key as no size.",
           "type": "string",
           "minLength": 1
         },

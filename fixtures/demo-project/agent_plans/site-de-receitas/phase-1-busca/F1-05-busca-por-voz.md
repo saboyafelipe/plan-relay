@@ -1,6 +1,7 @@
 Status: cancelled
 Type: prototype
 Track: busca
+Size: small
 
 # F1-05 - Busca por voz
 

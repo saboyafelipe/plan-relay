@@ -27,6 +27,8 @@
 # And core/template/owns.awk, the single checker and overlap rule of the Owns: globs, as OWNS_AWK
 # between "# >>> owns" and "# <<< owns" of status.sh (and of map.sh, which checks the globs of a wide plan, and of core/scripts/summary.sh, which measures
 # the widest layer).
+# And core/template/forecast.awk, the size table and the simulation of the forecast, as FORECAST_AWK
+# between "# >>> forecast" and "# <<< forecast" of status.sh.
 #
 # A plan carries only the table of its language and the fallback (and x-test, which the template's
 # selftest.sh switches the copy to). The template scripts carry every table, which is what a
@@ -278,4 +280,5 @@ embed() {
 embed core/template/header.awk header HEADER_AWK core/template/status.sh core/template/task.sh core/template/map.sh core/scripts/boundary.sh
 embed core/template/plan-field.awk plan-field PLAN_FIELD_AWK core/template/status.sh core/template/task.sh core/template/map.sh
 embed core/template/owns.awk owns OWNS_AWK core/template/status.sh core/template/map.sh core/scripts/summary.sh
+embed core/template/forecast.awk forecast FORECAST_AWK core/template/status.sh
 exit "$rc"

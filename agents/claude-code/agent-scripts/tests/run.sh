@@ -485,6 +485,30 @@ check_skills() {
   check "$l: plan/SKILL.md: branch 4 writes the new task's Tier:, by the tiers section" "$(sed -n '/^## [^ ]* 4 /,$p' "$sk/plan/SKILL.md" | grep 'Tier:' | grep -c -i -F "$tiers" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
   check "$l: run does not write Tier: (the autopilot does not change the field)" "$(grep -rn '`Tier:`' "$sk/run" | wc -l | tr -d ' ')" "0"
 
+  printf '%s\n' "task size $l (whoever writes the task writes Size:, by the criteria of the plan README)"
+  sizes=$(sed -n 's/^- \*\*Size:\*\*.*\[\([^]]*\)\](#.*/\1/p' "$readme")
+  check "$l: the template README.md cites the sizes section in the - **Size:** line" "$( [ -n "$sizes" ] && printf yes || printf no)" "yes"
+  check "$l: map/SKILL.md: Size: in the list of contract keys" "$(grep -F '`Status:`' "$m" | grep -F '`Blocked by:`' | grep -c '`Size:`')" "1"
+  check "$l: map/SKILL.md: Size: in the tasks line, by the sizes section («${sizes}»), draft included" "$(grep -F -e '- **Tasks:**' "$m" | grep '`Size:`.*`draft`' | grep -c -F "$sizes")" "1"
+  check "$l: map/SKILL.md: the design shows the Size: of each task" "$(sed -n '/^## 3\. /,/^## 4\. /p' "$m" | grep -c '`Size:`')" "1"
+  check "$l: plan/SKILL.md: branch 4 writes the new task's Size:, by the sizes section" "$(sed -n '/^## [^ ]* 4 /,$p' "$sk/plan/SKILL.md" | grep '`Size:`' | grep -c -F "$sizes")" "1"
+  check "$l: run/WORKER.md: the replacement task gets a size, by the sizes section" "$(grep '^1\. ' "$tr_" | grep -c -F "$sizes")" "1"
+
+  printf '%s\n' "forecast $l (the run preflight shows the trade-off between workers and time)"
+  rs="$sk/run/SKILL.md"
+  case $l in
+    en) w_tab='- **Trade-off table:**'; w_par='- **Parallelism:**'; w_lab='`2 (recommended): 2 h 40 min to 5 h 50 min`'; w_none='Without `forecast`' ;;
+    *) w_tab='- **Tabela de troca:**'; w_par='- **Paralelo:**'; w_lab='`2 (recomendado): 2 h 40 min a 5 h 50 min`'; w_none='Sem `forecast`' ;;
+  esac
+  state_=$(sed -n '/^`task.sh claim`/q;p' "$rs")
+  for k in workers tokens owner unsized corrected table; do
+    check "$l: run/SKILL.md: the state describes forecast.$k" "$(printf '%s\n' "$state_" | grep -c -F -e "- \`$k\`:")" "1"
+  done
+  check "$l: run/SKILL.md: the state describes forecast" "$(printf '%s\n' "$state_" | grep -c '^- .*:\*\* `forecast`')" "1"
+  check "$l: run/SKILL.md: the trade-off table comes before the parallelism question" "$(awk -v t="$w_tab" -v p="$w_par" 'index($0, t) { a = NR } index($0, p) { b = NR } END { print (a && b && a < b) ? "yes" : "no" }' "$rs")" "yes"
+  check "$l: run/SKILL.md: the label of a parallelism option carries the interval" "$(grep -c -F "$w_lab" "$rs")" "1"
+  check "$l: run/SKILL.md: the preflight without forecast stays as it was" "$(grep -F -e "$w_tab" "$rs" | grep -c -F "$w_none")" "1"
+
   printf '%s\n' "session per task $l (no sidebar group; the card in the language of the conversation)"
   # The app moves a nested session only together with its parent: the group stayed empty.
   pl="$sk/plan/SKILL.md"

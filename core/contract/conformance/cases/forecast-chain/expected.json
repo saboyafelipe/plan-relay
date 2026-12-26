@@ -1,0 +1,31 @@
+{
+  "contract": 1,
+  "name": "chain",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 5, "pct": 0, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-01"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 5, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Head", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-01-head.md"},
+    {"id": "F1-02", "title": "Middle", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-01"], "waiting_on": ["F1-01"], "group": "blocked", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-02-middle.md"},
+    {"id": "F1-03", "title": "Tail", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-02"], "waiting_on": ["F1-02"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-03-tail.md"},
+    {"id": "F1-04", "title": "Cites an id with no file", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F9-99"], "waiting_on": ["F9-99(?)"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-04-cites-an-id-with-no-file.md"},
+    {"id": "F1-05", "title": "Cancelled", "status": "cancelled", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "cancelled", "unblocks": 1, "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-05-cancelled.md"},
+    {"id": "F1-06", "title": "Cites a cancelled task", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-05"], "waiting_on": ["F1-05"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-06-cites-a-cancelled-task.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 41, "max": 90}}, {"workers": 2, "minutes": {"min": 28, "max": 60}}],
+    "tokens": {"min": 555000, "max": 1100000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

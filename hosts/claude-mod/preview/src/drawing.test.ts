@@ -92,6 +92,14 @@ const CYCLE_FILES: Record<string, string> = {
     'Status: ready\nType: code\nTrack: table\nTier: junior\nBlocked by: F1-02\n\n# F1-01 - Plates\n',
 };
 
+/** Sizes on the example, for the forecast: the two decisions of the owner stay, and one task has no size. */
+const FORECAST_FILES: Record<string, string> = {
+  [`${PLAN}/phase-0-base/F0-02-bake.md`]:
+    'Status: in-progress\nType: code\nTrack: base\nTier: mid\nSize: medium\nBlocked by: F0-01\nStarted: 2026-11-17T07:35Z\n\n# F0-02 - Bake\n',
+  [`${PLAN}/phase-1-table/F1-01-plates.md`]: 'Status: ready\nType: code\nTrack: table\nTier: junior\nSize: small\n\n# F1-01 - Plates\n',
+  [`${PLAN}/phase-1-table/F1-03-clean.md`]: 'Status: ready\nType: code\nTrack: table\nTier: mid\nSize: large\n\n# F1-03 - Clean\n',
+};
+
 /** The views photographed: the Desktop at its own width and at a narrow one (graphical, with Svg) and the terminal (text only, no Svg). */
 const VIEWS: Record<string, View> = {
   desktop: { surface: 'desktop', columns: 98, theme: 'dark' },
@@ -134,6 +142,7 @@ const SCREENS: Record<string, readonly string[]> = {
   'now-waiting-open': ['tab-now', `inbox-line:${PLAN}:F0-04`],
   'plans-closed': ['tab-plans'],
   'plans-open': ['tab-plans', `card:${PLAN}`],
+  'plans-forecast': ['tab-plans', `card:${PLAN}`],
   'plans-run-open': ['tab-plans', `card:${PLAN}`, `run-toggle:${PLAN}`],
   'plans-filters': ['tab-plans', 'advanced'],
   'plans-menu': ['tab-plans', `menu:${PLAN}`],
@@ -159,6 +168,7 @@ const EXTRA: Record<string, Record<string, string>> = {
   'history-summary-empty': HISTORY_FILES,
   'plans-dependencies-cycle': CYCLE_FILES,
   'task-detail-timeline': TIMELINE_FILES,
+  'plans-forecast': FORECAST_FILES,
 };
 
 const VOID = new Set(['input', 'img']);

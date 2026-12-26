@@ -2,6 +2,7 @@ Status: in-progress
 Started: 2026-11-13T15:00Z
 Type: code
 Track: base
+Size: medium
 Blocked by: F0-02
 
 # F0-03 - Página inicial

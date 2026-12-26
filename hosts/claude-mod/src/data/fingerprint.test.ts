@@ -42,6 +42,19 @@ describe('fingerprint', () => {
     }
   });
 
+  it("changes with the project's size table written, edited and removed", async () => {
+    const table = `${ROOT}/agent_plans/_sizes.tsv`;
+    const fs = project();
+    const without = await fingerprint(fs, ROOT);
+    fs.write(table, 'small 1 2 3 4\n');
+    const written = await fingerprint(fs, ROOT);
+    expect(written).not.toBe(without);
+    fs.write(table, 'small 10 20 30 40\n');
+    expect(await fingerprint(fs, ROOT)).not.toBe(written);
+    fs.remove(table);
+    expect(await fingerprint(fs, ROOT)).toBe(without);
+  });
+
   it('lists folders only, one per plan, phase, notes and _ideas: no read and no stat per file', async () => {
     const fs = project();
     await fingerprint(fs, ROOT);

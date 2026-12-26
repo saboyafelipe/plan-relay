@@ -97,6 +97,11 @@ function closeWatcherHandle(handle: FSWatcher | undefined): void {
   }
 }
 
+/** A file the plans are read from: a task or idea, `plan.json` or the project size table. */
+function isPlanFile(name: string): boolean {
+  return name.endsWith('.md') || name === 'plan.json' || name === '_sizes.tsv';
+}
+
 /** Returns true when a changed path inside agent_plans/ can affect plan or idea state. */
 export function isRelevantPlanChange(filename: string | null | undefined): boolean {
   if (!filename) return true;
@@ -104,7 +109,7 @@ export function isRelevantPlanChange(filename: string | null | undefined): boole
   const base = posix.basename(normalized);
   if (!base) return true;
   if (base.startsWith('.')) return false;
-  if (base.endsWith('.md') || base === 'plan.json') return true;
+  if (isPlanFile(base)) return true;
   return !base.includes('.');
 }
 
@@ -168,7 +173,7 @@ async function computeAgentPlansFingerprint(agentPlansDir: string): Promise<stri
         if (st.isDirectory()) {
           records.push(`d:${rel}:${st.mtimeMs}`);
           queue.push({ dir: full, prefix: rel });
-        } else if (name.endsWith('.md') || name === 'plan.json') {
+        } else if (isPlanFile(name)) {
           records.push(`f:${rel}:${st.mtimeMs}:${st.size}`);
         }
       } catch {
@@ -182,7 +187,7 @@ async function computeAgentPlansFingerprint(agentPlansDir: string): Promise<stri
 
 /**
  * What the plans read under `agent_plans/`, taken at once when a watch starts: directory names and,
- * for `.md` and `plan.json`, mtime and size. Directory mtimes stay out, so a file the plans do not
+ * for each plan file, mtime and size. Directory mtimes stay out, so a file the plans do not
  * read changes nothing.
  */
 function planFilesFingerprintSync(agentPlansDir: string): string {
@@ -207,7 +212,7 @@ function planFilesFingerprintSync(agentPlansDir: string): string {
         if (st.isDirectory()) {
           records.push(`d:${rel}`);
           queue.push({ dir: full, prefix: rel });
-        } else if (name.endsWith('.md') || name === 'plan.json') {
+        } else if (isPlanFile(name)) {
           records.push(`f:${rel}:${st.mtimeMs}:${st.size}`);
         }
       } catch {

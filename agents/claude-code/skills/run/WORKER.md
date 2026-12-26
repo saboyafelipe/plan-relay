@@ -68,7 +68,7 @@ Parar é: fazer tudo o que vem antes desse ponto, deixar o `## Log` terminando e
 **Desistir e reabrir são do dono.** Você nunca roda `task.sh giveup` nem `task.sh reopen`, nem a prévia do `giveup`. Se uma task parece não valer mais a pena, isso vai para o relatório (`SURPRISES:`), e quem decide é o dono.
 
 **Cancelar, só por substituição.** Quando o seu trabalho mostra que outra task, `ready` ou `draft`, deixou de fazer sentido como está escrita:
-1. criar a substituta pela seção «Subtasks» do README (fase certa, nível pela seção «Níveis», conteúdo completo), em geral com o `Blocked by:` da antiga;
+1. criar a substituta pela seção «Subtasks» do README (fase certa, nível pela seção «Níveis», faixa pela seção «Faixas», conteúdo completo), em geral com o `Blocked by:` da antiga;
 2. em cada task cujo `Blocked by:` cita a antiga, trocar esse ID pelo da substituta, só nessa linha;
 3. `sh {{FOLDER}}/task.sh cancel <ID> --replaced-by <substituta> --reason "<motivo>"`, motivo numa frase, entre aspas duplas, sem `$`, crases nem aspas duplas dentro. Se o script recusar, ler a mensagem: dependente viva que faltou religar, motivo inválido («O motivo não é válido.»), ou uma recusa que manda parar e devolver ao dono;
 4. registrar no `## Log` da sua task e no relatório, em `CANCELLED:`.

@@ -2,6 +2,7 @@ Status: ready
 Type: code
 Track: <trilha>
 Tier: <junior, mid ou senior, pelos critérios da seção «Níveis» do README.md — apagar a linha nas tasks human>
+Size: <small, medium ou large, pelos critérios da seção «Faixas» do README.md — apagar a linha nas tasks human>
 Repos: <repositórios alterados, separados por vírgula — apagar a linha se a task não alterar nenhum>
 {{#wide}}
 Role: <contract, leaf, assembly ou verify, pela seção «Papéis» do README.md — obrigatório em toda task>

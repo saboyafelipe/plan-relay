@@ -185,6 +185,8 @@ export interface TaskStatus {
   role?: string;
   /** Only present, and true, on an `in-progress` task with a `Blocked by:` that is not `done` (since scripts version 26); absent reads as false. */
   paused?: true;
+  /** `Size:` as written, unknown values included, only when the header has one (since scripts version 29). */
+  size?: string;
   /** `Tokens:` as an integer ≥ 0, only when the header has a valid one (since scripts version 27); absent reads as no tokens. */
   tokens?: number;
   /** The whole «Goal»/«Objetivo» section, trimmed of blank lines at both ends, only when it is not blank (since scripts version 27). */
@@ -200,6 +202,33 @@ export interface Run {
    * (tests, hosts) stays valid, and absent reads as null.
    */
   handoff?: string | null;
+}
+
+export interface Range {
+  min: number;
+  max: number;
+}
+
+/** The minutes until the last open task ends with that many workers. */
+export interface ForecastLine {
+  workers: number;
+  minutes: Range;
+}
+
+export const TABLE_SOURCES = ['default', 'project', 'invalid'] as const;
+
+/** What is left of a plan (contract.md, «Forecast»). */
+export interface Forecast {
+  workers: ForecastLine[];
+  tokens: Range;
+  /** Ids of the open `decision` and `human` tasks. */
+  owner: string[];
+  /** Ids of the other open tasks without a size that counts. */
+  unsized: string[];
+  /** The tiers whose correction is active. */
+  corrected: { minutes: Tier[]; tokens: Tier[] };
+  /** Which size table was used: `invalid` means the project file is malformed and the default one was used. */
+  table: (typeof TABLE_SOURCES)[number];
 }
 
 export interface PlanStatus {
@@ -220,6 +249,8 @@ export interface PlanStatus {
   tasks: TaskStatus[];
   parallel: string[];
   run: Run | null;
+  /** Only when the plan is active and some open task has a size (since scripts version 29). */
+  forecast?: Forecast;
 }
 
 class Invalid extends Error {
@@ -308,7 +339,7 @@ function readTask(x: unknown, where: string): TaskStatus {
     ...(t.paused === undefined ? {} : boolean(t, 'paused', where) ? { paused: true as const } : {}),
     // Since scripts version 27: tokens an integer ≥ 0, goal a text; each only when present.
     ...(t.tokens === undefined || t.tokens === null ? {} : { tokens: count(t, 'tokens', where) }),
-    ...optionals(t, where, ['goal'] as const),
+    ...optionals(t, where, ['goal', 'size'] as const),
   };
 }
 
@@ -348,6 +379,37 @@ function readRun(x: unknown): Run | null {
   // handoff exists since scripts_version 8; the output of an older status.sh, without the key, reads as null
   const handoff = r.handoff === undefined ? null : textOrNull(r, 'handoff', 'run');
   return { log: text(r, 'log', 'run'), open: boolean(r, 'open', 'run'), handoff };
+}
+
+function readRange(x: unknown, where: string): Range {
+  const r = object(x, where);
+  return { min: count(r, 'min', where), max: count(r, 'max', where) };
+}
+
+function readTiers(o: Obj, field: string, where: string): Tier[] {
+  return textList(o, field, where).map(tierOf);
+}
+
+function readForecast(x: unknown): Forecast {
+  const f = object(x, 'forecast');
+  const corrected = object(f.corrected, 'forecast.corrected');
+  const table = text(f, 'table', 'forecast');
+  return {
+    workers: list(f, 'workers', 'forecast').map((l, i) => {
+      const where = `forecast.workers[${i}]`;
+      const line = object(l, where);
+      return { workers: count(line, 'workers', where), minutes: readRange(line.minutes, `${where}.minutes`) };
+    }),
+    tokens: readRange(f.tokens, 'forecast.tokens'),
+    owner: textList(f, 'owner', 'forecast'),
+    unsized: textList(f, 'unsized', 'forecast'),
+    corrected: {
+      minutes: readTiers(corrected, 'minutes', 'forecast.corrected'),
+      tokens: readTiers(corrected, 'tokens', 'forecast.corrected'),
+    },
+    // A value outside the set comes from newer scripts; the numbers still hold.
+    table: TABLE_SOURCES.find((s) => s === table) ?? 'default',
+  };
 }
 
 function validate<T>(read: () => T): T | Failure {
@@ -390,6 +452,8 @@ export function validateStatus(x: unknown): PlanStatus | Failure {
       tasks: list(o, 'tasks', 'status').map((t, i) => readTask(t, `tasks[${i}]`)),
       parallel: textList(o, 'parallel', 'status'),
       run: readRun(o.run),
+      // Since scripts version 29.
+      ...(o.forecast === undefined ? {} : { forecast: readForecast(o.forecast) }),
     };
   });
 }

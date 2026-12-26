@@ -1,0 +1,30 @@
+{
+  "contract": 1,
+  "name": "in-progress",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 5, "pct": 0, "in_progress": 3, "draft": 0},
+  "parallel": ["F1-04.1", "F1-01"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 5, "in_progress": 3}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Ready", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-01-ready.md"},
+    {"id": "F1-02", "title": "In progress", "status": "in-progress", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "in-progress", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-02-in-progress.md"},
+    {"id": "F1-03", "title": "Also in progress", "status": "in-progress", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "in-progress", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-03-also-in-progress.md"},
+    {"id": "F1-04", "title": "Paused", "status": "in-progress", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-04.1"], "waiting_on": [], "group": "in-progress", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": null, "next_step": null, "paused": true, "size": "medium", "file": "phase-1-work/F1-04-paused.md"},
+    {"id": "F1-04.1", "title": "What the paused task waits on", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-04.1-what-the-paused-task-waits-on.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 38, "max": 80}}, {"workers": 2, "minutes": {"min": 20, "max": 40}}, {"workers": 3, "minutes": {"min": 20, "max": 40}}, {"workers": 4, "minutes": {"min": 15, "max": 30}}],
+    "tokens": {"min": 515000, "max": 1025000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

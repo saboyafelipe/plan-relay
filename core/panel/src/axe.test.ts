@@ -51,6 +51,18 @@ const TASKS = [
   task('F1-07', { group: 'abandoned', ownerGiveUp: true }),
   task('F1-08', { group: 'draft' }),
 ];
+// Every notice the card can show.
+const FORECAST = {
+  workers: [
+    { workers: 1, minutes: { min: 60, max: 120 } },
+    { workers: 2, minutes: { min: 45, max: 90 } },
+  ],
+  tokens: { min: 75_000, max: 150_000 },
+  owner: ['F1-03'],
+  unsized: ['F1-05'],
+  corrected: { minutes: ['mid'], tokens: ['mid'] },
+  table: 'invalid',
+};
 const STATUS = {
   type: 'status',
   updated: '10:42',
@@ -200,6 +212,16 @@ async function violations(): Promise<string[]> {
 describe('axe-core over the panel', () => {
   it('Plans, with the card and the phase open and one task of each group: no violation', async () => {
     panelPage({ expanded: [PID], last: STATUS, openPhases: { [PID]: ['phase-0'] } });
+    expect(await violations()).toEqual([]);
+  });
+
+  it.each([
+    ['with every notice', FORECAST],
+    ['with a single row', { ...FORECAST, workers: FORECAST.workers.slice(0, 1) }],
+  ])('Plans, with the forecast card %s: no violation', async (_, forecast) => {
+    const plan = { ...STATUS.plans[0], forecast };
+    const root = panelPage({ expanded: [PID], last: { ...STATUS, plans: [plan] }, openPhases: { [PID]: ['phase-0'] } });
+    expect(root.querySelector('.forecast table')).not.toBeNull();
     expect(await violations()).toEqual([]);
   });
 

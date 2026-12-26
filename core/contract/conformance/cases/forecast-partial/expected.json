@@ -1,0 +1,27 @@
+{
+  "contract": 1,
+  "name": "partial",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 2, "pct": 0, "in_progress": 0, "draft": 1},
+  "parallel": ["F2-02"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-2-work", "title": "Phase 2", "done": 0, "total": 2, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F2-01", "title": "Draft after a task without size", "status": "draft", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-03"], "waiting_on": [], "group": "draft", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-2-work/F2-01-draft-after-a-task-without-size.md"},
+    {"id": "F2-02", "title": "Small", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-2-work/F2-02-small.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 28, "max": 60}}, {"workers": 2, "minutes": {"min": 15, "max": 30}}],
+    "tokens": {"min": 365000, "max": 725000},
+    "owner": [],
+    "unsized": ["F1-03", "F1-04"],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

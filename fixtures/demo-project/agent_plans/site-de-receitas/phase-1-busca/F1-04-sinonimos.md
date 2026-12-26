@@ -1,6 +1,7 @@
 Status: draft
 Type: code
 Track: busca
+Size: small
 Blocked by: F1-03
 
 # F1-04 - Sinônimos de ingredientes

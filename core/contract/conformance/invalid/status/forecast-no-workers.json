@@ -1,0 +1,19 @@
+{
+  "contract": 1, "name": "broken", "language": "en", "profile": "full", "scripts_version": 29,
+  "plan_state": "active",
+  "progress": {"done": 0, "total": 1, "pct": 0, "in_progress": 0, "draft": 0},
+  "phases": [{"dir": "phase-1-work", "title": "Work", "done": 0, "total": 1, "in_progress": 0}],
+  "tasks": [
+    {"id": "F1-01", "title": "Sized", "status": "ready", "type": "code", "track": "", "tier": "senior",
+     "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0,
+     "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-01-sized.md",
+     "size": "small"}
+  ],
+  "parallel": ["F1-01"],
+  "run": null,
+  "forecast": {
+    "workers": [],
+    "tokens": {"min": 75000, "max": 150000},
+    "owner": [], "unsized": [], "corrected": {"minutes": [], "tokens": []}, "table": "default"
+  }
+}

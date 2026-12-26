@@ -21,8 +21,9 @@ function withoutStamp(x: unknown): unknown {
 
 // The version of the scripts that the reader tracks: a case with a since file above it is left out,
 // as in run.sh with a status.sh of a lower stamp. It rises with what the case asks for (9 since
-// abandoned and the cancel and giveUp keys; 22 since CRLF, a space in a file name and a duplicated id).
-const READER_VERSION = 27;
+// abandoned and the cancel and giveUp keys; 22 since CRLF, a space in a file name and a duplicated id; 29
+// since the size of a task and the forecast).
+const READER_VERSION = 29;
 
 function since(caseName: string): number {
   try {
@@ -41,7 +42,7 @@ const isShellOnly = (c: string) => existsSync(join(CASES, c, 'expected.tsv'));
 const cases = all.filter((c) => since(c) <= READER_VERSION && !isShellOnly(c));
 
 describe('reader conformance (core/contract/conformance/cases)', () => {
-  it('finds the thirty-seven cases, one of them for the shell only', () => {
+  it('finds the sixty-three cases, one of them for the shell only', () => {
     expect(all.filter(isShellOnly)).toStrictEqual(['options']);
     expect(all).toStrictEqual([
       'abandoned-chain',
@@ -55,6 +56,32 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
       'filter',
       'filter-id',
       'filter-words',
+      'forecast-chain',
+      'forecast-corrected-4',
+      'forecast-corrected-5',
+      'forecast-cycle',
+      'forecast-cycle-outside',
+      'forecast-duplicate-id',
+      'forecast-duplicate-id-order',
+      'forecast-finished-duplicate',
+      'forecast-in-progress',
+      'forecast-max-ends-first',
+      'forecast-more-workers-slower',
+      'forecast-none',
+      'forecast-outliers',
+      'forecast-owner',
+      'forecast-owns',
+      'forecast-partial',
+      'forecast-priority',
+      'forecast-table',
+      'forecast-table-crlf',
+      'forecast-table-fields',
+      'forecast-table-number',
+      'forecast-table-range',
+      'forecast-table-repeated',
+      'forecast-table-unknown',
+      'forecast-wide',
+      'forecast-workers',
       'goal',
       'groups',
       'next-step',
@@ -109,7 +136,8 @@ describe('reader conformance (core/contract/conformance/cases)', () => {
 
   it.each(cases)('%s', async (caseName) => {
     const dir = join(CASES, caseName);
-    const [plan = ''] = readdirSync(join(dir, 'agent_plans'));
+    // The plan is the only folder there: the size table of the project (_sizes.tsv) is a file next to it.
+    const plan = readdirSync(join(dir, 'agent_plans'), { withFileTypes: true }).find((e) => e.isDirectory())?.name ?? '';
     const got = await readStatus(nodeFiles, join(dir, 'agent_plans', plan), filterOf(dir));
     if ('error' in got) throw new Error(JSON.stringify(got.error));
     const expected: unknown = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8'));

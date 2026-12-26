@@ -1,0 +1,34 @@
+{
+  "contract": 1,
+  "name": "corrected-4",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 6, "total": 9, "pct": 67, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-07", "F1-08", "F1-09"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 6, "total": 9, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Took 10 min", "status": "done", "type": "code", "track": "", "tier": "mid", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:10Z", "next_step": null, "tokens": 200000, "size": "medium", "file": "phase-1-work/F1-01-took-10-min.md"},
+    {"id": "F1-02", "title": "Took 20 min", "status": "done", "type": "code", "track": "", "tier": "mid", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:20Z", "next_step": null, "tokens": 200000, "size": "medium", "file": "phase-1-work/F1-02-took-20-min.md"},
+    {"id": "F1-03", "title": "Took 25 min", "status": "done", "type": "code", "track": "", "tier": "mid", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:25Z", "next_step": null, "tokens": 200000, "size": "medium", "file": "phase-1-work/F1-03-took-25-min.md"},
+    {"id": "F1-04", "title": "Took 30 min", "status": "done", "type": "code", "track": "", "tier": "mid", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:30Z", "next_step": null, "tokens": 200000, "size": "medium", "file": "phase-1-work/F1-04-took-30-min.md"},
+    {"id": "F1-05", "title": "Took 20 min", "status": "done", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:20Z", "next_step": null, "tokens": 200000, "size": "medium", "file": "phase-1-work/F1-05-took-20-min.md"},
+    {"id": "F1-06", "title": "Took 20 min", "status": "done", "type": "decision", "track": "", "tier": "mid", "repos": [], "blocked_by": [], "waiting_on": [], "group": "done", "unblocks": 0, "started": "2026-12-01T09:00Z", "finished": "2026-12-01T09:20Z", "next_step": null, "tokens": 200000, "size": "medium", "file": "phase-1-work/F1-06-took-20-min.md"},
+    {"id": "F1-07", "title": "Mid and small", "status": "ready", "type": "code", "track": "", "tier": "mid", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-07-mid-and-small.md"},
+    {"id": "F1-08", "title": "Mid and medium", "status": "ready", "type": "code", "track": "", "tier": "mid", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-08-mid-and-medium.md"},
+    {"id": "F1-09", "title": "Senior, not corrected", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-09-senior-not-corrected.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 21, "max": 50}}, {"workers": 2, "minutes": {"min": 13, "max": 30}}, {"workers": 3, "minutes": {"min": 8, "max": 20}}],
+    "tokens": {"min": 305000, "max": 600000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

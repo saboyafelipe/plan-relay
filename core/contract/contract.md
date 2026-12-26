@@ -35,6 +35,8 @@ The wide shape (scripts version 26) is additive and keeps `contract: 1`: the hea
 
 The plan history (scripts version 27) is additive too and keeps `contract: 1`: the header key `Tokens:`, the body markers `Session:`, `Desktop session:` and `Worker:`, the [timeline](#timeline) `notes/timeline.tsv`, the [archive](#plan-states-and-the-archive) `agent_plans/_archive/`, the data half of [`SUMMARY.md`](#summarymd), the key `plan_state` at the top of `status.sh --json`, the task keys `goal` and `tokens`, and the verbs `session`, `tokens`, `timeline` and `archive`. `claim` now adds lines to the `## Log`, and `claim`, `close` and `release` add a line to the timeline; neither changes the meaning of what was there. An older reader ignores all of it and works out the state of a plan from its tasks, as [`plan_state`](#plan-state) does.
 
+The forecast (scripts version 29) is additive and keeps `contract: 1`: the header key `Size:`, the project file [`agent_plans/_sizes.tsv`](#the-size-table), the task key `size` and the key [`forecast`](#forecast) at the top of `status.sh --json`. A plan without `Size:` gives the same output as before. An older reader ignores all of it.
+
 The scripts carry their own version, independent of the contract; see [Scripts version](#scripts-version).
 
 ## Files and folders
@@ -60,7 +62,7 @@ A plan is a folder `agent_plans/<plan>/` at the repository root. Paths below are
 | `prototypes/` | no | Throwaway prototypes. |
 | `.lock-<ID>` | — | Transient directory held by a writer while it changes a task (see [Writers](#writers)). |
 
-Ideas live outside any plan, in `agent_plans/_ideas/<slug>.md` (see [Idea header](#idea-header)). Folder names under `agent_plans/` that start with `_` or `.` are not plans. An archived plan lives in `agent_plans/_archive/<plan>/`, so it is not a plan for whoever looks for the active ones; a reader that shows the history finds it there on purpose (see [Plan states and the archive](#plan-states-and-the-archive)).
+Ideas live outside any plan, in `agent_plans/_ideas/<slug>.md` (see [Idea header](#idea-header)). The project's sizes, when it has its own, are in the file `agent_plans/_sizes.tsv`, one for every plan (see [The size table](#the-size-table)). Folder names under `agent_plans/` that start with `_` or `.` are not plans. An archived plan lives in `agent_plans/_archive/<plan>/`, so it is not a plan for whoever looks for the active ones; a reader that shows the history finds it there on purpose (see [Plan states and the archive](#plan-states-and-the-archive)).
 
 ## Task header
 
@@ -89,6 +91,7 @@ A header line is the key at the start of the line, the colon, optional spaces or
 | `Type:` | `code`, `research`, `prototype`, `decision`, `human`, `review`. `decision` and `human` need the owner (the person who decides). |
 | `Track:` | Free label for a line of work, used by the `status.sh` filter. |
 | `Tier:` | `junior`, `mid` or `senior`: how much judgment the task needs, which an agent maps to a model of its own. Missing, or any other value (including another letter case), counts as `senior`. No effect on `human` tasks, which the autopilot does not launch. Written by whoever details the task; never by the autopilot. |
+| `Size:` | `small`, `medium` or `large`, exactly so (lowercase): how much work the task is, which the [size table](#the-size-table) turns into minutes and tokens for the [forecast](#forecast). Written on every task an agent runs, `draft` included, by whoever writes the task. No effect on `decision` and `human` tasks. Missing, or any other value, leaves the task out of the time and in `unsized`; it never makes a task `invalid`. Since scripts version 29. |
 | `Repos:` | Comma-separated repositories the task changes; used to suggest parallel sessions. Omitted when none. |
 | `Blocked by:` | Comma-separated task ids. Omitted when none. |
 | `Owns:` | Comma-separated globs of the files the task changes, in the dialect of [Owns: globs](#owns-globs). Omitted when none. Optional in every plan; what it changes is in [`parallel`](#parallel) and in [map.sh checks](#mapsh-checks). Since scripts version 26. |
@@ -208,12 +211,17 @@ Schema: [`schema/status.schema.json`](schema/status.schema.json).
   "phases": [{"dir": "phase-1-core", "title": "Phase 1 - Core", "done": 1, "total": 5, "in_progress": 1}],
   "tasks": [{"id": "F1-02", "title": "In progress", "status": "in-progress", "type": "code", "track": "core",
              "tier": "mid", "repos": ["repo-a"], "blocked_by": ["F1-01"], "waiting_on": [], "group": "in-progress",
-             "owns": ["core/parser/**"], "role": "leaf", "tokens": 1284530,
+             "owns": ["core/parser/**"], "role": "leaf", "size": "medium", "tokens": 1284530,
              "goal": "Parse the header.\n\nEvery key, in one pass.",
              "unblocks": 1, "started": "2026-11-02T08:30Z", "finished": null,
              "next_step": "write the parser", "file": "phase-1-core/F1-02-in-progress.md"}],
   "parallel": ["F1-04"],
-  "run": {"log": "notes/run-2026-11-14.md", "open": true, "handoff": "2026-11-14 18:47"}
+  "run": {"log": "notes/run-2026-11-14.md", "open": true, "handoff": "2026-11-14 18:47"},
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 31, "max": 70}}, {"workers": 2, "minutes": {"min": 23, "max": 50}}],
+    "tokens": {"min": 405000, "max": 800000},
+    "owner": ["F1-06"], "unsized": ["F1-05"], "corrected": {"minutes": [], "tokens": []}, "table": "default"
+  }
 }
 ```
 
@@ -232,6 +240,8 @@ Schema: [`schema/status.schema.json`](schema/status.schema.json).
 `owns` is the list of `Owns:` as written, split as in [Task header](#task-header), invalid globs included; `role` is the value of `Role:` as written, in a narrow plan as in a wide one. Each exists **only on tasks whose header has the key** with at least one item (`owns`) or a non-empty value (`role`); consumers read a missing `owns` as no `Owns:` and a missing `role` as none. They exist since scripts version 26.
 
 `tokens` is the value of `Tokens:` as an integer, and exists **only on tasks whose header has the key** with a valid value (one or more ASCII digits, the last `Tokens:` line counting); consumers read a missing key as no tokens. `goal` is the text of the [goal](#goal) section, with its inner line breaks as `\n`, and exists **only on tasks that have a goal**; consumers read a missing key as no goal. Both exist since scripts version 27.
+
+`size` is the value of `Size:` as written, a value outside the three included, and exists **only on tasks whose header has the key** with a non-empty value, whatever the type; consumers read a missing key as no size. Since scripts version 29.
 
 <a id="paused"></a>`paused` is `true` when the task's status is `in-progress` and some id in its `Blocked by:` is not a task whose status is `done` (a `cancelled` or `abandoned` blocker, or an id that matches no task file, counts as not done, as in [Group](#group-table)): the task stopped to wait for a fix of the contract and resumes from its `Next step:` once the fix is done. The key exists **only when true**; consumers read a missing key as `false`. A paused task keeps the `group` `in-progress`, and its `waiting_on` stays `[]`. Since scripts version 26.
 
@@ -282,13 +292,123 @@ A `status.sh` older than scripts version 26 reads neither `Owns:` nor `shape`: i
 
 The value is the rest of that line with the leading spaces, one separator (`—`, `–` or `-`) and the surrounding spaces removed; when it starts with a `YYYY-MM-DD HH:MM` stamp (not followed by a digit), only those 16 characters (`## Handoff — 2026-11-14 18:47 UTC` gives `"2026-11-14 18:47"`). A title written by hand without a stamp is kept whole, so consumers compare it by equality, not as a date. With no such line, `null`. The key exists since `scripts_version` 8; a reader that gets output without it (an older `status.sh`) treats it as `null`.
 
+**`forecast`.** How long the rest of the plan takes, by number of workers, and what it spends: see [Forecast](#forecast). It exists **only when `plan_state` is `active` and some open task has a size that counts**. Since scripts version 29.
+
 **Empty plan.** With no task files, the output still has every key: zero counts, empty arrays, and `run` as above.
 
-<a id="order"></a>**Order.** `phases` come in ascending numeric order of `N` in `phase-<N>-<slug>` (`phase-2-…` before `phase-10-…`), and `tasks` follow them: first by that `N`, then, inside the phase, by the numbers of the id compared one by one as integers (`F1-03` < `F1-03.1` < `F1-04`; `F1-9` < `F1-10`; `F1-10.2` < `F1-10.10`). A shorter id that is a prefix of a longer one comes first. A file whose name does not start with an id comes after the ids of its phase, in byte order. The order does not depend on the locale. Consumers keep the order they receive; the case `phase-order` of the conformance suite checks it.
+<a id="order"></a>**Order.** `phases` come in ascending numeric order of `N` in `phase-<N>-<slug>` (`phase-2-…` before `phase-10-…`), and `tasks` follow them: first by that `N`, then, inside the phase, by the numbers of the id compared one by one as integers (`F1-03` < `F1-03.1` < `F1-04`; `F1-9` < `F1-10`; `F1-10.2` < `F1-10.10`). A shorter id that is a prefix of a longer one comes first. Files with the same key (a [duplicated id](#duplicated-id)) come in the byte order of their path. A file whose name does not start with an id comes after the ids of its phase, in byte order. The order does not depend on the locale. Consumers keep the order they receive; the case `phase-order` of the conformance suite checks it.
 
 ### Unspecified
 
-The conformance suite does not cover these; implementations may differ, and writers should avoid them: trailing spaces or tabs after a header value (values are taken to the end of the line); a CR that is not at the end of a line, and a file whose lines do not all have the same ending (a verb writes it back with the ending of its first line); a file name with a line break; a task file without a `# ` title line; a task file name that does not start with a valid id; two autopilot logs with the same date where one has the suffix `-1`.
+The conformance suite does not cover these; implementations may differ, and writers should avoid them: trailing spaces or tabs after a header value (values are taken to the end of the line); a CR that is not at the end of a line, and a file whose lines do not all have the same ending (a verb writes it back with the ending of its first line); a file name with a line break; a task file without a `# ` title line; a task file name that does not start with a valid id; two autopilot logs with the same date where one has the suffix `-1`; a `Started:` or `Finished:` in the right form whose date does not exist (`2026-02-31T09:00Z`); numbers of the [size table](#the-size-table) or of `Tokens:` so large that a sum or a product of the [forecast](#forecast) passes 2^53.
+
+## Forecast
+
+What is left of a plan, in minutes for each number of workers and in tokens, worked out from the headers and the [size table](#the-size-table) alone. It does not depend on the clock or on the filter: the same files always give the same `forecast`. Since scripts version 29.
+
+```json
+"forecast": {
+  "workers": [{"workers": 1, "minutes": {"min": 420, "max": 660}},
+              {"workers": 2, "minutes": {"min": 240, "max": 390}}],
+  "tokens": {"min": 1800000, "max": 3400000},
+  "owner": ["F0-02"],
+  "unsized": ["F1-03"],
+  "corrected": {"minutes": ["mid"], "tokens": []},
+  "table": "default"
+}
+```
+
+| Key | Value |
+| :--- | :--- |
+| `workers` | One entry per number of workers, from 1 up without gaps, at most 16, cut as in [The lines](#forecast-lines). Whoever wants a number above the last entry reads the last. `minutes` is the range until the last open task ends. |
+| `tokens` | The range of tokens of the sized tasks. It does not depend on the number of workers. |
+| `owner` | The ids of the owner tasks, in [order](#order). |
+| `unsized` | The ids of the unsized tasks, in [order](#order). |
+| `corrected` | For `minutes` and for `tokens`, the tiers whose [correction](#forecast-correction) is active, in the order `junior`, `mid`, `senior`, whether or not an open task has that tier. |
+| `table` | `default` (there is no project file), `project` (there is one, well formed, even when it replaces no row) or `invalid` (there is one, malformed, and the default table was used). |
+
+All six keys are always there, with empty lists when there is nothing to list. Every number is an integer. The forecast counts only the tasks that already exist: whoever shows it to people says so, since subtasks created later are not in it. It also names there the `unsized` tasks, with the `Size:` as written when there is one.
+
+### The size table
+
+| `Size:` | Minutes, min | Minutes, max | Tokens, min | Tokens, max |
+| :--- | ---: | ---: | ---: | ---: |
+| `small` | 5 | 10 | 75000 | 150000 |
+| `medium` | 8 | 20 | 115000 | 225000 |
+| `large` | 15 | 30 | 175000 | 350000 |
+
+This is the default table, which every implementation carries. The tokens are on the scale of `Tokens:`. The file `_sizes.tsv` in the folder that holds the plan folder (`agent_plans/_sizes.tsv`) replaces its rows:
+
+```
+# size   min  max  tokens-min  tokens-max
+small    5    10   75000       150000
+large    20   45   200000      400000
+```
+
+- One carriage return is taken off the end of each line, and the line is split into fields on runs of spaces and tabs, those at both ends dropped. A line without fields, or whose first field starts with `#`, does not count.
+- Every other line is a row: the size and the four numbers, in the order of the table above. A size without a row keeps the default one.
+- The file is **malformed** when any row does not have exactly 5 fields; names a size other than `small`, `medium` and `large`, or one that an earlier row has; has a number that is not one or more ASCII digits, read in base 10 (`007` is 7), with a value above 0; or has a minimum above its maximum, in minutes or in tokens. A malformed file is ignored whole, its good rows included, and `table` is `invalid`.
+
+### Which tasks count
+
+An **open** task is one whose status is not `done`, `cancelled` or `abandoned`: `draft` and `invalid` tasks are open. All open tasks of the plan count, not only the filtered ones. Each is one of three kinds:
+
+- **owner task:** its type is `decision` or `human`, with or without `Size:`;
+- **sized task:** any other type, with a `Size:` of `small`, `medium` or `large`;
+- **unsized task:** the rest.
+
+There is no `forecast` when no open task is sized (a plan without tasks or without `Size:`, a plan with only owner and unsized tasks left), nor when [`plan_state`](#plan-state) is not `active`: a finished plan has nothing left, even with a duplicated id.
+
+Each file with a [duplicated id](#duplicated-id) is an open task of its own, whatever its status, since it has none here (an `in-progress` one gets no [priority](#the-simulation) for it either); its id appears once in `owner` or in `unsized`.
+
+<a id="forecast-correction"></a>
+### The correction
+
+The table is corrected by what the plan has shown so far, for each tier (as [normalized](#statussh---json) in `tier`) and for minutes and tokens apart. The **samples** come from the `done` tasks of the whole plan that are not owner tasks, have one of the three sizes and do not have a duplicated id:
+
+- **Minutes:** `Finished:` minus `Started:`, both of the form `YYYY-MM-DDTHH:MMZ`, when it is at least 2 and at most 4 times the largest maximum of minutes in the table in use, both ends included (2 to 120 with the default table).
+- **Tokens:** `Tokens:`, when it is valid and above 0. The limits of the minutes do not apply: a task whose minutes are out can still be a sample of tokens.
+
+With 5 samples or more of a measure in a tier, the correction is active. Let `real` be the sum of the samples and `twice` the sum, over the same tasks, of minimum plus maximum of that measure in the row of their size (two times the sum of the middles). Each number `x` of that measure in the table becomes, for the open tasks of that tier:
+
+```
+max(1, floor((4 * x * real + twice) / (2 * twice)))
+```
+
+This is `x * real / (twice / 2)` rounded to an integer, halves up, in integers only, so that every language gives the same. It applies to each task before the simulation and before the sum of the tokens. With fewer than 5 samples, the numbers of the table stay.
+
+`tokens` is the sum of the minimums and the sum of the maximums of the sized tasks, corrected.
+
+### The simulation
+
+One simulation gives the minutes until everything ends, for a number of workers and one duration per sized task. Time is an integer that starts at 0.
+
+**Blockers.** A task waits for the open tasks whose id is in its `Blocked by:`, for every file when the id is duplicated. Any other id there holds nothing: a `done` task, but also a `cancelled` or `abandoned` one and an id with no task file, since the plan needs an edit before that task starts and the forecast assumes it.
+
+**Priority.** All open tasks, in one order that does not change: `in-progress` first; then by [`unblocks`](#statussh---json), highest first; then in [order](#order).
+
+**Collision.** Two sized tasks collide by the rule of [`parallel`](#parallel): they share a repository, or their valid `Owns:` [overlap](#overlap); in a wide plan, a task without a valid `Owns:` collides with every other. A task occupies only while it runs, so the exception of `parallel` for paused tasks is not needed here.
+
+The steps, from time 0:
+
+1. **End what takes no time.** Every owner or unsized task that has not ended and has no blocker left to end ends now. It needs no worker and collides with nothing. Repeat until none does.
+2. **Start.** Walk the sized tasks that have not started, by priority. A task starts when fewer tasks are running than there are workers, all its blockers have ended, and it collides with none of the running ones, those started in this walk included. A task that does not start occupies nothing, and the walk goes on to the next.
+3. **Nothing is running.** If every task has ended, the result is the current time. Otherwise what is left waits on a cycle in `Blocked by:`: the first task by priority that has not ended, on the cycle or only waiting on it, stops waiting for its blockers, and the simulation goes back to step 1 without moving the time.
+4. **Move on.** The time becomes the earliest end among the running tasks; every running task with that end has ended. Back to step 1.
+
+A task that is `in-progress` follows the same steps as any other: it counts whole, whatever its `Started:`, waits for a free worker when there are more of them than workers, and, when [paused](#paused), waits for its blockers.
+
+<a id="forecast-lines"></a>
+### The lines
+
+For each number of workers N from 1 to 16:
+
+1. Simulate twice, with the minimums and with the maximums. The smaller result is `min` and the larger is `max`: with longer tasks the order of the starts changes, and the plan can end earlier.
+2. From N = 2 on, a `min` above the `min` of N - 1 takes that value, and so does `max`, each on its own: one more worker can also make the simulation slower, and nobody has to use it.
+
+Then the tail that no longer helps goes away: `workers` ends at the smallest N whose `min` and `max` both equal those of 16. An entry equal to the one before it stays when a later one is better.
+
+When no task had to wait for a worker in either simulation of N, every larger N gives the same result, so an implementation may stop there.
 
 ## task.sh and map.sh
 
@@ -677,6 +797,7 @@ conformance/
   validate.sh                  validates outputs and plan files against the schemas
   cases/<case>/
     agent_plans/<plan>/…       the input plan, without scripts
+    agent_plans/_sizes.tsv     optional: the size table of the project
     expected.json              the expected status.sh --json, written from this document
     expected.tsv               instead of expected.json: the expected --options lines
     args                       optional: arguments besides --json, on one line
@@ -710,7 +831,7 @@ sh core/contract/conformance/maps.sh <map.sh> [case…]
 sh core/contract/conformance/validate.sh <status.sh> <check.sh>
 ```
 
-`run.sh` copies each case to a temporary folder, puts the given `status.sh` in the plan folder, runs it with `--json` (plus `args`) under `LC_ALL=C`, and compares the result with `expected.json` after `jq -S` on both. `scripts_version` is not compared: it is the stamp of the implementation under test.
+`run.sh` copies the whole `agent_plans/` of each case to a temporary folder (the plan is its only folder; `_sizes.tsv`, when there is one, is a file next to it), puts the given `status.sh` in the plan folder, runs it with `--json` (plus `args`) under `LC_ALL=C`, and compares the result with `expected.json` after `jq -S` on both. `scripts_version` is not compared: it is the stamp of the implementation under test.
 
 A case with a `since` above the stamp of the `status.sh` under test is skipped and reported as such; a `status.sh` without a stamp runs every case. Every case has a `since`: the version of the newest key or rule it expects (`tier` is 6, `run.handoff` 8, `abandoned` 9), so a `status.sh` of an older version skips what it cannot pass instead of failing it. A new case gets the lowest version that passes it; a runner reads a missing `since` as 0.
 
@@ -745,6 +866,8 @@ Since scripts version 22: tasks and a `PHASE.md` saved with CRLF, in several gro
 Since scripts version 26: in a narrow plan, `parallel` skipping by an `Owns:` that overlaps an `in-progress` task and one that overlaps a task that joined before it, a skipped task that occupies nothing, a task without `Owns:` that collides with nothing, `Repos:` still counting, an `Owns:` with spaces and empty items, and `Role:` passed through, with an odd value too (`owns-narrow`); in a wide plan, with `Role:` missing on a task that is still not `invalid`, a task without `Owns:` that joins alone and takes everything (`owns-wide`), an `in-progress` task whose globs block an overlapping task (letter case ignored), a task without `Owns:` and one with an invalid `Owns:` that cannot join while something is occupied, and a task that does not overlap (`owns-wide-busy`), and an `in-progress` task without `Owns:` that leaves `parallel` empty (`owns-wide-unowned`); a task paused by a blocker that is `ready`, by one that is `cancelled` and by one that does not exist, next to one whose blocker is `done`, with a paused task still occupying its globs (`paused`); and a `shape` outside the set, passed through and treated as narrow (`shape-unknown`). Every older case is a plan without `shape`.; in a wide plan, a paused task whose globs do not stop a subtask of its own it waits on directly, still blocked, nor one it waits on through it, which joins `parallel`; still stop a task it does not wait on and one it waits on that is not its subtask; and a task it waits on that an `in-progress` task not paused still stops (`paused-waits-on`).
 
 Since scripts version 27: `Tokens:` with a value, `0`, leading zeros, a repeated key, a sign, letters, an empty value and a line below the title (`tokens`); the goal of a `pt-BR` task and of an `en` one, both with several paragraphs and a list, one with blank lines and spaces around it, `## Goals` that does not count, a second goal section that does not count either, a `###` heading that does not end the section, and an empty section (`goal`); `plan_state` `active` with an `invalid` task and a filter that shows only `done` tasks (`plan-state-invalid`), `active` with no task (`plan-state-empty`) and `done` with `done`, `cancelled` and `abandoned` tasks (`plan-state-done`). `archived` depends on the folder that holds the plan, which the cases do not set up: the unit tests of each implementation cover it.
+
+Since scripts version 29, the [forecast](#forecast): no key when the only tasks with a size are `done`, `cancelled`, `abandoned` or of the owner (`forecast-none`); some tasks without a size, one in another letter case, a `draft` and a filter that does not change the forecast (`forecast-partial`); workers past which nothing improves (`forecast-workers`); the start by `unblocks` before the order of the plan (`forecast-priority`); a chain, an id with no file and a cancelled blocker (`forecast-chain`); a cycle (`forecast-cycle`), and one that a task of higher priority only waits on, next to an `invalid` task that waits on itself (`forecast-cycle-outside`); a duplicated id, which holds until both files end (`forecast-duplicate-id`), whose files go by their path and not by their status (`forecast-duplicate-id-order`), and which gives no key in a finished plan (`forecast-finished-duplicate`); collisions by `Owns:` and by `Repos:` (`forecast-owns`), and those of a wide plan, with a missing and an invalid `Owns:` (`forecast-wide`); a decision and a `human` task in the middle of the way (`forecast-owner`); tasks in progress that start first, one of them paused, and an entry equal to the one before it (`forecast-in-progress`); one more worker that makes the simulation slower (`forecast-more-workers-slower`) and maximums that end before the minimums (`forecast-max-ends-first`); 4 samples, next to one of another tier and one of a decision (`forecast-corrected-4`), and 5 samples of minutes with 4 of tokens, with a half rounded up (`forecast-corrected-5`); durations of 1, 2, 120 and 121 minutes, and `Tokens: 0` (`forecast-outliers`); a project table with a comment, a blank line, both separators and a missing row, which also moves the limit of the durations (`forecast-table`); one saved with CRLF, with zeros at the left of the numbers (`forecast-table-crlf`); and each way a table is malformed: a minimum above the maximum, a missing field, a repeated size, an unknown size and a zero (`forecast-table-range`, `forecast-table-fields`, `forecast-table-repeated`, `forecast-table-unknown`, `forecast-table-number`).
 
 The map cases (since scripts version 26) cover: two tasks whose `Owns:` overlap without a path, next to an overlap that a `Blocked by:` allows (`overlap-no-edge`); a chain A → B → C across phases where A and C overlap (`overlap-transitive`, accepted); a subtask that overlaps its parent without a path, next to one that has it (`overlap-subtask`); `cancelled` and `abandoned` tasks that overlap live ones, and a task without `Owns:` (`overlap-gone`, accepted); each reason of an invalid glob, and a task with an invalid `Owns:` left out of the overlap check (`owns-invalid`); `Role:` missing and out of the set, and a cancelled task without it (`role-wide`); and a narrow plan with all of these, which `map.sh` accepts (`narrow-unchecked`); and a task in progress that waits on its own subtask, blocked in turn by it, next to a task outside the cycle (`cycle`, refused in a narrow plan).
 

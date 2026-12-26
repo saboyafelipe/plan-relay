@@ -1,0 +1,29 @@
+{
+  "contract": 1,
+  "name": "wide",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "wide",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 4, "pct": 0, "in_progress": 0, "draft": 0},
+  "parallel": ["F1-01", "F1-03"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 4, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Leaf a", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "owns": ["core/a/**"], "role": "leaf", "size": "small", "file": "phase-1-work/F1-01-leaf-a.md"},
+    {"id": "F1-02", "title": "No Owns, runs alone", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "role": "leaf", "size": "medium", "file": "phase-1-work/F1-02-no-owns-runs-alone.md"},
+    {"id": "F1-03", "title": "Leaf b", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "owns": ["core/b/**"], "role": "leaf", "size": "small", "file": "phase-1-work/F1-03-leaf-b.md"},
+    {"id": "F1-04", "title": "Invalid Owns, runs alone", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "owns": ["/core/c"], "role": "leaf", "size": "small", "file": "phase-1-work/F1-04-invalid-owns-runs-alone.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 23, "max": 50}}, {"workers": 2, "minutes": {"min": 18, "max": 40}}],
+    "tokens": {"min": 340000, "max": 675000},
+    "owner": [],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

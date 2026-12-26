@@ -1,0 +1,31 @@
+{
+  "contract": 1,
+  "name": "owner",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 6, "pct": 0, "in_progress": 0, "draft": 1},
+  "parallel": ["F1-01", "F1-06"],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 6, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Before the owner", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-01-before-the-owner.md"},
+    {"id": "F1-02", "title": "Decision in the middle", "status": "ready", "type": "decision", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-01"], "waiting_on": ["F1-01"], "group": "blocked", "unblocks": 1, "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-02-decision-in-the-middle.md"},
+    {"id": "F1-03", "title": "Human, its size does not count", "status": "ready", "type": "human", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "owner", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-03-human-its-size-does-not-count.md"},
+    {"id": "F1-04", "title": "After the owner", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-02", "F1-03"], "waiting_on": ["F1-02", "F1-03"], "group": "blocked", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-04-after-the-owner.md"},
+    {"id": "F1-05", "title": "Draft review", "status": "draft", "type": "review", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-04"], "waiting_on": [], "group": "draft", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-05-draft-review.md"},
+    {"id": "F1-06", "title": "Independent", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": [], "waiting_on": [], "group": "available", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-06-independent.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 29, "max": 70}}, {"workers": 2, "minutes": {"min": 21, "max": 50}}],
+    "tokens": {"min": 420000, "max": 825000},
+    "owner": ["F1-02", "F1-03"],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "contract": 1,
+  "name": "cycle-outside",
+  "plan_state": "active",
+  "language": "en",
+  "profile": "lean",
+  "shape": "narrow",
+  "scripts_version": 29,
+  "progress": {"done": 0, "total": 6, "pct": 0, "in_progress": 0, "draft": 0},
+  "parallel": [],
+  "run": null,
+  "phases": [
+    {"dir": "phase-1-work", "title": "Phase 1", "done": 0, "total": 6, "in_progress": 0}
+  ],
+  "tasks": [
+    {"id": "F1-01", "title": "Waits on the cycle", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-02"], "waiting_on": ["F1-02"], "group": "blocked", "unblocks": 2, "started": null, "finished": null, "next_step": null, "size": "large", "file": "phase-1-work/F1-01-waits-on-the-cycle.md"},
+    {"id": "F1-02", "title": "On the cycle", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-03"], "waiting_on": ["F1-03"], "group": "blocked", "unblocks": 2, "started": null, "finished": null, "next_step": null, "size": "medium", "file": "phase-1-work/F1-02-on-the-cycle.md"},
+    {"id": "F1-03", "title": "Closes the cycle", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-02"], "waiting_on": ["F1-02"], "group": "blocked", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-03-closes-the-cycle.md"},
+    {"id": "F1-04", "title": "After the first", "status": "ready", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-01"], "waiting_on": ["F1-01"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-04-after-the-first.md"},
+    {"id": "F1-05", "title": "Decision after the first", "status": "ready", "type": "decision", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-01"], "waiting_on": ["F1-01"], "group": "blocked", "unblocks": 0, "started": null, "finished": null, "next_step": null, "file": "phase-1-work/F1-05-decision-after-the-first.md"},
+    {"id": "F1-06", "title": "Invalid and waits on itself", "status": "waiting", "type": "code", "track": "", "tier": "senior", "repos": [], "blocked_by": ["F1-06"], "waiting_on": [], "group": "invalid", "unblocks": 1, "started": null, "finished": null, "next_step": null, "size": "small", "file": "phase-1-work/F1-06-invalid-and-waits-on-itself.md"}
+  ],
+  "forecast": {
+    "workers": [{"workers": 1, "minutes": {"min": 38, "max": 80}}],
+    "tokens": {"min": 515000, "max": 1025000},
+    "owner": ["F1-05"],
+    "unsized": [],
+    "corrected": {"minutes": [], "tokens": []},
+    "table": "default"
+  }
+}

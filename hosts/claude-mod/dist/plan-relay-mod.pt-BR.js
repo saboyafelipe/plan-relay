@@ -460,6 +460,17 @@ var pt_BR_default = {
   "status.cancelled": "CANCELADAS ({0})",
   "status.abandoned": "ABANDONADAS ({0}) \u2014 o dono desistiu; sh task.sh reopen <raiz> traz o grupo de volta",
   "status.phaseAbandoned": "(abandonada)",
+  "status.forecast": "PREVIS\xC3O DO QUE FALTA \u2014 plano inteiro; s\xF3 conta as tasks que j\xE1 existem, n\xE3o as subtasks que ainda forem criadas",
+  "status.forecastWorker": "{0} trabalhador: de {1} a {2}",
+  "status.forecastWorkers": "{0} trabalhadores: de {1} a {2}",
+  "status.forecastEnough": "mais trabalhadores n\xE3o encurtam o tempo",
+  "status.forecastTokens": "tokens: de {0} a {1}",
+  "status.forecastMinutesCorrected": "minutos corrigidos pelo que as tasks conclu\xEDdas levaram, no tier: {0}",
+  "status.forecastTokensCorrected": "tokens corrigidos pelo que as tasks conclu\xEDdas gastaram, no tier: {0}",
+  "status.forecastOwner": "do dono, com o tempo fora da conta: {0}",
+  "status.forecastUnsized": "sem faixa v\xE1lida em Size:, fora da conta: {0}",
+  "status.forecastTable": "{0} est\xE1 malformado: foi ignorado inteiro e vale a tabela padr\xE3o",
+  "status.forecastNone": "SEM PREVIS\xC3O \u2014 nenhuma task por fazer tem faixa v\xE1lida; Size: aceita small, medium ou large: {0}",
   "status.legend": "(?) = ID citado em Blocked by que n\xE3o existe como arquivo",
   "status.unknownOption": "Op\xE7\xE3o desconhecida: {0}. As op\xE7\xF5es s\xE3o --all, --options e --json.",
   "status.usage": "Uso: sh {0}/status.sh [filtro] [--all] [--options] [--json]",
@@ -800,6 +811,18 @@ var pt_BR_default = {
   "history.subtasks": "{0} {0|subtask criada|subtasks criadas}",
   "history.escalations": "{0} {0|escalada|escaladas}",
   "history.runs": "{0} {0|corrida|corridas} do piloto",
+  "forecast.title": "Previs\xE3o do que falta",
+  "forecast.workers": "Trabalhadores",
+  "forecast.time": "Tempo",
+  "forecast.range": "de {0} a {1}",
+  "forecast.enough": "mais trabalhadores n\xE3o encurtam o tempo",
+  "forecast.tokens": "Tokens: de {0} a {1}",
+  "forecast.owner": "Para voc\xEA, sem contar o tempo delas: {0}",
+  "forecast.unsized": "Sem Size: v\xE1lido, fora da conta: {0}",
+  "forecast.minutesCorrected": "Minutos corrigidos pelo que as tasks conclu\xEDdas levaram, no tier: {0}",
+  "forecast.tokensCorrected": "Tokens corrigidos pelo que as tasks conclu\xEDdas gastaram, no tier: {0}",
+  "forecast.table": "{0} est\xE1 malformado: foi ignorado inteiro e vale a tabela padr\xE3o",
+  "forecast.onlyExisting": "Conta s\xF3 as tasks que j\xE1 existem, n\xE3o as subtasks criadas depois.",
   "graph.title": "Depend\xEAncias",
   "graph.criticalPath": "Caminho cr\xEDtico: {0}",
   "graph.textAlternative": "{0}: depende de {1}; destrava {2}",
@@ -1278,6 +1301,17 @@ var en_default = {
   "status.cancelled": "CANCELLED ({0})",
   "status.abandoned": "ABANDONED ({0}) \u2014 the owner gave up; sh task.sh reopen <root> brings the group back",
   "status.phaseAbandoned": "(abandoned)",
+  "status.forecast": "FORECAST OF WHAT IS LEFT \u2014 whole plan; counts only the tasks that already exist, not subtasks created later",
+  "status.forecastWorker": "{0} worker: {1} to {2}",
+  "status.forecastWorkers": "{0} workers: {1} to {2}",
+  "status.forecastEnough": "more workers do not shorten it",
+  "status.forecastTokens": "tokens: {0} to {1}",
+  "status.forecastMinutesCorrected": "minutes corrected by what the done tasks took, for tier: {0}",
+  "status.forecastTokensCorrected": "tokens corrected by what the done tasks spent, for tier: {0}",
+  "status.forecastOwner": "for the owner, their time not counted: {0}",
+  "status.forecastUnsized": "without a valid Size:, not counted: {0}",
+  "status.forecastTable": "{0} is malformed: it was ignored whole and the default table is in use",
+  "status.forecastNone": "NO FORECAST \u2014 no task left has a valid size; Size: takes small, medium or large: {0}",
   "status.legend": "(?) = ID cited in Blocked by that does not exist as a file",
   "status.unknownOption": "Unknown option: {0}. The options are --all, --options and --json.",
   "status.usage": "Usage: sh {0}/status.sh [filter] [--all] [--options] [--json]",
@@ -1618,6 +1652,18 @@ var en_default = {
   "history.subtasks": "{0} {0|subtask|subtasks} created",
   "history.escalations": "{0} {0|escalation|escalations}",
   "history.runs": "{0} autopilot {0|run|runs}",
+  "forecast.title": "Forecast of what is left",
+  "forecast.workers": "Workers",
+  "forecast.time": "Time",
+  "forecast.range": "{0} to {1}",
+  "forecast.enough": "more workers do not shorten it",
+  "forecast.tokens": "Tokens: {0} to {1}",
+  "forecast.owner": "For you, their time is not counted: {0}",
+  "forecast.unsized": "Without a valid Size:, not counted: {0}",
+  "forecast.minutesCorrected": "Minutes corrected by what the done tasks took, for tier: {0}",
+  "forecast.tokensCorrected": "Tokens corrected by what the done tasks spent, for tier: {0}",
+  "forecast.table": "{0} is malformed: it was ignored whole and the default table is in use",
+  "forecast.onlyExisting": "Counts only the tasks that already exist, not subtasks created later.",
   "graph.title": "Dependencies",
   "graph.criticalPath": "Critical path: {0}",
   "graph.textAlternative": "{0}: blocked by {1}; unblocks {2}",
@@ -1865,6 +1911,7 @@ function slugify(input) {
 }
 
 // core/reader/src/contract.ts
+var TIERS = ["junior", "mid", "senior"];
 function tierOf(v) {
   return v === "junior" || v === "mid" ? v : "senior";
 }
@@ -2103,12 +2150,169 @@ function listsOverlap(left, right2) {
   return void 0;
 }
 
+// core/reader/src/forecast.ts
+var DEFAULT_SIZE_TABLE = {
+  small: { minutes: { min: 5, max: 10 }, tokens: { min: 75e3, max: 15e4 } },
+  medium: { minutes: { min: 8, max: 20 }, tokens: { min: 115e3, max: 225e3 } },
+  large: { minutes: { min: 15, max: 30 }, tokens: { min: 175e3, max: 35e4 } }
+};
+var MAX_WORKERS = 16;
+var MIN_SAMPLE_MINUTES = 2;
+var SAMPLE_MAXIMA = 4;
+var SAMPLES_TO_CORRECT = 5;
+var STAMP = /^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2})Z$/;
+function isSize(v) {
+  return v === "small" || v === "medium" || v === "large";
+}
+function readSizeTable(text3) {
+  if (text3 === void 0) return { table: DEFAULT_SIZE_TABLE, source: "default" };
+  const invalid = { table: DEFAULT_SIZE_TABLE, source: "invalid" };
+  const rows = /* @__PURE__ */ new Map();
+  for (const line2 of text3.split("\n")) {
+    const fields = line2.replace(/\r$/, "").split(/[ \t]+/).filter((f) => f !== "");
+    const [size, ...numbers] = fields;
+    if (size === void 0 || size.startsWith("#")) continue;
+    if (fields.length !== 5 || !isSize(size) || rows.has(size)) return invalid;
+    if (!numbers.every((n) => /^[0-9]+$/.test(n) && Number(n) > 0)) return invalid;
+    const [min = 0, max = 0, tokensMin = 0, tokensMax = 0] = numbers.map(Number);
+    if (min > max || tokensMin > tokensMax) return invalid;
+    rows.set(size, { minutes: { min, max }, tokens: { min: tokensMin, max: tokensMax } });
+  }
+  return { table: { ...DEFAULT_SIZE_TABLE, ...Object.fromEntries(rows) }, source: "project" };
+}
+var isOpen = (t) => t.state !== "done" && t.state !== "cancelled" && t.state !== "abandoned";
+var isOwnerTask = (t) => t.type === "decision" || t.type === "human";
+function stampMinutes(stamp) {
+  const m = STAMP.exec(stamp);
+  if (!m) return void 0;
+  const [, year = 0, month = 0, day = 0, hour = 0, minute = 0] = m.map(Number);
+  return Date.UTC(year, month - 1, day, hour, minute) / 6e4;
+}
+function addSample(sums, tier, real, row3) {
+  const s = sums.get(tier) ?? { count: 0, real: 0, twice: 0 };
+  sums.set(tier, { count: s.count + 1, real: s.real + real, twice: s.twice + row3.min + row3.max });
+}
+function samplesOf(tasks2, table) {
+  const limit = SAMPLE_MAXIMA * Math.max(...Object.values(table).map((r) => r.minutes.max));
+  const minutes = /* @__PURE__ */ new Map();
+  const tokens = /* @__PURE__ */ new Map();
+  for (const t of tasks2) {
+    if (t.state !== "done" || t.duplicated || isOwnerTask(t) || !isSize(t.size)) continue;
+    const row3 = table[t.size];
+    const from = stampMinutes(t.started);
+    const to = stampMinutes(t.finished);
+    if (from !== void 0 && to !== void 0 && to - from >= MIN_SAMPLE_MINUTES && to - from <= limit)
+      addSample(minutes, t.tier, to - from, row3.minutes);
+    if (t.tokens !== void 0 && t.tokens > 0) addSample(tokens, t.tier, t.tokens, row3.tokens);
+  }
+  return { minutes, tokens };
+}
+function correct(range, sum) {
+  if (!sum || sum.count < SAMPLES_TO_CORRECT) return range;
+  const scale = (x) => Math.max(1, Math.floor((4 * x * sum.real + sum.twice) / (2 * sum.twice)));
+  return { min: scale(range.min), max: scale(range.max) };
+}
+function collide(a, b, wide) {
+  if (a.repos.some((r) => b.repos.includes(r))) return true;
+  if (a.owns.length === 0 || b.owns.length === 0) return wide;
+  return listsOverlap(a.owns, b.owns) !== void 0;
+}
+function simulate(nodes, priority, workers, bound, wide) {
+  const ended = /* @__PURE__ */ new Set();
+  const freed = /* @__PURE__ */ new Set();
+  const running = /* @__PURE__ */ new Map();
+  const ready = (i) => freed.has(i) || nodes[i].blockers.every((b) => ended.has(b));
+  let time = 0;
+  for (; ; ) {
+    for (let again = true; again; ) {
+      again = false;
+      for (const i of priority) {
+        if (ended.has(i) || nodes[i].duration || !ready(i)) continue;
+        ended.add(i);
+        again = true;
+      }
+    }
+    for (const i of priority) {
+      const node = nodes[i];
+      if (!node.duration || ended.has(i) || running.has(i) || running.size >= workers || !ready(i)) continue;
+      if ([...running.keys()].some((r) => collide(node, nodes[r], wide))) continue;
+      running.set(i, time + node.duration[bound]);
+    }
+    if (running.size === 0) {
+      const stuck = priority.find((i) => !ended.has(i));
+      if (stuck === void 0) return time;
+      freed.add(stuck);
+      continue;
+    }
+    time = Math.min(...running.values());
+    for (const [i, end2] of running) {
+      if (end2 !== time) continue;
+      running.delete(i);
+      ended.add(i);
+    }
+  }
+}
+function linesOf2(nodes, priority, wide) {
+  const lines = [];
+  let previous = { min: Infinity, max: Infinity };
+  for (let workers = 1; workers <= MAX_WORKERS; workers++) {
+    const a = simulate(nodes, priority, workers, "min", wide);
+    const b = simulate(nodes, priority, workers, "max", wide);
+    previous = { min: Math.min(a, b, previous.min), max: Math.min(Math.max(a, b), previous.max) };
+    lines.push({ workers, minutes: previous });
+  }
+  const best = previous;
+  const last = lines.findIndex((l) => l.minutes.min === best.min && l.minutes.max === best.max);
+  return lines.slice(0, last + 1);
+}
+function forecastOf(tasks2, wide, sizes) {
+  const { table, source } = readSizeTable(sizes);
+  const samples = samplesOf(tasks2, table);
+  const open = tasks2.filter(isOpen);
+  const indexes = /* @__PURE__ */ new Map();
+  open.forEach((t, i) => indexes.set(t.id, [...indexes.get(t.id) ?? [], i]));
+  const owner = /* @__PURE__ */ new Set();
+  const unsized = /* @__PURE__ */ new Set();
+  const tokens = { min: 0, max: 0 };
+  let sized = 0;
+  const nodes = open.map((t) => {
+    const node = {
+      blockers: t.blockedBy.flatMap((b) => indexes.get(b) ?? []),
+      repos: t.repos,
+      owns: validOwns(t.owns)
+    };
+    if (isOwnerTask(t)) owner.add(t.id);
+    else if (!isSize(t.size)) unsized.add(t.id);
+    else {
+      sized++;
+      const row3 = table[t.size];
+      const spent = correct(row3.tokens, samples.tokens.get(t.tier));
+      tokens.min += spent.min;
+      tokens.max += spent.max;
+      node.duration = correct(row3.minutes, samples.minutes.get(t.tier));
+    }
+    return node;
+  });
+  if (sized === 0) return void 0;
+  const running = (i) => open[i]?.state === "in-progress" ? 1 : 0;
+  const priority = nodes.map((_, i) => i).sort((a, b) => running(b) - running(a) || (open[b]?.unblocks ?? 0) - (open[a]?.unblocks ?? 0));
+  const corrected = (sums) => TIERS.filter((t) => (sums.get(t)?.count ?? 0) >= SAMPLES_TO_CORRECT);
+  return {
+    workers: linesOf2(nodes, priority, wide),
+    tokens,
+    owner: [...owner],
+    unsized: [...unsized],
+    corrected: { minutes: corrected(samples.minutes), tokens: corrected(samples.tokens) },
+    table: source
+  };
+}
+
 // core/reader/src/status.ts
 var ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*/;
 var TITLE_WITHOUT_ID = /^F[0-9]+-[0-9]+(\.[0-9]+)*[ \t]*(—|-)[ \t]*/;
 var NEXT_STEP = /^[ \t]*([-*][ \t]+)?Next step:[ \t]*/;
 var AUTOPILOT_LOG = /^run-([0-9]{4}-[0-9]{2}-[0-9]{2})(?:-([0-9]+))?\.md$/;
-var STAMP = /^# scripts_version: ([0-9]+)$/;
+var STAMP2 = /^# scripts_version: ([0-9]+)$/;
 var GOAL_HEADING = /^## (Goal|Objetivo)$/;
 function headerList(v) {
   return v.replace(/[ \t]/g, "").split(",").filter((x) => x !== "");
@@ -2122,6 +2326,7 @@ function readHeader(text3) {
     repos: [],
     owns: [],
     role: "",
+    size: "",
     blocked_by: [],
     started: "",
     finished: "",
@@ -2144,7 +2349,7 @@ function readHeader(text3) {
       } else if (goalState === 0 && GOAL_HEADING.test(line2)) goalState = 1;
       continue;
     }
-    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Tokens|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
+    const m = /^(Status|Type|Track|Tier|Repos|Owns|Role|Size|Tokens|Started|Finished|Blocked by|Replaced by|Given up by|Given up with):[ \t]*/.exec(
       line2
     );
     if (m) {
@@ -2170,6 +2375,9 @@ function readHeader(text3) {
           break;
         case "Role":
           c.role = v;
+          break;
+        case "Size":
+          c.size = v;
           break;
         case "Tokens":
           if (/^[0-9]+$/.test(v)) c.tokens = Number(v);
@@ -2221,7 +2429,9 @@ function orderKey(phase, file) {
   return `${k}	${phase}/${file}`;
 }
 function byBytes(a, b) {
-  return a < b ? -1 : a > b ? 1 : 0;
+  let i = 0;
+  while (i < a.length && a.charCodeAt(i) === b.charCodeAt(i)) i++;
+  return (a.codePointAt(i) ?? -1) - (b.codePointAt(i) ?? -1);
 }
 function folderName(folder) {
   const parts = folder.split(/[\\/]/).filter((p) => p !== "");
@@ -2289,7 +2499,7 @@ function planField(planJson, field, fallback) {
 function readStamp(statusSh) {
   if (statusSh === void 0) return null;
   for (const line2 of statusSh.split("\n")) {
-    const m = STAMP.exec(line2);
+    const m = STAMP2.exec(line2);
     if (m) return Number(m[1]);
   }
   return null;
@@ -2326,10 +2536,12 @@ async function phaseTitle(files, folder, phase) {
 async function readStatus(files, folder, filter2) {
   const entries = await files.list(folder);
   if (entries === void 0) return { error: readerError("folderMissing", folder) };
-  const [planJson, statusSh, run] = await Promise.all([
+  const [planJson, statusSh, run, sizes] = await Promise.all([
     files.read(files.join(folder, "plan.json")),
     files.read(files.join(folder, "status.sh")),
-    readRun(files, folder)
+    readRun(files, folder),
+    // The size table of the project sits next to the plan folders.
+    files.read(files.join(parentOf(folder), "_sizes.tsv"))
   ]);
   const phasesOnDisk = entries.filter((e) => e.directory && e.name.startsWith("phase-")).map((e) => e.name);
   const perPhase = await Promise.all(
@@ -2399,6 +2611,7 @@ async function readStatus(files, folder, filter2) {
       file: t.file,
       ...t.owns.length === 0 ? {} : { owns: t.owns },
       ...t.role === "" ? {} : { role: t.role },
+      ...t.size === "" ? {} : { size: t.size },
       ...t.tokens === void 0 ? {} : { tokens: t.tokens },
       ...t.goal === void 0 ? {} : { goal: t.goal },
       ...paused ? { paused: true } : {},
@@ -2422,7 +2635,8 @@ async function readStatus(files, folder, filter2) {
     if (ofPhase.every((t) => excluded(state(t))) && ofPhase.some((t) => state(t) === "abandoned")) f.abandoned = true;
   }
   await Promise.all(phases.map(async (f) => f.title = await phaseTitle(files, folder, f.dir)));
-  const wide = planField(planJson, "shape", "") === "wide";
+  const shape = planField(planJson, "shape", "");
+  const wide = shape === "wide";
   const holders = [];
   const blockersOf = new Map(read.map((t) => [t.id, t.blocked_by]));
   const waitsOn = (from, to) => {
@@ -2461,11 +2675,30 @@ async function readStatus(files, folder, filter2) {
   }
   const done = tasks2.filter((t) => t.group === "done").length;
   const total = tasks2.filter((t) => !excluded(t.group)).length;
-  const shape = planField(planJson, "shape", "");
+  const planState = planStateOf(read, folderName(parentOf(folder)) === ARCHIVE_DIR);
+  const forecast = planState === "active" ? forecastOf(
+    read.map((t) => ({
+      id: t.id,
+      state: state(t),
+      duplicated: duplicated.has(t.id),
+      type: t.type,
+      tier: t.tier,
+      size: t.size,
+      tokens: t.tokens,
+      repos: t.repos,
+      owns: t.owns,
+      blockedBy: t.blocked_by,
+      unblocks: unblocks.get(t.id) ?? 0,
+      started: t.started,
+      finished: t.finished
+    })),
+    wide,
+    sizes
+  ) : void 0;
   return {
     contract: 1,
     name: folderName(folder),
-    plan_state: planStateOf(read, folderName(parentOf(folder)) === ARCHIVE_DIR),
+    plan_state: planState,
     language: planField(planJson, "language", "pt-BR"),
     profile: planField(planJson, "profile", "full"),
     ...shape === "" ? {} : { shape },
@@ -2480,7 +2713,8 @@ async function readStatus(files, folder, filter2) {
     phases,
     tasks: tasks2,
     parallel,
-    run
+    run,
+    ...forecast === void 0 ? {} : { forecast }
   };
 }
 
@@ -4394,6 +4628,7 @@ function viewTasks(tasks2, now) {
     ...t.owns && t.owns.length > 0 ? { owns: [...t.owns] } : {},
     ...t.role ? { role: t.role } : {},
     ...t.tokens !== void 0 ? { tokens: t.tokens } : {},
+    ...t.size !== void 0 ? { size: t.size } : {},
     ...t.goal ? { goal: t.goal } : {}
   }));
 }
@@ -4452,7 +4687,8 @@ function planView(plan, now, strings2 = stringsFor()) {
       status.tasks.map((t) => ({ status: t.group })),
       false
     ),
-    ...status.timeline ? { timeline: status.timeline.map((e) => ({ ...e, tasks: [...e.tasks] })) } : {}
+    ...status.timeline ? { timeline: status.timeline.map((e) => ({ ...e, tasks: [...e.tasks] })) } : {},
+    ...status.forecast ? { forecast: structuredClone(status.forecast) } : {}
   };
 }
 function nowView(plans) {
@@ -4535,6 +4771,39 @@ function graphView(plan) {
       parallel: plan.parallel
     }
   });
+}
+
+// core/panel/src/detail.ts
+function formatTokens(count2, x) {
+  return new Intl.NumberFormat(x.language).format(count2);
+}
+
+// core/panel/src/forecast.ts
+var MAX_ROWS = 16;
+var SIZES_FILE = "agent_plans/_sizes.tsv";
+function forecastView(p, x) {
+  const f = p.forecast;
+  if (!f) return void 0;
+  const size = new Map(p.tasks.map((t) => [t.id, t.size]));
+  const written = (id) => {
+    const value = size.get(id);
+    return value === void 0 ? id : `${id} (Size: ${value})`;
+  };
+  const notices = [];
+  if (f.owner.length > 0) notices.push(x.t("forecast.owner", f.owner.join(", ")));
+  if (f.unsized.length > 0) notices.push(x.t("forecast.unsized", f.unsized.map(written).join(", ")));
+  if (f.corrected.minutes.length > 0) notices.push(x.t("forecast.minutesCorrected", f.corrected.minutes.join(", ")));
+  if (f.corrected.tokens.length > 0) notices.push(x.t("forecast.tokensCorrected", f.corrected.tokens.join(", ")));
+  if (f.table === "invalid") notices.push(x.t("forecast.table", SIZES_FILE));
+  return {
+    rows: f.workers.map((l) => ({
+      workers: l.workers,
+      time: x.t("forecast.range", shortDuration(l.minutes.min, x), shortDuration(l.minutes.max, x))
+    })),
+    ...f.workers.length < MAX_ROWS ? { enough: x.t("forecast.enough") } : {},
+    tokens: x.t("forecast.tokens", formatTokens(f.tokens.min, x), formatTokens(f.tokens.max, x)),
+    notices
+  };
 }
 
 // core/panel/src/util.ts
@@ -4688,7 +4957,7 @@ var GROUPS = [
   "abandoned",
   "invalid"
 ];
-var TIERS = ["junior", "mid", "senior"];
+var TIERS2 = ["junior", "mid", "senior"];
 var BADGES = ["done", "run-open", "owner", "in-progress", "idle"];
 var IDEA_STATES3 = ["open", "refining", "ready", "mapped", "invalid"];
 function isText(x) {
@@ -4705,7 +4974,7 @@ function isTextOrNull(x) {
 }
 function isTask(x) {
   if (!isRecord(x)) return false;
-  return isText(x.id) && isText(x.title) && isText(x.file) && GROUPS.includes(x.group) && isText(x.type) && isText(x.track) && TIERS.includes(x.tier) && isTexts(x.repos) && isTexts(x.blockedBy) && isTexts(x.waitingOn) && isTexts(x.unblocks) && isNumber(x.pendingUnblocks) && isTextOrNull(x.started) && isTextOrNull(x.finished) && isTextOrNull(x.nextStep) && isText(x.phase) && isNumber(x.depth) && (x.duration === null || isNumber(x.duration)) && (x.replacement === void 0 || isText(x.replacement)) && (x.giveUpRoot === void 0 || isText(x.giveUpRoot)) && (x.ownerGiveUp === void 0 || x.ownerGiveUp === true);
+  return isText(x.id) && isText(x.title) && isText(x.file) && GROUPS.includes(x.group) && isText(x.type) && isText(x.track) && TIERS2.includes(x.tier) && isTexts(x.repos) && isTexts(x.blockedBy) && isTexts(x.waitingOn) && isTexts(x.unblocks) && isNumber(x.pendingUnblocks) && isTextOrNull(x.started) && isTextOrNull(x.finished) && isTextOrNull(x.nextStep) && isText(x.phase) && isNumber(x.depth) && (x.duration === null || isNumber(x.duration)) && (x.replacement === void 0 || isText(x.replacement)) && (x.giveUpRoot === void 0 || isText(x.giveUpRoot)) && (x.ownerGiveUp === void 0 || x.ownerGiveUp === true);
 }
 function isCounts(x) {
   return isRecord(x) && Object.entries(x).every(([group, n]) => GROUPS.includes(group) && isNumber(n));
@@ -6835,15 +7104,15 @@ function ideasBody(el, s, x, act, agent, open = new OpenIdeas()) {
   const cards = GROUPS3.flatMap((g) => {
     const ofGroup = items.filter((i) => g.states.includes(i.status));
     if (ofGroup.length === 0) return [];
-    const isOpen = active || opened.has(g.key);
+    const isOpen2 = active || opened.has(g.key);
     const head2 = sectionRow(el, {
       key: `ideas-section:${g.key}`,
-      open: isOpen,
+      open: isOpen2,
       title: x.t(`ideas.section-${g.key}`),
       count: String(ofGroup.length),
       onPress: () => act((st) => toggleIdeasSection(st, g.key))
     });
-    return [card(el, { key: `ideas-card:${g.key}`, children: [head2, ...isOpen ? ofGroup.flatMap((i) => ideaRow(c, i)) : []] })];
+    return [card(el, { key: `ideas-card:${g.key}`, children: [head2, ...isOpen2 ? ofGroup.flatMap((i) => ideaRow(c, i)) : []] })];
   });
   const none = items.length === 0 ? [Text({ key: "no-result", dimColor: true, children: x.t("filter.noResultIdeas") })] : [];
   return Box({ key: "ideas", flexDirection: "column", rowGap: 1, children: [toolbar(c, f), ...cards, ...none] });
@@ -7242,6 +7511,43 @@ function nowBody(el, s, x, act, agent, details = new OpenTasks()) {
     ...nextRows.length > 0 ? [section(el, s, "blocked", x.t("now.next"), nextRows, act, x)] : []
   ];
   return Box({ key: "now", flexDirection: "column", rowGap: 1, marginTop: 1, children: [...notice, ...cards] });
+}
+
+// hosts/claude-mod/src/pane/forecast.ts
+function forecastRows(el, x, p) {
+  const f = forecastView(p, x);
+  if (!f) return [];
+  const { Box, Text } = el;
+  const workers = x.t("forecast.workers");
+  const width = Math.max(workers.length, ...f.rows.map((r) => String(r.workers).length));
+  const line2 = (key, first, second, tone) => Box({
+    key: `${key}:${p.id}`,
+    flexDirection: "row",
+    columnGap: 2,
+    children: [
+      Box({ width, flexShrink: 0, children: [Text({ ...tone, wrap: "wrap", children: first })] }),
+      Box({ flexGrow: 1, flexShrink: 1, minWidth: 0, children: [Text({ ...tone, wrap: "wrap", children: second })] })
+    ]
+  });
+  const rows = f.rows.map((row3, i) => {
+    const enough = f.enough !== void 0 && i === f.rows.length - 1 ? ` \xB7 ${f.enough}` : "";
+    return line2(`forecast-row:${row3.workers}`, String(row3.workers), `${row3.time}${enough}`, {});
+  });
+  const after = [f.tokens, ...f.notices, x.t("forecast.onlyExisting")].map(
+    (text3, i) => Text({ key: `forecast-line:${i}:${p.id}`, dimColor: true, wrap: "wrap", children: text3 })
+  );
+  return [
+    Box({
+      key: `forecast:${p.id}`,
+      flexDirection: "column",
+      children: [
+        Text({ key: `forecast-title:${p.id}`, weight: "semibold", wrap: "wrap", children: x.t("forecast.title") }),
+        line2("forecast-head", workers, x.t("forecast.time"), { dimColor: true }),
+        ...rows,
+        ...after
+      ]
+    })
+  ];
 }
 
 // hosts/claude-mod/src/pane/graph.ts
@@ -7864,8 +8170,9 @@ function planGroups(c, p) {
 }
 function card2(c, p) {
   const expanded = c.active || c.s.expanded.includes(p.id);
+  const forecast = expanded && !c.active ? forecastRows(c.el, c.x, p) : [];
   const tree = expanded ? c.s.view === "status" ? planGroups(c, p) : planPhases(c, p) : [];
-  const below = expanded ? [...tree, ...graphRows(c, p, graphView), ...runReviewRows(c, p, c.runs.get(p.id))] : [];
+  const below = expanded ? [...forecast, ...tree, ...graphRows(c, p, graphView), ...runReviewRows(c, p, c.runs.get(p.id))] : [];
   return planCard({ el: c.el, x: c.x, act: c.act, agent: c.agent, expanded, menuOpen: c.s.menuOpen === p.id }, p, below);
 }
 function plansBody(el, s, x, act, agent, runs = NO_RUNS, details = new OpenTasks()) {
