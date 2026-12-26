@@ -99,6 +99,8 @@ The words the README, the skills and the panel use. The contract keys stay in En
 - **Status:** `draft`, `ready`, `in-progress`, `done`, `cancelled`, `abandoned`.
 - **Type:** `code`, `research`, `prototype`, `decision`, `human`, `review`.
 - **Tier:** `junior`, `mid` or `senior`: how much judgement a task needs, and which model the autopilot uses for it.
+- **Size:** `small`, `medium` or `large`, the `Size:` key of every task an agent runs: the range of minutes and tokens it is expected to take, from the default table or from the project's `agent_plans/_sizes.tsv`. `human` tasks have none.
+- **Forecast:** the time, for each number of workers, and the tokens that what is left of a plan takes, worked out from the headers and the size table, without looking at the clock. `status.sh --json` has it in the optional key `forecast` (see [Forecast](docs/autopilot.md#forecast) and the [contract](core/contract/contract.md#forecast)).
 - **Track:** the thread of work a task belongs to, for filtering.
 - **Blocked by / unblocks:** the edges between tasks; the only thing that decides whether a task can start.
 - **Owner:** the person who decides. `decision` and `human` tasks wait for them.

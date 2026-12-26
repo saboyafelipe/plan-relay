@@ -4,6 +4,13 @@ The changes of each plan-relay version are listed here, per package. The format 
 
 ## [Unreleased]
 
+### Added
+
+- A `Size:` line (`small`, `medium` or `large`) in the header of every task an agent runs, asked for wherever an agent creates a task. A project can replace the default size table with `agent_plans/_sizes.tsv`.
+- A forecast of what is left of a plan, in minutes for each number of workers and in tokens (scripts version 29): `status.sh` prints it and `status.sh --json` has it in the optional key `forecast`. Once 5 done tasks of a tier have their time or tokens recorded, the numbers of that tier follow them. It does not count the owner's time or the subtasks created later.
+- The preflight of `run` shows a trade-off table before it asks how many workers to run, and each option carries its time.
+- A forecast card on an open plan in the Claude Code pane and in the Antigravity panel.
+
 ### Fixed
 
 - `task.sh close` no longer leaves a process running when a `## Done when` command hits the time limit while it is starting a child (scripts version 28): the time limit freezes the command and all its descendants with STOP before it sends TERM or KILL, so a child forked between the process listing and the signal is not orphaned.

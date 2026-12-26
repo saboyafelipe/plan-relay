@@ -7,7 +7,7 @@
 ## Como usar
 
 1. Abra uma sessão na raiz do repositório. No **Claude Code**, use **auto mode** (o pedido de permissão de um agente em background espera por quem está ausente, e a corrida para aí; na Agents window do VS Code o auto mode é obrigatório). No **Antigravity**, comandos `run_command` no sandbox rodam automaticamente sem pedir aprovação.
-2. Rode `/plan-relay-pt-br:run <plano>` (ou `/plan-relay:run <plano>` no Antigravity). O pré-voo mostra o que precisa de você e faz as perguntas todas de uma vez: quantos agentes ao mesmo tempo, se as tasks `decision` só se preparam para você ou se decidem na hora, que tasks suas quer resolver antes de largar e, conforme o agente, o limiar da janela de 5 h (Claude Code) ou o modo de execução (`workflow` via `run_workflow` vs `conversa`) e isolamento em worktree (`inherit` vs `share` quando o plano está versionado no git, no Antigravity). Depois disso é piloto automático.
+2. Rode `/plan-relay-pt-br:run <plano>` (ou `/plan-relay:run <plano>` no Antigravity). O pré-voo mostra o que precisa de você e faz as perguntas todas de uma vez: quantos agentes ao mesmo tempo, se as tasks `decision` só se preparam para você ou se decidem na hora, que tasks suas quer resolver antes de largar e, conforme o agente, o limiar da janela de 5 h (Claude Code) ou o modo de execução (`workflow` via `run_workflow` vs `conversa`) e isolamento em worktree (`inherit` vs `share` quando o plano está versionado no git, no Antigravity). Quando as tasks têm faixa, o pré-voo mostra antes quanto tempo leva cada número de agentes (veja [Previsão](#previsão)). Depois disso é piloto automático.
 3. Acompanhe, se quiser, pelo diário `agent_plans/<plano>/notes/run-<AAAA-MM-DD>.md`, ou por `sh agent_plans/<plano>/status.sh`.
 4. Para parar, diga «para». A condutora deixa de lançar, espera os agentes em curso e fecha o diário.
 5. Para retomar (outro dia, depois de um bastão, depois de decidir o que ficou à espera), rode `/plan-relay-pt-br:run <plano>` outra vez. O pré-voo encontra o diário aberto e o continua.
@@ -22,6 +22,45 @@ Um plano mapeado para tempo (`"shape": "wide"`, veja [o README](../README.pt-BR.
 - **Relançamento.** Quando o fix fecha (e, no `share`, é integrado), a condutora remove a linha do `.pause` e relança cada task pausada a partir do `Next step:`, dizendo em que commit o contrato mudou. O relançamento por pausa não gasta a escalada única para um modelo mais forte. Uma task já `done` em cima do contrato errado ganha uma subtask de review para reverificar contra o fix.
 - **Sem impasse nas arestas do próprio plano.** Um pedido fora do `Owns:` de um worker vira uma subtask que nunca espera uma task que espera pelo worker: quando a task dona do caminho não começou ou espera o worker (uma montagem), é a subtask que entra no `Blocked by:` dela. Uma task pausada não segura arquivos contra as próprias subtasks que ela espera, que assim podem rodar; contra qualquer outra, inclusive um fix de contrato, continua segurando. O `map.sh` recusa um ciclo de `Blocked by:` em qualquer plano, e antes de a corrida parar por falta de trabalho ela corta a aresta de uma subtask que espera a própria mãe e segue.
 - **Um limite conhecido.** Uma pausa feita à mão, fora da corrida (editando o `Blocked by:` e o `## Log` numa sessão manual), não chega a um worker que uma corrida aberta está executando: só o arquivo `.pause` dispara o aviso. Com uma corrida aberta, pause pela condutora.
+
+## Previsão
+
+A previsão diz quanto tempo leva o que falta de um plano, e quantos tokens gasta, para cada número de agentes trabalhando ao mesmo tempo. Ela sai de uma linha `Size:` no cabeçalho de toda task que um agente executa: `small`, `medium` ou `large`. As tasks `human` não têm.
+
+Antes de perguntar quantos agentes rodar, o pré-voo mostra uma tabela de troca como esta (os números são um exemplo):
+
+| Trabalhadores | Tempo |
+| :--- | :--- |
+| 1 | 2 h 45 min a 6 h 27 min |
+| 2 | 1 h 30 min a 3 h 31 min |
+| 3 | 1 h 19 min a 3 h |
+
+Abaixo dela vêm os tokens, que não dependem do número de agentes, as suas tasks que faltam, as tasks sem faixa e, quando for o caso, os avisos da correção e de uma tabela de faixas malformada. Os rótulos da pergunta levam os mesmos intervalos.
+
+- **Como ler o intervalo.** A ponta de baixo é o que a corrida leva se toda task levar o mínimo da faixa dela, a de cima, se toda task levar o máximo. É uma duração, não um horário. Uma task em andamento conta inteira. Um agente a mais nem sempre ajuda: tasks que esperam umas pelas outras, ou que mexem nos mesmos arquivos ou repositório, não rodam juntas.
+- **O que ela não conta.** O tempo das suas tasks (`decision` e `human`), que saem listadas à parte e continuam segurando as que esperam por elas; as tasks sem `Size:` válido, também listadas à parte; e as subtasks que ainda forem criadas, durante a corrida ou depois.
+- **A correção.** Quando 5 tasks concluídas de um mesmo nível (`junior`, `mid` ou `senior`) têm o tempo registrado, os minutos das tasks que faltam nesse nível passam a seguir o que aquelas levaram. Os tokens se corrigem do mesmo jeito, pelo `Tokens:` das concluídas.
+- **Onde aparece.** No pré-voo do `run`, no `status.sh` (texto e `--json`) e num cartão na aba Planos do [painel do VS Code](../hosts/vscode/README.pt-BR.md), do [pane do Claude Code](claude-code-pane.pt-BR.md) e do painel do Antigravity. O pré-voo e o `status.sh` precisam dos scripts do plano na versão 29 ou mais nova.
+
+Um plano não tem previsão quando nenhuma task que falta tem faixa válida.
+
+### A tabela de faixas
+
+| `Size:` | Minutos | Tokens |
+| :--- | :--- | :--- |
+| `small` | 5 a 10 | 75.000 a 150.000 |
+| `medium` | 8 a 20 | 115.000 a 225.000 |
+| `large` | 15 a 30 | 175.000 a 350.000 |
+
+Um projeto cujas tasks andam mais rápido ou mais devagar do que isso diz quanto em `agent_plans/_sizes.tsv`, que vale para todos os planos do projeto. Cada linha é uma faixa, os minutos mínimo e máximo e os tokens mínimo e máximo, separados por espaços ou tabs:
+
+```
+# size   min  max  tokens-min  tokens-max
+small    5    10   75000       150000
+large    20   45   200000      400000
+```
+
+Linhas vazias e as que começam com `#` não contam. A faixa sem linha fica com o padrão: acima, a `medium`. O arquivo está malformado quando uma linha não tem exatamente 5 campos, traz uma faixa desconhecida ou já citada, tem um número que não é inteiro positivo ou um mínimo maior que o máximo. Um arquivo malformado é ignorado inteiro, inclusive as linhas boas: vale a tabela padrão e a previsão avisa.
 
 ## O que você recebe no fim
 
