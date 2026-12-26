@@ -718,6 +718,30 @@ for profile in full lean; do
   n=$(sed -n '/^### Níveis$/,/^## /p' "$tmp/$profile-README.md" 2>/dev/null | sed '1d;$d' | grep -c .)
   if [ "$n" -gt 0 ] && [ "$n" -le 15 ]; then ok "$profile: «Níveis» is short ($n lines, up to 15)"; else ko "$profile: «Níveis» is short — $n lines, expected 1 to 15"; fi
 done
+# whoever writes the task writes the Size:, by the criteria of the «Faixas» section («Sizes» in en).
+for l in pt-BR en; do
+  case $l in
+    en) md_=en/ sec='Sizes' quoted='"Sizes"' anchor='[Sizes](#sizes)' ;;
+    *) md_='' sec='Faixas' quoted='«Faixas»' anchor='[Faixas](#faixas)' ;;
+  esac
+  for profile in full lean; do
+    for shape in narrow wide; do
+      f="$profile $shape $l"
+      sh "$pf" "$profile" --shape "$shape" "$template/${md_}README.md" "$tmp/size-README.md" 2>/dev/null
+      sh "$pf" "$profile" --shape "$shape" "$template/${md_}_template.md" "$tmp/size-_template.md" 2>/dev/null
+      check "$f: _template.md with the Size: line pointing to the sizes section" "$(grep '^Size:' "$tmp/size-_template.md" | grep -c -F "$quoted")" "1"
+      check "$f: README with Size: in the header list, citing the section" "$(grep -F -e '- **Size:**' "$tmp/size-README.md" | grep -c -F "$anchor")" "1"
+      sed -n "/^### $sec\$/,/^## /p" "$tmp/size-README.md" > "$tmp/size-section"
+      # shellcheck disable=SC2016 # the backtick is README text, not an expansion
+      check "$f: the section gives the three sizes, one criterion each" "$(grep -c -e '^- \*\*`small`:\*\*' -e '^- \*\*`medium`:\*\*' -e '^- \*\*`large`:\*\*' "$tmp/size-section")" "3"
+      check "$f: the section sends the numbers to _sizes.tsv" "$(grep -c -F 'agent_plans/_sizes.tsv' "$tmp/size-section")" "1"
+      # shellcheck disable=SC2016 # the backtick is README text, not an expansion
+      check "$f: the Subtasks section asks for Tier: and Size:" "$(sed -n "/^## Subtasks\$/,/^## [^S]/p" "$tmp/size-README.md" | grep -F '`Tier:`' | grep -c -F '`Size:`')" "1"
+      # shellcheck disable=SC2016 # the backtick is README text, not an expansion
+      check "$f: whoever details a draft writes Tier: and checks Size:" "$(grep -F '`draft`' "$tmp/size-README.md" | grep -F -e 'escreve o `Tier:` de cada um' -e 'writes the `Tier:` of each' | grep -c -v -F '`Size:`')" "0"
+    done
+  done
+done
 # shellcheck disable=SC2016 # the backtick is README text, not an expansion
 check "full: «Níveis» says the end-of-phase review classifies the draft" "$(sed -n '/^### Níveis$/,/^## /p' "$tmp/full-README.md" 2>/dev/null | grep -c 'review` de fim de fase ao detalhar um `draft`')" "1"
 check "lean: «Níveis» without the end-of-phase review (only map and whoever creates the task)" "$(sed -n '/^### Níveis$/,/^## /p' "$tmp/lean-README.md" 2>/dev/null | grep -c 'fim de fase')" "0"

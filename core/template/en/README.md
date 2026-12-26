@@ -57,6 +57,7 @@ Status: ready
 Type: code
 Track: <track>
 Tier: mid
+Size: medium
 Repos: <repo-a>, <repo-b>
 {{#wide}}
 Role: leaf
@@ -72,6 +73,7 @@ Blocked by: F1-02, F0-02
 - **Type:** see [Types](#types).
 - **Track:** the thread of work, to filter `status.sh`.
 - **Tier:** `junior`, `mid` or `senior`, by the criteria in [Tiers](#tiers). Leave it out on `human` tasks.
+- **Size:** `small`, `medium` or `large`, by the criteria in [Sizes](#sizes). Leave it out on `human` tasks.
 - **Repos:** the repositories the task changes; `status.sh` uses them to suggest parallel sessions without conflict. Leave it out when it changes none.
 {{#wide}}
 - **Role:** the role of the task in its phase, in lowercase: `contract`, `leaf`, `assembly` or `verify` ([Roles](#roles)). Required on every task of this plan, of any type; `map.sh` refuses one that is missing or outside the set.
@@ -92,7 +94,7 @@ Each phase has the shape foundation → leaves → assembly → verification, an
 - **`contract`** (foundation): contracts (types, interfaces, stubs, fixtures), the contract tests in red, the slots for the pieces and the levels of the [Test pyramid](#test-pyramid). In an existing project, it splits into pieces a file that 3 or more leaves would change, when the build accepts pieces; with fewer, the file stays with the assembly.
 - **`leaf`**: many in parallel, each with an `Owns:` that does not overlap the others'; it turns the contract tests green, writes the unit tests of its own module and delivers its piece in the slot.
 - **`assembly`**: fits the pieces together; often mechanical (`Tier: junior`), and owner of what cannot be split (`package.json`, lockfile).
-- **`verify`** (verification, `Type: review`): runs the integration tests (and the load tests, when there are any); when the phase has a UI, checks it by screen capture, comparing each screen with the mockup; gives each finding a destination; details the `draft` tasks of the next phase, writes the `Tier:` of each and moves them to `ready`.
+- **`verify`** (verification, `Type: review`): runs the integration tests (and the load tests, when there are any); when the phase has a UI, checks it by screen capture, comparing each screen with the mockup; gives each finding a destination; details the `draft` tasks of the next phase, writes the `Tier:` of each, checks the `Size:` and moves them to `ready`.
 
 The verification takes the place of the review: there is no other end-of-phase `review`. The edges to the next phase follow real dependencies: a task lists in `Blocked by:` the tasks whose result it uses, not the whole verification of the previous phase.
 
@@ -117,6 +119,22 @@ The verification takes the place of the review: there is no other end-of-phase `
 {{/full}}
 {{#lean}}
 `Tier:` is written by whoever writes the task: whoever maps the plan and whoever creates a task or subtask. The autopilot does not change the field; an escalation is recorded only in the journal.
+{{/lean}}
+
+### Sizes
+
+`Size:` says how much work the task is; `Tier:`, how much judgment it needs. One does not decide the other: a hard choice in a single file is `senior` and `small`. `status.sh` turns the size into minutes and tokens to forecast what is left; the project changes the numbers in `agent_plans/_sizes.tsv`.
+
+- **`small`:** the change is already described and falls in one place, up to about 3 files, or the task only prepares a choice.
+- **`medium`:** one behavior or one screen with its tests, inside one module or adapter; also research and the phase review.
+- **`large`:** crosses layers or several adapters, creates a new module or flow, or ends in an end-to-end rehearsal.
+- **`human`** has no size. A `decision` has one, but the forecast lists it as the owner's, with no time or tokens. Any other task with no `Size:`, or with another value, stays out of the sum, and the forecast names it.
+
+{{#full}}
+`Size:` is written by whoever writes the task, already in `draft`: whoever maps the plan and whoever creates a task or subtask. Whoever details a `draft` checks that the size still fits. The autopilot does not change the field.
+{{/full}}
+{{#lean}}
+`Size:` is written by whoever writes the task: whoever maps the plan and whoever creates a task or subtask. The autopilot does not change the field.
 {{/lean}}
 
 ## Work session
@@ -175,7 +193,7 @@ The verification takes the place of the review: there is no other end-of-phase `
 - **human:** steps only a person can take (access, requests to other teams, licenses). The agent prepares the script and checks the result without seeing secrets.
 {{#narrow}}
 {{#full}}
-- **review:** the agent runs or inspects something real and gives each finding a destination: a fix within scope or a subtask. Every phase closes with a `review` that details the `draft` tasks of the next phase, writes the `Tier:` of each one and moves them to `ready`.
+- **review:** the agent runs or inspects something real and gives each finding a destination: a fix within scope or a subtask. Every phase closes with a `review` that details the `draft` tasks of the next phase, writes the `Tier:` of each one, checks the `Size:` and moves them to `ready`.
 {{/full}}
 {{#lean}}
 - **review:** the agent runs or inspects something real and gives each finding a destination: a fix within scope or a subtask. A phase closes with a `review` only when what it delivers calls for that check.
@@ -189,7 +207,7 @@ The verification takes the place of the review: there is no other end-of-phase `
 
 A task creates a subtask when an evaluation point says so, when necessary work shows up that is out of scope and bigger than an adjustment, or when part of the work waits on a decision that did not come in this session. Work that fits in the scope is done in the task itself.
 
-1. **ID and file.** The parent's ID with `.n`: `F1-03.1`; a subtask of a subtask is `F1-03.1.1`. Same folder as the parent, from `_template.md`, with `Status: ready`.
+1. **ID and file.** The parent's ID with `.n`: `F1-03.1`; a subtask of a subtask is `F1-03.1.1`. Same folder as the parent, from `_template.md`, with `Status: ready` and, unless `human`, its `Tier:` and `Size:` ([Tiers](#tiers), [Sizes](#sizes)).
 2. **Complete content,** written for a session that has not seen this one.
 3. **Edges.** `grep -l "^Blocked by:.*F1-03" {{PLAN_PATH}}/phase-*/*.md` lists who depends on the parent; whoever needs what the subtask produces gets it in `Blocked by:`. That is how a step further on gets blocked. The subtask never waits on a task that waits on it, nor on its own parent when the parent waits on it: that is a cycle, which `map.sh` refuses.
 4. **Map.** `sh {{PLAN_PATH}}/map.sh`.
