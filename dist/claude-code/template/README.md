@@ -57,6 +57,7 @@ Status: ready
 Type: code
 Track: <trilha>
 Tier: mid
+Size: medium
 Repos: <repo-a>, <repo-b>
 {{#wide}}
 Role: leaf
@@ -72,6 +73,7 @@ Blocked by: F1-02, F0-02
 - **Type:** ver [Tipos](#tipos).
 - **Track:** o fio de trabalho, para filtrar o `status.sh`.
 - **Tier:** `junior`, `mid` ou `senior`, pelos critérios de [Níveis](#níveis). Omitir nas tasks `human`.
+- **Size:** `small`, `medium` ou `large`, pelos critérios de [Faixas](#faixas). Omitir nas tasks `human`.
 - **Repos:** os repositórios que a task altera; o `status.sh` usa-os para sugerir sessões paralelas sem conflito. Omitir quando não altera nenhum.
 {{#wide}}
 - **Role:** o papel da task na fase, em minúsculas: `contract`, `leaf`, `assembly` ou `verify` ([Papéis](#papéis)). Obrigatório em toda task deste plano, de qualquer tipo; o `map.sh` recusa um ausente ou fora do conjunto.
@@ -92,7 +94,7 @@ Cada fase tem a forma fundação → folhas → montagem → verificação, e o 
 - **`contract`** (fundação): contratos (tipos, interfaces, stubs, fixtures), os testes de contrato em red, os encaixes das peças e os níveis da [Pirâmide de testes](#pirâmide-de-testes). Num projeto existente, divide em peças um arquivo que 3 ou mais folhas alterariam, quando o build aceita peças; com menos, o arquivo fica com a montagem.
 - **`leaf`** (folha): muitas em paralelo, cada uma com um `Owns:` que não se sobrepõe ao das outras; deixa verdes os testes de contrato, escreve os testes de unidade do próprio módulo e entrega a peça no encaixe.
 - **`assembly`** (montagem): encaixa as peças; muitas vezes mecânica (`Tier: junior`), e dona do que não se divide (`package.json`, lockfile).
-- **`verify`** (verificação, `Type: review`): roda os testes de integração (e os de carga, quando houver); quando a fase tem UI, faz a conferência por captura de tela, comparando cada tela com o mockup; dá a cada achado um destino; detalha os `draft` da fase seguinte, escreve o `Tier:` de cada um e passa-os a `ready`.
+- **`verify`** (verificação, `Type: review`): roda os testes de integração (e os de carga, quando houver); quando a fase tem UI, faz a conferência por captura de tela, comparando cada tela com o mockup; dá a cada achado um destino; detalha os `draft` da fase seguinte, escreve o `Tier:` de cada um, confere o `Size:` e passa-os a `ready`.
 
 A verificação absorve a revisão: não há outro `review` de fim de fase. As arestas para a fase seguinte são por dependência real: uma task leva no `Blocked by:` as tasks cujo resultado usa, não a verificação inteira da fase anterior.
 
@@ -117,6 +119,22 @@ Escreve o `Tier:` quem deixa a task `ready`: quem mapeia o plano, nas que nascem
 {{/full}}
 {{#lean}}
 Escreve o `Tier:` quem escreve a task: quem mapeia o plano e quem cria uma task ou subtask. O piloto não muda o campo; a escalada fica só no diário.
+{{/lean}}
+
+### Faixas
+
+O `Size:` diz quanto trabalho a task é; o `Tier:`, quanto julgamento ela pede. Um não decide o outro: uma escolha difícil num arquivo só é `senior` e `small`. O `status.sh` converte a faixa em minutos e tokens para prever quanto falta; o projeto troca os números em `agent_plans/_sizes.tsv`. Numa conversa, P, M e G são `small`, `medium` e `large`.
+
+- **`small`:** a mudança já está descrita e cai num lugar só, até uns 3 arquivos, ou a task só prepara uma escolha.
+- **`medium`:** um comportamento ou uma tela com os seus testes, dentro de um módulo ou adaptador; também a pesquisa e a revisão de fase.
+- **`large`:** atravessa camadas ou vários adaptadores, cria um módulo ou fluxo novo, ou termina num ensaio de ponta a ponta.
+- **`human`** não tem faixa. Uma `decision` tem, mas a previsão a lista como do dono, sem tempo nem tokens. Outra task sem `Size:`, ou com outro valor, fica fora da soma, e a previsão a nomeia.
+
+{{#full}}
+Escreve o `Size:` quem escreve a task, já no `draft`: quem mapeia o plano e quem cria uma task ou subtask. Quem detalha um `draft` confere se a faixa ainda serve. O piloto não muda o campo.
+{{/full}}
+{{#lean}}
+Escreve o `Size:` quem escreve a task: quem mapeia o plano e quem cria uma task ou subtask. O piloto não muda o campo.
 {{/lean}}
 
 ## Sessão de trabalho
@@ -175,7 +193,7 @@ Entrada do `## Log`:
 - **human:** passos que só uma pessoa pode dar (acessos, pedidos a outras equipes, licenças). O agente prepara o roteiro e confere o resultado sem ver segredos.
 {{#narrow}}
 {{#full}}
-- **review:** o agente executa ou inspeciona algo real e dá a cada achado um destino: correção dentro do escopo ou subtask. Toda fase fecha com um `review` que detalha os `draft` da fase seguinte, escreve o `Tier:` de cada um e passa-os a `ready`.
+- **review:** o agente executa ou inspeciona algo real e dá a cada achado um destino: correção dentro do escopo ou subtask. Toda fase fecha com um `review` que detalha os `draft` da fase seguinte, escreve o `Tier:` de cada um, confere o `Size:` e passa-os a `ready`.
 {{/full}}
 {{#lean}}
 - **review:** o agente executa ou inspeciona algo real e dá a cada achado um destino: correção dentro do escopo ou subtask. Uma fase fecha com um `review` só quando o que ela entrega pede essa conferência.
@@ -189,7 +207,7 @@ Entrada do `## Log`:
 
 Uma task cria subtask quando um ponto de avaliação manda, quando aparece trabalho necessário fora do escopo e maior que um ajuste, ou quando parte do trabalho espera uma decisão que não veio nesta sessão. O trabalho que cabe no escopo faz-se na própria task.
 
-1. **ID e arquivo.** ID da mãe com `.n`: `F1-03.1`; subtask de subtask é `F1-03.1.1`. Mesma pasta da mãe, a partir de `_template.md`, com `Status: ready`.
+1. **ID e arquivo.** ID da mãe com `.n`: `F1-03.1`; subtask de subtask é `F1-03.1.1`. Mesma pasta da mãe, a partir de `_template.md`, com `Status: ready` e, salvo `human`, o `Tier:` e o `Size:` ([Níveis](#níveis), [Faixas](#faixas)).
 2. **Conteúdo completo,** escrito para uma sessão que não viu esta.
 3. **Arestas.** `grep -l "^Blocked by:.*F1-03" {{PLAN_PATH}}/phase-*/*.md` lista quem depende da mãe; quem precisar do que a subtask produz ganha-a no `Blocked by:`. É assim que um passo adiante fica bloqueado. A subtask nunca espera uma task que espera por ela, nem a própria mãe quando a mãe a espera: seria um ciclo, que o `map.sh` recusa.
 4. **Mapa.** `sh {{PLAN_PATH}}/map.sh`.
